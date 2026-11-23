@@ -1,0 +1,12 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+apps/api/data/*.db*
+playwright-report/
+test-results/
+.artifacts/
+*.tsbuildinfo
+.DS_Store

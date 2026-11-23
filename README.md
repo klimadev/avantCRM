@@ -1,0 +1,50 @@
+# avantCRM
+
+MVP de CRM B2B multi-tenant com autenticação por sessão, escopos de dados, dashboard analítico e funil com Stage Guards.
+
+## Stack
+
+- `apps/api`: NestJS, Drizzle ORM, better-sqlite3 e Argon2id.
+- `apps/web`: React, Vite e Tailwind CSS.
+- `packages/contracts`: DTOs e schemas Zod compartilhados.
+- `e2e`: Playwright em navegador real.
+
+## Executar
+
+Requisitos: Node.js 22+ e pnpm 12+.
+
+```sh
+pnpm install
+cp .env.example .env
+pnpm db:migrate
+pnpm db:seed
+pnpm dev
+```
+
+API: `http://localhost:3000`. UI: `http://localhost:5173`.
+
+Usuários de demonstração, somente em desenvolvimento/teste:
+
+| Usuário | Escopo |
+|---|---|
+| `carla@avant.com.br` | ALL |
+| `rafael@avant.com.br` | TEAM |
+| `lucas@avant.com.br` | OWN |
+| `mariana@avant.com.br` | OWN |
+| `bruno@avant.com.br` | OWN, outra equipe |
+
+A senha local é `avant2026`. Em produção, defina `SEED_DEMO_PASSWORD` com um segredo exclusivo e `NODE_ENV=production`; o cookie de sessão passa a exigir HTTPS.
+
+## Verificar
+
+```sh
+pnpm lint && pnpm typecheck && pnpm test && pnpm test:e2e
+```
+
+O Playwright inicia API e UI com um banco SQLite isolado por execução. Os E2E cobrem autenticação segura, `dataScope`, isolamento de tenant, Stage Guards e transições do funil.
+
+## Limites do MVP
+
+Não há IA, automações complexas nem omnichannel. Contatos, empresas e contratos são entidades separadas. Toda leitura e mutação é autorizada no backend; filtros na UI nunca são a fronteira de segurança.
+
+`design_system.htm`, `ref_visual.png` e `large-thumbnail*` são referências versionadas e não devem ser alterados. O contexto estratégico e visual está em `PRODUCT.md` e `DESIGN.md`; as regras de domínio estão em `docs/domain.md`.
