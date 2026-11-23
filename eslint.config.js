@@ -27,7 +27,7 @@ export default tseslint.config(
     rules: { ...reactHooks.configs.recommended.rules, 'react-refresh/only-export-components': ['warn', { allowConstantExport: true }] }
   },
   {
-    files: ['**/*.{js,mjs,cjs}', '**/*.spec.ts', 'e2e/**/*.ts'],
+    files: ['**/*.{js,mjs,cjs}', '**/*.spec.ts', 'e2e/**/*.ts', 'playwright.config.ts'],
     extends: [tseslint.configs.disableTypeChecked]
   }
 );
