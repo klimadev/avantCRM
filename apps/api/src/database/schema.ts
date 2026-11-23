@@ -12,6 +12,17 @@ import {
 export const tenants = sqliteTable('tenants', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
+  cnpj: text('cnpj').notNull().default(''),
+  ownerName: text('owner_name').notNull().default(''),
+  plan: text('plan').notNull().default('Enterprise'),
+  mrrCents: integer('mrr_cents').notNull().default(0),
+  status: text('status').$type<'EM DIA' | 'TRIAL' | 'ATRASADO'>().notNull().default('EM DIA'),
+  trialDays: integer('trial_days').notNull().default(0),
+  maxUsers: integer('max_users').notNull().default(25),
+  maxDeals: integer('max_deals').notNull().default(500),
+  maxFunnels: integer('max_funnels').notNull().default(5),
+  maxApiCalls: integer('max_api_calls').notNull().default(50_000),
+  modules: text('modules', { mode: 'json' }).$type<{ financeiro: boolean; equipe: boolean; exportCsv: boolean }>().notNull().default({ financeiro: true, equipe: true, exportCsv: true }),
   createdAt: text('created_at').notNull(),
 });
 
@@ -19,6 +30,9 @@ export const teams = sqliteTable('teams', {
   id: text('id').primaryKey(),
   tenantId: text('tenant_id').notNull().references(() => tenants.id),
   name: text('name').notNull(),
+  desc: text('desc').notNull().default(''),
+  color: text('color').notNull().default('#FA541C'),
+  managerId: text('manager_id'),
 });
 
 export const roles = sqliteTable('roles', {
@@ -41,6 +55,8 @@ export const users = sqliteTable('users', {
   color: text('color').notNull(),
   isSuperAdmin: integer('is_super_admin', { mode: 'boolean' }).notNull().default(false),
   passwordHash: text('password_hash').notNull(),
+  managerId: text('manager_id'),
+  lastLoginAt: text('last_login_at'),
 }, (table) => [
   uniqueIndex('users_email_unique').on(table.email),
   index('users_tenant_team_idx').on(table.tenantId, table.teamId),
@@ -153,10 +169,146 @@ export const sessions = sqliteTable('sessions', {
   tokenHash: text('token_hash').primaryKey(),
   tenantId: text('tenant_id').notNull().references(() => tenants.id),
   userId: text('user_id').notNull().references(() => users.id),
+  impersonateTenantId: text('impersonate_tenant_id'),
   expiresAt: integer('expires_at').notNull(),
   createdAt: text('created_at').notNull(),
 }, (table) => [
   index('sessions_user_idx').on(table.userId),
+]);
+
+export const products = sqliteTable('products', {
+  id: text('id').primaryKey(),
+  tenantId: text('tenant_id').notNull().references(() => tenants.id),
+  name: text('name').notNull(),
+  priceCents: integer('price_cents').notNull(),
+  active: integer('active', { mode: 'boolean' }).notNull().default(true),
+}, (table) => [
+  index('products_tenant_idx').on(table.tenantId),
+]);
+
+export const dealProducts = sqliteTable('deal_products', {
+  id: text('id').primaryKey(),
+  tenantId: text('tenant_id').notNull().references(() => tenants.id),
+  dealId: text('deal_id').notNull().references(() => deals.id),
+  productId: text('product_id').notNull().references(() => products.id),
+  name: text('name').notNull(),
+  priceCents: integer('price_cents').notNull(),
+  quantity: integer('quantity').notNull().default(1),
+}, (table) => [
+  index('deal_products_deal_idx').on(table.dealId),
+]);
+
+export const dealNotes = sqliteTable('deal_notes', {
+  id: text('id').primaryKey(),
+  tenantId: text('tenant_id').notNull().references(() => tenants.id),
+  dealId: text('deal_id').notNull().references(() => deals.id),
+  authorId: text('author_id').notNull().references(() => users.id),
+  author: text('author').notNull(),
+  text: text('text').notNull(),
+  at: text('at').notNull(),
+}, (table) => [
+  index('deal_notes_deal_idx').on(table.dealId),
+]);
+
+export const tasks = sqliteTable('tasks', {
+  id: text('id').primaryKey(),
+  tenantId: text('tenant_id').notNull().references(() => tenants.id),
+  title: text('title').notNull(),
+  notes: text('notes').notNull().default(''),
+  priority: text('priority').$type<'Alta' | 'Média' | 'Baixa'>().notNull().default('Média'),
+  assigneeId: text('assignee_id').notNull().references(() => users.id),
+  dealId: text('deal_id').references(() => deals.id),
+  group: text('group').$type<'Em Execução Hoje' | 'Liderança e SLA' | 'Backlog da Semana'>().notNull().default('Em Execução Hoje'),
+  scheduledDate: text('scheduled_date').notNull(),
+  startHour: integer('start_hour').notNull(),
+  durationMinutes: integer('duration_minutes').notNull(),
+  elapsedSeconds: integer('elapsed_seconds').notNull().default(0),
+  runningSince: text('running_since'),
+  done: integer('done', { mode: 'boolean' }).notNull().default(false),
+  createdById: text('created_by_id').notNull().references(() => users.id),
+  createdAt: text('created_at').notNull(),
+}, (table) => [
+  index('tasks_tenant_assignee_idx').on(table.tenantId, table.assigneeId),
+  index('tasks_tenant_date_idx').on(table.tenantId, table.scheduledDate),
+]);
+
+export const taskSubtasks = sqliteTable('task_subtasks', {
+  id: text('id').primaryKey(),
+  taskId: text('task_id').notNull().references(() => tasks.id),
+  text: text('text').notNull(),
+  done: integer('done', { mode: 'boolean' }).notNull().default(false),
+  position: integer('position').notNull().default(0),
+}, (table) => [
+  index('task_subtasks_task_idx').on(table.taskId),
+]);
+
+export const invites = sqliteTable('invites', {
+  id: text('id').primaryKey(),
+  tenantId: text('tenant_id').notNull().references(() => tenants.id),
+  kind: text('kind').$type<'INTERNAL' | 'COMPANY'>().notNull(),
+  token: text('token').notNull(),
+  email: text('email').notNull(),
+  roleId: text('role_id'),
+  teamId: text('team_id'),
+  plan: text('plan'),
+  maxUsers: integer('max_users'),
+  maxDeals: integer('max_deals'),
+  maxFunnels: integer('max_funnels'),
+  trialDays: integer('trial_days'),
+  companyName: text('company_name'),
+  cnpj: text('cnpj'),
+  expiresAt: text('expires_at').notNull(),
+  acceptedAt: text('accepted_at'),
+  createdById: text('created_by_id').notNull().references(() => users.id),
+  createdAt: text('created_at').notNull(),
+}, (table) => [
+  uniqueIndex('invites_token_unique').on(table.token),
+  index('invites_tenant_idx').on(table.tenantId),
+]);
+
+export const platformInvoices = sqliteTable('platform_invoices', {
+  id: text('id').primaryKey(),
+  tenantId: text('tenant_id').notNull().references(() => tenants.id),
+  amountCents: integer('amount_cents').notNull(),
+  status: text('status').$type<'PAGA' | 'PENDENTE' | 'ATRASADA'>().notNull(),
+  issuedAt: text('issued_at').notNull(),
+  dueAt: text('due_at').notNull(),
+  paidAt: text('paid_at'),
+}, (table) => [
+  index('platform_invoices_tenant_idx').on(table.tenantId),
+]);
+
+export const auditLogs = sqliteTable('audit_logs', {
+  id: text('id').primaryKey(),
+  tenantId: text('tenant_id'),
+  actorId: text('actor_id'),
+  actorName: text('actor_name').notNull(),
+  action: text('action').notNull(),
+  detail: text('detail').notNull(),
+  at: text('at').notNull(),
+}, (table) => [
+  index('audit_logs_at_idx').on(table.at),
+]);
+
+export const notifications = sqliteTable('notifications', {
+  id: text('id').primaryKey(),
+  tenantId: text('tenant_id').notNull().references(() => tenants.id),
+  userId: text('user_id').references(() => users.id),
+  type: text('type').notNull(),
+  title: text('title').notNull(),
+  body: text('body').notNull(),
+  at: text('at').notNull(),
+  readAt: text('read_at'),
+}, (table) => [
+  index('notifications_tenant_idx').on(table.tenantId),
+]);
+
+export const tenantUsage = sqliteTable('tenant_usage', {
+  tenantId: text('tenant_id').notNull().references(() => tenants.id),
+  day: text('day').notNull(),
+  apiCalls: integer('api_calls').notNull().default(0),
+}, (table) => [
+  primaryKey({ columns: [table.tenantId, table.day] }),
 ]);
 
 export const dealRelations = relations(deals, ({ one, many }) => ({
@@ -181,4 +333,14 @@ export const schema = {
   checklistItems,
   dealHistory,
   sessions,
+  products,
+  dealProducts,
+  dealNotes,
+  tasks,
+  taskSubtasks,
+  invites,
+  platformInvoices,
+  auditLogs,
+  notifications,
+  tenantUsage,
 };

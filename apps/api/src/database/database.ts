@@ -140,13 +140,153 @@ CREATE TRIGGER IF NOT EXISTS deal_history_no_update
 BEFORE UPDATE ON deal_history BEGIN SELECT RAISE(ABORT, 'deal history is append-only'); END;
 CREATE TRIGGER IF NOT EXISTS deal_history_no_delete
 BEFORE DELETE ON deal_history BEGIN SELECT RAISE(ABORT, 'deal history is append-only'); END;
-PRAGMA user_version = 1;
+CREATE TABLE IF NOT EXISTS products (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL REFERENCES tenants(id),
+  name TEXT NOT NULL,
+  price_cents INTEGER NOT NULL CHECK(price_cents >= 0),
+  active INTEGER NOT NULL DEFAULT 1
+);
+CREATE INDEX IF NOT EXISTS products_tenant_idx ON products(tenant_id);
+CREATE TABLE IF NOT EXISTS deal_products (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL REFERENCES tenants(id),
+  deal_id TEXT NOT NULL REFERENCES deals(id),
+  product_id TEXT NOT NULL REFERENCES products(id),
+  name TEXT NOT NULL,
+  price_cents INTEGER NOT NULL CHECK(price_cents >= 0),
+  quantity INTEGER NOT NULL DEFAULT 1 CHECK(quantity >= 1)
+);
+CREATE INDEX IF NOT EXISTS deal_products_deal_idx ON deal_products(deal_id);
+CREATE TABLE IF NOT EXISTS deal_notes (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL REFERENCES tenants(id),
+  deal_id TEXT NOT NULL REFERENCES deals(id),
+  author_id TEXT NOT NULL REFERENCES users(id),
+  author TEXT NOT NULL,
+  text TEXT NOT NULL,
+  at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS deal_notes_deal_idx ON deal_notes(deal_id);
+CREATE TABLE IF NOT EXISTS tasks (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL REFERENCES tenants(id),
+  title TEXT NOT NULL,
+  notes TEXT NOT NULL DEFAULT '',
+  priority TEXT NOT NULL CHECK(priority IN ('Alta','Média','Baixa')),
+  assignee_id TEXT NOT NULL REFERENCES users(id),
+  deal_id TEXT REFERENCES deals(id),
+  "group" TEXT NOT NULL CHECK("group" IN ('Em Execução Hoje','Liderança e SLA','Backlog da Semana')),
+  scheduled_date TEXT NOT NULL,
+  start_hour INTEGER NOT NULL,
+  duration_minutes INTEGER NOT NULL CHECK(duration_minutes > 0),
+  elapsed_seconds INTEGER NOT NULL DEFAULT 0,
+  running_since TEXT,
+  done INTEGER NOT NULL DEFAULT 0,
+  created_by_id TEXT NOT NULL REFERENCES users(id),
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS tasks_tenant_assignee_idx ON tasks(tenant_id, assignee_id);
+CREATE INDEX IF NOT EXISTS tasks_tenant_date_idx ON tasks(tenant_id, scheduled_date);
+CREATE TABLE IF NOT EXISTS task_subtasks (
+  id TEXT PRIMARY KEY,
+  task_id TEXT NOT NULL REFERENCES tasks(id),
+  text TEXT NOT NULL,
+  done INTEGER NOT NULL DEFAULT 0,
+  position INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS task_subtasks_task_idx ON task_subtasks(task_id);
+CREATE TABLE IF NOT EXISTS invites (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL REFERENCES tenants(id),
+  kind TEXT NOT NULL CHECK(kind IN ('INTERNAL','COMPANY')),
+  token TEXT NOT NULL,
+  email TEXT NOT NULL,
+  role_id TEXT,
+  team_id TEXT,
+  plan TEXT,
+  max_users INTEGER,
+  max_deals INTEGER,
+  max_funnels INTEGER,
+  trial_days INTEGER,
+  company_name TEXT,
+  cnpj TEXT,
+  expires_at TEXT NOT NULL,
+  accepted_at TEXT,
+  created_by_id TEXT NOT NULL REFERENCES users(id),
+  created_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS invites_token_unique ON invites(token);
+CREATE INDEX IF NOT EXISTS invites_tenant_idx ON invites(tenant_id);
+CREATE TABLE IF NOT EXISTS platform_invoices (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL REFERENCES tenants(id),
+  amount_cents INTEGER NOT NULL CHECK(amount_cents >= 0),
+  status TEXT NOT NULL CHECK(status IN ('PAGA','PENDENTE','ATRASADA')),
+  issued_at TEXT NOT NULL,
+  due_at TEXT NOT NULL,
+  paid_at TEXT
+);
+CREATE INDEX IF NOT EXISTS platform_invoices_tenant_idx ON platform_invoices(tenant_id);
+CREATE TABLE IF NOT EXISTS audit_logs (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT,
+  actor_id TEXT,
+  actor_name TEXT NOT NULL,
+  action TEXT NOT NULL,
+  detail TEXT NOT NULL,
+  at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS audit_logs_at_idx ON audit_logs(at);
+CREATE TABLE IF NOT EXISTS notifications (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL REFERENCES tenants(id),
+  user_id TEXT REFERENCES users(id),
+  type TEXT NOT NULL,
+  title TEXT NOT NULL,
+  body TEXT NOT NULL,
+  at TEXT NOT NULL,
+  read_at TEXT
+);
+CREATE INDEX IF NOT EXISTS notifications_tenant_idx ON notifications(tenant_id);
+CREATE TABLE IF NOT EXISTS tenant_usage (
+  tenant_id TEXT NOT NULL REFERENCES tenants(id),
+  day TEXT NOT NULL,
+  api_calls INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY(tenant_id, day)
+);
+PRAGMA user_version = 2;
 `;
+
+const columnMigrations = [
+  ['tenants', 'cnpj', "ALTER TABLE tenants ADD COLUMN cnpj TEXT NOT NULL DEFAULT ''"],
+  ['tenants', 'owner_name', "ALTER TABLE tenants ADD COLUMN owner_name TEXT NOT NULL DEFAULT ''"],
+  ['tenants', 'plan', "ALTER TABLE tenants ADD COLUMN plan TEXT NOT NULL DEFAULT 'Enterprise'"],
+  ['tenants', 'mrr_cents', 'ALTER TABLE tenants ADD COLUMN mrr_cents INTEGER NOT NULL DEFAULT 0'],
+  ['tenants', 'status', "ALTER TABLE tenants ADD COLUMN status TEXT NOT NULL DEFAULT 'EM DIA'"],
+  ['tenants', 'trial_days', 'ALTER TABLE tenants ADD COLUMN trial_days INTEGER NOT NULL DEFAULT 0'],
+  ['tenants', 'max_users', 'ALTER TABLE tenants ADD COLUMN max_users INTEGER NOT NULL DEFAULT 25'],
+  ['tenants', 'max_deals', 'ALTER TABLE tenants ADD COLUMN max_deals INTEGER NOT NULL DEFAULT 500'],
+  ['tenants', 'max_funnels', 'ALTER TABLE tenants ADD COLUMN max_funnels INTEGER NOT NULL DEFAULT 5'],
+  ['tenants', 'max_api_calls', 'ALTER TABLE tenants ADD COLUMN max_api_calls INTEGER NOT NULL DEFAULT 50000'],
+  ['tenants', 'modules', "ALTER TABLE tenants ADD COLUMN modules TEXT NOT NULL DEFAULT '{\"financeiro\":true,\"equipe\":true,\"exportCsv\":true}'"],
+  ['teams', 'desc', "ALTER TABLE teams ADD COLUMN desc TEXT NOT NULL DEFAULT ''"],
+  ['teams', 'color', "ALTER TABLE teams ADD COLUMN color TEXT NOT NULL DEFAULT '#FA541C'"],
+  ['teams', 'manager_id', 'ALTER TABLE teams ADD COLUMN manager_id TEXT'],
+  ['users', 'manager_id', 'ALTER TABLE users ADD COLUMN manager_id TEXT'],
+  ['users', 'last_login_at', 'ALTER TABLE users ADD COLUMN last_login_at TEXT'],
+  ['sessions', 'impersonate_tenant_id', 'ALTER TABLE sessions ADD COLUMN impersonate_tenant_id TEXT'],
+  ['deal_products', 'quantity', 'ALTER TABLE deal_products ADD COLUMN quantity INTEGER NOT NULL DEFAULT 1'],
+] as const;
 
 export function migrateDatabase(db: AppDatabase): void {
   db.$client.exec('BEGIN IMMEDIATE');
   try {
     db.$client.exec(migration);
+    for (const [table, column, ddl] of columnMigrations) {
+      const columns = db.$client.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>;
+      if (!columns.some((row) => row.name === column)) db.$client.exec(ddl);
+    }
     db.$client.exec('COMMIT');
   } catch (error) {
     db.$client.exec('ROLLBACK');
