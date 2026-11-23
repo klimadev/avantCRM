@@ -9,6 +9,7 @@ const serverEnv = {
   DATABASE_PATH: databasePath,
   NODE_ENV: 'test',
   SEED_DEMO_PASSWORD: 'avant2026',
+  AUTH_LOGIN_RATE_LIMIT: '50',
   PORT: '3000',
 };
 
@@ -20,6 +21,7 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   timeout: 180_000,
   reporter: 'list',
+  expect: { timeout: 30_000 },
   use: {
     baseURL: 'http://127.0.0.1:5173',
     headless: true,

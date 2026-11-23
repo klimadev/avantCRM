@@ -2,6 +2,17 @@
 
 MVP de CRM B2B multi-tenant com autenticação por sessão, escopos de dados, dashboard analítico e funil com Stage Guards.
 
+## Módulos
+
+- Dashboard e funil Kanban com Stage Guards, checklist, notas, produtos e histórico append-only.
+- Tarefas com cronograma Gantt, lista, subtarefas, cronômetro persistente e task dock global.
+- Equipe com hierarquia, status real, carga semanal, equipes, cargos, permissões e convites internos.
+- Base comercial com contatos, empresas PJ, produtos, perfil do contato e exportação CSV.
+- Financeiro com KPIs, gauge SVG, prontidão e distribuição por etapa calculados do banco.
+- Console SaaS com tenants, cotas, MRR, faturas, convites de empresas, auditoria e impersonação.
+- Onboarding público em `/registro/:token` e `/entrar/:token`.
+- Busca global (`⌘K`/`Ctrl+K`), notificações persistentes e documentação viva em `/design-system`.
+
 ## Stack
 
 - `apps/api`: NestJS, Drizzle ORM, better-sqlite3 e Argon2id.
@@ -41,7 +52,7 @@ A senha local é `avant2026`. Em produção, defina `SEED_DEMO_PASSWORD` com um 
 pnpm lint && pnpm typecheck && pnpm test && pnpm test:e2e
 ```
 
-O Playwright inicia API e UI com um banco SQLite isolado por execução. Os E2E cobrem autenticação segura, `dataScope`, isolamento de tenant, Stage Guards e transições do funil.
+O Playwright inicia API e UI com um banco SQLite isolado por execução. Os E2E cobrem autenticação segura, `dataScope`, isolamento de tenant, Stage Guards e transições do funil, além de tarefas, equipe, base, financeiro, console SaaS, onboarding, impersonação, busca global e Design System.
 
 ## Limites do MVP
 
