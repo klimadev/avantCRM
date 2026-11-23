@@ -1,0 +1,173 @@
+import { useCallback, useEffect, useId, useState } from 'react';
+import type { PlatformFinanceDto, PlatformInvoiceDto } from '@avantcrm/contracts';
+import { Icon } from '../Icon';
+import type { IconName } from '../Icon';
+import { EmptyState, ErrorState, LoadingSkeleton } from '../Ui';
+import { apiRequest, errorMessage } from '../../lib/api';
+import { formatCurrency, formatNumber, formatPercent } from '../../lib/format';
+
+const dayFormatter = new Intl.DateTimeFormat('pt-BR');
+const monthFormatter = new Intl.DateTimeFormat('pt-BR', { month: 'short', year: 'numeric' });
+const donutColors = ['#fa541c', '#ffd0bf', '#16181b', '#6b7280', '#0f8a4f'];
+
+export function FinanceTab() {
+  const [data, setData] = useState<PlatformFinanceDto | null>(null);
+  const [invoices, setInvoices] = useState<PlatformInvoiceDto[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    Promise.all([
+      apiRequest<PlatformFinanceDto>('/api/platform/finance', { signal: controller.signal }),
+      apiRequest<PlatformInvoiceDto[]>('/api/platform/invoices', { signal: controller.signal }),
+    ]).then(([finance, invoiceList]) => {
+      setData(finance);
+      setInvoices(invoiceList);
+      setError(null);
+    }).catch((reason: unknown) => {
+      if (reason instanceof DOMException && reason.name === 'AbortError') return;
+      setError(errorMessage(reason));
+    }).finally(() => {
+      if (!controller.signal.aborted) setLoading(false);
+    });
+    return () => controller.abort();
+  }, [attempt]);
+
+  const reload = useCallback(() => {
+    setLoading(true);
+    setError(null);
+    setAttempt((value) => value + 1);
+  }, []);
+
+  if (loading && !data) return <LoadingSkeleton />;
+  if (error && !data) return <ErrorState message={error} onRetry={reload} />;
+  if (!data) return <EmptyState title="Financeiro indisponível" description="Nenhum dado financeiro foi retornado." action={<button className="button button-secondary" type="button" onClick={reload}>Recarregar</button>} />;
+
+  return (
+    <div className="platform-stack">
+      <div className="platform-toolbar">
+        <p>Receita recorrente e cobranças consolidadas de todos os workspaces.</p>
+        <button className="button button-secondary button-compact" type="button" onClick={reload} disabled={loading}><Icon name="refresh" size={14} />{loading ? 'Atualizando…' : 'Atualizar'}</button>
+      </div>
+      {error && <div className="inline-error" role="alert">{error}</div>}
+
+      <section className="platform-kpis" aria-label="Indicadores financeiros SaaS">
+        <Kpi icon="analytics" label="MRR total" value={formatCurrency(data.mrrCents)} detail={`ARR ${formatCurrency(data.arrCents)}`} />
+        <Kpi icon="receipt" label="Recebido hoje" value={formatCurrency(data.receivedTodayCents)} detail={`Ticket médio ${formatCurrency(data.avgTicketCents)}`} tone="success" />
+        <Kpi icon="building" label="Clientes ativos / trials" value={`${formatNumber(data.activeTenants)} / ${formatNumber(data.trialTenants)}`} detail={`${formatNumber(data.totalTenants)} contas no total`} />
+        <Kpi icon="warning" label="Faturas pagas / vencidas" value={`${formatNumber(data.paidInvoices)} / ${formatNumber(data.overdueInvoices)}`} detail={`${formatCurrency(data.overdueCents)} em atraso`} tone={data.overdueInvoices > 0 ? 'danger' : 'success'} />
+      </section>
+
+      <section className="platform-finance-grid">
+        <article className="platform-card platform-chart-card">
+          <header className="platform-card-header"><div><h2>Evolução do MRR</h2><p>Receita recorrente mensal e base ativa nos últimos 6 meses</p></div><span className="panel-icon"><Icon name="analytics" size={16} /></span></header>
+          <MrrChart history={data.mrrHistory.slice(-6)} />
+        </article>
+        <article className="platform-card platform-composition-card">
+          <header className="platform-card-header"><div><h2>Composição por plano</h2><p>Participação de cada plano na base</p></div></header>
+          <strong className="platform-total-accounts">{formatNumber(data.totalTenants)} contas</strong>
+          {data.composition.length > 0 ? <PlanComposition finance={data} /> : <p className="platform-muted">Nenhuma composição de planos registrada.</p>}
+          <footer className="platform-composition-footer"><span>Ticket médio <strong>{formatCurrency(data.avgTicketCents)}</strong></span><span>ARR 12m <strong>{formatCurrency(data.arrCents)}</strong></span></footer>
+        </article>
+      </section>
+
+      <section className="platform-card platform-table-card" aria-labelledby="platform-invoices-title">
+        <header className="platform-card-header"><div><h2 id="platform-invoices-title">Faturas por empresa</h2><p>Competência, vencimento e situação dos recebimentos</p></div><span className="platform-count">{formatNumber(invoices.length)} faturas</span></header>
+        {invoices.length === 0 ? <EmptyState title="Nenhuma fatura emitida" description="As faturas das empresas clientes aparecerão aqui." /> : (
+          <div className="platform-table-wrap">
+            <table className="platform-table">
+              <thead><tr><th>Empresa</th><th>Competência</th><th className="is-numeric">Valor</th><th>Vencimento</th><th>Status</th><th>Pago em</th></tr></thead>
+              <tbody>{invoices.map((invoice) => (
+                <tr key={invoice.id}>
+                  <td className="platform-primary-cell">{invoice.tenantName}</td>
+                  <td>{formatCompetence(invoice.issuedAt)}</td>
+                  <td className="is-numeric platform-money">{formatCurrency(invoice.amountCents)}</td>
+                  <td>{formatDay(invoice.dueAt)}</td>
+                  <td><span className={`platform-status status-${invoice.status.toLowerCase()}`}><i />{invoice.status}</span></td>
+                  <td>{invoice.paidAt ? formatDay(invoice.paidAt) : '—'}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function Kpi({ icon, label, value, detail, tone = 'default' }: { icon: IconName; label: string; value: string; detail: string; tone?: 'default' | 'success' | 'danger' }) {
+  return <article className={`platform-kpi tone-${tone}`}><header><span>{label}</span><span className="metric-icon"><Icon name={icon} size={16} /></span></header><strong>{value}</strong><p>{detail}</p></article>;
+}
+
+function formatDay(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : dayFormatter.format(date);
+}
+
+function formatCompetence(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : monthFormatter.format(date);
+}
+
+function chartMonth(value: string) {
+  if (/^\d{4}-\d{2}/.test(value)) {
+    return new Intl.DateTimeFormat('pt-BR', { month: 'short' }).format(new Date(`${value.slice(0, 7)}-01T12:00:00`)).replace('.', '');
+  }
+  return value;
+}
+
+function MrrChart({ history }: { history: PlatformFinanceDto['mrrHistory'] }) {
+  const patternId = `mrr-hatch-${useId().replace(/:/g, '')}`;
+  if (history.length === 0) return <div className="platform-chart-empty"><Icon name="analytics" size={22} /><p>Nenhum histórico de MRR disponível.</p></div>;
+
+  const width = 680;
+  const height = 236;
+  const margin = { top: 16, right: 16, bottom: 38, left: 62 };
+  const plotWidth = width - margin.left - margin.right;
+  const plotHeight = height - margin.top - margin.bottom;
+  const maxValue = Math.max(1, ...history.map((item) => item.valueCents));
+  const slot = plotWidth / history.length;
+  const barWidth = Math.min(58, slot * 0.56);
+  const ticks = [0, 0.25, 0.5, 0.75, 1];
+
+  return (
+    <svg className="platform-mrr-chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-labelledby={`${patternId}-title ${patternId}-description`}>
+      <title id={`${patternId}-title`}>Evolução mensal do MRR</title>
+      <desc id={`${patternId}-description`}>{history.map((item) => `${chartMonth(item.month)}: ${formatCurrency(item.valueCents)}, ${item.tenants} empresas`).join('; ')}</desc>
+      <defs><pattern id={patternId} width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="7" height="7" fill="#fff0eb" /><line x1="0" y1="0" x2="0" y2="7" stroke="#fa541c" strokeWidth="2" /></pattern></defs>
+      {ticks.map((tick) => {
+        const y = margin.top + plotHeight * (1 - tick);
+        return <g key={tick}><line className="platform-chart-grid" x1={margin.left} x2={width - margin.right} y1={y} y2={y} /><text className="platform-chart-axis" x={margin.left - 9} y={y + 3} textAnchor="end">{formatCurrency(maxValue * tick)}</text></g>;
+      })}
+      {history.map((item, index) => {
+        const barHeight = Math.max(item.valueCents > 0 ? 3 : 0, item.valueCents / maxValue * plotHeight);
+        const x = margin.left + slot * index + (slot - barWidth) / 2;
+        const y = margin.top + plotHeight - barHeight;
+        return <g key={`${item.month}-${index}`}><rect className="platform-mrr-bar" x={x} y={y} width={barWidth} height={barHeight} rx="5" fill={`url(#${patternId})`}><title>{chartMonth(item.month)}: {formatCurrency(item.valueCents)} · {item.tenants} empresas</title></rect><text className="platform-chart-month" x={x + barWidth / 2} y={height - 13} textAnchor="middle">{chartMonth(item.month)}</text></g>;
+      })}
+    </svg>
+  );
+}
+
+function PlanComposition({ finance }: { finance: PlatformFinanceDto }) {
+  const radius = 43;
+  const circumference = 2 * Math.PI * radius;
+  return (
+    <div className="platform-composition">
+      <div className="platform-donut-wrap">
+        <svg className="platform-donut" viewBox="0 0 110 110" role="img" aria-label="Composição percentual por plano">
+          <circle cx="55" cy="55" r={radius} fill="none" stroke="#f2f4f7" strokeWidth="13" />
+          {finance.composition.map((item, index) => {
+            const length = Math.max(0, Math.min(100, item.percentage)) / 100 * circumference;
+            const dashOffset = -finance.composition.slice(0, index).reduce((total, previous) => total + Math.max(0, Math.min(100, previous.percentage)) / 100 * circumference, 0);
+            return <circle key={item.label} cx="55" cy="55" r={radius} fill="none" stroke={donutColors[index % donutColors.length]} strokeWidth="13" strokeDasharray={`${length} ${circumference - length}`} strokeDashoffset={dashOffset} transform="rotate(-90 55 55)"><title>{item.label}: {formatPercent(item.percentage)}</title></circle>;
+          })}
+        </svg>
+        <div><strong>{formatNumber(finance.totalTenants)}</strong><span>contas</span></div>
+      </div>
+      <ul className="platform-plan-legend">{finance.composition.map((item, index) => <li key={item.label}><i style={{ backgroundColor: donutColors[index % donutColors.length] }} /><span>{item.label}<small>{formatCurrency(item.value)}</small></span><strong>{formatPercent(item.percentage)}</strong></li>)}</ul>
+    </div>
+  );
+}

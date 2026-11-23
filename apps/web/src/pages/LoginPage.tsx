@@ -14,6 +14,7 @@ export function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const successMessage = (location.state as { successMessage?: unknown } | null)?.successMessage;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -50,6 +51,7 @@ export function LoginPage() {
         <div className="login-mobile-brand"><BrandMark /><strong>avantCRM</strong></div>
         <form className="login-form" onSubmit={(event) => { void handleSubmit(event); }}>
           <div className="login-form-heading"><span className="login-icon"><Icon name="arrow-right" size={20} /></span><h2>Entre na sua conta</h2><p>Use suas credenciais para acessar o workspace.</p></div>
+          {typeof successMessage === 'string' && <div className="form-success" role="status"><Icon name="check" size={17} /><span>{successMessage}</span></div>}
           {error && <div className="form-error" role="alert"><Icon name="warning" size={17} /><span>{error}</span></div>}
           <label className="field"><span>E-mail</span><div className="input-with-icon"><Icon name="mail" size={17} /><input type="email" name="email" autoComplete="email" inputMode="email" required maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} placeholder="voce@empresa.com.br" disabled={submitting} /></div></label>
           <label className="field"><span>Senha</span><div className="input-with-icon password-input"><Icon name="eye-off" size={17} /><input type={showPassword ? 'text' : 'password'} name="password" autoComplete="current-password" required minLength={8} maxLength={128} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Sua senha" disabled={submitting} /><button type="button" className="password-toggle" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}><Icon name={showPassword ? 'eye-off' : 'eye'} size={17} /></button></div></label>
