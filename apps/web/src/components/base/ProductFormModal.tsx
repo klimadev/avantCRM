@@ -1,0 +1,56 @@
+import { useState } from 'react';
+import type { FormEvent } from 'react';
+import type { CreateProductInput, ProductDto } from '@avantcrm/contracts';
+import { apiRequest, errorMessage } from '../../lib/api';
+import { parseCurrencyToCents } from '../../lib/format';
+import { Icon } from '../Icon';
+import { Modal } from '../Ui';
+
+interface ProductFormModalProps {
+  product?: ProductDto | undefined;
+  onClose: () => void;
+  onSaved: (product: ProductDto) => void;
+}
+
+export function ProductFormModal({ product, onClose, onSaved }: ProductFormModalProps) {
+  const [name, setName] = useState(product?.name ?? '');
+  const [price, setPrice] = useState(product ? (product.priceCents / 100).toFixed(2).replace('.', ',') : '');
+  const [active, setActive] = useState(product?.active ?? true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const priceCents = parseCurrencyToCents(price);
+    if (priceCents === null) {
+      setError('Informe um preço válido maior ou igual a zero.');
+      return;
+    }
+    const input: CreateProductInput = { name: name.trim(), priceCents, active };
+    setSubmitting(true);
+    setError(null);
+    try {
+      const saved = await apiRequest<ProductDto>(product ? `/api/products/${encodeURIComponent(product.id)}` : '/api/products', {
+        method: product ? 'PATCH' : 'POST',
+        body: input,
+      });
+      onSaved(saved);
+    } catch (reason) {
+      setError(errorMessage(reason));
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <Modal title={product ? 'Editar produto' : 'Novo produto'} onClose={onClose}>
+      <form className="create-deal-form" onSubmit={(event) => { void handleSubmit(event); }}>
+        <p className="modal-intro">Defina o nome, o preço base e a disponibilidade no catálogo.</p>
+        {error && <div className="form-error" role="alert"><Icon name="warning" size={17} /><span>{error}</span></div>}
+        <label className="field"><span>Nome do produto ou serviço</span><input className="text-input" required minLength={2} maxLength={120} value={name} onChange={(event) => setName(event.target.value)} disabled={submitting} /></label>
+        <label className="field"><span>Preço base (R$)</span><input className="text-input" required inputMode="decimal" value={price} onChange={(event) => setPrice(event.target.value)} disabled={submitting} placeholder="0,00" /></label>
+        <label className="base-active-field"><input type="checkbox" checked={active} onChange={(event) => setActive(event.target.checked)} disabled={submitting} /><span><strong>Produto ativo</strong><small>Disponível para ser associado a novos negócios.</small></span></label>
+        <div className="modal-actions"><button className="button button-secondary" type="button" onClick={onClose} disabled={submitting}>Cancelar</button><button className="button button-primary" type="submit" disabled={submitting}>{submitting ? <><span className="button-spinner" /> Salvando…</> : <><Icon name="check" size={15} /> Salvar produto</>}</button></div>
+      </form>
+    </Modal>
+  );
+}
