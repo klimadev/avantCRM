@@ -18,6 +18,7 @@ import {
 } from '@avantcrm/contracts';
 import { randomUUID } from 'node:crypto';
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+import { QuotaService } from '../common/quota.service.js';
 import { DATABASE, type AppDatabase } from '../database/database.js';
 import {
   checklistCatalog,
@@ -26,7 +27,10 @@ import {
   contacts,
   deals,
   dealHistory,
+  dealNotes,
+  dealProducts,
   funnels,
+  products,
   stageRequirements,
   stages,
   users,
@@ -46,7 +50,10 @@ type OutcomeInput = { status: Extract<DealStatus, 'WON' | 'LOST' | 'ARCHIVED'> }
 
 @Injectable()
 export class DealsService {
-  constructor(@Inject(DATABASE) private readonly db: AppDatabase) {}
+  constructor(
+    @Inject(DATABASE) private readonly db: AppDatabase,
+    private readonly quota: QuotaService,
+  ) {}
 
   list(actor: UserDto): DealDto[] {
     const rows = this.dealSelection(this.db)
@@ -56,8 +63,21 @@ export class DealsService {
     return this.hydrate(actor, rows);
   }
 
+  listByContact(actor: UserDto, contactId: string): DealDto[] {
+    const rows = this.dealSelection(this.db)
+      .where(and(
+        eq(deals.tenantId, actor.tenantId),
+        eq(deals.contactId, contactId),
+        scopeCondition(actor, deals.ownerId),
+      ))
+      .orderBy(desc(deals.createdAt), desc(deals.id))
+      .all();
+    return this.hydrate(actor, rows);
+  }
+
   create(actor: UserDto, input: CreateDealInput): DealDto {
     this.requirePermission(actor, 'vendas.create');
+    this.quota.assert('deals', actor.tenantId);
     const id = this.db.transaction((tx) => {
       const contact = tx.select().from(contacts)
         .where(and(
@@ -226,6 +246,61 @@ export class DealsService {
     return this.get(actor, id);
   }
 
+  addNote(actor: UserDto, id: string, text: string): DealDto {
+    this.requirePermission(actor, 'vendas.create');
+    this.db.transaction((tx) => {
+      const row = this.scopedDeal(tx, actor, id);
+      if (!row) throw this.dealNotFound();
+      const at = new Date().toISOString();
+      tx.insert(dealNotes).values({
+        id: `n-${randomUUID()}`,
+        tenantId: actor.tenantId,
+        dealId: id,
+        authorId: actor.id,
+        author: actor.name,
+        text,
+        at,
+      }).run();
+      this.recordHistory(tx, actor, id, at, 'NOTE', 'Adicionou nota', text);
+    });
+    return this.get(actor, id);
+  }
+
+  addProduct(actor: UserDto, id: string, input: { productId: string; quantity: number; priceCents?: number | undefined }): DealDto {
+    this.requirePermission(actor, 'vendas.create');
+    this.db.transaction((tx) => {
+      const row = this.scopedDeal(tx, actor, id);
+      if (!row) throw this.dealNotFound();
+      const product = tx.select().from(products)
+        .where(and(eq(products.id, input.productId), eq(products.tenantId, actor.tenantId)))
+        .get();
+      if (!product) {
+        throw new BadRequestException({ statusCode: 400, message: 'Produto inválido' });
+      }
+      const priceCents = input.priceCents ?? product.priceCents;
+      const at = new Date().toISOString();
+      tx.insert(dealProducts).values({
+        id: `dp-${randomUUID()}`,
+        tenantId: actor.tenantId,
+        dealId: id,
+        productId: product.id,
+        name: product.name,
+        priceCents,
+        quantity: input.quantity,
+      }).run();
+      this.recordHistory(
+        tx,
+        actor,
+        id,
+        at,
+        'PRODUCT',
+        'Adicionou produto ao negócio',
+        `${input.quantity}x ${product.name}`,
+      );
+    });
+    return this.get(actor, id);
+  }
+
   outcome(actor: UserDto, id: string, input: OutcomeInput): DealDto {
     if (input.status === 'ARCHIVED') this.requirePermission(actor, 'vendas.archive');
     this.db.transaction((tx) => {
@@ -298,6 +373,14 @@ export class DealsService {
       .where(and(eq(dealHistory.tenantId, actor.tenantId), inArray(dealHistory.dealId, ids)))
       .orderBy(desc(dealHistory.at), desc(dealHistory.id))
       .all();
+    const noteRows = this.db.select().from(dealNotes)
+      .where(and(eq(dealNotes.tenantId, actor.tenantId), inArray(dealNotes.dealId, ids)))
+      .orderBy(asc(dealNotes.at), asc(dealNotes.id))
+      .all();
+    const productRows = this.db.select().from(dealProducts)
+      .where(and(eq(dealProducts.tenantId, actor.tenantId), inArray(dealProducts.dealId, ids)))
+      .orderBy(asc(dealProducts.id))
+      .all();
 
     const checklistByDeal = new Map<string, ChecklistItemDto[]>();
     for (const item of checklistRows) {
@@ -320,6 +403,25 @@ export class DealsService {
       historyByDeal.set(event.dealId, list);
     }
 
+    const notesByDeal = new Map<string, DealDto['notes']>();
+    for (const note of noteRows) {
+      const list = notesByDeal.get(note.dealId) ?? [];
+      list.push({ id: note.id, at: note.at, author: note.author, text: note.text });
+      notesByDeal.set(note.dealId, list);
+    }
+    const productsByDeal = new Map<string, DealDto['products']>();
+    for (const product of productRows) {
+      const list = productsByDeal.get(product.dealId) ?? [];
+      list.push({
+        id: product.id,
+        productId: product.productId,
+        name: product.name,
+        priceCents: product.priceCents,
+        quantity: product.quantity,
+      });
+      productsByDeal.set(product.dealId, list);
+    }
+
     return rows.map((row) => ({
       id: row.deal.id,
       funnelId: row.deal.funnelId,
@@ -335,6 +437,8 @@ export class DealsService {
       status: row.deal.status,
       checklist: checklistByDeal.get(row.deal.id) ?? [],
       history: historyByDeal.get(row.deal.id) ?? [],
+      notes: notesByDeal.get(row.deal.id) ?? [],
+      products: productsByDeal.get(row.deal.id) ?? [],
     }));
   }
 

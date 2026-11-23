@@ -1,5 +1,7 @@
 import { Body, Controller, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
 import {
+  addDealNoteSchema,
+  addDealProductSchema,
   checklistSchema,
   createDealSchema,
   moveDealSchema,
@@ -54,6 +56,26 @@ export class DealsController {
     @Body(new ZodValidationPipe(checklistSchema)) input: z.infer<typeof checklistSchema>,
   ): DealDto {
     return this.deals.updateChecklist(actor, id, key, input.done);
+  }
+
+  @Post(':id/notes')
+  @UseGuards(OriginGuard)
+  addNote(
+    @CurrentUser() actor: UserDto,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(addDealNoteSchema)) input: z.infer<typeof addDealNoteSchema>,
+  ): DealDto {
+    return this.deals.addNote(actor, id, input.text);
+  }
+
+  @Post(':id/products')
+  @UseGuards(OriginGuard)
+  addProduct(
+    @CurrentUser() actor: UserDto,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(addDealProductSchema)) input: z.infer<typeof addDealProductSchema>,
+  ): DealDto {
+    return this.deals.addProduct(actor, id, input);
   }
 
   @Post(':id/outcome')

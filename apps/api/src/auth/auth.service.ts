@@ -41,20 +41,37 @@ export class AuthService {
       expiresAt: now.getTime() + maxAge,
       createdAt: now.toISOString(),
     }).run();
+    this.db.update(users).set({ lastLoginAt: now.toISOString() }).where(eq(users.id, row.user.id)).run();
     return { token, user: toUserDto(row.user, row.role), maxAge };
   }
 
   authenticate(token: string | undefined): UserDto {
     if (!token) throw invalidCredentials();
     const tokenHash = this.hashToken(token);
-    const row = this.db.select({ user: users, role: roles })
+    const row = this.db.select({ session: sessions, user: users, role: roles })
       .from(sessions)
       .innerJoin(users, and(eq(sessions.userId, users.id), eq(sessions.tenantId, users.tenantId)))
-      .innerJoin(roles, and(eq(users.roleId, roles.id), eq(users.tenantId, roles.tenantId)))
+      .innerJoin(roles, and(eq(users.roleId, roles.id), eq(users.tenantId, users.tenantId)))
       .where(and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, Date.now())))
       .get();
     if (!row) throw invalidCredentials();
-    return toUserDto(row.user, row.role);
+    return toUserDto(row.user, row.role, row.session.impersonateTenantId);
+  }
+
+  impersonate(token: string | undefined, tenantId: string): void {
+    if (!token) throw invalidCredentials();
+    this.db.update(sessions)
+      .set({ impersonateTenantId: tenantId })
+      .where(and(eq(sessions.tokenHash, this.hashToken(token)), gt(sessions.expiresAt, Date.now())))
+      .run();
+  }
+
+  stopImpersonating(token: string | undefined): void {
+    if (!token) throw invalidCredentials();
+    this.db.update(sessions)
+      .set({ impersonateTenantId: null })
+      .where(and(eq(sessions.tokenHash, this.hashToken(token)), gt(sessions.expiresAt, Date.now())))
+      .run();
   }
 
   logout(token: string | undefined): void {

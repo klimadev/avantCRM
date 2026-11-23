@@ -2,18 +2,36 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { AuthModule } from './auth/auth.module.js';
+import { BaseModule } from './base/base.module.js';
+import { CommonModule } from './common/common.module.js';
 import { OriginGuard } from './common/origin.guard.js';
 import { CrmModule } from './crm/crm.module.js';
 import { DashboardModule } from './dashboard/dashboard.module.js';
 import { DatabaseModule } from './database/database.module.js';
+import { EquipeModule } from './equipe/equipe.module.js';
+import { FinanceModule } from './finance/finance.module.js';
+import { PlatformModule } from './platform/platform.module.js';
+import { RegistrationModule } from './registration/registration.module.js';
+import { SearchModule } from './search/search.module.js';
+import { TasksModule } from './tasks/tasks.module.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     DatabaseModule,
+    CommonModule,
     AuthModule,
     CrmModule,
     DashboardModule,
+    EquipeModule,
+    BaseModule,
+    FinanceModule,
+    PlatformModule,
+    RegistrationModule,
+    SearchModule,
+    TasksModule,
+    NotificationsModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: OriginGuard }],
 })

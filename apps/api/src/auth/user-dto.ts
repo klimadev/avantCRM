@@ -4,10 +4,12 @@ import type { roles, users } from '../database/schema.js';
 type UserRow = typeof users.$inferSelect;
 type RoleRow = typeof roles.$inferSelect;
 
-export function toUserDto(user: UserRow, role: RoleRow): UserDto {
+export function toUserDto(user: UserRow, role: RoleRow, impersonatedTenantId: string | null = null): UserDto {
   return {
     id: user.id,
-    tenantId: user.tenantId,
+    tenantId: impersonatedTenantId ?? user.tenantId,
+    homeTenantId: user.tenantId,
+    impersonatedTenantId,
     teamId: user.teamId,
     email: user.email,
     name: user.name,

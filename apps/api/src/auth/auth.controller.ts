@@ -7,13 +7,15 @@ import { AuthService } from './auth.service.js';
 import { CurrentUser } from './current-user.js';
 import { Public } from './public.js';
 
+const loginRateLimit = Number(process.env.AUTH_LOGIN_RATE_LIMIT ?? 5);
+
 @Controller('auth')
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
   @Public()
   @UseGuards(ThrottlerGuard)
-  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Throttle({ default: { limit: loginRateLimit, ttl: 60_000 } })
   @Post('login')
   async login(
     @Body(new ZodValidationPipe(loginSchema)) input: LoginInput,

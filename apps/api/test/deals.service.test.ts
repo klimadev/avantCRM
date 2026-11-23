@@ -7,6 +7,7 @@ import { createDatabase, type AppDatabase } from '../src/database/database.js';
 import { roles, users } from '../src/database/schema.js';
 import { seedDatabase } from '../src/database/seed.js';
 import { DealsService } from '../src/crm/deals.service.js';
+import { QuotaService } from '../src/common/quota.service.js';
 
 describe('DealsService', () => {
   let db: AppDatabase;
@@ -15,7 +16,7 @@ describe('DealsService', () => {
   beforeEach(async () => {
     db = createDatabase(':memory:');
     await seedDatabase(db);
-    service = new DealsService(db);
+    service = new DealsService(db, new QuotaService(db));
   });
 
   afterEach(() => {
