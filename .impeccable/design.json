@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-22",
+  "title": "Design System: avantCRM",
+  "extensions": {
+    "colorMeta": {
+      "primary": { "role": "primary", "displayName": "Laranja Avant", "canonical": "#FA541C", "tonalRamp": ["#3B1408", "#651F09", "#8F2C0B", "#B83910", "#E0430E", "#FA541C", "#FFD0BF", "#FFF0EB"] },
+      "canvas": { "role": "neutral", "displayName": "Branco de Trabalho", "canonical": "#FFFFFF", "tonalRamp": ["#111315", "#374151", "#6B7280", "#9CA3AF", "#D3D8E2", "#E8EBF0", "#F7F8FA", "#FFFFFF"] }
+    },
+    "typographyMeta": {
+      "headline": { "displayName": "Headline", "purpose": "Nome da página." },
+      "body": { "displayName": "Body", "purpose": "Controles e conteúdo operacional." },
+      "data": { "displayName": "Data", "purpose": "IDs e valores técnicos." }
+    },
+    "shadows": [
+      { "name": "resting-card", "value": "0 1px 2px rgba(16,24,40,0.03)", "purpose": "Separação mínima em repouso." },
+      { "name": "lifted-card", "value": "0 10px 24px -10px rgba(17,19,21,0.10)", "purpose": "Hover de cartões." }
+    ],
+    "motion": [
+      { "name": "ease-out-expo", "value": "cubic-bezier(0.16,1,0.3,1)", "purpose": "Entrada de overlays e continuidade espacial." },
+      { "name": "ease-snappy", "value": "cubic-bezier(0.2,0,0,1)", "purpose": "Feedback de controles." }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button", "kind": "button", "refersTo": "button-primary",
+      "description": "Ação principal compacta.",
+      "html": "<button class=\"ds-btn-primary\">Novo negócio</button>",
+      "css": ".ds-btn-primary{background:#111315;color:#fff;padding:8px 14px;border:0;border-radius:10px;font:600 12px 'Plus Jakarta Sans',system-ui,sans-serif;transition:filter 150ms}.ds-btn-primary:hover{filter:brightness(1.15)}.ds-btn-primary:focus-visible{outline:3px solid rgba(250,84,28,.35);outline-offset:2px}"
+    },
+    {
+      "name": "Secondary Button", "kind": "button", "refersTo": "button-secondary",
+      "description": "Ação secundária com contorno.",
+      "html": "<button class=\"ds-btn-secondary\">Filtrar</button>",
+      "css": ".ds-btn-secondary{background:#fff;color:#111315;padding:7px 12px;border:1px solid #D3D8E2;border-radius:10px;font:500 12px 'Plus Jakarta Sans',system-ui,sans-serif;transition:background 150ms}.ds-btn-secondary:hover{background:#F7F8FA}.ds-btn-secondary:focus-visible{outline:3px solid rgba(250,84,28,.35);outline-offset:2px}"
+    },
+    {
+      "name": "Text Input", "kind": "input", "refersTo": "input",
+      "description": "Campo operacional com foco laranja.",
+      "html": "<label class=\"ds-field\">Nome do negócio<input class=\"ds-input\" value=\"Contrato anual\"></label>",
+      "css": ".ds-field{display:grid;gap:6px;color:#374151;font:600 11px 'Plus Jakarta Sans',system-ui,sans-serif}.ds-input{background:#F7F8FA;color:#111315;padding:9px 12px;border:1px solid #E8EBF0;border-radius:10px;font:400 13px 'Plus Jakarta Sans',system-ui,sans-serif}.ds-input:focus{outline:0;background:#fff;border-color:#FA541C;box-shadow:0 0 0 3px rgba(250,84,28,.16)}"
+    },
+    {
+      "name": "Navigation Item", "kind": "nav", "refersTo": "nav-item-active",
+      "description": "Item ativo da navegação lateral.",
+      "html": "<nav><a class=\"ds-nav-item\" href=\"#\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\"><rect x=\"2\" y=\"2\" width=\"5\" height=\"5\"/><rect x=\"9\" y=\"2\" width=\"5\" height=\"5\"/><rect x=\"2\" y=\"9\" width=\"5\" height=\"5\"/><rect x=\"9\" y=\"9\" width=\"5\" height=\"5\"/></svg>Funil</a></nav>",
+      "css": ".ds-nav-item{display:flex;align-items:center;gap:10px;background:#fff;color:#111315;padding:8px 14px;border-radius:10px;box-shadow:inset 3px 0 #FA541C;text-decoration:none;font:600 13px 'Plus Jakarta Sans',system-ui,sans-serif}.ds-nav-item:hover{background:#F2F4F7}.ds-nav-item:focus-visible{outline:3px solid rgba(250,84,28,.35);outline-offset:2px}"
+    },
+    {
+      "name": "Deal Card", "kind": "card", "refersTo": "deal-card",
+      "description": "Negócio no quadro do funil.",
+      "html": "<article class=\"ds-deal-card\"><strong>Contrato Implantação</strong><span>R$ 48.000</span><small>Prospecção · Lucas</small></article>",
+      "css": ".ds-deal-card{display:grid;gap:8px;background:#fff;color:#111315;padding:13px;border:1px solid #E8EBF0;border-radius:13px;box-shadow:0 1px 2px rgba(16,24,40,.03);font:400 13px 'Plus Jakarta Sans',system-ui,sans-serif;transition:transform 180ms}.ds-deal-card span{font-weight:700}.ds-deal-card small{color:#6B7280}.ds-deal-card:hover{transform:translateY(-2px);box-shadow:0 10px 24px -10px rgba(17,19,21,.10)}"
+    },
+    {
+      "name": "Hatched Bar", "kind": "custom", "refersTo": "deal-card",
+      "description": "Barra analítica autoral hachurada a 45 graus.",
+      "html": "<svg class=\"ds-hatch\" viewBox=\"0 0 40 100\" role=\"img\" aria-label=\"Receita de junho: R$ 48 mil\"><defs><pattern id=\"h\" width=\"6\" height=\"6\" patternUnits=\"userSpaceOnUse\" patternTransform=\"rotate(45)\"><rect width=\"6\" height=\"6\" fill=\"#F3F4F7\"/><line x1=\"0\" y1=\"0\" x2=\"0\" y2=\"6\" stroke=\"#E4E7EE\" stroke-width=\"2\"/></pattern></defs><rect x=\"10\" y=\"12\" width=\"20\" height=\"80\" rx=\"8\" fill=\"url(#h)\"/></svg>",
+      "css": ".ds-hatch{width:40px;height:100px}.ds-hatch:hover rect{fill:#FA541C}.ds-hatch:focus-visible{outline:3px solid rgba(250,84,28,.35)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Mesa de Operação Comercial",
+    "overview": "Superfície clara para uma equipe comercial B2B trabalhando em escritório iluminado. Neutros frios, um acento laranja e densidade orientada à tarefa preservam a referência.",
+    "keyCharacteristics": ["Hierarquia compacta e números tabulares", "Laranja reservado para significado", "Bordas finas e elevação mínima", "Motion causal", "SVG puro autoral"],
+    "rules": [
+      { "name": "The One Voice Rule", "body": "O laranja é o único acento dominante; cores semânticas ficam restritas a estados explícitos.", "section": "colors" },
+      { "name": "The Fixed Scale Rule", "body": "Tamanhos fixos; nada de tipografia fluida em superfícies de produto.", "section": "typography" },
+      { "name": "The Flat-By-Default Rule", "body": "Se uma sombra não comunica estado ou camada, ela deve ser removida.", "section": "elevation" }
+    ],
+    "dos": ["Do preservar #FA541C, Plus Jakarta Sans, grid de 4px e a composição da referência.", "Do desenhar gráfico, gauge e ícones como SVGs autorais.", "Do manter foco visível e reduced motion."],
+    "donts": ["Don't usar dashboards SaaS genéricos, gradientes decorativos ou glassmorphism.", "Don't usar dark mode neon, raios de 32px ou sombras difusas permanentes.", "Don't usar bibliotecas ou fontes de ícones.", "Don't introduzir telas de IA, automações complexas ou omnichannel."]
+  }
+}
