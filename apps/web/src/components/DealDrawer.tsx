@@ -1,4 +1,8 @@
-import type { ChecklistItemDto, DealDto, FunnelDto } from '@avantcrm/contracts';
+import { useEffect, useState } from 'react';
+import type { FormEvent } from 'react';
+import { Link } from 'react-router-dom';
+import type { ChecklistItemDto, DealDto, FunnelDto, ProductDto } from '@avantcrm/contracts';
+import { apiRequest, errorMessage } from '../lib/api';
 import { formatCurrency, formatDate } from '../lib/format';
 import { Drawer } from './Ui';
 import { Icon } from './Icon';
@@ -17,7 +21,9 @@ interface DealDrawerProps {
   guard: GuardFailure | null;
   mutationError: string | null;
   canArchive: boolean;
+  canAddDetails: boolean;
   onClose: () => void;
+  onUpdated: (deal: DealDto) => void;
   onMove: (deal: DealDto, targetStageId: string) => Promise<void>;
   onChecklist: (deal: DealDto, key: string, done: boolean) => Promise<void>;
   onOutcome: (deal: DealDto, status: 'WON' | 'LOST' | 'ARCHIVED') => Promise<void>;
@@ -25,10 +31,89 @@ interface DealDrawerProps {
 
 const outcomeLabels = { OPEN: 'Em andamento', WON: 'Ganho', LOST: 'Perdido', ARCHIVED: 'Arquivado' } as const;
 
-export function DealDrawer({ deal, funnel, busy, guard, mutationError, canArchive, onClose, onMove, onChecklist, onOutcome }: DealDrawerProps) {
+export function DealDrawer({ deal, funnel, busy, guard, mutationError, canArchive, canAddDetails, onClose, onUpdated, onMove, onChecklist, onOutcome }: DealDrawerProps) {
   const currentStage = funnel.stages.find((stage) => stage.id === deal.stageId);
   const orderedStages = [...funnel.stages].sort((a, b) => a.position - b.position);
   const activeGuard = guard?.dealId === deal.id ? guard : null;
+  const [noteText, setNoteText] = useState('');
+  const [productCatalog, setProductCatalog] = useState<ProductDto[]>([]);
+  const [productId, setProductId] = useState('');
+  const [quantity, setQuantity] = useState('1');
+  const [catalogLoading, setCatalogLoading] = useState(canAddDetails);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
+  const [catalogAttempt, setCatalogAttempt] = useState(0);
+  const [detailBusy, setDetailBusy] = useState<'note' | 'product' | null>(null);
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const [detailSuccess, setDetailSuccess] = useState<string | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    queueMicrotask(() => {
+      if (controller.signal.aborted) return;
+      if (!canAddDetails) {
+        setProductCatalog([]);
+        setCatalogLoading(false);
+        setCatalogError(null);
+        return;
+      }
+      setCatalogLoading(true);
+      setCatalogError(null);
+    });
+    if (!canAddDetails) return;
+    apiRequest<ProductDto[]>('/api/products', { signal: controller.signal })
+      .then((data) => {
+        const activeProducts = data.filter((product) => product.active);
+        setProductCatalog(activeProducts);
+        setProductId((current) => activeProducts.some((product) => product.id === current) ? current : activeProducts[0]?.id ?? '');
+      })
+      .catch((reason: unknown) => {
+        if (reason instanceof DOMException && reason.name === 'AbortError') return;
+        setCatalogError(errorMessage(reason));
+      })
+      .finally(() => { if (!controller.signal.aborted) setCatalogLoading(false); });
+    return () => controller.abort();
+  }, [canAddDetails, catalogAttempt]);
+
+  async function addNote(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const text = noteText.trim();
+    if (!text || detailBusy) return;
+    setDetailBusy('note');
+    setDetailError(null);
+    setDetailSuccess(null);
+    try {
+      const updated = await apiRequest<DealDto>(`/api/deals/${encodeURIComponent(deal.id)}/notes`, { method: 'POST', body: { text } });
+      onUpdated(updated);
+      setNoteText('');
+      setDetailSuccess('Nota adicionada ao negócio.');
+    } catch (reason) {
+      setDetailError(errorMessage(reason));
+    } finally {
+      setDetailBusy(null);
+    }
+  }
+
+  async function addProduct(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const parsedQuantity = Number(quantity);
+    if (!productId || !Number.isInteger(parsedQuantity) || parsedQuantity < 1 || detailBusy) return;
+    setDetailBusy('product');
+    setDetailError(null);
+    setDetailSuccess(null);
+    try {
+      const updated = await apiRequest<DealDto>(`/api/deals/${encodeURIComponent(deal.id)}/products`, {
+        method: 'POST',
+        body: { productId, quantity: parsedQuantity },
+      });
+      onUpdated(updated);
+      setQuantity('1');
+      setDetailSuccess('Produto adicionado ao negócio.');
+    } catch (reason) {
+      setDetailError(errorMessage(reason));
+    } finally {
+      setDetailBusy(null);
+    }
+  }
 
   return (
     <Drawer title={deal.title} eyebrow={`${deal.id} · ${funnel.name}`} onClose={onClose} testId="deal-drawer">
@@ -42,6 +127,8 @@ export function DealDrawer({ deal, funnel, busy, guard, mutationError, canArchiv
         </div>
       )}
       {mutationError && <div className="form-error" role="alert"><Icon name="warning" size={17} /><span>{mutationError}</span></div>}
+      {detailError && <div className="form-error" role="alert"><Icon name="warning" size={17} /><span>{detailError}</span></div>}
+      {detailSuccess && <div className="form-success" role="status"><Icon name="check" size={17} /><span>{detailSuccess}</span></div>}
       <section className="drawer-section deal-overview" aria-labelledby="deal-overview-title">
         <div className="section-heading"><h3 id="deal-overview-title">Resumo do negócio</h3><span className={`finance-badge finance-${deal.finStatus.toLowerCase().replace(/\s/g, '-').replace('á', 'a')}`}>{deal.finStatus}</span></div>
         <strong className="drawer-deal-value">{formatCurrency(deal.valueCents, true)}</strong>
@@ -52,6 +139,32 @@ export function DealDrawer({ deal, funnel, busy, guard, mutationError, canArchiv
         <div className="drawer-contact"><span className="contact-initials">{deal.contact.name.split(/\s+/).slice(0, 2).map((part) => part.charAt(0)).join('')}</span><div><strong>{deal.contact.name}</strong><span>{deal.contact.roleTitle}</span></div></div>
         <div className="drawer-company"><Icon name="building" size={16} /><div><strong>{deal.contact.company.razao}</strong><span>{deal.contact.company.segment} · {deal.contact.company.cnpj}</span></div></div>
         <div className="drawer-contact-links"><a href={`mailto:${deal.contact.email}`}><Icon name="mail" size={14} />{deal.contact.email}</a><a href={`tel:${deal.contact.phone.replace(/\D/g, '')}`}><Icon name="phone" size={14} />{deal.contact.phone}</a></div>
+        {deal.contactId && <Link className="contact-profile-link" to={`/base?contato=${encodeURIComponent(deal.contactId)}`}>Ver perfil do contato<Icon name="external" size={13} /></Link>}
+      </section>
+      <section className="drawer-section" aria-labelledby="deal-products-title">
+        <div className="section-heading"><div><h3 id="deal-products-title">Produtos e serviços</h3><p>Itens vinculados a este negócio.</p></div><span className="history-count">{deal.products.length}</span></div>
+        {deal.products.length ? <ul className="deal-product-list">{deal.products.map((product) => <li className="deal-product-item" key={product.id}>
+          <div className="deal-product-info"><strong>{product.name}</strong><span>{product.quantity} {product.quantity === 1 ? 'unidade' : 'unidades'} × {formatCurrency(product.priceCents, true)}</span></div>
+          <div className="deal-product-price"><strong>{formatCurrency(product.priceCents * product.quantity, true)}</strong><span>Subtotal</span></div>
+        </li>)}</ul> : <p className="section-empty">Nenhum produto ou serviço vinculado.</p>}
+        {canAddDetails && <>
+          {catalogLoading && <div className="deal-detail-loading" role="status"><span className="button-spinner dark" />Carregando catálogo de produtos…</div>}
+          {catalogError && <div className="inline-error" role="alert"><span>{catalogError}</span><button type="button" onClick={() => setCatalogAttempt((current) => current + 1)}>Tentar novamente</button></div>}
+          {!catalogLoading && !catalogError && !productCatalog.length && <p className="section-empty">Nenhum produto ativo disponível no catálogo.</p>}
+          {productCatalog.length > 0 && <form className="deal-detail-form deal-product-form" onSubmit={(event) => { void addProduct(event); }}>
+            <label className="field"><span>Produto ou serviço</span><select className="text-input" value={productId} onChange={(event) => setProductId(event.target.value)} disabled={detailBusy !== null} required>{productCatalog.map((product) => <option key={product.id} value={product.id}>{product.name} — {formatCurrency(product.priceCents, true)}</option>)}</select></label>
+            <label className="field"><span>Quantidade</span><input className="text-input" type="number" min={1} step={1} required value={quantity} onChange={(event) => setQuantity(event.target.value)} disabled={detailBusy !== null} /></label>
+            <button className="button button-secondary button-compact" type="submit" disabled={detailBusy !== null}><Icon name="plus" size={14} />{detailBusy === 'product' ? 'Adicionando…' : 'Adicionar'}</button>
+          </form>}
+        </>}
+      </section>
+      <section className="drawer-section" aria-labelledby="deal-notes-title">
+        <div className="section-heading"><div><h3 id="deal-notes-title">Notas do negócio</h3><p>Contexto comercial registrado pela equipe.</p></div><span className="history-count">{deal.notes.length}</span></div>
+        {deal.notes.length ? <ol className="deal-note-list">{[...deal.notes].reverse().map((note) => <li className="deal-note" key={note.id}><div className="deal-note-meta"><strong>{note.author}</strong><time dateTime={note.at}>{formatDate(note.at)}</time></div><p>{note.text}</p></li>)}</ol> : <p className="section-empty">Nenhuma nota registrada neste negócio.</p>}
+        {canAddDetails && <form className="deal-detail-form" onSubmit={(event) => { void addNote(event); }}>
+          <label className="field"><span>Nova nota</span><textarea className="text-input" required maxLength={2000} value={noteText} onChange={(event) => setNoteText(event.target.value)} disabled={detailBusy !== null} placeholder="Registre um alinhamento, decisão ou próximo passo" /></label>
+          <button className="button button-secondary button-compact" type="submit" disabled={detailBusy !== null || !noteText.trim()}><Icon name="plus" size={14} />{detailBusy === 'note' ? 'Adicionando…' : 'Adicionar nota'}</button>
+        </form>}
       </section>
       <section className="drawer-section" aria-labelledby="deal-checklist-title">
         <div className="section-heading"><div><h3 id="deal-checklist-title">Checklist do negócio</h3><p>Requisitos concluídos ficam registrados no histórico.</p></div><span className="checklist-progress">{deal.checklist.filter((item) => item.done).length}/{deal.checklist.length}</span></div>

@@ -1,0 +1,85 @@
+/* Configuração de funis e detalhes comerciais do negócio */
+.drawer:has(.funnel-config) { width: min(860px, 100vw); }
+.funnel-config { display: grid; gap: 12px; }
+.funnel-config-intro { max-width: 68ch; color: var(--ink-500); font-size: 10px; line-height: 1.5; }
+.funnel-config-layout { display: grid; grid-template-columns: minmax(176px, 0.72fr) minmax(0, 2fr); gap: 12px; align-items: start; }
+.funnel-config-funnels { padding: 11px; background: #fcfcfd; border: 1px solid var(--border); border-radius: 11px; }
+.funnel-config-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.funnel-config-heading h3, .funnel-config-form h4 { font-size: 11px; font-weight: 700; }
+.funnel-config-heading > span { display: grid; min-width: 18px; height: 18px; place-items: center; color: var(--ink-500); background: var(--bg-subtle); border-radius: 999px; font-size: 9px; font-weight: 700; }
+.funnel-config-list { display: grid; gap: 5px; }
+.funnel-config-funnel { display: grid; grid-template-columns: 8px minmax(0, 1fr); gap: 8px; align-items: center; width: 100%; padding: 8px; color: var(--ink-700); text-align: left; background: #fff; border: 1px solid var(--border); border-radius: 9px; }
+.funnel-config-funnel:hover:not(:disabled) { border-color: var(--border-strong); background: var(--bg-subtle); }
+.funnel-config-funnel.selected { color: var(--ink-950); background: var(--orange-100); border-color: var(--orange-500); }
+.funnel-config-funnel > span:last-child { display: grid; min-width: 0; gap: 2px; }
+.funnel-config-funnel strong { overflow: hidden; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.funnel-config-funnel small { color: var(--ink-500); font-size: 8px; }
+.funnel-config-dot { display: block; flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; }
+.funnel-config-form { display: grid; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+.funnel-config-form .button { justify-self: start; }
+.funnel-color-input { width: 42px; height: 30px; padding: 3px; background: #fff; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; }
+.funnel-config-main { min-width: 0; }
+.funnel-config-rename { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; margin-bottom: 10px; padding: 10px 11px; background: #fff; border: 1px solid var(--border); border-radius: 10px; }
+.funnel-config-rename > div { display: flex; flex: 1; align-items: center; gap: 9px; }
+.funnel-config-rename .field { flex: 1; }
+.funnel-config-stages-layout { display: grid; grid-template-columns: minmax(180px, 0.88fr) minmax(0, 1.12fr); overflow: hidden; background: #fff; border: 1px solid var(--border); border-radius: 11px; }
+.funnel-stage-panel, .funnel-guard-panel { min-width: 0; padding: 12px; }
+.funnel-stage-panel { background: #fcfcfd; border-right: 1px solid var(--border); }
+.funnel-stage-list { display: grid; gap: 5px; }
+.funnel-stage-row { display: flex; align-items: center; gap: 3px; padding: 3px 3px 3px 8px; background: #fff; border: 1px solid var(--border); border-radius: 9px; }
+.funnel-stage-row.selected { background: var(--orange-100); border-color: var(--orange-500); }
+.funnel-stage-select { display: grid; min-width: 0; flex: 1; gap: 2px; padding: 4px 0; color: var(--ink-950); text-align: left; background: transparent; border: 0; }
+.funnel-stage-select strong { overflow: hidden; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.funnel-stage-select small { color: var(--ink-500); font-size: 8px; }
+.funnel-stage-actions { display: flex; flex: 0 0 auto; }
+.funnel-stage-actions .icon-button { width: 24px; height: 26px; }
+.funnel-stage-actions .icon-button:disabled { opacity: 0.28; }
+.icon-up { transform: rotate(180deg); }
+.funnel-stage-rename { display: flex; align-items: flex-end; gap: 7px; margin-bottom: 10px; }
+.funnel-stage-rename .field { flex: 1; }
+.funnel-stage-rename .field > span { color: var(--orange-600); font-size: 9px; }
+.funnel-guard-list { display: grid; gap: 6px; }
+.funnel-guard-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 9px; background: #fff; border: 1px solid var(--border); border-radius: 9px; cursor: pointer; }
+.funnel-guard-item:hover { border-color: var(--border-strong); }
+.funnel-guard-item.selected { background: #fff8f6; border-color: var(--orange-500); }
+.funnel-guard-item > span { display: grid; gap: 2px; }
+.funnel-guard-item strong { font-size: 10px; }
+.funnel-guard-item small { color: var(--ink-400); font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 8px; }
+.funnel-guard-item input { width: 16px; height: 16px; margin: 0; accent-color: var(--orange-500); }
+.funnel-catalog-form > div { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(120px, 0.75fr); gap: 7px; }
+.form-success { display: flex; align-items: center; gap: 7px; padding: 8px 10px; color: var(--success); background: #e6f7ee; border: 1px solid #a7f3d0; border-radius: 8px; font-size: 11px; }
+
+/* Notas, produtos e acesso ao perfil no drawer do negócio */
+.contact-profile-link { display: inline-flex; align-items: center; gap: 5px; justify-self: start; color: var(--orange-600); font-size: 10px; font-weight: 700; text-decoration: none; }
+.contact-profile-link:hover { text-decoration: underline; }
+.deal-product-list, .deal-note-list { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.deal-product-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 8px 9px; background: #fcfcfd; border: 1px solid var(--border); border-radius: 9px; }
+.deal-product-info { display: grid; gap: 3px; }
+.deal-product-info strong { font-size: 10px; }
+.deal-product-info span { color: var(--ink-500); font-size: 8px; }
+.deal-product-price { display: grid; justify-items: end; gap: 2px; }
+.deal-product-price strong { font-size: 11px; font-variant-numeric: tabular-nums; }
+.deal-product-price span { color: var(--ink-500); font-size: 8px; }
+.deal-detail-form { display: grid; gap: 7px; margin-top: 2px; }
+.deal-detail-form textarea { min-height: 68px; resize: vertical; }
+.deal-detail-form .button { justify-self: end; }
+.deal-product-form { grid-template-columns: minmax(0, 1fr) 70px auto; align-items: end; }
+.deal-product-form .button { align-self: end; }
+.deal-note { padding: 8px 9px; background: #fcfcfd; border-left: 2px solid var(--orange-500); border-radius: 0 8px 8px 0; }
+.deal-note-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; color: var(--ink-500); font-size: 8px; }
+.deal-note-meta strong { color: var(--ink-700); font-size: 9px; }
+.deal-note p { color: var(--ink-700); font-size: 10px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.deal-detail-loading { display: flex; align-items: center; gap: 7px; color: var(--ink-500); font-size: 9px; }
+
+@media (max-width: 760px) {
+  .funnel-config-layout, .funnel-config-stages-layout { grid-template-columns: 1fr; }
+  .funnel-stage-panel { border-right: 0; border-bottom: 1px solid var(--border); }
+  .funnel-catalog-form > div { grid-template-columns: 1fr; }
+  .deal-product-form { grid-template-columns: minmax(0, 1fr) 70px; }
+  .deal-product-form .button { grid-column: 1 / -1; justify-self: end; }
+}
+
+@media (max-width: 480px) {
+  .funnel-config-rename { align-items: stretch; flex-direction: column; }
+  .funnel-config-rename .button { align-self: flex-end; }
+}
