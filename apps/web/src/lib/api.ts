@@ -1,0 +1,58 @@
+import type { ApiErrorDto } from '@avantcrm/contracts';
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly details: ApiErrorDto | null;
+
+  constructor(message: string, status: number, details: ApiErrorDto | null = null) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.details = details;
+  }
+}
+
+interface RequestOptions {
+  method?: 'GET' | 'POST' | 'PATCH';
+  body?: unknown;
+  signal?: AbortSignal;
+}
+
+export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const headers = new Headers({ Accept: 'application/json' });
+  if (options.body !== undefined) headers.set('Content-Type', 'application/json');
+
+  const init: RequestInit = {
+    method: options.method ?? 'GET',
+    credentials: 'include',
+    headers,
+  };
+  if (options.body !== undefined) init.body = JSON.stringify(options.body);
+  if (options.signal !== undefined) init.signal = options.signal;
+
+  let response: Response;
+  try {
+    response = await fetch(path, init);
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') throw error;
+    throw new ApiError('Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.', 0);
+  }
+
+  if (response.status === 204) return undefined as T;
+
+  const payload: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
+    const details = isApiError(payload) ? payload : null;
+    const message = details?.message || 'Não foi possível concluir a solicitação. Tente novamente.';
+    throw new ApiError(message, response.status, details);
+  }
+  return payload as T;
+}
+
+function isApiError(value: unknown): value is ApiErrorDto {
+  return typeof value === 'object' && value !== null && 'message' in value && typeof value.message === 'string';
+}
+
+export function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : 'Ocorreu um erro inesperado. Tente novamente.';
+}
