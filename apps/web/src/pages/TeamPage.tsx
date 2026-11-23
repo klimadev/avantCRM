@@ -1,0 +1,173 @@
+import { useCallback, useEffect, useState } from 'react';
+import type {
+  CreateInviteInput,
+  CreateRoleInput,
+  CreateTeamInput,
+  EquipeOverviewDto,
+  InviteDto,
+  MemberDto,
+  MemberStatus,
+  RoleDto,
+  UpdateRoleInput,
+} from '@avantcrm/contracts';
+import { useAuth } from '../auth/auth-context';
+import { Icon } from '../components/Icon';
+import type { IconName } from '../components/Icon';
+import { EmptyState, ErrorState, LoadingSkeleton } from '../components/Ui';
+import { InvitesPanel } from '../components/team/InvitesPanel';
+import { MembersPanel } from '../components/team/MembersPanel';
+import { RolesPanel } from '../components/team/RolesPanel';
+import { CreateTeamModal, EditMemberDrawer, InviteMemberModal } from '../components/team/TeamModals';
+import { TeamsPanel } from '../components/team/TeamsPanel';
+import { apiRequest, errorMessage } from '../lib/api';
+import '../styles/team.css';
+
+type TeamTab = 'members' | 'teams' | 'roles' | 'invites';
+
+export function TeamPage() {
+  const { user } = useAuth();
+  const [data, setData] = useState<EquipeOverviewDto | null>(null);
+  const [invites, setInvites] = useState<InviteDto[]>([]);
+  const [activeTab, setActiveTab] = useState<TeamTab>('members');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [teamModalOpen, setTeamModalOpen] = useState(false);
+  const [inviteModalOpen, setInviteModalOpen] = useState(false);
+  const [editingMember, setEditingMember] = useState<MemberDto | null>(null);
+
+  const canManage = user?.role.permissions.includes('equipe.manage') ?? false;
+  const canManageRoles = user?.role.permissions.includes('tenant.roles') ?? false;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    Promise.all([
+      apiRequest<EquipeOverviewDto>('/api/equipe', { signal: controller.signal }),
+      apiRequest<InviteDto[]>('/api/equipe/invites', { signal: controller.signal }),
+    ]).then(([overview, inviteList]) => {
+      setData(overview);
+      setInvites(inviteList);
+    }).catch((reason: unknown) => {
+      if (reason instanceof DOMException && reason.name === 'AbortError') return;
+      setError(errorMessage(reason));
+    }).finally(() => {
+      if (!controller.signal.aborted) setLoading(false);
+    });
+    return () => controller.abort();
+  }, [attempt]);
+
+  const reload = useCallback(() => {
+    setLoading(true);
+    setError(null);
+    setAttempt((value) => value + 1);
+  }, []);
+  const closeTeamModal = useCallback(() => setTeamModalOpen(false), []);
+  const closeInviteModal = useCallback(() => setInviteModalOpen(false), []);
+  const closeMemberDrawer = useCallback(() => setEditingMember(null), []);
+
+  const createTeam = useCallback(async (input: CreateTeamInput) => {
+    const team = await apiRequest<EquipeOverviewDto['teams'][number]>('/api/equipe/teams', { method: 'POST', body: input });
+    setData((current) => current ? { ...current, teams: [...current.teams, team] } : current);
+  }, []);
+
+  const updateMember = useCallback(async (memberId: string, input: { roleId: string; teamId: string; status: MemberStatus }) => {
+    const updated = await apiRequest<MemberDto>(`/api/equipe/members/${encodeURIComponent(memberId)}`, { method: 'PATCH', body: input });
+    setData((current) => {
+      if (!current) return current;
+      return {
+        ...current,
+        members: current.members.map((member) => member.id === updated.id ? updated : member),
+        teams: current.teams.map((team) => {
+          const members = team.members.filter((member) => member.id !== updated.id);
+          return { ...team, members: team.id === updated.teamId ? [...members, updated] : members };
+        }),
+      };
+    });
+  }, []);
+
+  const createRole = useCallback(async (input: CreateRoleInput) => {
+    const role = await apiRequest<RoleDto>('/api/equipe/roles', { method: 'POST', body: input });
+    setData((current) => current ? { ...current, roles: [...current.roles, role] } : current);
+    return role;
+  }, []);
+
+  const updateRole = useCallback(async (roleId: string, input: UpdateRoleInput) => {
+    const role = await apiRequest<RoleDto>(`/api/equipe/roles/${encodeURIComponent(roleId)}`, { method: 'PATCH', body: input });
+    setData((current) => current ? syncRole(current, role) : current);
+  }, []);
+
+  const createInvite = useCallback(async (input: CreateInviteInput) => {
+    const invite = await apiRequest<InviteDto>('/api/equipe/invites', { method: 'POST', body: input });
+    setInvites((current) => [invite, ...current]);
+    return invite;
+  }, []);
+
+  const revokeInvite = useCallback(async (inviteId: string) => {
+    await apiRequest<void>(`/api/equipe/invites/${encodeURIComponent(inviteId)}`, { method: 'DELETE' });
+    setInvites((current) => current.filter((invite) => invite.id !== inviteId));
+  }, []);
+
+  if (loading && !data) return <LoadingSkeleton variant="table" />;
+  if (error && !data) return <ErrorState message={error} onRetry={reload} />;
+  if (!data) return <EmptyState title="Equipe indisponível" description="Nenhum dado da equipe foi retornado." action={<button className="button button-secondary" type="button" onClick={reload}>Recarregar</button>} />;
+
+  const tabs: Array<{ id: TeamTab; label: string; icon: IconName }> = [
+    { id: 'members', label: 'Visão geral', icon: 'users' },
+    { id: 'teams', label: 'Equipes', icon: 'team' },
+    ...(canManageRoles ? [{ id: 'roles' as const, label: 'Cargos & Permissões', icon: 'shield' as const }] : []),
+    { id: 'invites', label: 'Convites', icon: 'mail' },
+  ];
+
+  return (
+    <div className="team-page">
+      <header className="team-toolbar">
+        <div className="team-tabs" role="tablist" aria-label="Seções da equipe">
+          {tabs.map((tab) => <button
+            id={`team-tab-${tab.id}`}
+            key={tab.id}
+            className="team-tab"
+            type="button"
+            role="tab"
+            aria-selected={activeTab === tab.id}
+            aria-controls={`team-panel-${tab.id}`}
+            onClick={() => setActiveTab(tab.id)}
+          ><Icon name={tab.icon} size={14} />{tab.label}</button>)}
+        </div>
+        {canManage && <div className="team-toolbar-actions">
+          <button className="button button-secondary button-compact" type="button" onClick={() => { setActiveTab('invites'); setInviteModalOpen(true); }}><Icon name="mail" size={14} />Novo convite</button>
+          <button className="button button-primary button-compact" type="button" onClick={() => setTeamModalOpen(true)}><Icon name="plus" size={14} />Nova equipe</button>
+        </div>}
+      </header>
+      {error && <div className="inline-error" role="alert">{error}<button type="button" onClick={reload}>Tentar novamente</button></div>}
+
+      <section id="team-panel-members" className="team-tabpanel" role="tabpanel" aria-labelledby="team-tab-members" hidden={activeTab !== 'members'}>
+        {activeTab === 'members' && <MembersPanel data={data} canManage={canManage} onEditMember={setEditingMember} />}
+      </section>
+      <section id="team-panel-teams" className="team-tabpanel" role="tabpanel" aria-labelledby="team-tab-teams" hidden={activeTab !== 'teams'}>
+        {activeTab === 'teams' && <TeamsPanel teams={data.teams} canManage={canManage} onCreateTeam={() => setTeamModalOpen(true)} />}
+      </section>
+      {canManageRoles && <section id="team-panel-roles" className="team-tabpanel" role="tabpanel" aria-labelledby="team-tab-roles" hidden={activeTab !== 'roles'}>
+        {activeTab === 'roles' && <RolesPanel roles={data.roles} onCreate={createRole} onUpdate={updateRole} />}
+      </section>}
+      <section id="team-panel-invites" className="team-tabpanel" role="tabpanel" aria-labelledby="team-tab-invites" hidden={activeTab !== 'invites'}>
+        {activeTab === 'invites' && <InvitesPanel invites={invites} canManage={canManage} onCreate={() => setInviteModalOpen(true)} onRevoke={revokeInvite} />}
+      </section>
+
+      {teamModalOpen && <CreateTeamModal members={data.members} onClose={closeTeamModal} onSubmit={createTeam} />}
+      {inviteModalOpen && <InviteMemberModal roles={data.roles} teams={data.teams} onClose={closeInviteModal} onSubmit={createInvite} />}
+      {editingMember && <EditMemberDrawer member={editingMember} roles={data.roles} teams={data.teams} onClose={closeMemberDrawer} onSubmit={(input) => updateMember(editingMember.id, input)} />}
+    </div>
+  );
+}
+
+function syncRole(data: EquipeOverviewDto, role: RoleDto): EquipeOverviewDto {
+  const update = (member: MemberDto): MemberDto => member.roleId === role.id
+    ? { ...member, roleName: role.name, level: role.level, dataScope: role.dataScope }
+    : member;
+  return {
+    ...data,
+    roles: data.roles.map((item) => item.id === role.id ? role : item),
+    members: data.members.map(update),
+    teams: data.teams.map((team) => ({ ...team, members: team.members.map(update) })),
+  };
+}
