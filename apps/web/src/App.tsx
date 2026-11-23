@@ -4,10 +4,18 @@ import { useAuth } from './auth/auth-context';
 import { BrandMark } from './components/Icon';
 import { ErrorState } from './components/Ui';
 import { AppLayout } from './components/Layout';
-import { LoginPage } from './pages/LoginPage';
-import { DashboardPage } from './pages/DashboardPage';
-import { FunnelPage } from './pages/FunnelPage';
+import { BasePage } from './pages/BasePage';
 import { ContactsPage } from './pages/ContactsPage';
+import { DashboardPage } from './pages/DashboardPage';
+import { DesignSystemPage } from './pages/DesignSystemPage';
+import { FinancePage } from './pages/FinancePage';
+import { FunnelPage } from './pages/FunnelPage';
+import { JoinPage } from './pages/JoinPage';
+import { LoginPage } from './pages/LoginPage';
+import { PlatformConsolePage } from './pages/PlatformConsolePage';
+import { RegisterPage } from './pages/RegisterPage';
+import { TasksPage } from './pages/TasksPage';
+import { TeamPage } from './pages/TeamPage';
 
 export default function App() {
   return <AuthProvider><AppRoutes /></AuthProvider>;
@@ -26,11 +34,19 @@ function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={user ? <Navigate to="/dashboard" replace /> : <LoginPage />} />
+      <Route path="/registro/:token" element={<RegisterPage />} />
+      <Route path="/entrar/:token" element={<JoinPage />} />
       <Route element={<RequireAuth />}>
         <Route element={<AppLayout />}>
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/funnel" element={<FunnelPage />} />
           <Route path="/contacts" element={<ContactsPage />} />
+          <Route path="/tasks" element={<TasksPage />} />
+          <Route path="/team" element={<TeamPage />} />
+          <Route path="/base" element={<BasePage />} />
+          <Route path="/finance" element={<FinancePage />} />
+          <Route path="/platform" element={<PlatformConsolePage />} />
+          <Route path="/design-system" element={<DesignSystemPage />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to={user ? '/dashboard' : '/login'} replace />} />

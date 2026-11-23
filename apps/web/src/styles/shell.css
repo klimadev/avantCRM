@@ -1,0 +1,95 @@
+/* Global shell: plane switch, command palette, notifications and task dock. */
+.main-nav { min-height: 0; overflow-y: auto; }
+.shell-docs-label { margin-top: 8px; }
+.shell-plane-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; margin: 0 2px 9px; padding: 3px; background: #e9edf2; border-radius: 9px; }
+.shell-plane-switch button { padding: 6px 4px; color: var(--ink-500); background: transparent; border: 0; border-radius: 7px; font-size: 10px; font-weight: 700; }
+.shell-plane-switch button.is-active { color: #fff; background: var(--ink-900); }
+.shell-plane-switch button:first-child.is-active { color: var(--ink-950); background: #fff; }
+.shell-search-button { display: flex; align-items: center; gap: 7px; width: 100%; margin-bottom: 7px; padding: 7px 9px; color: var(--ink-400); background: #fff; border: 1px solid var(--border); border-radius: 8px; font-size: 10px; text-align: left; }
+.shell-search-button:hover { border-color: var(--border-strong); }
+.shell-search-button span { flex: 1; }
+.shell-search-button kbd, .shell-command kbd { padding: 2px 5px; color: var(--ink-500); background: var(--bg-subtle); border: 0; border-radius: 4px; font-family: inherit; font-size: 9px; }
+.shell-topbar-actions { display: flex; align-items: center; gap: 8px; }
+.shell-user-trigger { display: flex; align-items: center; gap: 6px; padding: 3px 7px 3px 4px; color: var(--ink-950); background: #fff; border: 1px solid var(--border); border-radius: 999px; font-size: 10px; font-weight: 600; }
+.shell-user-trigger:hover { background: var(--bg-sidebar); }
+.shell-popover-anchor { position: relative; }
+.shell-popover-scrim { position: fixed; inset: 0; z-index: 44; padding: 0; background: transparent; border: 0; cursor: default; }
+.shell-popover { position: absolute; top: calc(100% + 8px); right: 0; z-index: 45; width: 330px; overflow: hidden; background: #fff; border: 1px solid var(--border); border-radius: 13px; box-shadow: 0 16px 36px -20px rgba(17, 19, 21, 0.32); }
+.shell-popover > header { display: flex; align-items: center; justify-content: space-between; padding: 11px 13px; border-bottom: 1px solid var(--border); font-size: 12px; }
+.shell-popover-message { padding: 20px 14px; color: var(--ink-500); font-size: 11px; text-align: center; }
+.shell-error { color: var(--orange-600); }
+.shell-notification-count { position: absolute; top: -5px; right: -5px; display: grid; min-width: 16px; height: 16px; place-items: center; padding: 0 3px; color: #fff; background: var(--orange-500); border: 2px solid #fff; border-radius: 999px; font-size: 8px; font-weight: 800; }
+.shell-bell { position: relative; }
+.shell-notification-list { max-height: 320px; overflow-y: auto; padding: 8px; }
+.shell-notification { padding: 9px 10px; border: 1px solid var(--border); border-radius: 9px; }
+.shell-notification + .shell-notification { margin-top: 6px; }
+.shell-notification.is-unread { background: var(--orange-100); border-color: var(--orange-200); }
+.shell-notification > div { display: flex; justify-content: space-between; gap: 8px; }
+.shell-notification strong { font-size: 11px; }
+.shell-notification time { flex: 0 0 auto; color: var(--ink-400); font-size: 8px; }
+.shell-notification p { margin-top: 4px; color: var(--ink-700); font-size: 10px; line-height: 1.45; }
+.shell-user-menu { width: 240px; padding: 8px; }
+.shell-user-menu > div { display: grid; gap: 2px; padding: 8px; }
+.shell-user-menu strong { font-size: 12px; }
+.shell-user-menu span, .shell-user-menu small { overflow: hidden; color: var(--ink-500); font-size: 10px; text-overflow: ellipsis; }
+.shell-user-menu > button { display: flex; align-items: center; gap: 7px; width: 100%; padding: 8px; color: var(--orange-600); background: transparent; border: 0; border-radius: 7px; font-size: 11px; font-weight: 600; }
+.shell-user-menu > button:hover { background: var(--orange-100); }
+.shell-impersonation { display: flex; align-items: center; gap: 8px; padding: 7px 18px; color: var(--orange-600); background: var(--orange-100); border-bottom: 1px solid var(--orange-200); font-size: 10px; }
+.shell-impersonation span { flex: 1; }
+
+.shell-task-trigger { display: flex; align-items: center; gap: 4px; padding: 3px 4px 3px 8px; color: var(--ink-500); background: var(--bg-sidebar); border: 1px solid var(--border); border-radius: 999px; }
+.shell-task-trigger.is-running { color: var(--orange-600); background: var(--orange-100); border-color: var(--orange-200); }
+.shell-task-trigger > button:first-child { display: flex; align-items: center; gap: 6px; max-width: 250px; padding: 0; color: inherit; background: transparent; border: 0; }
+.shell-task-trigger strong { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 10px; }
+.shell-task-trigger > button:first-child > span:not(.shell-task-dot) { overflow: hidden; max-width: 120px; color: var(--ink-700); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.shell-task-dot { width: 6px; height: 6px; background: var(--ink-400); border-radius: 50%; }
+.shell-task-trigger.is-running .shell-task-dot { background: var(--orange-500); }
+.shell-task-toggle { display: grid; width: 23px; height: 23px; place-items: center; padding: 0; color: var(--ink-950); background: #fff; border: 1px solid var(--border); border-radius: 50%; }
+.shell-task-popover { width: 380px; }
+.shell-task-current { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 14px; background: var(--bg-sidebar); border-bottom: 1px solid var(--border); }
+.shell-task-current > div { display: grid; gap: 4px; min-width: 0; }
+.shell-task-current span { color: var(--orange-600); font-size: 9px; font-weight: 700; text-transform: uppercase; }
+.shell-task-current strong { font-size: 13px; }
+.shell-task-current b { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 14px; }
+.shell-task-progress { display: grid; gap: 5px; padding: 10px 14px 0; }
+.shell-task-progress > div:first-child { display: flex; justify-content: space-between; color: var(--ink-500); font-size: 9px; }
+.shell-task-progress > div:last-child { height: 5px; overflow: hidden; background: var(--bg-subtle); border-radius: 999px; }
+.shell-task-progress i { display: block; height: 100%; background: var(--orange-500); border-radius: inherit; }
+.shell-task-actions { display: flex; gap: 6px; padding: 10px 14px; }
+.shell-task-subtasks { display: grid; gap: 6px; max-height: 170px; overflow-y: auto; padding: 10px 14px; border-top: 1px solid var(--border); }
+.shell-task-subtasks > span, .shell-task-switcher > span { color: var(--ink-400); font-size: 9px; font-weight: 700; text-transform: uppercase; }
+.shell-task-subtasks label { display: flex; align-items: center; gap: 8px; color: var(--ink-700); font-size: 11px; }
+.shell-task-subtasks input { accent-color: var(--orange-500); }
+.shell-task-subtasks .is-done { color: var(--ink-400); text-decoration: line-through; }
+.shell-task-switcher { display: grid; gap: 4px; padding: 10px 14px 14px; border-top: 1px solid var(--border); }
+.shell-task-switcher > button { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 8px; color: var(--ink-700); background: transparent; border: 0; border-radius: 7px; font-size: 10px; text-align: left; }
+.shell-task-switcher > button:hover { color: var(--orange-600); background: var(--orange-100); }
+.shell-task-switcher > button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.shell-command-overlay { position: fixed; inset: 0; z-index: 100; display: flex; align-items: flex-start; justify-content: center; padding: 12vh 20px 20px; background: rgba(17, 19, 21, 0.32); }
+.shell-command { width: min(560px, 100%); overflow: hidden; background: #fff; border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 24px 64px -24px rgba(17, 19, 21, 0.4); }
+.shell-command-input { display: flex; align-items: center; gap: 10px; padding: 13px 15px; color: var(--ink-500); border-bottom: 1px solid var(--border); }
+.shell-command-input input { min-width: 0; flex: 1; color: var(--ink-950); background: transparent; border: 0; outline: 0; font-size: 13px; }
+.shell-command-results { max-height: 340px; overflow-y: auto; padding: 7px; }
+.shell-command-message { padding: 24px 12px; color: var(--ink-400); font-size: 11px; text-align: center; }
+.shell-command-result { display: grid; grid-template-columns: 30px minmax(0, 1fr) 16px; align-items: center; gap: 9px; width: 100%; padding: 8px 9px; color: var(--ink-700); background: transparent; border: 0; border-radius: 9px; text-align: left; }
+.shell-command-result.is-active { color: var(--orange-600); background: var(--orange-100); }
+.shell-command-result-icon { display: grid; width: 30px; height: 30px; place-items: center; background: var(--bg-subtle); border-radius: 8px; }
+.shell-command-result > span:nth-child(2) { display: grid; min-width: 0; }
+.shell-command-result strong, .shell-command-result small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shell-command-result strong { color: var(--ink-950); font-size: 12px; }
+.shell-command-result small { color: var(--ink-500); font-size: 9px; }
+.shell-command-footer { display: flex; gap: 16px; padding: 8px 14px; color: var(--ink-400); background: var(--bg-sidebar); border-top: 1px solid var(--border); font-size: 9px; }
+.shell-command-footer span { display: flex; align-items: center; gap: 4px; }
+
+@media (max-width: 900px) {
+  .shell-task-trigger > button:first-child > span:not(.shell-task-dot), .shell-user-trigger > span:not(.avatar), .shell-topbar-actions > .scope-pill { display: none; }
+  .shell-popover { position: fixed; top: 62px; right: 12px; width: min(380px, calc(100vw - 24px)); }
+  .shell-impersonation { align-items: flex-start; flex-wrap: wrap; }
+}
+@media (max-width: 620px) {
+  .shell-topbar-actions { gap: 4px; }
+  .shell-task-dock { display: none; }
+  .topbar-title p { display: none; }
+  .shell-command-overlay { padding: 8vh 10px 10px; }
+}

@@ -1,11 +1,15 @@
 import type { SVGProps } from 'react';
 
 export type IconName =
-  | 'analytics' | 'archive' | 'arrow-right' | 'building' | 'calendar'
-  | 'check' | 'chevron-down' | 'close' | 'contacts' | 'dashboard'
-  | 'deal' | 'eye' | 'eye-off' | 'funnel' | 'logout' | 'mail'
-  | 'menu' | 'phone' | 'plus' | 'refresh' | 'search' | 'spark'
-  | 'trophy' | 'user' | 'warning' | 'x-circle';
+  | 'analytics' | 'archive' | 'arrow-right' | 'base' | 'bell' | 'briefcase'
+  | 'building' | 'calendar' | 'check' | 'chevron-down' | 'clients' | 'close'
+  | 'clock' | 'contacts' | 'copy' | 'dashboard' | 'deal' | 'docs' | 'download'
+  | 'edit' | 'export' | 'external' | 'eye' | 'eye-off' | 'filter' | 'finance' | 'flag'
+  | 'funnel' | 'gear' | 'grid' | 'home' | 'kanban' | 'layers' | 'list'
+  | 'lock' | 'logout' | 'mail' | 'menu' | 'pause' | 'phone' | 'play' | 'plus'
+  | 'receipt' | 'refresh' | 'search' | 'shield' | 'spark' | 'target' | 'task'
+  | 'team' | 'timer' | 'trash' | 'trophy' | 'user' | 'users' | 'warning'
+  | 'x-circle';
 
 interface IconProps extends Omit<SVGProps<SVGSVGElement>, 'name'> {
   name: IconName;
@@ -90,6 +94,68 @@ function iconPath(name: IconName) {
       return <><path d="M10.2 3.7 2.4 18a2 2 0 0 0 1.8 3h15.6a2 2 0 0 0 1.8-3L13.8 3.7a2 2 0 0 0-3.6 0Z" /><path d="M12 9v4M12 17h.01" /></>;
     case 'x-circle':
       return <><circle cx="12" cy="12" r="9" /><path d="m9 9 6 6M15 9l-6 6" /></>;
+    case 'task':
+      return <><path d="M4 7h10M4 12h16M4 17h12" /><circle cx="17" cy="7" r="2" /></>;
+    case 'finance':
+      return <><path d="M4 19h16M7 16V9M12 16V5M17 16v-4" /></>;
+    case 'team':
+      return <><path d="M17 20v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M21 20v-1a3 3 0 0 0-2.5-2.96M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM19 9a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" /></>;
+    case 'base':
+      return <><ellipse cx="12" cy="6" rx="8" ry="3" /><path d="M4 6v6c0 1.66 3.58 3 8 3s8-1.34 8-3V6M4 12v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6" /></>;
+    case 'docs':
+      return <><rect x="4" y="4" width="7" height="7" rx="1.5" /><rect x="13" y="4" width="7" height="7" rx="1.5" /><rect x="4" y="13" width="7" height="7" rx="1.5" /><rect x="13" y="13" width="7" height="7" rx="1.5" /></>;
+    case 'shield':
+      return <path d="M12 3l7 4v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V7l7-4Z" />;
+    case 'clients':
+      return <><rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M8 9h8M8 13h5" /></>;
+    case 'bell':
+      return <><path d="M15 17h5l-1.4-1.4A2 2 0 0 1 18 14.2V11a6 6 0 1 0-12 0v3.2a2 2 0 0 1-.6 1.4L4 17h5m6 0a3 3 0 1 1-6 0" /></>;
+    case 'lock':
+      return <><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></>;
+    case 'export':
+      return <><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2M12 4v11m0 0-4-4m4 4 4-4" /></>;
+    case 'gear':
+      return <><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6 1.65 1.65 0 0 0 10 3.09V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" /></>;
+    case 'clock':
+      return <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3.5 2" /></>;
+    case 'timer':
+      return <><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 1.5M9 2h6M12 2v3" /></>;
+    case 'play':
+      return <path d="M8 5.5v13l10-6.5Z" />;
+    case 'pause':
+      return <><rect x="7" y="5" width="3.5" height="14" rx="1" /><rect x="13.5" y="5" width="3.5" height="14" rx="1" /></>;
+    case 'list':
+      return <><path d="M8 6h12M8 12h12M8 18h12" /><circle cx="4" cy="6" r="1" /><circle cx="4" cy="12" r="1" /><circle cx="4" cy="18" r="1" /></>;
+    case 'filter':
+      return <path d="M3 5h18l-7 8v6l-4 2v-8Z" />;
+    case 'download':
+      return <><path d="M12 3v12m0 0-4-4m4 4 4-4" /><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" /></>;
+    case 'receipt':
+      return <><path d="M6 3h12v18l-2.5-1.5L13 21l-2.5-1.5L8 21l-2-1.5Z" /><path d="M9 8h6M9 12h6" /></>;
+    case 'grid':
+      return <><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></>;
+    case 'edit':
+      return <><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16Z" /><path d="m14 6 4 4" /></>;
+    case 'trash':
+      return <><path d="M4 7h16M9 7V5h6v2M6 7v13h12V7M10 11v6M14 11v6" /></>;
+    case 'copy':
+      return <><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V6a2 2 0 0 1 2-2h9" /></>;
+    case 'external':
+      return <><path d="M14 4h6v6M20 4l-9 9" /><path d="M18 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5" /></>;
+    case 'layers':
+      return <><path d="M12 3 3 8l9 5 9-5Z" /><path d="m3 13 9 5 9-5" /></>;
+    case 'flag':
+      return <><path d="M5 21V4" /><path d="M5 5h12l-2 3.5L17 12H5Z" /></>;
+    case 'target':
+      return <><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1.2" /></>;
+    case 'home':
+      return <><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1Z" /></>;
+    case 'briefcase':
+      return <><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M9 7V5h6v2M3 12h18" /></>;
+    case 'users':
+      return <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20v-1.5A4.5 4.5 0 0 1 7 14h4a4.5 4.5 0 0 1 4.5 4.5V20" /><path d="M17 11a3 3 0 1 0-2-5.2M21.5 20v-1.2a4 4 0 0 0-3-3.9" /></>;
+    case 'kanban':
+      return <><rect x="3" y="4" width="5" height="16" rx="1.5" /><rect x="10" y="4" width="5" height="11" rx="1.5" /><rect x="17" y="4" width="4" height="14" rx="1.5" /></>;
   }
 }
 
