@@ -55,20 +55,20 @@
 .deal-product-list, .deal-note-list { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
 .deal-product-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 8px 9px; background: #fcfcfd; border: 1px solid var(--border); border-radius: 9px; }
 .deal-product-info { display: grid; gap: 3px; }
-.deal-product-info strong { font-size: 10px; }
-.deal-product-info span { color: var(--ink-500); font-size: 8px; }
+.deal-product-info strong { font-size: 11px; }
+.deal-product-info span { color: var(--ink-500); font-size: 9px; }
 .deal-product-price { display: grid; justify-items: end; gap: 2px; }
-.deal-product-price strong { font-size: 11px; font-variant-numeric: tabular-nums; }
-.deal-product-price span { color: var(--ink-500); font-size: 8px; }
+.deal-product-price strong { font-size: 12px; font-variant-numeric: tabular-nums; }
+.deal-product-price span { color: var(--ink-500); font-size: 9px; }
 .deal-detail-form { display: grid; gap: 7px; margin-top: 2px; }
 .deal-detail-form textarea { min-height: 68px; resize: vertical; }
 .deal-detail-form .button { justify-self: end; }
 .deal-product-form { grid-template-columns: minmax(0, 1fr) 70px auto; align-items: end; }
 .deal-product-form .button { align-self: end; }
-.deal-note { padding: 8px 9px; background: #fcfcfd; border-left: 2px solid var(--orange-500); border-radius: 0 8px 8px 0; }
-.deal-note-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; color: var(--ink-500); font-size: 8px; }
-.deal-note-meta strong { color: var(--ink-700); font-size: 9px; }
-.deal-note p { color: var(--ink-700); font-size: 10px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.deal-note { padding: 10px; background: #fcfcfd; border: 1px solid var(--border); border-radius: 9px; }
+.deal-note-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; color: var(--ink-500); font-size: 9px; }
+.deal-note-meta strong { color: var(--ink-700); font-size: 10px; }
+.deal-note p { color: var(--ink-700); font-size: 11px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .deal-detail-loading { display: flex; align-items: center; gap: 7px; color: var(--ink-500); font-size: 9px; }
 
 @media (max-width: 760px) {
