@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { LoginInput, UserDto } from '@avantcrm/contracts';
 import { ApiError, apiRequest, errorMessage } from '../lib/api';
@@ -10,8 +10,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const requestSequence = useRef(0);
 
   useEffect(() => {
+    const requestId = ++requestSequence.current;
     const controller = new AbortController();
     apiRequest<UserDto>('/api/auth/me', { signal: controller.signal })
       .then((currentUser) => { setUser(currentUser); setError(null); })
@@ -24,7 +26,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setError(errorMessage(reason));
         }
       })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+      .finally(() => {
+        if (requestSequence.current === requestId) setLoading(false);
+      });
     return () => controller.abort();
   }, [attempt]);
 
