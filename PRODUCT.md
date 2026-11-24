@@ -10,7 +10,7 @@ Equipes comerciais B2B: donos e administradores que governam o tenant, gerentes 
 
 ## Product Purpose
 
-O avantCRM organiza contatos, empresas e contratos em funis comerciais multi-tenant, com isolamento de dados, permissões por cargo e escopos ALL, TEAM e OWN. O MVP torna seguro e rastreável avançar negócios no funil, impedindo transições quando os Stage Guards obrigatórios não foram cumpridos. Não inclui IA, automações complexas nem omnichannel.
+O avantCRM organiza contatos, empresas e contratos em funis comerciais multi-tenant, com isolamento de dados, permissões por cargo e escopos ALL, TEAM e OWN. O produto torna seguro e rastreável avançar negócios no funil, impedindo transições quando os Stage Guards obrigatórios não foram cumpridos. Não inclui IA, automações complexas nem omnichannel.
 
 ## Brand Personality
 
@@ -21,7 +21,7 @@ Precisa, direta e confiável. A interface deve transmitir controle operacional e
 - Dashboards SaaS genéricos, com gradientes decorativos, glassmorphism ou métricas sem hierarquia.
 - Interfaces escuras neon, excesso de cartões arredondados e sombras difusas que descaracterizam a referência.
 - Ícones de bibliotecas ou fontes de ícones no lugar dos componentes SVG autorais.
-- Telas de IA, automações complexas ou omnichannel fora do recorte do MVP.
+- Telas de IA, automações complexas ou omnichannel fora do escopo do produto.
 
 ## Design Principles
 

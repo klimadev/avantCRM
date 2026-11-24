@@ -37,7 +37,6 @@ const pageTitles: Record<string, { title: string; subtitle: string }> = {
   '/contacts': { title: 'Contatos', subtitle: 'Pessoas e empresas dentro do seu escopo' },
   '/base': { title: 'Contatos, PJ & Base', subtitle: 'Cadastro comercial, produtos e exportação' },
   '/platform': { title: 'Console SaaS', subtitle: 'Empresas, receita, convites e auditoria global' },
-  '/design-system': { title: 'Design System · Docs', subtitle: 'Tokens e componentes vivos do produto' },
 };
 
 const scopeLabels = { ALL: 'Todos os dados', TEAM: 'Sua equipe', OWN: 'Seus negócios' } as const;
@@ -111,8 +110,6 @@ export function AppLayout() {
               </NavLink>
             ))}
           </nav>
-          <div className="nav-section-label shell-docs-label">Arquitetura & Specs</div>
-          <NavLink to="/design-system" data-testid="design-system-link" onClick={() => setMenuOpen(false)} className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}><span className="nav-rail" /><Icon name="docs" size={17} /><span>Design System · Docs</span></NavLink>
           <div className="sidebar-spacer" />
           <div className="scope-card"><span className="scope-card-icon"><Icon name="user" size={16} /></span><div><span>Escopo de acesso</span><strong>{scopeLabels[user.role.dataScope]}</strong></div></div>
           <div className="sidebar-user"><span className="avatar" style={{ backgroundColor: user.color }}>{user.initials}</span><div className="user-copy"><strong>{user.name}</strong><span>{user.role.name}</span></div><button className="icon-button logout-button" type="button" data-testid="logout-button" onClick={() => { void handleLogout(); }} disabled={loggingOut} aria-label={loggingOut ? 'Saindo…' : 'Sair da conta'} title="Sair da conta"><Icon name="logout" size={17} /></button></div>

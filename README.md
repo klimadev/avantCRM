@@ -1,6 +1,6 @@
 # avantCRM
 
-MVP de CRM B2B multi-tenant com autenticação por sessão, escopos de dados, dashboard analítico e funil com Stage Guards.
+CRM B2B multi-tenant de produção com autenticação por sessão, escopos de dados, dashboard analítico e funil com Stage Guards.
 
 ## Módulos
 
@@ -11,7 +11,7 @@ MVP de CRM B2B multi-tenant com autenticação por sessão, escopos de dados, da
 - Financeiro com KPIs, gauge SVG, prontidão e distribuição por etapa calculados do banco.
 - Console SaaS com tenants, cotas, MRR, faturas, convites de empresas, auditoria e impersonação.
 - Onboarding público em `/registro/:token` e `/entrar/:token`.
-- Busca global (`⌘K`/`Ctrl+K`), notificações persistentes e documentação viva em `/design-system`.
+- Busca global (`⌘K`/`Ctrl+K`) e notificações persistentes.
 
 ## Stack
 
@@ -52,9 +52,9 @@ A senha local é `avant2026`. Em produção, defina `SEED_DEMO_PASSWORD` com um 
 pnpm lint && pnpm typecheck && pnpm test && pnpm test:e2e
 ```
 
-O Playwright inicia API e UI com um banco SQLite isolado por execução. Os E2E cobrem autenticação segura, `dataScope`, isolamento de tenant, Stage Guards e transições do funil, além de tarefas, equipe, base, financeiro, console SaaS, onboarding, impersonação, busca global e Design System.
+O Playwright inicia API e UI com um banco SQLite isolado por execução. Os E2E cobrem autenticação segura, `dataScope`, isolamento de tenant, Stage Guards e transições do funil, além de tarefas, equipe, base, financeiro, console SaaS, onboarding, impersonação e busca global.
 
-## Limites do MVP
+## Limites do produto
 
 Não há IA, automações complexas nem omnichannel. Contatos, empresas e contratos são entidades separadas. Toda leitura e mutação é autorizada no backend; filtros na UI nunca são a fronteira de segurança.
 

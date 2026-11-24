@@ -7,7 +7,6 @@ import { AppLayout } from './components/Layout';
 import { BasePage } from './pages/BasePage';
 import { ContactsPage } from './pages/ContactsPage';
 import { DashboardPage } from './pages/DashboardPage';
-import { DesignSystemPage } from './pages/DesignSystemPage';
 import { FinancePage } from './pages/FinancePage';
 import { FunnelPage } from './pages/FunnelPage';
 import { JoinPage } from './pages/JoinPage';
@@ -46,7 +45,6 @@ function AppRoutes() {
           <Route path="/base" element={<BasePage />} />
           <Route path="/finance" element={<FinancePage />} />
           <Route path="/platform" element={<PlatformConsolePage />} />
-          <Route path="/design-system" element={<DesignSystemPage />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to={user ? '/dashboard' : '/login'} replace />} />

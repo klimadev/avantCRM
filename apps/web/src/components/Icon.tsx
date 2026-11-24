@@ -3,7 +3,7 @@ import type { SVGProps } from 'react';
 export type IconName =
   | 'analytics' | 'archive' | 'arrow-right' | 'base' | 'bell' | 'briefcase'
   | 'building' | 'calendar' | 'check' | 'chevron-down' | 'clients' | 'close'
-  | 'clock' | 'contacts' | 'copy' | 'dashboard' | 'deal' | 'docs' | 'download'
+  | 'clock' | 'contacts' | 'copy' | 'dashboard' | 'deal' | 'download'
   | 'edit' | 'export' | 'external' | 'eye' | 'eye-off' | 'filter' | 'finance' | 'flag'
   | 'funnel' | 'gear' | 'grid' | 'home' | 'kanban' | 'layers' | 'list'
   | 'lock' | 'logout' | 'mail' | 'menu' | 'pause' | 'phone' | 'play' | 'plus'
@@ -102,8 +102,6 @@ function iconPath(name: IconName) {
       return <><path d="M17 20v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M21 20v-1a3 3 0 0 0-2.5-2.96M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM19 9a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" /></>;
     case 'base':
       return <><ellipse cx="12" cy="6" rx="8" ry="3" /><path d="M4 6v6c0 1.66 3.58 3 8 3s8-1.34 8-3V6M4 12v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6" /></>;
-    case 'docs':
-      return <><rect x="4" y="4" width="7" height="7" rx="1.5" /><rect x="13" y="4" width="7" height="7" rx="1.5" /><rect x="4" y="13" width="7" height="7" rx="1.5" /><rect x="13" y="13" width="7" height="7" rx="1.5" /></>;
     case 'shield':
       return <path d="M12 3l7 4v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V7l7-4Z" />;
     case 'clients':

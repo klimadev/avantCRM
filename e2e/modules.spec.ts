@@ -258,6 +258,7 @@ test('módulos completos operam com dados reais, onboarding e console SaaS', asy
   expect(((await (await page.request.get('/api/auth/me')).json()) as UserDto).tenantId).toBe('tenant-avant');
 
   await page.goto('/dashboard');
+  await expect(page.getByTestId('design-system-link')).toHaveCount(0);
   await page.getByTestId('command-button').click();
   await page.getByLabel('Buscar no workspace', { exact: true }).fill('Multi-Unidades');
   const result = page.getByRole('option', { name: /Contrato Multi-Unidades Horizonte/ });
@@ -268,8 +269,4 @@ test('módulos completos operam com dados reais, onboarding e console SaaS', asy
   await page.getByRole('button', { name: 'Fechar painel', exact: true }).click();
   await page.getByRole('button', { name: /Notificações/ }).click();
   await expect(page.getByRole('region', { name: 'Notificações' })).toBeVisible();
-  await page.goto('/design-system');
-  await expect(page.getByRole('heading', { name: 'Design System', exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Gráficos SVG autorais', exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Ícones', exact: true })).toBeVisible();
 });

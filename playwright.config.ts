@@ -35,14 +35,14 @@ export default defineConfig({
       url: 'http://127.0.0.1:3000/api/auth/me',
       env: serverEnv,
       reuseExistingServer: false,
-      timeout: 120_000,
+      timeout: 300_000,
     },
     {
-      command: 'pnpm --filter @avantcrm/web dev',
+      command: 'pnpm --filter @avantcrm/web build && pnpm --filter @avantcrm/web preview',
       url: 'http://127.0.0.1:5173/login',
       env: serverEnv,
       reuseExistingServer: false,
-      timeout: 120_000,
+      timeout: 300_000,
     },
   ],
 });

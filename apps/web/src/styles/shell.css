@@ -21,7 +21,6 @@ body { background: var(--bg-canvas); }
 .user-copy span { font-size: 10px; }
 
 .main-nav { min-height: 0; overflow-y: auto; }
-.shell-docs-label { margin-top: 8px; }
 .shell-plane-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; margin: 0 2px 9px; padding: 3px; background: #e9edf2; border-radius: 9px; }
 .shell-plane-switch button { padding: 6px 4px; color: var(--ink-500); background: transparent; border: 0; border-radius: 7px; font-size: 10px; font-weight: 700; }
 .shell-plane-switch button.is-active { color: #fff; background: var(--ink-900); }
