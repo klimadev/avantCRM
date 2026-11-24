@@ -1,4 +1,25 @@
 /* Global shell: plane switch, command palette, notifications and task dock. */
+body { background: var(--bg-canvas); }
+.app-canvas { padding: 0; background: var(--bg-canvas); }
+.app-frame { max-width: none; height: 100dvh; min-height: 0; margin: 0; border: 0; border-radius: 0; box-shadow: none; }
+.sidebar { flex-basis: 232px; padding: 16px 14px 12px; }
+.brand { padding: 2px 4px 16px; }
+.brand strong { font-size: 14px; }
+.brand span { font-size: 11px; }
+.nav-item { gap: 10px; padding: 8px 12px; font-size: 13px; }
+.nav-rail { left: -14px; height: 20px; }
+.nav-section-label { padding: 9px 12px 7px; font-size: 10px; }
+.topbar { min-height: 64px; padding: 10px 24px; }
+.topbar-title h1 { font-size: 20px; }
+.topbar-title p { font-size: 11px; }
+.page-content { padding: 18px 24px 24px; }
+.scope-card { padding: 10px; }
+.scope-card span { font-size: 10px; }
+.scope-card strong { font-size: 12px; }
+.sidebar-user { padding-top: 12px; }
+.user-copy strong { font-size: 12px; }
+.user-copy span { font-size: 10px; }
+
 .main-nav { min-height: 0; overflow-y: auto; }
 .shell-docs-label { margin-top: 8px; }
 .shell-plane-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; margin: 0 2px 9px; padding: 3px; background: #e9edf2; border-radius: 9px; }
@@ -86,6 +107,21 @@
   .shell-task-trigger > button:first-child > span:not(.shell-task-dot), .shell-user-trigger > span:not(.avatar), .shell-topbar-actions > .scope-pill { display: none; }
   .shell-popover { position: fixed; top: 62px; right: 12px; width: min(380px, calc(100vw - 24px)); }
   .shell-impersonation { align-items: flex-start; flex-wrap: wrap; }
+}
+@media (max-width: 1100px) {
+  .sidebar { flex-basis: 208px; }
+  .topbar { padding-inline: 20px; }
+  .page-content { padding: 16px 20px 20px; }
+}
+@media (max-width: 900px) {
+  .sidebar { flex-basis: 200px; }
+  .topbar { min-height: 56px; padding: 8px 16px; }
+  .topbar-title h1 { font-size: 18px; }
+  .page-content { padding: 14px 16px 18px; }
+}
+@media (max-width: 760px) {
+  .app-frame { height: auto; min-height: 100dvh; }
+  .sidebar { flex-basis: 230px; }
 }
 @media (max-width: 620px) {
   .shell-topbar-actions { gap: 4px; }
