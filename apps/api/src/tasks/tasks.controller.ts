@@ -16,6 +16,7 @@ import {
   taskTimerSchema,
   updateTaskSchema,
   type CreateTaskInput,
+  type TaskAssigneeDto,
   type TaskDto,
   type UpdateTaskInput,
   type UserDto,
@@ -37,6 +38,11 @@ export class TasksController {
   @Get()
   list(@CurrentUser() actor: UserDto, @Query('date') date?: string): TaskDto[] {
     return this.tasks.list(actor, date);
+  }
+
+  @Get('assignees')
+  assignees(@CurrentUser() actor: UserDto): TaskAssigneeDto[] {
+    return this.tasks.assignees(actor);
   }
 
   @Get(':id')

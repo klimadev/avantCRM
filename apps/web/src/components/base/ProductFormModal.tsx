@@ -42,7 +42,7 @@ export function ProductFormModal({ product, onClose, onSaved }: ProductFormModal
   }
 
   return (
-    <Modal title={product ? 'Editar produto' : 'Novo produto'} onClose={onClose}>
+    <Modal title={product ? 'Editar produto' : 'Novo produto'} onClose={onClose} dismissDisabled={submitting}>
       <form className="create-deal-form" onSubmit={(event) => { void handleSubmit(event); }}>
         <p className="modal-intro">Defina o nome, o preço base e a disponibilidade no catálogo.</p>
         {error && <div className="form-error" role="alert"><Icon name="warning" size={17} /><span>{error}</span></div>}

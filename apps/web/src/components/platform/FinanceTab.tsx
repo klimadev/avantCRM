@@ -62,27 +62,27 @@ export function FinanceTab() {
 
       <section className="platform-finance-grid">
         <article className="platform-card platform-chart-card">
-          <header className="platform-card-header"><div><h2>Evolução do MRR</h2><p>Receita recorrente mensal e base ativa nos últimos 6 meses</p></div><span className="panel-icon"><Icon name="analytics" size={16} /></span></header>
-          <MrrChart history={data.mrrHistory.slice(-6)} />
+          <header className="platform-card-header"><div><h2>Recebimentos mensais</h2><p>Valores recebidos e empresas pagantes por mês, nos últimos 6 meses</p></div><span className="panel-icon"><Icon name="analytics" size={16} /></span></header>
+          <ReceiptsChart history={data.mrrHistory.slice(-6)} />
         </article>
         <article className="platform-card platform-composition-card">
-          <header className="platform-card-header"><div><h2>Composição por plano</h2><p>Participação de cada plano na base</p></div></header>
-          <strong className="platform-total-accounts">{formatNumber(data.totalTenants)} contas</strong>
+          <header className="platform-card-header"><div><h2>Composição por plano</h2><p>Participação de cada plano no MRR de empresas em dia</p></div></header>
+          <strong className="platform-total-accounts">MRR em dia: {formatCurrency(data.mrrCents)}</strong>
           {data.composition.length > 0 ? <PlanComposition finance={data} /> : <p className="platform-muted">Nenhuma composição de planos registrada.</p>}
           <footer className="platform-composition-footer"><span>Ticket médio <strong>{formatCurrency(data.avgTicketCents)}</strong></span><span>ARR 12m <strong>{formatCurrency(data.arrCents)}</strong></span></footer>
         </article>
       </section>
 
       <section className="platform-card platform-table-card" aria-labelledby="platform-invoices-title">
-        <header className="platform-card-header"><div><h2 id="platform-invoices-title">Faturas por empresa</h2><p>Competência, vencimento e situação dos recebimentos</p></div><span className="platform-count">{formatNumber(invoices.length)} faturas</span></header>
+        <header className="platform-card-header"><div><h2 id="platform-invoices-title">Faturas por empresa</h2><p>Emissão, vencimento e situação dos recebimentos</p></div><span className="platform-count">{formatNumber(invoices.length)} faturas</span></header>
         {invoices.length === 0 ? <EmptyState title="Nenhuma fatura emitida" description="As faturas das empresas clientes aparecerão aqui." /> : (
           <div className="platform-table-wrap">
             <table className="platform-table">
-              <thead><tr><th>Empresa</th><th>Competência</th><th className="is-numeric">Valor</th><th>Vencimento</th><th>Status</th><th>Pago em</th></tr></thead>
+              <thead><tr><th>Empresa</th><th>Emissão</th><th className="is-numeric">Valor</th><th>Vencimento</th><th>Status</th><th>Pago em</th></tr></thead>
               <tbody>{invoices.map((invoice) => (
                 <tr key={invoice.id}>
                   <td className="platform-primary-cell">{invoice.tenantName}</td>
-                  <td>{formatCompetence(invoice.issuedAt)}</td>
+                  <td>{formatEmission(invoice.issuedAt)}</td>
                   <td className="is-numeric platform-money">{formatCurrency(invoice.amountCents)}</td>
                   <td>{formatDay(invoice.dueAt)}</td>
                   <td><span className={`platform-status status-${invoice.status.toLowerCase()}`}><i />{invoice.status}</span></td>
@@ -106,7 +106,7 @@ function formatDay(value: string) {
   return Number.isNaN(date.getTime()) ? value : dayFormatter.format(date);
 }
 
-function formatCompetence(value: string) {
+function formatEmission(value: string) {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? value : monthFormatter.format(date);
 }
@@ -118,9 +118,9 @@ function chartMonth(value: string) {
   return value;
 }
 
-function MrrChart({ history }: { history: PlatformFinanceDto['mrrHistory'] }) {
-  const patternId = `mrr-hatch-${useId().replace(/:/g, '')}`;
-  if (history.length === 0) return <div className="platform-chart-empty"><Icon name="analytics" size={22} /><p>Nenhum histórico de MRR disponível.</p></div>;
+function ReceiptsChart({ history }: { history: PlatformFinanceDto['mrrHistory'] }) {
+  const patternId = `receipts-hatch-${useId().replace(/:/g, '')}`;
+  if (history.length === 0) return <div className="platform-chart-empty"><Icon name="analytics" size={22} /><p>Nenhum recebimento mensal disponível.</p></div>;
 
   const width = 680;
   const height = 236;
@@ -134,8 +134,8 @@ function MrrChart({ history }: { history: PlatformFinanceDto['mrrHistory'] }) {
 
   return (
     <svg className="platform-mrr-chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-labelledby={`${patternId}-title ${patternId}-description`}>
-      <title id={`${patternId}-title`}>Evolução mensal do MRR</title>
-      <desc id={`${patternId}-description`}>{history.map((item) => `${chartMonth(item.month)}: ${formatCurrency(item.valueCents)}, ${item.tenants} empresas`).join('; ')}</desc>
+      <title id={`${patternId}-title`}>Recebimentos mensais</title>
+      <desc id={`${patternId}-description`}>{history.map((item) => `${chartMonth(item.month)}: ${formatCurrency(item.valueCents)} recebidos de ${item.tenants} empresas pagantes`).join('; ')}</desc>
       <defs><pattern id={patternId} width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="7" height="7" fill="#fff0eb" /><line x1="0" y1="0" x2="0" y2="7" stroke="#fa541c" strokeWidth="2" /></pattern></defs>
       {ticks.map((tick) => {
         const y = margin.top + plotHeight * (1 - tick);
@@ -145,7 +145,7 @@ function MrrChart({ history }: { history: PlatformFinanceDto['mrrHistory'] }) {
         const barHeight = Math.max(item.valueCents > 0 ? 3 : 0, item.valueCents / maxValue * plotHeight);
         const x = margin.left + slot * index + (slot - barWidth) / 2;
         const y = margin.top + plotHeight - barHeight;
-        return <g key={`${item.month}-${index}`}><rect className="platform-mrr-bar" x={x} y={y} width={barWidth} height={barHeight} rx="5" fill={`url(#${patternId})`}><title>{chartMonth(item.month)}: {formatCurrency(item.valueCents)} · {item.tenants} empresas</title></rect><text className="platform-chart-month" x={x + barWidth / 2} y={height - 13} textAnchor="middle">{chartMonth(item.month)}</text></g>;
+        return <g key={`${item.month}-${index}`}><rect className="platform-mrr-bar" x={x} y={y} width={barWidth} height={barHeight} rx="5" fill={`url(#${patternId})`}><title>{chartMonth(item.month)}: {formatCurrency(item.valueCents)} recebidos · {item.tenants} empresas pagantes</title></rect><text className="platform-chart-month" x={x + barWidth / 2} y={height - 13} textAnchor="middle">{chartMonth(item.month)}</text></g>;
       })}
     </svg>
   );
@@ -157,7 +157,7 @@ function PlanComposition({ finance }: { finance: PlatformFinanceDto }) {
   return (
     <div className="platform-composition">
       <div className="platform-donut-wrap">
-        <svg className="platform-donut" viewBox="0 0 110 110" role="img" aria-label="Composição percentual por plano">
+        <svg className="platform-donut" viewBox="0 0 110 110" role="img" aria-label="Participação percentual de cada plano no MRR de empresas em dia">
           <circle cx="55" cy="55" r={radius} fill="none" stroke="#f2f4f7" strokeWidth="13" />
           {finance.composition.map((item, index) => {
             const length = Math.max(0, Math.min(100, item.percentage)) / 100 * circumference;
@@ -165,7 +165,7 @@ function PlanComposition({ finance }: { finance: PlatformFinanceDto }) {
             return <circle key={item.label} cx="55" cy="55" r={radius} fill="none" stroke={donutColors[index % donutColors.length]} strokeWidth="13" strokeDasharray={`${length} ${circumference - length}`} strokeDashoffset={dashOffset} transform="rotate(-90 55 55)"><title>{item.label}: {formatPercent(item.percentage)}</title></circle>;
           })}
         </svg>
-        <div><strong>{formatNumber(finance.totalTenants)}</strong><span>contas</span></div>
+        <div><strong>{formatCurrency(finance.mrrCents)}</strong><span>MRR em dia</span></div>
       </div>
       <ul className="platform-plan-legend">{finance.composition.map((item, index) => <li key={item.label}><i style={{ backgroundColor: donutColors[index % donutColors.length] }} /><span>{item.label}<small>{formatCurrency(item.value)}</small></span><strong>{formatPercent(item.percentage)}</strong></li>)}</ul>
     </div>

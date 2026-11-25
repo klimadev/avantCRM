@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import type {
   CreateInviteInput,
   CreateRoleInput,
@@ -6,7 +7,6 @@ import type {
   EquipeOverviewDto,
   InviteDto,
   MemberDto,
-  MemberStatus,
   RoleDto,
   UpdateRoleInput,
 } from '@avantcrm/contracts';
@@ -26,6 +26,8 @@ type TeamTab = 'members' | 'teams' | 'roles' | 'invites';
 
 export function TeamPage() {
   const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedMemberId = searchParams.get('member');
   const [data, setData] = useState<EquipeOverviewDto | null>(null);
   const [invites, setInvites] = useState<InviteDto[]>([]);
   const [activeTab, setActiveTab] = useState<TeamTab>('members');
@@ -43,10 +45,18 @@ export function TeamPage() {
     const controller = new AbortController();
     Promise.all([
       apiRequest<EquipeOverviewDto>('/api/equipe', { signal: controller.signal }),
-      apiRequest<InviteDto[]>('/api/equipe/invites', { signal: controller.signal }),
+      canManage ? apiRequest<InviteDto[]>('/api/equipe/invites', { signal: controller.signal }) : Promise.resolve([]),
     ]).then(([overview, inviteList]) => {
       setData(overview);
       setInvites(inviteList);
+      if (!canManage) setActiveTab((current) => current === 'invites' ? 'members' : current);
+      const requestedMember = overview.members.find((member) => member.id === requestedMemberId);
+      if (requestedMember) {
+        setActiveTab('members');
+        setEditingMember(canManage && requestedMember.level !== 4 ? requestedMember : null);
+      } else {
+        setEditingMember(null);
+      }
     }).catch((reason: unknown) => {
       if (reason instanceof DOMException && reason.name === 'AbortError') return;
       setError(errorMessage(reason));
@@ -54,7 +64,7 @@ export function TeamPage() {
       if (!controller.signal.aborted) setLoading(false);
     });
     return () => controller.abort();
-  }, [attempt]);
+  }, [attempt, canManage, requestedMemberId]);
 
   const reload = useCallback(() => {
     setLoading(true);
@@ -63,14 +73,19 @@ export function TeamPage() {
   }, []);
   const closeTeamModal = useCallback(() => setTeamModalOpen(false), []);
   const closeInviteModal = useCallback(() => setInviteModalOpen(false), []);
-  const closeMemberDrawer = useCallback(() => setEditingMember(null), []);
+  const closeMemberDrawer = useCallback(() => {
+    setEditingMember(null);
+    const next = new URLSearchParams(searchParams);
+    next.delete('member');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
 
   const createTeam = useCallback(async (input: CreateTeamInput) => {
     const team = await apiRequest<EquipeOverviewDto['teams'][number]>('/api/equipe/teams', { method: 'POST', body: input });
     setData((current) => current ? { ...current, teams: [...current.teams, team] } : current);
   }, []);
 
-  const updateMember = useCallback(async (memberId: string, input: { roleId: string; teamId: string; status: MemberStatus }) => {
+  const updateMember = useCallback(async (memberId: string, input: { roleId?: string; teamId: string }) => {
     const updated = await apiRequest<MemberDto>(`/api/equipe/members/${encodeURIComponent(memberId)}`, { method: 'PATCH', body: input });
     setData((current) => {
       if (!current) return current;
@@ -115,7 +130,7 @@ export function TeamPage() {
     { id: 'members', label: 'Visão geral', icon: 'users' },
     { id: 'teams', label: 'Equipes', icon: 'team' },
     ...(canManageRoles ? [{ id: 'roles' as const, label: 'Cargos & Permissões', icon: 'shield' as const }] : []),
-    { id: 'invites', label: 'Convites', icon: 'mail' },
+    ...(canManage ? [{ id: 'invites' as const, label: 'Convites', icon: 'mail' as const }] : []),
   ];
 
   return (
@@ -141,7 +156,7 @@ export function TeamPage() {
       {error && <div className="inline-error" role="alert">{error}<button type="button" onClick={reload}>Tentar novamente</button></div>}
 
       <section id="team-panel-members" className="team-tabpanel" role="tabpanel" aria-labelledby="team-tab-members" hidden={activeTab !== 'members'}>
-        {activeTab === 'members' && <MembersPanel data={data} canManage={canManage} onEditMember={setEditingMember} />}
+        {activeTab === 'members' && <MembersPanel data={data} canManage={canManage} highlightedMemberId={requestedMemberId} onEditMember={setEditingMember} />}
       </section>
       <section id="team-panel-teams" className="team-tabpanel" role="tabpanel" aria-labelledby="team-tab-teams" hidden={activeTab !== 'teams'}>
         {activeTab === 'teams' && <TeamsPanel teams={data.teams} canManage={canManage} onCreateTeam={() => setTeamModalOpen(true)} />}
@@ -149,13 +164,13 @@ export function TeamPage() {
       {canManageRoles && <section id="team-panel-roles" className="team-tabpanel" role="tabpanel" aria-labelledby="team-tab-roles" hidden={activeTab !== 'roles'}>
         {activeTab === 'roles' && <RolesPanel roles={data.roles} onCreate={createRole} onUpdate={updateRole} />}
       </section>}
-      <section id="team-panel-invites" className="team-tabpanel" role="tabpanel" aria-labelledby="team-tab-invites" hidden={activeTab !== 'invites'}>
+      {canManage && <section id="team-panel-invites" className="team-tabpanel" role="tabpanel" aria-labelledby="team-tab-invites" hidden={activeTab !== 'invites'}>
         {activeTab === 'invites' && <InvitesPanel invites={invites} canManage={canManage} onCreate={() => setInviteModalOpen(true)} onRevoke={revokeInvite} />}
-      </section>
+      </section>}
 
       {teamModalOpen && <CreateTeamModal members={data.members} onClose={closeTeamModal} onSubmit={createTeam} />}
       {inviteModalOpen && <InviteMemberModal roles={data.roles} teams={data.teams} onClose={closeInviteModal} onSubmit={createInvite} />}
-      {editingMember && <EditMemberDrawer member={editingMember} roles={data.roles} teams={data.teams} onClose={closeMemberDrawer} onSubmit={(input) => updateMember(editingMember.id, input)} />}
+      {editingMember && <EditMemberDrawer member={editingMember} roles={data.roles} teams={data.teams} canManageRoles={canManageRoles} onClose={closeMemberDrawer} onSubmit={(input) => updateMember(editingMember.id, input)} />}
     </div>
   );
 }

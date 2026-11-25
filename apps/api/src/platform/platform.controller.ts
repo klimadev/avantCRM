@@ -6,6 +6,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
@@ -13,9 +14,9 @@ import {
   createInviteSchema,
   impersonateSchema,
   updatePlatformTenantSchema,
-  type AuditLogDto,
   type CreateInviteInput,
   type InviteDto,
+  type PlatformAuditPageDto,
   type PlatformFinanceDto,
   type PlatformImpersonationDto,
   type PlatformInvoiceDto,
@@ -59,8 +60,12 @@ export class PlatformController {
   }
 
   @Get('audit')
-  listAudit(@CurrentUser() actor: UserDto): AuditLogDto[] {
-    return this.platform.listAudit(actor);
+  listAudit(
+    @CurrentUser() actor: UserDto,
+    @Query('page') page = '1',
+    @Query('pageSize') pageSize = '25',
+  ): PlatformAuditPageDto {
+    return this.platform.listAudit(actor, Number(page), Number(pageSize));
   }
 
   @Post('invites')

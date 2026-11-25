@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
 import type { LoginInput, UserDto } from '@avantcrm/contracts';
 import { and, eq, gt } from 'drizzle-orm';
+import { AuditService } from '../common/audit.service.js';
 import { DATABASE, type AppDatabase } from '../database/database.js';
 import { roles, sessions, users } from '../database/schema.js';
 import { hashPassword, verifyPassword } from './password.js';
@@ -17,7 +18,10 @@ const invalidCredentials = () => new UnauthorizedException({
 export class AuthService {
   private readonly dummyHash = hashPassword('dummy-password-for-constant-time-login');
 
-  constructor(@Inject(DATABASE) private readonly db: AppDatabase) {}
+  constructor(
+    @Inject(DATABASE) private readonly db: AppDatabase,
+    private readonly audit: AuditService,
+  ) {}
 
   async login(input: LoginInput): Promise<{ token: string; user: UserDto; maxAge: number }> {
     const row = this.db.select({ user: users, role: roles })
@@ -42,7 +46,15 @@ export class AuthService {
       createdAt: now.toISOString(),
     }).run();
     this.db.update(users).set({ lastLoginAt: now.toISOString() }).where(eq(users.id, row.user.id)).run();
-    return { token, user: toUserDto(row.user, row.role), maxAge };
+    const user = toUserDto(row.user, row.role);
+    this.audit.record({
+      tenantId: user.tenantId,
+      actorId: user.id,
+      actorName: user.name,
+      action: 'AUTH_LOGIN',
+      detail: 'Acesso realizado com sucesso pelo painel web.',
+    });
+    return { token, user, maxAge };
   }
 
   authenticate(token: string | undefined): UserDto {

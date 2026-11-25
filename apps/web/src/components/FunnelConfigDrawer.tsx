@@ -31,6 +31,7 @@ export function FunnelConfigDrawer({ initialFunnelId, onClose, onChanged }: Funn
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [mutationError, setMutationError] = useState<string | null>(null);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -87,20 +88,28 @@ export function FunnelConfigDrawer({ initialFunnelId, onClose, onChanged }: Funn
   ): Promise<boolean> {
     setBusy(key);
     setMutationError(null);
+    setRefreshError(null);
     setSuccess(null);
+    let result: T;
     try {
-      const result = await apiRequest<T>(path, { method, body });
-      onResponse?.(result);
-      onChanged();
-      applyFunnels(await loadFunnels());
-      setSuccess(successMessage);
-      return true;
+      result = await apiRequest<T>(path, { method, body });
     } catch (reason) {
       setMutationError(errorMessage(reason));
+      setBusy(null);
       return false;
+    }
+
+    onResponse?.(result);
+    onChanged();
+    setSuccess(successMessage);
+    try {
+      applyFunnels(await loadFunnels());
+    } catch (reason) {
+      setRefreshError(`A alteração foi salva, mas a visualização não pôde ser atualizada. ${errorMessage(reason)}`);
     } finally {
       setBusy(null);
     }
+    return true;
   }
 
   async function createFunnel(event: FormEvent<HTMLFormElement>) {
@@ -183,6 +192,7 @@ export function FunnelConfigDrawer({ initialFunnelId, onClose, onChanged }: Funn
       <div className="funnel-config">
         <p className="funnel-config-intro">Organize os funis, a sequência das etapas e as condições obrigatórias para cada avanço.</p>
         {mutationError && <div className="form-error" role="alert"><Icon name="warning" size={17} /><span>{mutationError}</span></div>}
+        {refreshError && <div className="form-error" role="alert"><Icon name="warning" size={17} /><span>{refreshError}</span></div>}
         {success && <div className="form-success" role="status"><Icon name="check" size={17} /><span>{success}</span></div>}
         {loading ? <LoadingSkeleton variant="page" /> : loadError ? (
           <ErrorState message={loadError} onRetry={() => setAttempt((current) => current + 1)} />
@@ -197,7 +207,7 @@ export function FunnelConfigDrawer({ initialFunnelId, onClose, onChanged }: Funn
                   key={funnel.id}
                   aria-pressed={funnel.id === selectedFunnelId}
                   disabled={busy !== null}
-                  onClick={() => { setSelectedFunnelId(funnel.id); setSelectedStageId(''); setSuccess(null); setMutationError(null); }}
+                  onClick={() => { setSelectedFunnelId(funnel.id); setSelectedStageId(''); setSuccess(null); setMutationError(null); setRefreshError(null); }}
                 >
                   <span className="funnel-config-dot" style={{ backgroundColor: funnel.dot }} />
                   <span><strong>{funnel.name}</strong><small>{funnel.openDeals} {funnel.openDeals === 1 ? 'negócio aberto' : 'negócios abertos'}</small></span>

@@ -265,6 +265,7 @@ const columnMigrations = [
   ['tenants', 'mrr_cents', 'ALTER TABLE tenants ADD COLUMN mrr_cents INTEGER NOT NULL DEFAULT 0'],
   ['tenants', 'status', "ALTER TABLE tenants ADD COLUMN status TEXT NOT NULL DEFAULT 'EM DIA'"],
   ['tenants', 'trial_days', 'ALTER TABLE tenants ADD COLUMN trial_days INTEGER NOT NULL DEFAULT 0'],
+  ['tenants', 'trial_ends_at', 'ALTER TABLE tenants ADD COLUMN trial_ends_at TEXT'],
   ['tenants', 'max_users', 'ALTER TABLE tenants ADD COLUMN max_users INTEGER NOT NULL DEFAULT 25'],
   ['tenants', 'max_deals', 'ALTER TABLE tenants ADD COLUMN max_deals INTEGER NOT NULL DEFAULT 500'],
   ['tenants', 'max_funnels', 'ALTER TABLE tenants ADD COLUMN max_funnels INTEGER NOT NULL DEFAULT 5'],
@@ -275,6 +276,7 @@ const columnMigrations = [
   ['teams', 'manager_id', 'ALTER TABLE teams ADD COLUMN manager_id TEXT'],
   ['users', 'manager_id', 'ALTER TABLE users ADD COLUMN manager_id TEXT'],
   ['users', 'last_login_at', 'ALTER TABLE users ADD COLUMN last_login_at TEXT'],
+  ['users', 'last_seen_at', 'ALTER TABLE users ADD COLUMN last_seen_at TEXT'],
   ['sessions', 'impersonate_tenant_id', 'ALTER TABLE sessions ADD COLUMN impersonate_tenant_id TEXT'],
   ['deal_products', 'quantity', 'ALTER TABLE deal_products ADD COLUMN quantity INTEGER NOT NULL DEFAULT 1'],
 ] as const;

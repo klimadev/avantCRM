@@ -7,11 +7,12 @@ import {
 } from '@nestjs/common';
 import {
   type CreateTaskInput,
+  type TaskAssigneeDto,
   type TaskDto,
   type UpdateTaskInput,
   type UserDto,
 } from '@avantcrm/contracts';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, or } from 'drizzle-orm';
 import { NotificationService } from '../common/notification.service.js';
 import { newId } from '../common/ids.js';
 import { requirePermission } from '../common/authorization.js';
@@ -34,12 +35,14 @@ export class TasksService {
   ) {}
 
   list(actor: UserDto, date?: string): TaskDto[] {
-    requirePermission(actor, 'tarefas.self');
-    const scheduledDate = date ?? new Date().toISOString().slice(0, 10);
+    this.requireRead(actor);
+    const dateCondition = date === undefined
+      ? or(eq(tasks.scheduledDate, new Date().toISOString().slice(0, 10)), isNotNull(tasks.runningSince))
+      : eq(tasks.scheduledDate, date);
     const rows = this.selection(this.db)
       .where(and(
         eq(tasks.tenantId, actor.tenantId),
-        eq(tasks.scheduledDate, scheduledDate),
+        dateCondition,
         this.visibleCondition(actor),
       ))
       .orderBy(asc(tasks.startHour), asc(tasks.createdAt), asc(tasks.id))
@@ -48,14 +51,28 @@ export class TasksService {
   }
 
   get(actor: UserDto, id: string): TaskDto {
+    this.requireRead(actor);
     const row = this.visibleTask(this.db, actor, id);
     const [task] = this.hydrate([row]);
     if (!task) throw this.notFound();
     return task;
   }
 
+  assignees(actor: UserDto): TaskAssigneeDto[] {
+    requirePermission(actor, 'tarefas.manage');
+    return this.db.select({
+      id: users.id,
+      name: users.name,
+      initials: users.initials,
+      color: users.color,
+    }).from(users)
+      .where(and(eq(users.tenantId, actor.tenantId), scopeCondition(actor, users.id)))
+      .orderBy(asc(users.name), asc(users.id))
+      .all();
+  }
+
   create(actor: UserDto, input: CreateTaskInput): TaskDto {
-    requirePermission(actor, 'tarefas.self');
+    this.requireRead(actor);
     const id = this.db.transaction((tx) => {
       this.assertAssignee(tx, actor, input.assigneeId);
       if (input.dealId) this.assertDeal(tx, actor, input.dealId);
@@ -248,6 +265,12 @@ export class TasksService {
     if (!deal) throw new BadRequestException({ statusCode: 400, message: 'Negócio inválido ou fora do seu escopo' });
   }
 
+  private requireRead(actor: UserDto): void {
+    if (!actor.role.permissions.includes('tarefas.self') && !actor.role.permissions.includes('tarefas.manage')) {
+      requirePermission(actor, 'tarefas.self');
+    }
+  }
+
   private requireWrite(actor: UserDto, assigneeId: string): void {
     const manages = actor.role.permissions.includes('tarefas.manage');
     const owns = actor.role.permissions.includes('tarefas.self') && assigneeId === actor.id;
@@ -267,7 +290,6 @@ export class TasksService {
       list.push({ id: subtask.id, text: subtask.text, done: subtask.done });
       subtasksByTask.set(subtask.taskId, list);
     }
-    const now = new Date();
     return rows.map(({ task, assignee, dealTitle }) => ({
       id: task.id,
       title: task.title,
@@ -283,7 +305,7 @@ export class TasksService {
       scheduledDate: task.scheduledDate,
       startHour: task.startHour / 60,
       durationHours: task.durationMinutes / 60,
-      elapsedSeconds: this.elapsedAt(task, now),
+      elapsedSeconds: task.elapsedSeconds,
       runningSince: task.runningSince,
       done: task.done,
       subtasks: subtasksByTask.get(task.id) ?? [],

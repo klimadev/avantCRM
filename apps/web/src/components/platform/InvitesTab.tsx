@@ -133,7 +133,7 @@ function InviteModal({ onClose, onCreate }: { onClose: () => void; onCreate: (in
   }
 
   return (
-    <Modal title="Gerar convite de empresa" onClose={onClose}>
+    <Modal title="Gerar convite de empresa" onClose={onClose} dismissDisabled={saving}>
       <form className="platform-form" onSubmit={(event) => { void submit(event); }}>
         <p className="modal-intro">O responsável usará o link gerado para criar o primeiro acesso da empresa.</p>
         {error && <div className="form-error" role="alert"><Icon name="warning" size={16} /><span>{error}</span></div>}

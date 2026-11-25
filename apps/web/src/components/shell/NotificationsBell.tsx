@@ -10,12 +10,19 @@ export function NotificationsBell() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const marking = useRef(false);
-  const unread = notifications.filter((notification) => notification.readAt === null);
+  const [unreadCount, setUnreadCount] = useState(0);
 
   const load = useCallback(() => {
     setLoading(true);
-    apiRequest<NotificationDto[]>('/api/notifications')
-      .then((data) => { setNotifications(data); setError(null); })
+    Promise.all([
+      apiRequest<NotificationDto[]>('/api/notifications'),
+      apiRequest<{ count: number }>('/api/notifications/unread-count'),
+    ])
+      .then(([data, unread]) => {
+        setNotifications(data);
+        setUnreadCount(unread.count);
+        setError(null);
+      })
       .catch((reason: unknown) => setError(errorMessage(reason)))
       .finally(() => setLoading(false));
   }, []);
@@ -23,23 +30,24 @@ export function NotificationsBell() {
   useEffect(() => { queueMicrotask(load); }, [load]);
 
   useEffect(() => {
-    if (!open || marking.current || !unread.length) return;
+    const ids = notifications.filter((notification) => notification.readAt === null).map((notification) => notification.id);
+    if (!open || marking.current || !ids.length) return;
     marking.current = true;
-    const ids = unread.map((notification) => notification.id);
     apiRequest<void>('/api/notifications/read', { method: 'POST', body: { ids } })
       .then(() => {
         const readAt = new Date().toISOString();
         setNotifications((current) => current.map((notification) => ids.includes(notification.id) ? { ...notification, readAt } : notification));
+        setUnreadCount((current) => Math.max(0, current - ids.length));
       })
       .catch((reason: unknown) => setError(errorMessage(reason)))
       .finally(() => { marking.current = false; });
-  }, [open, unread]);
+  }, [open, notifications]);
 
   return (
     <div className="shell-popover-anchor">
-      <button className="icon-button bordered shell-bell" type="button" aria-label={`Notificações${unread.length ? `, ${unread.length} não lidas` : ''}`} aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+      <button className="icon-button bordered shell-bell" type="button" aria-label={`Notificações${unreadCount ? `, ${unreadCount} não lidas` : ''}`} aria-expanded={open} onClick={() => setOpen((value) => !value)}>
         <Icon name="bell" size={17} />
-        {unread.length > 0 && <span className="shell-notification-count">{unread.length}</span>}
+        {unreadCount > 0 && <span className="shell-notification-count">{unreadCount}</span>}
       </button>
       {open && <>
         <button className="shell-popover-scrim" type="button" aria-label="Fechar notificações" onClick={() => setOpen(false)} />

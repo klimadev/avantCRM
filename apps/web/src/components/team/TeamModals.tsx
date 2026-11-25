@@ -1,11 +1,9 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import type { CreateInviteInput, CreateTeamInput, InviteDto, MemberDto, MemberStatus, RoleDto, TeamDto } from '@avantcrm/contracts';
+import type { CreateInviteInput, CreateTeamInput, InviteDto, MemberDto, RoleDto, TeamDto } from '@avantcrm/contracts';
 import { errorMessage } from '../../lib/api';
 import { Icon } from '../Icon';
 import { Drawer, Modal } from '../Ui';
-
-const memberStatusOptions: MemberStatus[] = ['Online', 'Em tarefa', 'Ativo', 'Inativo'];
 
 export function CreateTeamModal({ members, onClose, onSubmit }: { members: MemberDto[]; onClose: () => void; onSubmit: (input: CreateTeamInput) => Promise<void> }) {
   const [name, setName] = useState('');
@@ -43,15 +41,14 @@ export function CreateTeamModal({ members, onClose, onSubmit }: { members: Membe
 }
 
 interface MemberEditInput {
-  roleId: string;
+  roleId?: string;
   teamId: string;
-  status: MemberStatus;
 }
 
-export function EditMemberDrawer({ member, roles, teams, onClose, onSubmit }: { member: MemberDto; roles: RoleDto[]; teams: TeamDto[]; onClose: () => void; onSubmit: (input: MemberEditInput) => Promise<void> }) {
+export function EditMemberDrawer({ member, roles, teams, canManageRoles, onClose, onSubmit }: { member: MemberDto; roles: RoleDto[]; teams: TeamDto[]; canManageRoles: boolean; onClose: () => void; onSubmit: (input: MemberEditInput) => Promise<void> }) {
+  const delegableRoles = roles.filter((role) => role.level < 4);
   const [roleId, setRoleId] = useState(member.roleId);
   const [teamId, setTeamId] = useState(member.teamId);
-  const [status, setStatus] = useState<MemberStatus>(member.status);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -60,7 +57,7 @@ export function EditMemberDrawer({ member, roles, teams, onClose, onSubmit }: { 
     setSubmitting(true);
     setError(null);
     try {
-      await onSubmit({ roleId, teamId, status });
+      await onSubmit({ ...(roleId !== member.roleId ? { roleId } : {}), teamId });
       onClose();
     } catch (reason) {
       setError(errorMessage(reason));
@@ -73,16 +70,16 @@ export function EditMemberDrawer({ member, roles, teams, onClose, onSubmit }: { 
     <div className="team-edit-member-summary"><span className="avatar" style={{ backgroundColor: member.color }}>{member.initials}</span><div><strong>{member.name}</strong><span>{member.email}</span></div></div>
     {error && <div className="form-error" role="alert"><Icon name="warning" size={16} />{error}</div>}
     <label className="field"><span>Equipe</span><select className="text-input" required value={teamId} onChange={(event) => setTeamId(event.target.value)} disabled={submitting || !teams.length}>{teams.map((team) => <option value={team.id} key={team.id}>{team.name}</option>)}</select></label>
-    <label className="field"><span>Cargo</span><select className="text-input" required value={roleId} onChange={(event) => setRoleId(event.target.value)} disabled={submitting || !roles.length}>{roles.map((role) => <option value={role.id} key={role.id}>{role.name} · {role.dataScope}</option>)}</select></label>
-    <label className="field"><span>Status</span><select className="text-input" required value={status} onChange={(event) => setStatus(event.target.value as MemberStatus)} disabled={submitting}>{memberStatusOptions.map((option) => <option value={option} key={option}>{option}</option>)}</select></label>
+    <label className="field"><span>Cargo</span><select className="text-input" required value={roleId} onChange={(event) => setRoleId(event.target.value)} disabled={submitting || !canManageRoles || !delegableRoles.length}>{delegableRoles.map((role) => <option value={role.id} key={role.id}>{role.name} · {role.dataScope}</option>)}</select></label>
     <p className="field-hint">O cargo altera o nível e o escopo de dados do membro. A equipe define sua lotação e sua hierarquia.</p>
     <div className="modal-actions"><button className="button button-secondary" type="button" onClick={onClose} disabled={submitting}>Cancelar</button><button className="button button-primary" type="submit" disabled={submitting || !roleId || !teamId}>{submitting ? <><span className="button-spinner" />Salvando…</> : <><Icon name="check" size={15} />Salvar alterações</>}</button></div>
   </form></Drawer>;
 }
 
 export function InviteMemberModal({ roles, teams, onClose, onSubmit }: { roles: RoleDto[]; teams: TeamDto[]; onClose: () => void; onSubmit: (input: CreateInviteInput) => Promise<InviteDto> }) {
+  const delegableRoles = roles.filter((role) => role.level !== 4);
   const [email, setEmail] = useState('');
-  const [roleId, setRoleId] = useState(roles[0]?.id ?? '');
+  const [roleId, setRoleId] = useState(delegableRoles[0]?.id ?? '');
   const [teamId, setTeamId] = useState(teams[0]?.id ?? '');
   const [createdInvite, setCreatedInvite] = useState<InviteDto | null>(null);
   const [copied, setCopied] = useState(false);
@@ -114,7 +111,7 @@ export function InviteMemberModal({ roles, teams, onClose, onSubmit }: { roles: 
     }
   }
 
-  return <Modal title={createdInvite ? 'Convite criado' : 'Convidar membro'} onClose={onClose}>
+  return <Modal title={createdInvite ? 'Convite criado' : 'Convidar membro'} onClose={onClose} dismissDisabled={submitting}>
     {createdInvite ? <div className="team-modal-form">
       <div className="team-invite-success"><span><Icon name="check" size={20} /></span><div><strong>Convite criado para {createdInvite.email}</strong><p>Compartilhe o link abaixo para concluir o cadastro.</p></div></div>
       {error && <div className="form-error" role="alert"><Icon name="warning" size={16} />{error}</div>}
@@ -124,9 +121,9 @@ export function InviteMemberModal({ roles, teams, onClose, onSubmit }: { roles: 
       <p className="modal-intro">O convite gera um link individual para entrada na equipe.</p>
       {error && <div className="form-error" role="alert"><Icon name="warning" size={16} />{error}</div>}
       <label className="field"><span>E-mail do colaborador</span><input className="text-input" type="email" required maxLength={254} autoComplete="off" value={email} onChange={(event) => setEmail(event.target.value)} disabled={submitting} placeholder="nome@empresa.com.br" /></label>
-      <label className="field"><span>Cargo</span><select className="text-input" required value={roleId} onChange={(event) => setRoleId(event.target.value)} disabled={submitting || !roles.length}>{roles.map((role) => <option value={role.id} key={role.id}>{role.name} · {role.dataScope}</option>)}</select></label>
+      <label className="field"><span>Cargo</span><select className="text-input" required value={roleId} onChange={(event) => setRoleId(event.target.value)} disabled={submitting || !delegableRoles.length}>{delegableRoles.map((role) => <option value={role.id} key={role.id}>{role.name} · {role.dataScope}</option>)}</select></label>
       <label className="field"><span>Equipe</span><select className="text-input" required value={teamId} onChange={(event) => setTeamId(event.target.value)} disabled={submitting || !teams.length}>{teams.map((team) => <option value={team.id} key={team.id}>{team.name}</option>)}</select></label>
-      {(!roles.length || !teams.length) && <p className="field-hint">Cadastre ao menos uma equipe e um cargo antes de criar um convite.</p>}
+      {(!delegableRoles.length || !teams.length) && <p className="field-hint">Cadastre ao menos uma equipe e um cargo antes de criar um convite.</p>}
       <div className="modal-actions"><button className="button button-secondary" type="button" onClick={onClose} disabled={submitting}>Cancelar</button><button className="button button-primary" type="submit" disabled={submitting || !roleId || !teamId}>{submitting ? <><span className="button-spinner" />Criando…</> : <><Icon name="mail" size={15} />Gerar convite</>}</button></div>
     </form>}
   </Modal>;

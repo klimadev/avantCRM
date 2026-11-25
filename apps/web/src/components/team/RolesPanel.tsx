@@ -24,7 +24,6 @@ const permissionGroups: Array<{ domain: string; items: Array<{ key: Permission; 
     { key: 'financeiro.view', label: 'Visualizar financeiro' },
   ] },
   { domain: 'Tenant', items: [
-    { key: 'tenant.billing', label: 'Gerenciar assinatura' },
     { key: 'tenant.roles', label: 'Gerenciar cargos e permissões' },
   ] },
 ];
@@ -59,7 +58,7 @@ export function RolesPanel({ roles, onCreate, onUpdate }: RolesPanelProps) {
 function RoleEditor({ role, onCreate, onUpdate, onCreated }: { role: RoleDto | null; onCreate: RolesPanelProps['onCreate']; onUpdate: RolesPanelProps['onUpdate']; onCreated: (role: RoleDto) => void }) {
   const [name, setName] = useState(role?.name ?? '');
   const [dataScope, setDataScope] = useState<DataScope>(role?.dataScope ?? 'OWN');
-  const [selectedPermissions, setSelectedPermissions] = useState<Permission[]>(role?.permissions ?? []);
+  const [selectedPermissions, setSelectedPermissions] = useState<Permission[]>(role?.permissions.filter((permission) => permission !== 'tenant.billing') ?? []);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const locked = role?.level === 4;

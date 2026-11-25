@@ -1,5 +1,18 @@
 import type { TaskDto } from '@avantcrm/contracts';
 
+export const TASKS_CHANGED_EVENT = 'avantcrm:tasks-changed';
+
+export function localDateInputValue(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+export function notifyTasksChanged(source: 'page' | 'dock'): void {
+  window.dispatchEvent(new CustomEvent(TASKS_CHANGED_EVENT, { detail: source }));
+}
+
 export function elapsedSeconds(task: TaskDto, now: number): number {
   if (!task.runningSince) return task.elapsedSeconds;
   const startedAt = Date.parse(task.runningSince);

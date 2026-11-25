@@ -26,7 +26,10 @@ async function login(page: Page, email: string) {
 test('módulos completos operam com dados reais, onboarding e console SaaS', async ({ page }) => {
   await login(page, 'carla@avant.com.br');
   const carlaCookies = await page.context().cookies();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = await page.evaluate(() => {
+    const date = new Date();
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  });
 
   const initialTasksResponse = await page.request.get(`/api/tasks?date=${today}`);
   expect(initialTasksResponse.ok()).toBeTruthy();

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { TaskDto } from '@avantcrm/contracts';
 import { apiRequest, errorMessage } from '../../lib/api';
-import { elapsedSeconds } from '../tasks/task-utils';
+import { elapsedSeconds, localDateInputValue, notifyTasksChanged, TASKS_CHANGED_EVENT } from '../tasks/task-utils';
 import { Icon } from '../Icon';
 
 function formatHms(seconds: number): string {
@@ -13,6 +13,7 @@ function formatHms(seconds: number): string {
 
 export function TaskDock() {
   const navigate = useNavigate();
+  const today = localDateInputValue(new Date());
   const [tasks, setTasks] = useState<TaskDto[]>([]);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -23,13 +24,32 @@ export function TaskDock() {
   const seconds = active ? elapsedSeconds(active, now) : 0;
   const progress = Math.min(100, Math.round((seconds / 14_400) * 100));
 
-  const load = useCallback(() => {
-    apiRequest<TaskDto[]>('/api/tasks')
-      .then((data) => { setTasks(data); setError(null); })
+  const load = useCallback((clearError = true) => {
+    Promise.all([
+      apiRequest<TaskDto[]>(`/api/tasks?date=${encodeURIComponent(today)}`),
+      apiRequest<TaskDto[]>('/api/tasks'),
+    ])
+      .then(([dated, undated]) => {
+        const merged = new Map(dated.map((task) => [task.id, task]));
+        for (const task of undated) {
+          if (task.runningSince !== null) merged.set(task.id, task);
+        }
+        setTasks([...merged.values()]);
+        setNow(Date.now());
+        if (clearError) setError(null);
+      })
       .catch((reason: unknown) => setError(errorMessage(reason)));
-  }, []);
+  }, [today]);
 
-  useEffect(load, [load]);
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    const handleTasksChanged = (event: Event) => {
+      if ((event as CustomEvent<string>).detail === 'dock') return;
+      load();
+    };
+    window.addEventListener(TASKS_CHANGED_EVENT, handleTasksChanged);
+    return () => window.removeEventListener(TASKS_CHANGED_EVENT, handleTasksChanged);
+  }, [load]);
   useEffect(() => {
     if (!running) return;
     const interval = window.setInterval(() => setNow(Date.now()), 1000);
@@ -40,15 +60,19 @@ export function TaskDock() {
     if (busy || task.done) return;
     setBusy(true);
     setError(null);
+    let mutated = false;
     try {
       if (active?.runningSince && active.id !== task.id) {
         await apiRequest<TaskDto>(`/api/tasks/${encodeURIComponent(active.id)}/timer`, { method: 'PATCH', body: { running: false } });
+        mutated = true;
       }
       await apiRequest<TaskDto>(`/api/tasks/${encodeURIComponent(task.id)}/timer`, { method: 'PATCH', body: { running: true } });
-      load();
+      mutated = true;
     } catch (reason) {
       setError(errorMessage(reason));
     } finally {
+      if (mutated) notifyTasksChanged('dock');
+      load(false);
       setBusy(false);
     }
   }
@@ -59,6 +83,7 @@ export function TaskDock() {
     setError(null);
     try {
       await apiRequest<TaskDto>(`/api/tasks/${encodeURIComponent(active.id)}/timer`, { method: 'PATCH', body: { running: !running } });
+      notifyTasksChanged('dock');
       load();
     } catch (reason) {
       setError(errorMessage(reason));
@@ -72,6 +97,7 @@ export function TaskDock() {
     setBusy(true);
     try {
       await apiRequest<TaskDto>(`/api/tasks/${encodeURIComponent(active.id)}`, { method: 'PATCH', body: { done: true } });
+      notifyTasksChanged('dock');
       load();
     } catch (reason) {
       setError(errorMessage(reason));
@@ -86,6 +112,7 @@ export function TaskDock() {
     try {
       const updated = await apiRequest<TaskDto>(`/api/tasks/${encodeURIComponent(active.id)}/subtasks/${encodeURIComponent(subtaskId)}`, { method: 'PATCH', body: { done } });
       setTasks((current) => current.map((task) => task.id === updated.id ? updated : task));
+      notifyTasksChanged('dock');
     } catch (reason) {
       setError(errorMessage(reason));
     } finally {
@@ -111,7 +138,7 @@ export function TaskDock() {
           {active ? <>
             <header className="shell-task-current"><div><span>Tarefa em foco</span><strong>{active.title}</strong></div><b>{formatHms(seconds)}</b></header>
             <div className="shell-task-progress"><div><span>Limite diário de 4h</span><span>{progress}%</span></div><div><i style={{ width: `${progress}%` }} /></div></div>
-            <div className="shell-task-actions"><button className="button button-primary button-compact" type="button" disabled={busy || active.done} onClick={() => { void toggleTimer(); }}><Icon name={running ? 'pause' : 'play'} size={13} />{running ? 'Pausar' : active.elapsedSeconds ? 'Retomar' : 'Iniciar'}</button><button className="button button-secondary button-compact" type="button" disabled={busy || active.done} onClick={() => { void completeActive(); }}><Icon name="check" size={13} />Concluir</button><button className="button button-quiet button-compact" type="button" onClick={() => { void navigate(`/tasks?task=${encodeURIComponent(active.id)}`); setOpen(false); }}>Detalhes</button></div>
+            <div className="shell-task-actions"><button className="button button-primary button-compact" type="button" disabled={busy || active.done} onClick={() => { void toggleTimer(); }}><Icon name={running ? 'pause' : 'play'} size={13} />{running ? 'Pausar' : active.elapsedSeconds ? 'Retomar' : 'Iniciar'}</button><button className="button button-secondary button-compact" type="button" disabled={busy || active.done} onClick={() => { void completeActive(); }}><Icon name="check" size={13} />Concluir</button><button className="button button-quiet button-compact" type="button" onClick={() => { void navigate(`/tasks?task=${encodeURIComponent(active.id)}&date=${encodeURIComponent(active.scheduledDate)}`); setOpen(false); }}>Detalhes</button></div>
             {active.subtasks.length > 0 && <div className="shell-task-subtasks"><span>Subtarefas</span>{active.subtasks.map((subtask) => <label key={subtask.id}><input type="checkbox" checked={subtask.done} disabled={busy} onChange={() => { void toggleSubtask(subtask.id, !subtask.done); }} /><span className={subtask.done ? 'is-done' : ''}>{subtask.text}</span></label>)}</div>}
           </> : <p className="shell-popover-message">Nenhuma tarefa pendente hoje.</p>}
           <div className="shell-task-switcher"><span>Trocar foco</span>{tasks.filter((task) => !task.done && task.id !== active?.id).slice(0, 4).map((task) => <button type="button" key={task.id} disabled={busy} onClick={() => { void startTask(task); }}><span>{task.title}</span><Icon name="play" size={12} /></button>)}</div>

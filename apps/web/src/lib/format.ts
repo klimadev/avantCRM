@@ -35,12 +35,23 @@ export function formatDate(value: string): string {
 }
 
 export function parseCurrencyToCents(value: string): number | null {
-  const normalized = value.trim().replace(/\s/g, '').replace(/^R\$\s*/, '');
+  const normalized = value.trim().replace(/\s/g, '').replace(/^R\$/, '');
   if (!normalized) return null;
-  const brazilian = normalized.includes(',');
-  const numeric = Number(brazilian
-    ? normalized.replace(/\./g, '').replace(',', '.')
-    : normalized);
-  if (!Number.isFinite(numeric) || numeric < 0) return null;
-  return Math.round(numeric * 100);
+
+  let numericText: string;
+  const brazilian = /^((?:\d+|\d{1,3}(?:\.\d{3})+)),(\d{1,2})$/.exec(normalized);
+  if (brazilian) {
+    const [, integerPart, decimalPart] = brazilian;
+    if (integerPart === undefined || decimalPart === undefined) return null;
+    numericText = `${integerPart.replace(/\./g, '')}.${decimalPart}`;
+  } else if (/^\d{1,3}(?:\.\d{3})+$/.test(normalized)) {
+    numericText = normalized.replace(/\./g, '');
+  } else if (/^\d+(?:\.\d{1,2})?$/.test(normalized)) {
+    numericText = normalized;
+  } else {
+    return null;
+  }
+
+  const cents = Math.round(Number(numericText) * 100);
+  return Number.isSafeInteger(cents) && cents >= 0 ? cents : null;
 }

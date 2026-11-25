@@ -1,10 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { FinanceSummaryDto, UserDto } from '@avantcrm/contracts';
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import { requirePermission } from '../common/authorization.js';
 import { scopeCondition } from '../crm/data-scope.js';
 import { DATABASE, type AppDatabase } from '../database/database.js';
-import { checklistItems, deals, funnels, stages } from '../database/schema.js';
+import { checklistItems, dealHistory, deals, funnels, stages } from '../database/schema.js';
 
 @Injectable()
 export class FinanceService {
@@ -34,6 +34,21 @@ export class FinanceService {
     const won = rows.filter(({ deal }) => deal.status === 'WON');
     const lost = rows.filter(({ deal }) => deal.status === 'LOST');
     const openIds = open.map(({ deal }) => deal.id);
+    const history = openIds.length
+      ? this.db.select({ dealId: dealHistory.dealId, at: dealHistory.at })
+        .from(dealHistory)
+        .where(and(
+          eq(dealHistory.tenantId, actor.tenantId),
+          inArray(dealHistory.dealId, openIds),
+        ))
+        .orderBy(desc(dealHistory.at), desc(dealHistory.id))
+        .all()
+      : [];
+    const latestActivityByDeal = new Map<string, string>();
+    for (const event of history) {
+      if (!latestActivityByDeal.has(event.dealId)) latestActivityByDeal.set(event.dealId, event.at);
+    }
+    const now = Date.now();
 
     const checklist = openIds.length
       ? this.db.select().from(checklistItems)
@@ -52,7 +67,8 @@ export class FinanceService {
     }
 
     const wonValue = sum(won.map(({ deal }) => deal.valueCents));
-    const avgTicketCents = won.length ? Math.round(wonValue / won.length) : 0;
+    const openValue = sum(open.map(({ deal }) => deal.valueCents));
+    const avgTicketCents = open.length ? Math.round(openValue / open.length) : 0;
     const readyOpen = open.filter(({ deal }) => {
       const counts = checklistByDeal.get(deal.id);
       return counts !== undefined && counts.total > 0 && counts.pending === 0;
@@ -72,7 +88,7 @@ export class FinanceService {
     }
 
     return {
-      pipelineCents: sum(open.map(({ deal }) => deal.valueCents)),
+      pipelineCents: openValue,
       openDeals: open.length,
       billedCents: wonValue,
       wonDeals: won.length,
@@ -80,7 +96,11 @@ export class FinanceService {
       aboveAvgPct: percentage(open.filter(({ deal }) => deal.valueCents >= avgTicketCents).length, open.length),
       conversionPct: percentage(won.length, won.length + lost.length + open.length),
       readinessPct: percentage(readyOpen, open.length),
-      stalledOver3: open.filter(({ deal }) => deal.stalledDays >= 3).length,
+      stalledOver3: open.filter(({ deal }) => {
+        const lastActivity = latestActivityByDeal.get(deal.id) ?? deal.createdAt;
+        const stalledDays = Math.floor((now - Date.parse(lastActivity)) / 86_400_000);
+        return stalledDays >= 3;
+      }).length,
       stageDistribution: [...stageDistribution.values()],
     };
   }

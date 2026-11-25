@@ -1,9 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { DashboardDto, UserDto } from '@avantcrm/contracts';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { scopeCondition } from '../crm/data-scope.js';
 import { DATABASE, type AppDatabase } from '../database/database.js';
-import { deals } from '../database/schema.js';
+import { dealProducts, deals } from '../database/schema.js';
 
 @Injectable()
 export class DashboardService {
@@ -11,6 +11,7 @@ export class DashboardService {
 
   getDashboard(actor: UserDto): DashboardDto {
     const visibleDeals = this.db.select({
+      id: deals.id,
       status: deals.status,
       valueCents: deals.valueCents,
       channel: deals.channel,
@@ -26,6 +27,14 @@ export class DashboardService {
     const lost = visibleDeals.filter((deal) => deal.status === 'LOST');
     const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
     const conversionRate = percentage(won.length, won.length + lost.length);
+    const productsSold = won.length ? this.db.select({ quantity: dealProducts.quantity })
+      .from(dealProducts)
+      .where(and(
+        eq(dealProducts.tenantId, actor.tenantId),
+        inArray(dealProducts.dealId, won.map((deal) => deal.id)),
+      ))
+      .all()
+      .reduce((total, product) => total + product.quantity, 0) : 0;
 
     const months = Array.from({ length: 12 }, (_, index) => {
       const date = new Date();
@@ -58,13 +67,13 @@ export class DashboardService {
       metrics: {
         activeSalesCents: sum(open.map((deal) => deal.valueCents)),
         revenueCents: sum(won.map((deal) => deal.valueCents)),
-        productsSold: won.length,
+        productsSold,
         conversionRate,
       },
       monthly,
       score: Math.round(conversionRate),
       maxScore: 100,
-      totalVisits: visibleDeals.length,
+      totalDeals: visibleDeals.length,
       channels,
     };
   }

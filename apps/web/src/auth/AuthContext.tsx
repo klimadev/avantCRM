@@ -23,6 +23,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setUser(null);
           setError(null);
         } else {
+          setUser(null);
           setError(errorMessage(reason));
         }
       })

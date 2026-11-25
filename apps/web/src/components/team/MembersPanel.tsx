@@ -6,11 +6,13 @@ import { formatCurrency } from '../../lib/format';
 interface MembersPanelProps {
   data: EquipeOverviewDto;
   canManage: boolean;
+  highlightedMemberId: string | null;
   onEditMember: (member: MemberDto) => void;
 }
 
-export function MembersPanel({ data, canManage, onEditMember }: MembersPanelProps) {
+export function MembersPanel({ data, canManage, highlightedMemberId, onEditMember }: MembersPanelProps) {
   const maxLoad = Math.max(1, ...data.load.values.flat());
+  const showEditActions = canManage && data.members.some((member) => member.level !== 4);
 
   return (
     <div className="team-overview">
@@ -22,8 +24,8 @@ export function MembersPanel({ data, canManage, onEditMember }: MembersPanelProp
         {data.members.length === 0 ? <EmptyState title="Nenhum membro encontrado" description="Convide colaboradores para formar sua equipe." /> : <div className="team-table-wrap">
           <table className="team-table">
             <caption className="sr-only">Membros, escopos, atividades e resultados da equipe</caption>
-            <thead><tr><th>Membro</th><th>Cargo & escopo</th><th>Equipe</th><th>Status</th><th className="numeric">Negócios</th><th className="numeric">Tarefas</th><th className="numeric">Pipeline</th><th className="numeric">Tempo</th>{canManage && <th><span className="sr-only">Ações</span></th>}</tr></thead>
-            <tbody>{data.members.map((member) => <tr key={member.id}>
+            <thead><tr><th>Membro</th><th>Cargo & escopo</th><th>Equipe</th><th>Status</th><th className="numeric">Negócios</th><th className="numeric">Tarefas</th><th className="numeric">Pipeline</th><th className="numeric">Tempo</th>{showEditActions && <th><span className="sr-only">Ações</span></th>}</tr></thead>
+            <tbody>{data.members.map((member) => <tr key={member.id} className={member.id === highlightedMemberId ? 'team-member-highlighted' : undefined}>
               <td><div className="team-member-cell"><span className="avatar" style={{ backgroundColor: member.color }}>{member.initials}</span><div><strong>{member.name}</strong><span>{member.email}</span></div></div></td>
               <td><div className="team-role-cell"><strong>{member.roleName}</strong><span>{member.dataScope} · Nível {member.level}</span></div></td>
               <td>{member.teamName}</td>
@@ -32,7 +34,7 @@ export function MembersPanel({ data, canManage, onEditMember }: MembersPanelProp
               <td className="numeric">{member.openTasks}</td>
               <td className="numeric">{formatCurrency(member.pipelineCents)}</td>
               <td className="numeric">{formatTrackedTime(member.trackedSeconds)}</td>
-              {canManage && <td className="team-row-actions"><button className="icon-button bordered" type="button" onClick={() => onEditMember(member)} aria-label={`Editar ${member.name}`}><Icon name="edit" size={14} /></button></td>}
+              {showEditActions && <td className="team-row-actions">{member.level !== 4 && <button className="icon-button bordered" type="button" onClick={() => onEditMember(member)} aria-label={`Editar ${member.name}`}><Icon name="edit" size={14} /></button>}</td>}
             </tr>)}</tbody>
           </table>
         </div>}
@@ -50,7 +52,7 @@ export function MembersPanel({ data, canManage, onEditMember }: MembersPanelProp
             {data.load.slots.map((slot, rowIndex) => <div className="team-load-row" key={slot} style={{ gridColumn: '1 / -1', gridTemplateColumns: `minmax(74px, 0.8fr) repeat(${data.load.weekdays.length}, minmax(42px, 1fr))` }}>
               <span className="team-load-slot">{slot}</span>
               {data.load.weekdays.map((weekday, columnIndex) => {
-                const value = data.load.values[rowIndex]?.[columnIndex] ?? 0;
+                const value = data.load.values[columnIndex]?.[rowIndex] ?? 0;
                 const level = value === 0 ? 0 : Math.max(1, Math.ceil((value / maxLoad) * 4));
                 return <span
                   key={weekday}

@@ -1,9 +1,15 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { SearchResultDto, UserDto } from '@avantcrm/contracts';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, or, sql, type SQLWrapper } from 'drizzle-orm';
 import { DATABASE, type AppDatabase } from '../database/database.js';
-import { contacts, deals, funnels, stages, tasks, users } from '../database/schema.js';
+import { contacts, deals, funnels, tasks, users } from '../database/schema.js';
 import { scopeCondition } from '../crm/data-scope.js';
+
+function searchCondition(query: string, ...columns: SQLWrapper[]) {
+  if (!query) return undefined;
+  const pattern = `%${query.replace(/[\\%_]/g, '\\$&')}%`;
+  return or(...columns.map((column) => sql`lower(${column}) LIKE ${pattern} ESCAPE '\\'`));
+}
 
 @Injectable()
 export class SearchService {
@@ -19,12 +25,15 @@ export class SearchService {
         eq(deals.contactId, contacts.id),
         eq(deals.tenantId, contacts.tenantId),
       ))
-      .where(and(eq(deals.tenantId, actor.tenantId), scopeCondition(actor, deals.ownerId)))
+      .where(and(
+        eq(deals.tenantId, actor.tenantId),
+        scopeCondition(actor, deals.ownerId),
+        searchCondition(normalized, deals.title, contacts.name),
+      ))
       .orderBy(asc(deals.title))
       .limit(30)
       .all();
     for (const row of dealRows) {
-      if (normalized && !row.deal.title.toLowerCase().includes(normalized) && !row.contact.name.toLowerCase().includes(normalized)) continue;
       results.push({
         kind: 'DEAL',
         id: row.deal.id,
@@ -36,12 +45,15 @@ export class SearchService {
 
     const contactRows = this.db.select()
       .from(contacts)
-      .where(and(eq(contacts.tenantId, actor.tenantId), scopeCondition(actor, contacts.ownerId)))
+      .where(and(
+        eq(contacts.tenantId, actor.tenantId),
+        scopeCondition(actor, contacts.ownerId),
+        searchCondition(normalized, contacts.name, contacts.email),
+      ))
       .orderBy(asc(contacts.name))
       .limit(20)
       .all();
     for (const contact of contactRows) {
-      if (normalized && !contact.name.toLowerCase().includes(normalized) && !contact.email.toLowerCase().includes(normalized)) continue;
       results.push({
         kind: 'CONTACT',
         id: contact.id,
@@ -51,19 +63,21 @@ export class SearchService {
       });
     }
 
-    if (actor.role.permissions.includes('tarefas.self')) {
+    if (actor.role.permissions.includes('tarefas.self') || actor.role.permissions.includes('tarefas.manage')) {
       const taskRows = this.db.select()
         .from(tasks)
         .where(and(
           eq(tasks.tenantId, actor.tenantId),
-          scopeCondition(actor, tasks.assigneeId),
+          actor.role.permissions.includes('tarefas.manage')
+            ? scopeCondition(actor, tasks.assigneeId)
+            : eq(tasks.assigneeId, actor.id),
           eq(tasks.done, false),
+          searchCondition(normalized, tasks.title, tasks.scheduledDate),
         ))
         .orderBy(asc(tasks.title))
         .limit(10)
         .all();
       for (const task of taskRows) {
-        if (normalized && !task.title.toLowerCase().includes(normalized) && !task.scheduledDate.includes(normalized)) continue;
         results.push({
           kind: 'TASK',
           id: task.id,
@@ -77,12 +91,15 @@ export class SearchService {
     if (actor.role.permissions.includes('equipe.view') || actor.role.permissions.includes('tenant.roles')) {
       const memberRows = this.db.select()
         .from(users)
-        .where(and(eq(users.tenantId, actor.tenantId), scopeCondition(actor, users.id)))
+        .where(and(
+          eq(users.tenantId, actor.tenantId),
+          scopeCondition(actor, users.id),
+          searchCondition(normalized, users.name, users.email),
+        ))
         .orderBy(asc(users.name))
         .limit(10)
         .all();
       for (const member of memberRows) {
-        if (normalized && !member.name.toLowerCase().includes(normalized) && !member.email.toLowerCase().includes(normalized)) continue;
         results.push({
           kind: 'MEMBER',
           id: member.id,
@@ -94,24 +111,20 @@ export class SearchService {
     }
 
     if (actor.role.permissions.includes('vendas.funnels')) {
-      const funnelRows = this.db.select({ funnel: funnels, stage: stages })
+      const funnelRows = this.db.select()
         .from(funnels)
-        .innerJoin(stages, and(
-          eq(funnels.id, stages.funnelId),
-          eq(funnels.tenantId, stages.tenantId),
+        .where(and(
+          eq(funnels.tenantId, actor.tenantId),
+          searchCondition(normalized, funnels.name),
         ))
-        .where(eq(funnels.tenantId, actor.tenantId))
         .orderBy(asc(funnels.name))
         .limit(10)
         .all();
-      const seen = new Set<string>();
-      for (const row of funnelRows) {
-        if (seen.has(row.funnel.id) || (normalized && !row.funnel.name.toLowerCase().includes(normalized))) continue;
-        seen.add(row.funnel.id);
+      for (const funnel of funnelRows) {
         results.push({
           kind: 'FUNNEL',
-          id: row.funnel.id,
-          title: row.funnel.name,
+          id: funnel.id,
+          title: funnel.name,
           subtitle: 'Funil comercial',
           route: '/funnel',
         });

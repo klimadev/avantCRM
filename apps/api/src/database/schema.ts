@@ -18,6 +18,7 @@ export const tenants = sqliteTable('tenants', {
   mrrCents: integer('mrr_cents').notNull().default(0),
   status: text('status').$type<'EM DIA' | 'TRIAL' | 'ATRASADO'>().notNull().default('EM DIA'),
   trialDays: integer('trial_days').notNull().default(0),
+  trialEndsAt: text('trial_ends_at'),
   maxUsers: integer('max_users').notNull().default(25),
   maxDeals: integer('max_deals').notNull().default(500),
   maxFunnels: integer('max_funnels').notNull().default(5),
@@ -57,6 +58,7 @@ export const users = sqliteTable('users', {
   passwordHash: text('password_hash').notNull(),
   managerId: text('manager_id'),
   lastLoginAt: text('last_login_at'),
+  lastSeenAt: text('last_seen_at'),
 }, (table) => [
   uniqueIndex('users_email_unique').on(table.email),
   index('users_tenant_team_idx').on(table.tenantId, table.teamId),

@@ -176,7 +176,10 @@ test('autenticação, escopos, isolamento e funil operam de ponta a ponta', asyn
   await page.context().addCookies(carlaCookies);
   const initial = await getDeal(page, 'd-101');
   expect(initial.stageId).toBe('st-1');
-  expect(initial.stalledDays).toBe(4);
+  const lastActivityAt = initial.history[0]?.at ?? (initial as DealDto & { createdAt: string }).createdAt;
+  expect(initial.stalledDays).toBe(
+    Math.max(0, Math.floor((Date.now() - Date.parse(lastActivityAt)) / 86_400_000)),
+  );
   expect(initial.checklist.find((item) => item.key === 'contato_validado')?.done).toBeTruthy();
   expect(initial.checklist.find((item) => item.key === 'proposta_enviada')?.done).toBeFalsy();
 

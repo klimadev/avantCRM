@@ -89,7 +89,7 @@ export function Drawer({ title, eyebrow, onClose, children, testId }: DrawerProp
   );
 }
 
-export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Modal({ title, onClose, children, dismissDisabled = false }: { title: string; onClose: () => void; children: ReactNode; dismissDisabled?: boolean }) {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -98,7 +98,7 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
     const panel = panelRef.current;
     panel?.querySelector<HTMLElement>('input, select, button')?.focus();
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') { event.preventDefault(); onClose(); }
+      if (event.key === 'Escape') { event.preventDefault(); if (!dismissDisabled) onClose(); }
       if (event.key !== 'Tab' || !panel) return;
       const focusable = Array.from(panel.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), [href]'));
       const first = focusable[0];
@@ -109,12 +109,12 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
     }
     document.addEventListener('keydown', onKeyDown);
     return () => { document.removeEventListener('keydown', onKeyDown); previousFocus?.focus(); };
-  }, [onClose]);
+  }, [onClose, dismissDisabled]);
 
   return (
-    <div className="overlay modal-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+    <div className="overlay modal-overlay" onMouseDown={(event) => { if (!dismissDisabled && event.target === event.currentTarget) onClose(); }}>
       <div className="modal" role="dialog" aria-modal="true" aria-labelledby={titleId} ref={panelRef}>
-        <header className="drawer-header"><h2 id={titleId}>{title}</h2><button type="button" className="icon-button" onClick={onClose} aria-label="Fechar janela"><Icon name="close" /></button></header>
+        <header className="drawer-header"><h2 id={titleId}>{title}</h2><button type="button" className="icon-button" onClick={onClose} disabled={dismissDisabled} aria-label="Fechar janela"><Icon name="close" /></button></header>
         <div className="modal-body">{children}</div>
       </div>
     </div>

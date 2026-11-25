@@ -1,6 +1,6 @@
 import { HttpException, HttpStatus, Inject, Injectable } from '@nestjs/common';
 import type { QuotaDto } from '@avantcrm/contracts';
-import { count, eq } from 'drizzle-orm';
+import { count, eq, sql } from 'drizzle-orm';
 import { DATABASE, type AppDatabase } from '../database/database.js';
 import { deals, funnels, tenants, tenantUsage, users } from '../database/schema.js';
 
@@ -42,13 +42,13 @@ export class QuotaService {
 
   registerApiCall(tenantId: string): void {
     const day = new Date().toISOString().slice(0, 10);
-    const existing = this.db.select().from(tenantUsage).where(eq(tenantUsage.tenantId, tenantId)).all()
-      .find((row) => row.day === day);
-    if (existing) {
-      this.db.update(tenantUsage).set({ apiCalls: existing.apiCalls + 1 }).where(eq(tenantUsage.tenantId, tenantId)).run();
-      return;
-    }
-    this.db.insert(tenantUsage).values({ tenantId, day, apiCalls: 1 }).run();
+    this.db.insert(tenantUsage)
+      .values({ tenantId, day, apiCalls: 1 })
+      .onConflictDoUpdate({
+        target: [tenantUsage.tenantId, tenantUsage.day],
+        set: { apiCalls: sql`${tenantUsage.apiCalls} + 1` },
+      })
+      .run();
   }
 
   private countRows(table: typeof users | typeof deals | typeof funnels, tenantId: string): number {

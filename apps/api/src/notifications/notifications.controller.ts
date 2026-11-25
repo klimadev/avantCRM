@@ -16,6 +16,11 @@ export class NotificationsController {
     return this.notifications.list(actor.tenantId, actor.id);
   }
 
+  @Get('unread-count')
+  unreadCount(@CurrentUser() actor: UserDto): { count: number } {
+    return { count: this.notifications.unreadCount(actor.tenantId, actor.id) };
+  }
+
   @Post('read')
   markRead(
     @CurrentUser() actor: UserDto,

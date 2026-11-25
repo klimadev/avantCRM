@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CreateTaskInput, TaskDto, TaskSubtaskDto } from '@avantcrm/contracts';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/auth-context';
@@ -8,27 +8,31 @@ import { EmptyState, ErrorState, LoadingSkeleton } from '../components/Ui';
 import { CreateTaskModal } from '../components/tasks/CreateTaskModal';
 import { TaskDrawer } from '../components/tasks/TaskDrawer';
 import { TasksGantt, TasksList } from '../components/tasks/TasksViews';
-import { bySchedule, elapsedSeconds, formatTrackedTime } from '../components/tasks/task-utils';
+import { bySchedule, elapsedSeconds, formatTrackedTime, localDateInputValue, notifyTasksChanged, TASKS_CHANGED_EVENT } from '../components/tasks/task-utils';
 import { apiRequest, errorMessage } from '../lib/api';
 import '../styles/tasks.css';
 
-function dateInputValue(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
-
 function offsetDate(value: string, days: number): string {
   const date = new Date(`${value}T12:00:00Z`);
-  date.setDate(date.getDate() + days);
-  return dateInputValue(date);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
 }
 
 const selectedDayFormatter = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' });
 
+function isValidCalendarDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
 export function TasksPage() {
   const { user } = useAuth();
   const [searchParams] = useSearchParams();
-  const today = dateInputValue(new Date());
-  const [selectedDate, setSelectedDate] = useState(today);
+  const requestedDate = searchParams.get('date');
+  const requestedTaskId = searchParams.get('task');
+  const today = localDateInputValue(new Date());
+  const [selectedDate, setSelectedDate] = useState(() => requestedDate && isValidCalendarDate(requestedDate) ? requestedDate : today);
   const [tasks, setTasks] = useState<TaskDto[]>([]);
   const [view, setView] = useState<'gantt' | 'list'>('gantt');
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
@@ -39,6 +43,7 @@ export function TasksPage() {
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const previousDateRef = useRef(selectedDate);
 
   const canManage = user?.role.permissions.includes('tarefas.manage') ?? false;
   const canSelf = user?.role.permissions.includes('tarefas.self') ?? false;
@@ -48,18 +53,63 @@ export function TasksPage() {
   useEffect(() => {
     const controller = new AbortController();
     queueMicrotask(() => {
+      if (!controller.signal.aborted && requestedDate && isValidCalendarDate(requestedDate)) setSelectedDate(requestedDate);
+    });
+    return () => controller.abort();
+  }, [requestedDate]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    if (!requestedTaskId) {
+      queueMicrotask(() => {
+        if (!controller.signal.aborted) setSelectedTaskId(null);
+      });
+      return () => controller.abort();
+    }
+    apiRequest<TaskDto>(`/api/tasks/${encodeURIComponent(requestedTaskId)}`, { signal: controller.signal })
+      .then((task) => {
+        if (controller.signal.aborted) return;
+        if (isValidCalendarDate(task.scheduledDate)) setSelectedDate(task.scheduledDate);
+        setSelectedTaskId(task.id);
+        setMutationError(null);
+      })
+      .catch((reason: unknown) => {
+        if (controller.signal.aborted || (reason instanceof DOMException && reason.name === 'AbortError')) return;
+        setError(errorMessage(reason));
+      });
+    return () => controller.abort();
+  }, [requestedTaskId, attempt]);
+
+  useEffect(() => {
+    const handleTasksChanged = (event: Event) => {
+      if ((event as CustomEvent<string>).detail === 'page') return;
+      setAttempt((value) => value + 1);
+    };
+    window.addEventListener(TASKS_CHANGED_EVENT, handleTasksChanged);
+    return () => window.removeEventListener(TASKS_CHANGED_EVENT, handleTasksChanged);
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const dateChanged = previousDateRef.current !== selectedDate;
+    previousDateRef.current = selectedDate;
+    queueMicrotask(() => {
       if (controller.signal.aborted) return;
       setLoading(true);
       setError(null);
       setMutationError(null);
-      setTasks([]);
-      setSelectedTaskId(null);
+      if (dateChanged) setTasks([]);
     });
-    apiRequest<TaskDto[]>(`/api/tasks?date=${encodeURIComponent(selectedDate)}`, { signal: controller.signal })
-      .then((data) => {
-        setTasks([...data].sort(bySchedule));
-        const requestedTask = searchParams.get('task');
-        if (requestedTask && data.some((task) => task.id === requestedTask)) setSelectedTaskId(requestedTask);
+    Promise.all([
+      apiRequest<TaskDto[]>(`/api/tasks?date=${encodeURIComponent(selectedDate)}`, { signal: controller.signal }),
+      apiRequest<TaskDto[]>('/api/tasks', { signal: controller.signal }),
+    ])
+      .then(([dated, undated]) => {
+        const merged = new Map(dated.map((task) => [task.id, task]));
+        for (const task of undated) {
+          if (task.runningSince !== null) merged.set(task.id, task);
+        }
+        setTasks([...merged.values()].sort(bySchedule));
       })
       .catch((reason: unknown) => {
         if (reason instanceof DOMException && reason.name === 'AbortError') return;
@@ -67,7 +117,7 @@ export function TasksPage() {
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [selectedDate, attempt, searchParams]);
+  }, [selectedDate, attempt]);
 
   const hasRunningTimer = tasks.some((task) => task.runningSince !== null);
   useEffect(() => {
@@ -95,9 +145,10 @@ export function TasksPage() {
     try {
       const updated = await apiRequest<TaskDto>(path, { method, body });
       setTasks((current) => current.map((item) => item.id === task.id ? updated : item).sort(bySchedule));
+      notifyTasksChanged('page');
       return true;
     } catch (reason) {
-      setTasks((current) => current.map((item) => item.id === task.id ? snapshot : item).sort(bySchedule));
+      setTasks((current) => current.map((item) => item.id === task.id && item === optimistic ? snapshot : item).sort(bySchedule));
       setMutationError(errorMessage(reason));
       return false;
     } finally {
@@ -160,9 +211,10 @@ export function TasksPage() {
     const created = await apiRequest<TaskDto>('/api/tasks', { method: 'POST', body: input });
     if (input.scheduledDate === selectedDate) {
       setTasks((current) => [...current, created].sort(bySchedule));
-    } else {
+    } else if (isValidCalendarDate(input.scheduledDate)) {
       setSelectedDate(input.scheduledDate);
     }
+    notifyTasksChanged('page');
     setCreateOpen(false);
   }
 
@@ -183,7 +235,7 @@ export function TasksPage() {
             <button type="button" aria-pressed={selectedDate === today} onClick={() => setSelectedDate(today)}>Hoje</button>
             <button type="button" aria-pressed={selectedDate === offsetDate(today, 1)} onClick={() => setSelectedDate(offsetDate(today, 1))}>Amanhã</button>
           </div>
-          <label className="tasks-date-picker"><Icon name="calendar" size={15} /><span className="sr-only">Data das tarefas</span><input type="date" value={selectedDate} onChange={(event) => { if (event.target.value) setSelectedDate(event.target.value); }} /></label>
+          <label className="tasks-date-picker"><Icon name="calendar" size={15} /><span className="sr-only">Data das tarefas</span><input type="date" value={selectedDate} onChange={(event) => { if (isValidCalendarDate(event.target.value)) setSelectedDate(event.target.value); }} /></label>
         </div>
         <div className="tasks-segmented" role="group" aria-label="Forma de visualização">
           <button type="button" aria-pressed={view === 'gantt'} onClick={() => setView('gantt')}><Icon name="kanban" size={14} />Cronograma</button>

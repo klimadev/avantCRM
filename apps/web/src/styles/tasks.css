@@ -30,8 +30,9 @@
 .gantt-row { min-height: 66px; border-bottom: 1px solid var(--border); }
 .gantt-row:last-child { border-bottom: 0; }
 .gantt-row:hover { background: #fcfcfd; }
-.gantt-task-info { display: grid; align-content: center; min-width: 0; gap: 6px; padding: 9px 12px; border-right: 1px solid var(--border); }
+.gantt-task-info { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; min-width: 0; gap: 6px; padding: 9px 12px; border-right: 1px solid var(--border); }
 .gantt-task-title-line, .task-list-title-line { display: flex; align-items: center; justify-content: space-between; min-width: 0; gap: 7px; }
+.gantt-task-title-line { grid-column: 1 / -1; }
 .task-open-title { min-width: 0; overflow: hidden; padding: 0; color: var(--ink-950); background: transparent; border: 0; font-size: 10px; font-weight: 700; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
 .task-open-title:hover { color: var(--orange-600); text-decoration: underline; text-underline-offset: 2px; }
 .is-done .task-open-title { color: var(--ink-400); text-decoration: line-through; }
@@ -59,7 +60,7 @@
 .gantt-bar-main > span { overflow: hidden; color: var(--ink-500); font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 7px; text-overflow: ellipsis; white-space: nowrap; }
 .gantt-bar-main > strong { overflow: hidden; font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 8px; text-overflow: ellipsis; white-space: nowrap; }
 .gantt-bar.is-running .gantt-bar-main > span { color: var(--orange-200); }
-.gantt-bar-actions { display: flex; flex: 0 0 auto; gap: 2px; padding-right: 4px; }
+.gantt-task-actions { display: flex; align-items: center; gap: 2px; }
 .task-timer-button, .task-done-button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 23px; min-height: 23px; padding: 4px 6px; color: #fff; background: var(--ink-900); border: 0; border-radius: 6px; font-size: 8px; font-weight: 700; white-space: nowrap; }
 .task-done-button { color: var(--ink-700); background: rgba(255, 255, 255, 0.82); border: 1px solid var(--border-strong); }
 .task-timer-button:hover:not(:disabled), .task-done-button:hover:not(:disabled) { filter: brightness(1.12); }

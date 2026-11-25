@@ -110,7 +110,7 @@ export class DealsService {
         stalledDays: 0,
         finStatus: 'NOVO',
         status: 'OPEN',
-        channel: 'Direto',
+        channel: input.channel ?? 'Direto',
         createdAt: at,
         closedAt: null,
       }).run();
@@ -136,6 +136,7 @@ export class DealsService {
   }
 
   move(actor: UserDto, id: string, input: MoveDealInput): DealDto {
+    this.requirePermission(actor, 'vendas.create');
     const result = this.db.transaction((tx) => {
       const row = this.scopedDeal(tx, actor, id);
       if (!row) throw this.dealNotFound();
@@ -213,6 +214,7 @@ export class DealsService {
   }
 
   updateChecklist(actor: UserDto, id: string, key: string, done: boolean): DealDto {
+    this.requirePermission(actor, 'vendas.create');
     this.db.transaction((tx) => {
       const row = this.scopedDeal(tx, actor, id);
       if (!row) throw this.dealNotFound();
@@ -302,7 +304,7 @@ export class DealsService {
   }
 
   outcome(actor: UserDto, id: string, input: OutcomeInput): DealDto {
-    if (input.status === 'ARCHIVED') this.requirePermission(actor, 'vendas.archive');
+    this.requirePermission(actor, input.status === 'ARCHIVED' ? 'vendas.archive' : 'vendas.create');
     this.db.transaction((tx) => {
       const row = this.scopedDeal(tx, actor, id);
       if (!row) throw this.dealNotFound();
@@ -422,24 +424,29 @@ export class DealsService {
       productsByDeal.set(product.dealId, list);
     }
 
-    return rows.map((row) => ({
-      id: row.deal.id,
-      funnelId: row.deal.funnelId,
-      stageId: row.deal.stageId,
-      title: row.deal.title,
-      contactId: row.deal.contactId,
-      contact: toContactDto(row.contact, row.company),
-      valueCents: row.deal.valueCents,
-      ownerId: row.deal.ownerId,
-      ownerName: row.ownerName,
-      stalledDays: row.deal.stalledDays,
-      finStatus: row.deal.finStatus,
-      status: row.deal.status,
-      checklist: checklistByDeal.get(row.deal.id) ?? [],
-      history: historyByDeal.get(row.deal.id) ?? [],
-      notes: notesByDeal.get(row.deal.id) ?? [],
-      products: productsByDeal.get(row.deal.id) ?? [],
-    }));
+    const now = Date.now();
+    return rows.map((row) => {
+      const history = historyByDeal.get(row.deal.id) ?? [];
+      const lastActivityAt = history[0]?.at ?? row.deal.createdAt;
+      return {
+        id: row.deal.id,
+        funnelId: row.deal.funnelId,
+        stageId: row.deal.stageId,
+        title: row.deal.title,
+        contactId: row.deal.contactId,
+        contact: toContactDto(row.contact, row.company),
+        valueCents: row.deal.valueCents,
+        ownerId: row.deal.ownerId,
+        ownerName: row.ownerName,
+        stalledDays: Math.max(0, Math.floor((now - Date.parse(lastActivityAt)) / 86_400_000)),
+        finStatus: row.deal.finStatus,
+        status: row.deal.status,
+        checklist: checklistByDeal.get(row.deal.id) ?? [],
+        history,
+        notes: notesByDeal.get(row.deal.id) ?? [],
+        products: productsByDeal.get(row.deal.id) ?? [],
+      };
+    });
   }
 
   private recordHistory(

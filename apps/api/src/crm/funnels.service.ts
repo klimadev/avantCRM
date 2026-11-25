@@ -351,6 +351,7 @@ export class FunnelsService {
       .from(deals)
       .where(and(
         eq(deals.tenantId, actor.tenantId),
+        eq(deals.status, 'OPEN'),
         ...(funnelId ? [eq(deals.funnelId, funnelId)] : []),
       ))
       .all();

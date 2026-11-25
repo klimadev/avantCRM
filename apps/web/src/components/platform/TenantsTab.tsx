@@ -4,7 +4,7 @@ import type { PlatformTenantDto, PlatformTenantStatus, UpdatePlatformTenantInput
 import { Icon } from '../Icon';
 import { EmptyState, ErrorState, LoadingSkeleton, Modal } from '../Ui';
 import { apiRequest, errorMessage } from '../../lib/api';
-import { formatCurrency, formatNumber } from '../../lib/format';
+import { formatCurrency, formatNumber, parseCurrencyToCents } from '../../lib/format';
 
 interface TenantsTabProps {
   onImpersonate: (tenantId: string) => Promise<void>;
@@ -87,6 +87,7 @@ function Quota({ used, max, label, dark = false }: { used: number; max: number; 
 interface TenantForm {
   plan: string;
   status: PlatformTenantStatus;
+  mrr: string;
   trialDays: string;
   maxUsers: string;
   maxDeals: string;
@@ -95,7 +96,7 @@ interface TenantForm {
 }
 
 function TenantEditModal({ tenant, onClose, onSave }: { tenant: PlatformTenantDto; onClose: () => void; onSave: (input: UpdatePlatformTenantInput) => Promise<void> }) {
-  const [form, setForm] = useState<TenantForm>({ plan: tenant.plan, status: tenant.status, trialDays: String(tenant.trialDays), maxUsers: String(tenant.maxUsers), maxDeals: String(tenant.maxDeals), maxFunnels: String(tenant.maxFunnels), maxApiCalls: String(tenant.maxApiCalls) });
+  const [form, setForm] = useState<TenantForm>({ plan: tenant.plan, status: tenant.status, mrr: (tenant.mrrCents / 100).toFixed(2).replace('.', ','), trialDays: String(tenant.trialDays), maxUsers: String(tenant.maxUsers), maxDeals: String(tenant.maxDeals), maxFunnels: String(tenant.maxFunnels), maxApiCalls: String(tenant.maxApiCalls) });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -105,10 +106,12 @@ function TenantEditModal({ tenant, onClose, onSave }: { tenant: PlatformTenantDt
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const mrrCents = parseCurrencyToCents(form.mrr);
+    if (mrrCents === null || mrrCents > 1_000_000_000_000) { setError('Informe um MRR válido de até R$ 10 bilhões.'); return; }
     setSaving(true);
     setError(null);
     try {
-      await onSave({ plan: form.plan.trim(), status: form.status, trialDays: Number(form.trialDays), maxUsers: Number(form.maxUsers), maxDeals: Number(form.maxDeals), maxFunnels: Number(form.maxFunnels), maxApiCalls: Number(form.maxApiCalls) });
+      await onSave({ plan: form.plan.trim(), status: form.status, mrrCents, trialDays: Number(form.trialDays), maxUsers: Number(form.maxUsers), maxDeals: Number(form.maxDeals), maxFunnels: Number(form.maxFunnels), maxApiCalls: Number(form.maxApiCalls) });
     } catch (reason) {
       setError(errorMessage(reason));
       setSaving(false);
@@ -116,13 +119,14 @@ function TenantEditModal({ tenant, onClose, onSave }: { tenant: PlatformTenantDt
   }
 
   return (
-    <Modal title={`Editar ${tenant.name}`} onClose={onClose}>
+    <Modal title={`Editar ${tenant.name}`} onClose={onClose} dismissDisabled={saving}>
       <form className="platform-form" onSubmit={(event) => { void submit(event); }}>
-        <p className="modal-intro">Atualize o plano, a situação e os limites deste workspace.</p>
+        <p className="modal-intro">Atualize o plano, a situação, o MRR e os limites deste workspace.</p>
         {error && <div className="form-error" role="alert"><Icon name="warning" size={16} /><span>{error}</span></div>}
         <div className="platform-form-grid">
           <label className="field"><span>Plano</span><input className="text-input" required minLength={2} maxLength={40} value={form.plan} onChange={(event) => update('plan', event.target.value)} disabled={saving} /></label>
           <label className="field"><span>Status</span><select className="text-input" value={form.status} onChange={(event) => update('status', event.target.value as PlatformTenantStatus)} disabled={saving}><option value="EM DIA">EM DIA</option><option value="TRIAL">TRIAL</option><option value="ATRASADO">ATRASADO</option></select></label>
+          <label className="field"><span>MRR mensal (R$)</span><input className="text-input" required inputMode="decimal" placeholder="0,00" value={form.mrr} onChange={(event) => update('mrr', event.target.value)} disabled={saving} /></label>
           <NumberField label="Dias de trial restantes" value={form.trialDays} min={0} max={365} onChange={(value) => update('trialDays', value)} disabled={saving} />
           <NumberField label="Máximo de usuários" value={form.maxUsers} min={1} max={10000} onChange={(value) => update('maxUsers', value)} disabled={saving} />
           <NumberField label="Máximo de negócios" value={form.maxDeals} min={1} max={1000000} onChange={(value) => update('maxDeals', value)} disabled={saving} />

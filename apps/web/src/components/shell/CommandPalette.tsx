@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { CommandSearchDto, SearchResultDto } from '@avantcrm/contracts';
@@ -23,6 +23,8 @@ const kindLabels: Record<SearchResultDto['kind'], string> = {
 
 export function CommandPalette({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
+  const listboxId = useId();
+  const panelRef = useRef<HTMLElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SearchResultDto[]>([]);
@@ -31,12 +33,32 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const panel = panelRef.current;
     inputRef.current?.focus();
-    function handleEscape(event: globalThis.KeyboardEvent) {
-      if (event.key === 'Escape') { event.preventDefault(); onClose(); }
+    function handleDialogKeyDown(event: globalThis.KeyboardEvent) {
+      if (event.key === 'Escape') { event.preventDefault(); onClose(); return; }
+      if (event.key !== 'Tab' || !panel) return;
+      const focusable = Array.from(panel.querySelectorAll<HTMLElement>('button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'));
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (!first || !last) return;
+      if (!panel.contains(document.activeElement)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      } else if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
     }
-    document.addEventListener('keydown', handleEscape);
-    return () => document.removeEventListener('keydown', handleEscape);
+    document.addEventListener('keydown', handleDialogKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleDialogKeyDown);
+      previousFocus?.focus();
+    };
   }, [onClose]);
 
   useEffect(() => {
@@ -55,19 +77,28 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     return () => { window.clearTimeout(timeout); controller.abort(); };
   }, [query]);
 
+  const activeResult = !loading && !error ? results[activeIndex] : undefined;
+  const activeOptionId = activeResult ? `${listboxId}-option-${activeResult.kind}-${activeResult.id}` : undefined;
+  useEffect(() => {
+    if (activeOptionId) document.getElementById(activeOptionId)?.scrollIntoView({ block: 'nearest' });
+  }, [activeOptionId]);
+
   function openResult(result: SearchResultDto) {
     const suffix = result.kind === 'DEAL'
       ? `?deal=${encodeURIComponent(result.id)}`
       : result.kind === 'FUNNEL'
         ? `?funnel=${encodeURIComponent(result.id)}`
-        : result.kind === 'TASK'
-          ? `?task=${encodeURIComponent(result.id)}`
-          : '';
+        : result.kind === 'CONTACT'
+          ? `?contato=${encodeURIComponent(result.id)}`
+          : result.kind === 'MEMBER'
+            ? `?member=${encodeURIComponent(result.id)}`
+            : `?task=${encodeURIComponent(result.id)}&date=${encodeURIComponent(result.subtitle)}`;
     void navigate(`${result.route}${suffix}`);
     onClose();
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === 'Enter' && (loading || error)) { event.preventDefault(); return; }
     if (!results.length) return;
     if (event.key === 'ArrowDown') {
       event.preventDefault();
@@ -84,13 +115,32 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="shell-command-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <section className="shell-command" role="dialog" aria-modal="true" aria-label="Busca global">
-        <div className="shell-command-input"><Icon name="search" size={18} /><input ref={inputRef} value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={handleKeyDown} placeholder="Buscar negócios, contatos, tarefas, membros ou funis…" aria-label="Buscar no workspace" /><kbd>ESC</kbd></div>
-        <div className="shell-command-results" role="listbox" aria-label="Resultados da busca">
+      <section ref={panelRef} className="shell-command" role="dialog" aria-modal="true" aria-label="Busca global">
+        <div className="shell-command-input"><Icon name="search" size={18} /><input
+          ref={inputRef}
+          value={query}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setResults([]);
+            setActiveIndex(0);
+            setLoading(true);
+            setError(null);
+          }}
+          onKeyDown={handleKeyDown}
+          placeholder="Buscar negócios, contatos, tarefas, membros ou funis…"
+          aria-label="Buscar no workspace"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded="true"
+          aria-controls={listboxId}
+          aria-activedescendant={activeOptionId}
+        /><kbd>ESC</kbd></div>
+        <div id={listboxId} className="shell-command-results" role="listbox" aria-label="Resultados da busca">
           {loading && <p className="shell-command-message">Buscando no seu escopo…</p>}
           {!loading && error && <p className="shell-command-message shell-error" role="alert">{error}</p>}
           {!loading && !error && !results.length && <p className="shell-command-message">Nenhum resultado encontrado.</p>}
           {!loading && !error && results.map((result, index) => <button
+            id={`${listboxId}-option-${result.kind}-${result.id}`}
             type="button"
             role="option"
             aria-selected={index === activeIndex}

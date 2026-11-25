@@ -12,7 +12,7 @@ import {
   type RegistrationResultDto,
 } from '@avantcrm/contracts';
 import { permissions } from '@avantcrm/contracts';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, gt, isNull } from 'drizzle-orm';
 import { hashPassword } from '../auth/password.js';
 import { QuotaService } from '../common/quota.service.js';
 import { newId } from '../common/ids.js';
@@ -122,6 +122,7 @@ export class RegistrationService {
     const collaboratorRoleId = newId('role');
     const userId = newId('user');
     const now = new Date().toISOString();
+    const trialDays = invite.trialDays ?? 14;
 
     this.db.transaction((tx) => {
       const accepted = tx.update(invites).set({ acceptedAt: now })
@@ -129,6 +130,7 @@ export class RegistrationService {
           eq(invites.id, invite.id),
           isNull(invites.acceptedAt),
           eq(invites.expiresAt, invite.expiresAt),
+          gt(invites.expiresAt, now),
           eq(invites.kind, 'COMPANY'),
         ))
         .run();
@@ -142,7 +144,8 @@ export class RegistrationService {
         plan: invite.plan ?? 'Starter',
         mrrCents: 0,
         status: 'TRIAL',
-        trialDays: invite.trialDays ?? 14,
+        trialDays,
+        trialEndsAt: new Date(Date.parse(now) + trialDays * 86_400_000).toISOString(),
         maxUsers: invite.maxUsers ?? 5,
         maxDeals: invite.maxDeals ?? 50,
         maxFunnels: invite.maxFunnels ?? 2,
@@ -275,6 +278,7 @@ export class RegistrationService {
           eq(invites.id, invite.id),
           isNull(invites.acceptedAt),
           eq(invites.expiresAt, invite.expiresAt),
+          gt(invites.expiresAt, now),
           eq(invites.kind, 'INTERNAL'),
         ))
         .run();

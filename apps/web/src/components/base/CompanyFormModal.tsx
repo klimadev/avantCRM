@@ -32,7 +32,7 @@ export function CompanyFormModal({ onClose, onSaved }: CompanyFormModalProps) {
   }
 
   return (
-    <Modal title="Nova empresa PJ" onClose={onClose}>
+    <Modal title="Nova empresa PJ" onClose={onClose} dismissDisabled={submitting}>
       <form className="create-deal-form" onSubmit={(event) => { void handleSubmit(event); }}>
         <p className="modal-intro">Cadastre os dados fiscais e o segmento da empresa.</p>
         {error && <div className="form-error" role="alert"><Icon name="warning" size={17} /><span>{error}</span></div>}

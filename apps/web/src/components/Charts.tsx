@@ -55,7 +55,7 @@ export function MonthlyChart({ monthly }: { monthly: DashboardDto['monthly'] }) 
   return (
     <div className="monthly-chart-wrap">
       <div className="chart-selection" aria-live="polite"><div><span>{selected.month}</span><strong>{formatCurrency(selected.revenueCents)}</strong></div><span>Conversão <strong>{formatPercent(selected.conversionRate)}</strong></span></div>
-      <svg className="monthly-chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-labelledby={titleId}>
+      <svg className="monthly-chart" viewBox={`0 0 ${width} ${height}`} role="group" aria-labelledby={titleId}>
         <title id={titleId}>Receita e conversão mensais. Selecione uma barra para ver os valores.</title>
         <defs><pattern id={patternId} width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#F1F3F6" /><line x1="0" y1="0" x2="0" y2="8" stroke="#D2D9E3" strokeWidth="2" /></pattern></defs>
         {ticks.map((tick) => {
@@ -119,7 +119,8 @@ export function PerformanceHeatmap({ monthly }: { monthly: DashboardDto['monthly
       <div className="heatmap-grid heatmap-months" aria-hidden="true"><span />{monthly.map((item, index) => <span key={`${item.month}-${index}`}>{index % 2 === 0 ? formatMonthLabel(item.month) : ''}</span>)}</div>
       <HeatmapRow label="Receita" values={monthly.map((item) => item.revenueCents)} max={maxRevenue} months={monthly.map((item) => item.month)} formatter={formatCurrency} />
       <HeatmapRow label="Conversão" values={monthly.map((item) => item.conversionRate)} max={maxConversion} months={monthly.map((item) => item.month)} formatter={formatPercent} />
-      <div className="heatmap-legend"><span>Menor</span><i data-level="0" /><i data-level="1" /><i data-level="2" /><i data-level="3" /><i data-level="4" /><span>Maior</span></div>
+      <div className="heatmap-legend" aria-hidden="true"><span>Menor</span><i data-level="0" /><i data-level="1" /><i data-level="2" /><i data-level="3" /><i data-level="4" /><span>Maior</span></div>
+      <table className="sr-only"><caption>Intensidade mensal de receita e conversão</caption><thead><tr><th>Mês</th><th>Receita</th><th>Conversão</th></tr></thead><tbody>{monthly.map((item, index) => <tr key={`${item.month}-heatmap-data-${index}`}><th>{item.month}</th><td>{formatCurrency(item.revenueCents)}</td><td>{formatPercent(item.conversionRate)}</td></tr>)}</tbody></table>
     </div>
   );
 }
@@ -128,12 +129,12 @@ function HeatmapRow({ label, values, max, months, formatter }: { label: string; 
   return (
     <div className="heatmap-grid heatmap-row"><strong>{label}</strong>{values.map((value, index) => {
       const level = value <= 0 ? 0 : Math.max(1, Math.min(4, Math.ceil((value / max) * 4)));
-      return <span className="heat-cell" data-level={level} key={`${months[index]}-${index}`} title={`${months[index]} · ${label}: ${formatter(value)}`} aria-label={`${months[index]} · ${label}: ${formatter(value)}`} />;
+      return <span className="heat-cell" data-level={level} key={`${months[index]}-${index}`} role="img" title={`${months[index]} · ${label}: ${formatter(value)}`} aria-label={`${months[index]} · ${label}: ${formatter(value)}`} />;
     })}</div>
   );
 }
 
-export function ChannelsDonut({ channels, totalVisits }: { channels: DashboardDto['channels']; totalVisits: number }) {
+export function ChannelsDonut({ channels, totalDeals }: { channels: DashboardDto['channels']; totalDeals: number }) {
   const titleId = useId();
   const gradientFreeSegments = useMemo(() => {
     const total = channels.reduce((sum, channel) => sum + channel.percentage, 0);
@@ -151,13 +152,13 @@ export function ChannelsDonut({ channels, totalVisits }: { channels: DashboardDt
     <div className="channels-layout">
       <div className="donut-wrap">
         <svg viewBox="0 0 140 140" className="donut" role="img" aria-labelledby={titleId}>
-          <title id={titleId}>Distribuição de visitas por canal</title>
+          <title id={titleId}>Distribuição de negócios por canal</title>
           <circle cx="70" cy="70" r="48" fill="none" stroke="#F2F4F7" strokeWidth="20" />
           {gradientFreeSegments.map(({ channel, index, offset, length }) => <circle key={`${channel.name}-${index}`} cx="70" cy="70" r="48" fill="none" stroke={colors[index % colors.length]} strokeWidth="20" pathLength="100" strokeDasharray={`${Math.max(0, length - 0.8)} ${100 - Math.max(0, length - 0.8)}`} strokeDashoffset={-offset} transform="rotate(-90 70 70)" />)}
         </svg>
-        <div className="donut-center"><strong>{formatNumber(totalVisits)}</strong><span>visitas</span></div>
+        <div className="donut-center"><strong>{formatNumber(totalDeals)}</strong><span>negócios</span></div>
       </div>
-      <ul className="channel-list">{channels.map((channel, index) => <li key={`${channel.name}-${index}`} title={`${formatNumber(channel.value)} visitas`} aria-label={`${channel.name}: ${formatNumber(channel.value)} visitas, ${formatPercent(channel.percentage)}`}><i style={{ backgroundColor: colors[index % colors.length] }} /><span>{channel.name}</span><b>{formatPercent(channel.percentage)}</b></li>)}</ul>
+      <ul className="channel-list">{channels.map((channel, index) => <li key={`${channel.name}-${index}`} title={`${formatNumber(channel.value)} negócios`} aria-label={`${channel.name}: ${formatNumber(channel.value)} negócios, ${formatPercent(channel.percentage)}`}><i style={{ backgroundColor: colors[index % colors.length] }} /><span>{channel.name}</span><b>{formatPercent(channel.percentage)}</b></li>)}</ul>
     </div>
   );
 }

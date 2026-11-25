@@ -2,6 +2,8 @@ import { defineConfig } from '@playwright/test';
 import { mkdirSync, mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
 
+process.env.TZ = 'UTC';
+
 const artifactsDir = join(process.cwd(), '.artifacts');
 mkdirSync(artifactsDir, { recursive: true });
 const databasePath = join(mkdtempSync(join(artifactsDir, 'e2e-')), 'avantcrm.db');
@@ -11,6 +13,7 @@ const serverEnv = {
   SEED_DEMO_PASSWORD: 'avant2026',
   AUTH_LOGIN_RATE_LIMIT: '50',
   PORT: '3000',
+  TZ: 'UTC',
 };
 
 export default defineConfig({
@@ -25,6 +28,7 @@ export default defineConfig({
   use: {
     baseURL: 'http://127.0.0.1:5173',
     headless: true,
+    launchOptions: { env: { TZ: 'UTC' } },
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },

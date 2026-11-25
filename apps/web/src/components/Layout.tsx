@@ -21,7 +21,7 @@ interface NavigationItem {
 const navigation: NavigationItem[] = [
   { to: '/dashboard', label: 'Dashboard', icon: 'dashboard', testId: 'dashboard-link' },
   { to: '/funnel', label: 'Funil comercial', icon: 'funnel', testId: 'funnel-link' },
-  { to: '/tasks', label: 'Minhas Tarefas', icon: 'task', testId: 'tasks-link', show: (user) => user.role.permissions.includes('tarefas.self') },
+  { to: '/tasks', label: 'Minhas Tarefas', icon: 'task', testId: 'tasks-link', show: (user) => user.role.permissions.includes('tarefas.self') || user.role.permissions.includes('tarefas.manage') },
   { to: '/finance', label: 'Meu Financeiro', icon: 'analytics', testId: 'finance-link', show: (user) => user.role.permissions.includes('financeiro.view') },
   { to: '/team', label: 'Minha Equipe', icon: 'team', testId: 'team-link', show: (user) => user.role.permissions.includes('equipe.view') || user.role.permissions.includes('tenant.roles') },
   { to: '/contacts', label: 'Contatos', icon: 'contacts', testId: 'contacts-link' },
@@ -113,18 +113,18 @@ export function AppLayout() {
           <div className="sidebar-spacer" />
           <div className="scope-card"><span className="scope-card-icon"><Icon name="user" size={16} /></span><div><span>Escopo de acesso</span><strong>{scopeLabels[user.role.dataScope]}</strong></div></div>
           <div className="sidebar-user"><span className="avatar" style={{ backgroundColor: user.color }}>{user.initials}</span><div className="user-copy"><strong>{user.name}</strong><span>{user.role.name}</span></div><button className="icon-button logout-button" type="button" data-testid="logout-button" onClick={() => { void handleLogout(); }} disabled={loggingOut} aria-label={loggingOut ? 'Saindo…' : 'Sair da conta'} title="Sair da conta"><Icon name="logout" size={17} /></button></div>
-          {logoutError && <p className="sidebar-error" role="alert">{logoutError}</p>}
         </aside>
         <div className="workspace">
           <header className="topbar">
             <div className="topbar-title"><button className="icon-button mobile-menu" type="button" aria-label="Abrir navegação" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}><Icon name="menu" /></button><div><h1>{page?.title}</h1><p>{page?.subtitle}</p></div></div>
             <div className="shell-topbar-actions">
-              {user.role.permissions.includes('tarefas.self') && <TaskDock />}
+              {(user.role.permissions.includes('tarefas.self') || user.role.permissions.includes('tarefas.manage')) && <TaskDock />}
               <NotificationsBell />
               <span className="scope-pill">{user.role.dataScope}</span>
               <div className="shell-popover-anchor"><button className="shell-user-trigger" type="button" aria-expanded={userOpen} onClick={() => setUserOpen((open) => !open)}><span className="avatar avatar-small" style={{ backgroundColor: user.color }}>{user.initials}</span><span>{user.name.split(' ')[0]}</span><Icon name="chevron-down" size={12} /></button>{userOpen && <><button className="shell-popover-scrim" type="button" aria-label="Fechar menu da conta" onClick={() => setUserOpen(false)} /><section className="shell-popover shell-user-menu"><div><strong>{user.name}</strong><span>{user.email}</span><small>{user.role.name} · {user.role.dataScope}</small></div><button type="button" disabled={loggingOut} onClick={() => { void handleLogout(); }}><Icon name="logout" size={15} />{loggingOut ? 'Saindo…' : 'Sair da conta'}</button></section></>}</div>
             </div>
           </header>
+          {logoutError && <p className="shell-error-banner" role="alert">{logoutError}</p>}
           {user.impersonatedTenantId && <section className="shell-impersonation" aria-label="Impersonação ativa"><Icon name="eye" size={16} /><span>Você está visualizando uma empresa cliente em modo de impersonação.</span><button className="button button-secondary button-compact" type="button" disabled={leavingImpersonation} onClick={() => { void stopImpersonation(); }}>{leavingImpersonation ? 'Saindo…' : 'Encerrar impersonação'}</button></section>}
           <main className="page-content" id="main-content"><Outlet /></main>
         </div>

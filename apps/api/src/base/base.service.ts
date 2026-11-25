@@ -180,6 +180,7 @@ export class BaseService {
   }
 
   private csvCell(value: string): string {
-    return /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+    const safe = /^[\s\p{Cc}]*[=+\-@]/u.test(value) ? `'${value}` : value;
+    return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
   }
 }

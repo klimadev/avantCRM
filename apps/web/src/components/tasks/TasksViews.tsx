@@ -85,6 +85,7 @@ export function TasksGantt({ tasks, now, busy, canEdit, onOpen, onToggleDone, on
                       <PriorityBadge priority={task.priority} />
                     </div>
                     <div className="gantt-task-meta"><Assignee task={task} />{task.dealTitle && <span className="task-deal" title={task.dealTitle}><Icon name="briefcase" size={12} />{task.dealTitle}</span>}</div>
+                    {editable && !outside && <div className="gantt-task-actions"><TaskTimerButton task={task} busy={busy} onToggle={onToggleTimer} /><DoneButton task={task} busy={busy} onToggleDone={onToggleDone} /></div>}
                   </div>
                   <div className="gantt-track">
                     <div className="gantt-track-grid" aria-hidden="true">{Array.from({ length: 12 }, (_, index) => <span key={index} />)}</div>
@@ -102,7 +103,6 @@ export function TasksGantt({ tasks, now, busy, canEdit, onOpen, onToggleDone, on
                           <span>{formatHour(task.startHour)}–{formatHour(task.startHour + task.durationHours)}</span>
                           <strong className="tabular-nums">{formatStopwatch(elapsedSeconds(task, now))}</strong>
                         </button>
-                        {editable && <div className="gantt-bar-actions"><TaskTimerButton task={task} busy={busy} onToggle={onToggleTimer} /><DoneButton task={task} busy={busy} onToggleDone={onToggleDone} /></div>}
                       </div>
                     )}
                   </div>

@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { AuditLogDto } from '@avantcrm/contracts';
-import { desc, eq, inArray } from 'drizzle-orm';
+import type { AuditLogDto, PlatformAuditPageDto } from '@avantcrm/contracts';
+import { count, desc, eq, inArray } from 'drizzle-orm';
 import { DATABASE, type AppDatabase } from '../database/database.js';
 import { auditLogs, tenants } from '../database/schema.js';
 import { newId } from './ids.js';
@@ -30,11 +30,34 @@ export class AuditService {
   }
 
   list(limit = 100): AuditLogDto[] {
+    return this.listRows(limit);
+  }
+
+  listPage(page = 1, pageSize = 25): PlatformAuditPageDto {
+    return {
+      items: this.listRows(pageSize, (page - 1) * pageSize),
+      total: this.db.select({ value: count() }).from(auditLogs).get()?.value ?? 0,
+      page,
+      pageSize,
+    };
+  }
+
+  listForTenant(tenantId: string, limit = 100): AuditLogDto[] {
+    return this.list(500).filter((log) => log.tenantId === tenantId).slice(0, limit);
+  }
+
+  idsIn(ids: string[]): string[] {
+    if (!ids.length) return [];
+    return this.db.select({ id: auditLogs.id }).from(auditLogs).where(inArray(auditLogs.id, ids)).all().map((row) => row.id);
+  }
+
+  private listRows(limit: number, offset = 0): AuditLogDto[] {
     const rows = this.db.select({ log: auditLogs, tenant: tenants })
       .from(auditLogs)
       .leftJoin(tenants, eq(auditLogs.tenantId, tenants.id))
       .orderBy(desc(auditLogs.at))
       .limit(limit)
+      .offset(offset)
       .all();
     return rows.map(({ log, tenant }) => ({
       id: log.id,
@@ -45,14 +68,5 @@ export class AuditService {
       tenantId: log.tenantId,
       tenantName: tenant?.name ?? null,
     }));
-  }
-
-  listForTenant(tenantId: string, limit = 100): AuditLogDto[] {
-    return this.list(500).filter((log) => log.tenantId === tenantId).slice(0, limit);
-  }
-
-  idsIn(ids: string[]): string[] {
-    if (!ids.length) return [];
-    return this.db.select({ id: auditLogs.id }).from(auditLogs).where(inArray(auditLogs.id, ids)).all().map((row) => row.id);
   }
 }

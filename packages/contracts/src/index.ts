@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 export const dataScopes = ['ALL', 'TEAM', 'OWN'] as const;
 export const dealStatuses = ['OPEN', 'WON', 'LOST', 'ARCHIVED'] as const;
+export const dealChannels = ['Direto', 'Indicação', 'Orgânico', 'Outbound', 'Parceiro', 'Evento'] as const;
 export const financialStatuses = ['NOVO', 'MORNO', 'EM ANÁLISE', 'QUENTE', 'FATURADO'] as const;
 export const permissions = [
   'vendas.create',
@@ -32,6 +33,7 @@ export type InvoiceStatus = (typeof invoiceStatuses)[number];
 export type InviteKind = (typeof inviteKinds)[number];
 export type MemberStatus = (typeof memberStatuses)[number];
 export type DealStatus = (typeof dealStatuses)[number];
+export type DealChannel = (typeof dealChannels)[number];
 export type FinancialStatus = (typeof financialStatuses)[number];
 export type Permission = (typeof permissions)[number];
 
@@ -135,7 +137,7 @@ export interface DashboardDto {
   monthly: Array<{ month: string; revenueCents: number; conversionRate: number }>;
   score: number;
   maxScore: number;
-  totalVisits: number;
+  totalDeals: number;
   channels: Array<{ name: string; value: number; percentage: number }>;
 }
 
@@ -143,6 +145,13 @@ export interface TaskSubtaskDto {
   id: string;
   text: string;
   done: boolean;
+}
+
+export interface TaskAssigneeDto {
+  id: string;
+  name: string;
+  initials: string;
+  color: string;
 }
 
 export interface TaskDto {
@@ -366,6 +375,13 @@ export interface AuditLogDto {
   tenantName: string | null;
 }
 
+export interface PlatformAuditPageDto {
+  items: AuditLogDto[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
 export interface NotificationDto {
   id: string;
   type: string;
@@ -421,6 +437,16 @@ export const createDealSchema = z.object({
   valueCents: z.number().int().nonnegative().max(1_000_000_000_000),
   contactId: z.string().min(1),
   funnelId: z.string().min(1),
+  channel: z.enum(dealChannels).optional(),
+});
+
+export const createContactSchema = z.object({
+  name: z.string().trim().min(2).max(160),
+  roleTitle: z.string().trim().min(2).max(120),
+  email: z.string().trim().email().max(254).transform((value) => value.toLowerCase()),
+  phone: z.string().trim().min(8).max(32),
+  type: z.enum(['Lead', 'Cliente']),
+  companyPjId: z.string().min(1),
 });
 
 export const moveDealSchema = z.object({ targetStageId: z.string().min(1) });
@@ -567,6 +593,7 @@ export const commandSearchSchema = z.object({ query: z.string().trim().min(1).ma
 
 export type LoginInput = z.infer<typeof loginSchema>;
 export type CreateDealInput = z.infer<typeof createDealSchema>;
+export type CreateContactInput = z.infer<typeof createContactSchema>;
 export type MoveDealInput = z.infer<typeof moveDealSchema>;
 export type CreateTaskInput = z.infer<typeof createTaskSchema>;
 export type UpdateTaskInput = z.infer<typeof updateTaskSchema>;

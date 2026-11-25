@@ -39,11 +39,6 @@ export function FinancePage() {
     return <EmptyState title="Resumo financeiro indisponível" description="Nenhum dado financeiro foi retornado para o seu escopo." action={<button className="button button-secondary" type="button" onClick={reload}>Recarregar</button>} />;
   }
 
-  const isEmpty = data.pipelineCents === 0 && data.billedCents === 0 && data.openDeals === 0 && data.wonDeals === 0 && data.stageDistribution.length === 0;
-  if (isEmpty) {
-    return <EmptyState title="Nenhum dado financeiro ainda" description="Os indicadores aparecerão quando houver negócios no seu funil." action={<button className="button button-secondary" type="button" onClick={reload}>Atualizar resumo</button>} />;
-  }
-
   return (
     <div className="finance-page">
       <div className="page-toolbar">

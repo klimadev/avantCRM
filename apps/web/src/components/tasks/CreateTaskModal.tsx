@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import type { CreateTaskInput, DealDto, EquipeOverviewDto, MemberDto, TaskPriority, UserDto } from '@avantcrm/contracts';
+import type { CreateTaskInput, DealDto, TaskAssigneeDto, TaskPriority, UserDto } from '@avantcrm/contracts';
 import { taskGroups, taskPriorities } from '@avantcrm/contracts';
 import { apiRequest, errorMessage } from '../../lib/api';
 import { Icon } from '../Icon';
@@ -25,7 +25,7 @@ export function CreateTaskModal({ user, canManage, initialDate, onClose, onCreat
   const [assigneeId, setAssigneeId] = useState(user.id);
   const [dealId, setDealId] = useState('');
   const [subtasksText, setSubtasksText] = useState('');
-  const [members, setMembers] = useState<MemberDto[]>([]);
+  const [members, setMembers] = useState<TaskAssigneeDto[]>([]);
   const [deals, setDeals] = useState<DealDto[]>([]);
   const [metadataLoading, setMetadataLoading] = useState(true);
   const [metadataError, setMetadataError] = useState<string | null>(null);
@@ -41,14 +41,14 @@ export function CreateTaskModal({ user, canManage, initialDate, onClose, onCreat
       setMetadataError(null);
     });
     const membersRequest = canManage
-      ? apiRequest<EquipeOverviewDto>('/api/equipe', { signal: controller.signal })
-      : Promise.resolve(null);
+      ? apiRequest<TaskAssigneeDto[]>('/api/tasks/assignees', { signal: controller.signal })
+      : Promise.resolve([]);
     Promise.all([
       apiRequest<DealDto[]>('/api/deals', { signal: controller.signal }),
       membersRequest,
-    ]).then(([dealData, teamData]) => {
+    ]).then(([dealData, assigneeData]) => {
       setDeals(dealData);
-      setMembers(teamData?.members ?? []);
+      setMembers(assigneeData);
     }).catch((reason: unknown) => {
       if (reason instanceof DOMException && reason.name === 'AbortError') return;
       setMetadataError(errorMessage(reason));
@@ -60,7 +60,7 @@ export function CreateTaskModal({ user, canManage, initialDate, onClose, onCreat
 
   const assignees = [
     { id: user.id, name: user.name, initials: user.initials, color: user.color },
-    ...members.filter((member) => member.id !== user.id && member.status !== 'Inativo'),
+    ...members.filter((member) => member.id !== user.id),
   ];
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -71,11 +71,13 @@ export function CreateTaskModal({ user, canManage, initialDate, onClose, onCreat
     const durationHours = Number(duration);
     if (!Number.isFinite(durationHours) || durationHours < 0.5 || durationHours > 12) { setError('Informe uma duração entre 30 minutos e 12 horas.'); return; }
     const [hours = 0, minutes = 0] = startTime.split(':').map(Number);
+    const startHour = hours + minutes / 60;
+    if (startHour + durationHours > 24) { setError('A hora de início e a duração devem terminar até meia-noite.'); return; }
     const input: CreateTaskInput = {
       title: title.trim(),
       notes: notes.trim(),
       scheduledDate,
-      startHour: hours + minutes / 60,
+      startHour,
       durationHours,
       priority,
       group,
@@ -94,7 +96,7 @@ export function CreateTaskModal({ user, canManage, initialDate, onClose, onCreat
   }
 
   return (
-    <Modal title="Agendar nova tarefa" onClose={onClose}>
+    <Modal title="Agendar nova tarefa" onClose={onClose} dismissDisabled={submitting}>
       <form className="task-create-form" onSubmit={(event) => { void handleSubmit(event); }}>
         <p className="modal-intro">Planeje a atividade e acompanhe a execução no cronograma.</p>
         {metadataLoading && <p className="task-form-status" role="status"><span className="button-spinner dark" />Carregando responsáveis e negócios…</p>}

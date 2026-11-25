@@ -119,20 +119,20 @@
 .onboarding-brand > div { display: grid; }
 .onboarding-brand strong { font-size: 17px; font-weight: 800; letter-spacing: -0.025em; }
 .onboarding-brand span { color: var(--ink-500); font-size: 9px; }
-.onboarding-shell { width: min(560px, 100%); overflow: hidden; background: #fff; border: 1px solid var(--border); border-radius: 20px; box-shadow: 0 3px 12px rgba(17, 19, 21, 0.05); }
-.onboarding-content { display: grid; gap: 20px; padding: 28px; }
+.onboarding-shell { width: min(560px, 100%); min-width: 0; overflow: hidden; background: #fff; border: 1px solid var(--border); border-radius: 20px; box-shadow: 0 3px 12px rgba(17, 19, 21, 0.05); }
+.onboarding-content { display: grid; min-width: 0; gap: 20px; padding: 28px; }
 .onboarding-heading { display: flex; align-items: center; gap: 12px; }
-.onboarding-heading > div { display: grid; gap: 3px; }
+.onboarding-heading > div { display: grid; min-width: 0; gap: 3px; }
 .onboarding-heading p { color: var(--orange-600); font-size: 9px; font-weight: 700; }
-.onboarding-heading h1 { font-size: 21px; font-weight: 800; line-height: 1.25; letter-spacing: -0.03em; }
+.onboarding-heading h1 { overflow-wrap: anywhere; font-size: 21px; font-weight: 800; line-height: 1.25; letter-spacing: -0.03em; }
 .onboarding-symbol { display: grid; flex: 0 0 auto; width: 42px; height: 42px; place-items: center; color: var(--orange-600); background: var(--orange-100); border-radius: 11px; }
 .onboarding-invite-summary { padding: 15px 16px; background: #fafbfc; border: 1px solid var(--border); border-radius: 12px; }
 .onboarding-invite-summary h2 { margin-bottom: 10px; font-size: 11px; font-weight: 750; }
 .onboarding-invite-summary dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 18px; margin: 0; }
-.onboarding-invite-summary dl > div { display: grid; gap: 3px; }
+.onboarding-invite-summary dl > div { display: grid; min-width: 0; gap: 3px; }
 .onboarding-invite-summary dt { color: var(--ink-500); font-size: 9px; }
-.onboarding-invite-summary dd { margin: 0; color: var(--ink-950); font-size: 11px; font-weight: 650; }
-.onboarding-quotas { margin-top: 12px; padding-top: 10px; color: var(--orange-600); border-top: 1px solid var(--border); font-size: 9px; line-height: 1.5; }
+.onboarding-invite-summary dd { margin: 0; overflow-wrap: anywhere; color: var(--ink-950); font-size: 11px; font-weight: 650; }
+.onboarding-quotas { margin-top: 12px; padding-top: 10px; overflow-wrap: anywhere; color: var(--orange-600); border-top: 1px solid var(--border); font-size: 9px; line-height: 1.5; }
 .onboarding-form { display: grid; gap: 14px; }
 .onboarding-form .text-input { min-height: 39px; }
 .onboarding-form .input-with-icon input { min-height: 39px; background: #fafbfc; border: 1px solid var(--border); }
@@ -164,8 +164,8 @@
 }
 
 @media (max-width: 700px) {
-  .platform-tabs { width: 100%; }
-  .platform-tabs button { flex: 1 0 auto; }
+  .platform-tabs { width: 100%; flex-wrap: wrap; overflow-x: visible; }
+  .platform-tabs button { flex: 1 1 auto; }
   .platform-card { padding: 15px; border-radius: 13px; }
   .platform-toolbar { align-items: flex-start; }
   .impersonation-banner { flex-wrap: wrap; }

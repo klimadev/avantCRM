@@ -22,17 +22,21 @@ export default function App() {
 
 function AppRoutes() {
   const { loading, error, user, retry } = useAuth();
+  const location = useLocation();
+  const isPublicInvite = /^\/(registro|entrar)\/[^/]+\/?$/.test(location.pathname);
+  const successMessage = (location.state as { successMessage?: unknown } | null)?.successMessage;
+  const hasOnboardingSuccess = typeof successMessage === 'string';
 
-  if (loading) {
+  if (loading && !isPublicInvite) {
     return <main className="auth-loading"><BrandMark size={44} /><div className="loading-line shimmer" /><p>Restaurando sua sessão…</p></main>;
   }
-  if (error && !user) {
+  if (error && !user && !isPublicInvite) {
     return <main className="auth-loading"><BrandMark size={44} /><ErrorState message={error} onRetry={retry} /></main>;
   }
 
   return (
     <Routes>
-      <Route path="/login" element={user ? <Navigate to="/dashboard" replace /> : <LoginPage />} />
+      <Route path="/login" element={user && !hasOnboardingSuccess ? <Navigate to="/dashboard" replace /> : <LoginPage />} />
       <Route path="/registro/:token" element={<RegisterPage />} />
       <Route path="/entrar/:token" element={<JoinPage />} />
       <Route element={<RequireAuth />}>

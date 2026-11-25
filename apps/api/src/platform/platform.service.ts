@@ -5,9 +5,9 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
-  type AuditLogDto,
   type CreateInviteInput,
   type InviteDto,
+  type PlatformAuditPageDto,
   type PlatformFinanceDto,
   type PlatformImpersonationDto,
   type PlatformInvoiceDto,
@@ -55,7 +55,8 @@ export class PlatformService {
     const funnelCounts = this.countMap(
       this.db.select({ tenantId: funnels.tenantId, value: count() }).from(funnels).groupBy(funnels.tenantId).all(),
     );
-    const day = new Date().toISOString().slice(0, 10);
+    const now = Date.now();
+    const day = new Date(now).toISOString().slice(0, 10);
     const usage = this.db.select().from(tenantUsage).where(eq(tenantUsage.day, day)).all();
     const usageByTenant = new Map(usage.map((row) => [row.tenantId, row.apiCalls]));
 
@@ -67,7 +68,9 @@ export class PlatformService {
       plan: tenant.plan,
       mrrCents: tenant.mrrCents,
       status: tenant.status,
-      trialDays: tenant.trialDays,
+      trialDays: tenant.trialEndsAt
+        ? Math.max(0, Math.ceil((Date.parse(tenant.trialEndsAt) - now) / 86_400_000))
+        : tenant.trialDays,
       usersUsed: userCounts.get(tenant.id) ?? 0,
       maxUsers: tenant.maxUsers,
       dealsUsed: dealCounts.get(tenant.id) ?? 0,
@@ -90,7 +93,10 @@ export class PlatformService {
       ...(input.plan !== undefined ? { plan: input.plan } : {}),
       ...(input.status !== undefined ? { status: input.status } : {}),
       ...(input.mrrCents !== undefined ? { mrrCents: input.mrrCents } : {}),
-      ...(input.trialDays !== undefined ? { trialDays: input.trialDays } : {}),
+      ...(input.trialDays !== undefined ? {
+        trialDays: input.trialDays,
+        trialEndsAt: new Date(Date.now() + input.trialDays * 86_400_000).toISOString(),
+      } : {}),
       ...(input.maxUsers !== undefined ? { maxUsers: input.maxUsers } : {}),
       ...(input.maxDeals !== undefined ? { maxDeals: input.maxDeals } : {}),
       ...(input.maxFunnels !== undefined ? { maxFunnels: input.maxFunnels } : {}),
@@ -180,9 +186,11 @@ export class PlatformService {
       }));
   }
 
-  listAudit(actor: UserDto): AuditLogDto[] {
+  listAudit(actor: UserDto, page = 1, pageSize = 25): PlatformAuditPageDto {
     requireSuperAdmin(actor);
-    return this.audit.list();
+    const safePage = Number.isFinite(page) ? Math.max(1, Math.floor(page)) : 1;
+    const safePageSize = Number.isFinite(pageSize) ? Math.min(100, Math.max(1, Math.floor(pageSize))) : 25;
+    return this.audit.listPage(safePage, safePageSize);
   }
 
   createCompanyInvite(actor: UserDto, input: CreateInviteInput): InviteDto {
@@ -212,7 +220,7 @@ export class PlatformService {
       trialDays,
       companyName: input.companyName,
       cnpj: input.cnpj,
-      expiresAt: new Date(createdAt.getTime() + trialDays * 86_400_000).toISOString(),
+      expiresAt: new Date(createdAt.getTime() + 7 * 86_400_000).toISOString(),
       acceptedAt: null,
       createdById: actor.id,
       createdAt: createdAt.toISOString(),

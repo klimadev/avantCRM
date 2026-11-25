@@ -57,7 +57,7 @@ export function DashboardPage() {
       </section>
       <section className="analytics-secondary">
         <article className="panel heatmap-panel"><header className="panel-header"><div><h2>Intensidade mensal</h2><p>Comparativo dos resultados por mês</p></div><Icon name="calendar" size={16} /></header><PerformanceHeatmap monthly={data.monthly} /></article>
-        <article className="panel channels-panel"><header className="panel-header"><div><h2>Visitas por canal</h2><p>{formatNumber(data.totalVisits)} visitas registradas</p></div><Icon name="analytics" size={16} /></header><ChannelsDonut channels={data.channels} totalVisits={data.totalVisits} /></article>
+        <article className="panel channels-panel"><header className="panel-header"><div><h2>Negócios por canal</h2><p>{formatNumber(data.totalDeals)} negócios registrados</p></div><Icon name="analytics" size={16} /></header><ChannelsDonut channels={data.channels} totalDeals={data.totalDeals} /></article>
       </section>
     </div>
   );

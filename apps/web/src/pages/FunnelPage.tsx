@@ -15,7 +15,9 @@ import '../styles/funnel-config.css';
 
 export function FunnelPage() {
   const { user } = useAuth();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedDealId = searchParams.get('deal');
+  const requestedFunnelId = searchParams.get('funnel');
   const [funnels, setFunnels] = useState<FunnelDto[]>([]);
   const [deals, setDeals] = useState<DealDto[]>([]);
   const [contacts, setContacts] = useState<ContactDto[]>([]);
@@ -34,6 +36,7 @@ export function FunnelPage() {
   const [mutationError, setMutationError] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [configOpen, setConfigOpen] = useState(false);
+  const mutationInFlight = useRef(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -45,19 +48,46 @@ export function FunnelPage() {
       setFunnels(funnelData);
       setDeals(dealData);
       setContacts(contactData);
-      const requestedDeal = searchParams.get('deal');
-      const requestedFunnel = searchParams.get('funnel') ?? dealData.find((deal) => deal.id === requestedDeal)?.funnelId;
-      setSelectedFunnelId((current) => {
-        if (requestedFunnel && funnelData.some((funnel) => funnel.id === requestedFunnel)) return requestedFunnel;
-        return funnelData.some((funnel) => funnel.id === current) ? current : funnelData[0]?.id ?? '';
-      });
-      if (requestedDeal && dealData.some((deal) => deal.id === requestedDeal)) setSelectedDealId(requestedDeal);
+      setError(null);
+      setSelectedFunnelId((current) => funnelData.some((funnel) => funnel.id === current) ? current : funnelData[0]?.id ?? '');
     }).catch((reason: unknown) => {
       if (reason instanceof DOMException && reason.name === 'AbortError') return;
       setError(errorMessage(reason));
     }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [attempt, searchParams]);
+  }, [attempt]);
+
+  useEffect(() => {
+    if (loading || error) return;
+    const requestedDeal = requestedDealId ? deals.find((deal) => deal.id === requestedDealId) ?? null : null;
+    const requestedFunnel = requestedFunnelId ? funnels.find((item) => item.id === requestedFunnelId) ?? null : null;
+    const next = new URLSearchParams(searchParams);
+    let changed = false;
+    if (requestedDealId && !requestedDeal) {
+      next.delete('deal');
+      changed = true;
+    }
+    if (requestedFunnelId && (!requestedFunnel || requestedDeal)) {
+      next.delete('funnel');
+      changed = true;
+    }
+
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      if (requestedDeal) {
+        setSelectedDealId(requestedDeal.id);
+        setSelectedFunnelId(requestedDeal.funnelId);
+        setConfigOpen(false);
+        setCreateOpen(false);
+      } else {
+        setSelectedDealId(null);
+        if (requestedFunnel) setSelectedFunnelId(requestedFunnel.id);
+      }
+      if (changed) setSearchParams(next, { replace: true });
+    });
+    return () => { cancelled = true; };
+  }, [deals, error, funnels, loading, requestedDealId, requestedFunnelId, searchParams, setSearchParams]);
 
   const funnel = funnels.find((item) => item.id === selectedFunnelId) ?? null;
   const selectedDeal = deals.find((deal) => deal.id === selectedDealId) ?? null;
@@ -79,39 +109,83 @@ export function FunnelPage() {
     setSelectedDealId(null);
     setGuard(null);
     setMutationError(null);
-  }, []);
+    const next = new URLSearchParams(searchParams);
+    next.delete('deal');
+    if (selectedFunnelId) next.set('funnel', selectedFunnelId);
+    else next.delete('funnel');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, selectedFunnelId, setSearchParams]);
   const closeCreate = useCallback(() => setCreateOpen(false), []);
   const closeConfig = useCallback(() => setConfigOpen(false), []);
   const openDeal = useCallback((dealId: string) => {
+    const deal = deals.find((item) => item.id === dealId);
+    if (deal) setSelectedFunnelId(deal.funnelId);
     setSelectedDealId(dealId);
+    setConfigOpen(false);
     setGuard(null);
     setMutationError(null);
+    const next = new URLSearchParams(searchParams);
+    next.set('deal', dealId);
+    next.delete('funnel');
+    setSearchParams(next, { replace: true });
+  }, [deals, searchParams, setSearchParams]);
+  const openConfig = useCallback(() => {
+    closeDrawer();
+    setCreateOpen(false);
+    setConfigOpen(true);
+  }, [closeDrawer]);
+  const selectFunnel = useCallback((funnelId: string) => {
+    setSelectedFunnelId(funnelId);
+    setSelectedDealId(null);
+    setGuard(null);
+    setMutationError(null);
+    setQuery('');
+    const next = new URLSearchParams(searchParams);
+    next.delete('deal');
+    next.set('funnel', funnelId);
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
+
+  const beginMutation = useCallback((key: string) => {
+    if (mutationInFlight.current) return false;
+    mutationInFlight.current = true;
+    setBusy(key);
+    return true;
+  }, []);
+  const endMutation = useCallback(() => {
+    mutationInFlight.current = false;
+    setBusy(null);
   }, []);
 
   async function moveDeal(deal: DealDto, targetStageId: string) {
-    if (deal.stageId === targetStageId || deal.status !== 'OPEN') return;
-    setBusy(`move:${targetStageId}`);
+    if (deal.stageId === targetStageId || deal.status !== 'OPEN' || !beginMutation(`move:${targetStageId}`)) return;
     setGuard(null);
     setMutationError(null);
     try {
       const updated = await apiRequest<DealDto>(`/api/deals/${encodeURIComponent(deal.id)}/stage`, { method: 'PATCH', body: { targetStageId } });
       setDeals((current) => current.map((item) => item.id === updated.id ? updated : item));
     } catch (reason) {
+      openDeal(deal.id);
       if (reason instanceof ApiError && reason.status === 422 && reason.details?.code === 'STAGE_GUARD') {
         setGuard({ dealId: deal.id, targetStageId: reason.details.targetStageId ?? targetStageId, missing: reason.details.missing ?? [], nonce: ++guardNonce.current });
+        try {
+          const refreshedDeals = await apiRequest<DealDto[]>('/api/deals');
+          setDeals(refreshedDeals);
+        } catch (refreshReason) {
+          setMutationError(`O bloqueio foi registrado, mas o histórico não pôde ser atualizado. ${errorMessage(refreshReason)}`);
+        }
       } else {
         setMutationError(errorMessage(reason));
       }
-      setSelectedDealId(deal.id);
     } finally {
-      setBusy(null);
+      endMutation();
       setDraggedDealId(null);
       setDropStageId(null);
     }
   }
 
   async function updateChecklist(deal: DealDto, key: string, done: boolean) {
-    setBusy(`checklist:${key}`);
+    if (!beginMutation(`checklist:${key}`)) return;
     setGuard(null);
     setMutationError(null);
     try {
@@ -120,12 +194,12 @@ export function FunnelPage() {
     } catch (reason) {
       setMutationError(errorMessage(reason));
     } finally {
-      setBusy(null);
+      endMutation();
     }
   }
 
   async function setOutcome(deal: DealDto, status: 'WON' | 'LOST' | 'ARCHIVED') {
-    setBusy(`outcome:${status}`);
+    if (!beginMutation(`outcome:${status}`)) return;
     setGuard(null);
     setMutationError(null);
     try {
@@ -134,7 +208,7 @@ export function FunnelPage() {
     } catch (reason) {
       setMutationError(errorMessage(reason));
     } finally {
-      setBusy(null);
+      endMutation();
     }
   }
 
@@ -170,8 +244,8 @@ export function FunnelPage() {
   return (
     <div className="funnel-page">
       <div className="funnel-toolbar">
-        <div className="funnel-toolbar-left"><label className="select-field funnel-select"><span className="sr-only">Selecionar funil</span><span className="funnel-dot" style={{ backgroundColor: funnel?.dot ?? '#FA541C' }} /><select value={selectedFunnelId} onChange={(event) => { setSelectedFunnelId(event.target.value); setGuard(null); setQuery(''); }} disabled={!funnels.length}>{funnels.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select><Icon name="chevron-down" size={14} /></label><label className="search-field funnel-search"><span className="sr-only">Buscar negócios</span><Icon name="search" size={16} /><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar negócio, contato ou empresa" /></label></div>
-        <div className="funnel-toolbar-right"><label className="select-field compact-select"><span className="sr-only">Filtrar negócios por situação</span><select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as 'OPEN' | 'CLOSED' | 'ALL')}><option value="OPEN">Em andamento</option><option value="CLOSED">Encerrados</option><option value="ALL">Todos</option></select><Icon name="chevron-down" size={14} /></label>{user?.role.permissions.includes('vendas.funnels') && <button className="button button-secondary button-compact" type="button" onClick={() => setConfigOpen(true)}><Icon name="gear" size={15} />Configurar funis</button>}{user?.role.permissions.includes('vendas.create') && <button className="button button-primary button-compact" type="button" onClick={() => setCreateOpen(true)} disabled={!funnels.length}><Icon name="plus" size={15} />Novo negócio</button>}</div>
+        <div className="funnel-toolbar-left"><label className="select-field funnel-select"><span className="sr-only">Selecionar funil</span><span className="funnel-dot" style={{ backgroundColor: funnel?.dot ?? '#FA541C' }} /><select value={selectedFunnelId} onChange={(event) => selectFunnel(event.target.value)} disabled={!funnels.length}>{funnels.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select><Icon name="chevron-down" size={14} /></label><label className="search-field funnel-search"><span className="sr-only">Buscar negócios</span><Icon name="search" size={16} /><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar negócio, contato ou empresa" /></label></div>
+        <div className="funnel-toolbar-right"><label className="select-field compact-select"><span className="sr-only">Filtrar negócios por situação</span><select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as 'OPEN' | 'CLOSED' | 'ALL')}><option value="OPEN">Em andamento</option><option value="CLOSED">Encerrados</option><option value="ALL">Todos</option></select><Icon name="chevron-down" size={14} /></label>{user?.role.permissions.includes('vendas.funnels') && <button className="button button-secondary button-compact" type="button" onClick={openConfig}><Icon name="gear" size={15} />Configurar funis</button>}{user?.role.permissions.includes('vendas.create') && <button className="button button-primary button-compact" type="button" onClick={() => setCreateOpen(true)} disabled={!funnels.some((item) => item.stages.length > 0)}><Icon name="plus" size={15} />Novo negócio</button>}</div>
       </div>
       {error && <div className="inline-error" role="alert">{error} <button type="button" onClick={reload}>Tentar novamente</button></div>}
       {!funnel ? <EmptyState title="Nenhum funil disponível" description="Os funis disponíveis no seu escopo aparecerão aqui." /> : (
@@ -205,7 +279,7 @@ export function FunnelPage() {
           )}
         </>
       )}
-      {selectedDeal && selectedDealFunnel && <DealDrawer key={selectedDeal.id} deal={selectedDeal} funnel={selectedDealFunnel} busy={busy} guard={guard} mutationError={mutationError} canArchive={user?.role.permissions.includes('vendas.archive') ?? false} canAddDetails={user?.role.permissions.includes('vendas.create') ?? false} onClose={closeDrawer} onUpdated={(updated) => setDeals((current) => current.map((item) => item.id === updated.id ? updated : item))} onMove={moveDeal} onChecklist={updateChecklist} onOutcome={setOutcome} />}
+      {selectedDeal && selectedDealFunnel && <DealDrawer key={selectedDeal.id} deal={selectedDeal} funnel={selectedDealFunnel} busy={busy} guard={guard} mutationError={mutationError} canArchive={user?.role.permissions.includes('vendas.archive') ?? false} canAddDetails={user?.role.permissions.includes('vendas.create') ?? false} onClose={closeDrawer} onUpdated={(updated) => setDeals((current) => current.map((item) => item.id === updated.id ? updated : item))} onMutationStart={beginMutation} onMutationEnd={endMutation} onMove={moveDeal} onChecklist={updateChecklist} onOutcome={setOutcome} />}
       {createOpen && <CreateDealModal contacts={contacts} funnels={funnels} onClose={closeCreate} onCreated={(deal) => { setDeals((current) => [...current, deal]); setSelectedFunnelId(deal.funnelId); setCreateOpen(false); setStatusFilter('OPEN'); setQuery(''); openDeal(deal.id); }} />}
       {configOpen && <FunnelConfigDrawer initialFunnelId={selectedFunnelId} onClose={closeConfig} onChanged={reload} />}
     </div>
