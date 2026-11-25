@@ -318,7 +318,10 @@ test('dashboard preserva proporção, eixo e seleção do gráfico em telas estr
     expect(activeBar!.x + activeBar!.width).toBeLessThanOrEqual(scrollBox!.x + dimensions.clientWidth + 1);
 
     await page.locator('.monthly-chart-scroll').evaluate((scroll) => { scroll.scrollLeft = 0; });
-    const firstAxis = await page.locator('.axis-value').first().boundingBox();
-    expect(firstAxis!.x).toBeGreaterThanOrEqual(scrollBox!.x - 1);
+    const axisBoxes = await page.locator('.axis-value').evaluateAll((labels) => labels.map((label) => {
+      const box = label.getBoundingClientRect();
+      return { text: label.textContent, left: box.left };
+    }));
+    for (const axis of axisBoxes) expect(axis.left, `Eixo sem corte: ${axis.text}`).toBeGreaterThanOrEqual(scrollBox!.x - 1);
   }
 });

@@ -50,7 +50,7 @@ export function MonthlyChart({ monthly }: { monthly: DashboardDto['monthly'] }) 
   const chartTop = 24;
   const chartBottom = 202;
   const chartHeight = chartBottom - chartTop;
-  const left = 84;
+  const left = 104;
   const right = 14;
   const usableWidth = width - left - right;
   const slot = usableWidth / monthly.length;
