@@ -148,8 +148,9 @@ table.sr-only { display: block; max-width: 1px; max-height: 1px; overflow: hidde
 .score-note { display: flex; align-items: flex-start; gap: 7px; margin-top: 8px; padding-top: 10px; color: var(--ink-500); border-top: 1px solid var(--border); font-size: 10px; line-height: 1.45; }
 .score-note svg { flex: 0 0 auto; margin-top: 1px; color: var(--orange-500); }
 .sales-panel { display: flex; min-height: 250px; flex-direction: column; }
-.monthly-chart-wrap { position: relative; flex: 1; min-height: 180px; }
-.monthly-chart { width: 100%; height: 100%; min-height: 180px; overflow: visible; }
+.monthly-chart-wrap { position: relative; flex: 1; min-width: 0; min-height: 180px; }
+.monthly-chart-scroll { overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+.monthly-chart { display: block; width: 100%; min-width: 520px; height: auto; aspect-ratio: 780 / 252; overflow: visible; }
 .axis-value { fill: var(--ink-500); font-size: 12px; font-family: "JetBrains Mono", ui-monospace, monospace; }
 .month-label { fill: var(--ink-500); font-size: 15px; }
 .month-label.active { fill: var(--ink-900); font-weight: 700; }

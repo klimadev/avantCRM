@@ -285,3 +285,40 @@ test('autenticação, escopos, isolamento e funil operam de ponta a ponta', asyn
   await page.goto('/dashboard');
   await expect(page).toHaveURL(/\/login$/);
 });
+
+test('dashboard preserva proporção, eixo e seleção do gráfico em telas estreitas', async ({ page }) => {
+  await login(page, 'carla@avant.com.br');
+
+  for (const viewport of [
+    { width: 1117, height: 556 },
+    { width: 901, height: 700 },
+    { width: 900, height: 700 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.reload();
+    await expect(page.getByTestId('analytics-chart')).toBeVisible();
+
+    const dimensions = await page.locator('.monthly-chart-scroll').evaluate((scroll) => {
+      const svg = scroll.querySelector('svg')!.getBoundingClientRect();
+      return { width: svg.width, height: svg.height, clientWidth: scroll.clientWidth, scrollWidth: scroll.scrollWidth, scrollLeft: scroll.scrollLeft };
+    });
+    expect(dimensions.width).toBeGreaterThanOrEqual(520);
+    expect(dimensions.width / dimensions.height).toBeCloseTo(780 / 252, 1);
+    if (viewport.width === 390) {
+      expect(dimensions.scrollWidth).toBeGreaterThan(dimensions.clientWidth);
+      expect(dimensions.scrollLeft).toBeGreaterThan(0);
+    }
+
+    const activeBar = await page.locator('.chart-bar.active .bar-shape').boundingBox();
+    const scrollBox = await page.locator('.monthly-chart-scroll').boundingBox();
+    expect(activeBar).not.toBeNull();
+    expect(scrollBox).not.toBeNull();
+    expect(activeBar!.x).toBeGreaterThanOrEqual(scrollBox!.x - 1);
+    expect(activeBar!.x + activeBar!.width).toBeLessThanOrEqual(scrollBox!.x + dimensions.clientWidth + 1);
+
+    await page.locator('.monthly-chart-scroll').evaluate((scroll) => { scroll.scrollLeft = 0; });
+    const firstAxis = await page.locator('.axis-value').first().boundingBox();
+    expect(firstAxis!.x).toBeGreaterThanOrEqual(scrollBox!.x - 1);
+  }
+});

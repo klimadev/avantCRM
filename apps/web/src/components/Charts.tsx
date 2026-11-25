@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { DashboardDto } from '@avantcrm/contracts';
 import { formatCurrency, formatNumber, formatPercent } from '../lib/format';
 import { EmptyState } from './Ui';
@@ -34,9 +34,14 @@ export function MonthlyChart({ monthly }: { monthly: DashboardDto['monthly'] }) 
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const titleId = useId();
   const patternId = useId();
+  const scrollRef = useRef<HTMLDivElement>(null);
   const maxRevenue = Math.max(...monthly.map((item) => item.revenueCents), 1);
   const selectedIndex = activeIndex !== null && activeIndex < monthly.length ? activeIndex : monthly.length - 1;
   const selected = monthly[selectedIndex];
+
+  useEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollLeft = scrollRef.current.scrollWidth;
+  }, [monthly.length]);
 
   if (!monthly.length || !selected) return <EmptyState title="Sem histórico mensal" description="Os resultados mensais aparecerão aqui quando houver dados no período." />;
 
@@ -45,7 +50,7 @@ export function MonthlyChart({ monthly }: { monthly: DashboardDto['monthly'] }) 
   const chartTop = 24;
   const chartBottom = 202;
   const chartHeight = chartBottom - chartTop;
-  const left = 48;
+  const left = 84;
   const right = 14;
   const usableWidth = width - left - right;
   const slot = usableWidth / monthly.length;
@@ -55,7 +60,8 @@ export function MonthlyChart({ monthly }: { monthly: DashboardDto['monthly'] }) 
   return (
     <div className="monthly-chart-wrap">
       <div className="chart-selection" aria-live="polite"><div><span>{selected.month}</span><strong>{formatCurrency(selected.revenueCents)}</strong></div><span>Conversão <strong>{formatPercent(selected.conversionRate)}</strong></span></div>
-      <svg className="monthly-chart" viewBox={`0 0 ${width} ${height}`} role="group" aria-labelledby={titleId}>
+      <div className="monthly-chart-scroll" ref={scrollRef}>
+        <svg className="monthly-chart" viewBox={`0 0 ${width} ${height}`} role="group" aria-labelledby={titleId}>
         <title id={titleId}>Receita e conversão mensais. Selecione uma barra para ver os valores.</title>
         <defs><pattern id={patternId} width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#F1F3F6" /><line x1="0" y1="0" x2="0" y2="8" stroke="#D2D9E3" strokeWidth="2" /></pattern></defs>
         {ticks.map((tick) => {
@@ -87,7 +93,8 @@ export function MonthlyChart({ monthly }: { monthly: DashboardDto['monthly'] }) 
             </g>
           );
         })}
-      </svg>
+        </svg>
+      </div>
       <table className="sr-only"><caption>Receita e conversão por mês</caption><thead><tr><th>Mês</th><th>Receita</th><th>Conversão</th></tr></thead><tbody>{monthly.map((item, index) => <tr key={`${item.month}-data-${index}`}><th>{item.month}</th><td>{formatCurrency(item.revenueCents)}</td><td>{formatPercent(item.conversionRate)}</td></tr>)}</tbody></table>
     </div>
   );
