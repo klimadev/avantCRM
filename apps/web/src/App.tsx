@@ -13,6 +13,7 @@ import { JoinPage } from './pages/JoinPage';
 import { LoginPage } from './pages/LoginPage';
 import { PlatformConsolePage } from './pages/PlatformConsolePage';
 import { RegisterPage } from './pages/RegisterPage';
+import { SetupPage } from './pages/SetupPage';
 import { TasksPage } from './pages/TasksPage';
 import { TeamPage } from './pages/TeamPage';
 
@@ -21,7 +22,7 @@ export default function App() {
 }
 
 function AppRoutes() {
-  const { loading, error, user, retry } = useAuth();
+  const { loading, error, user, retry, needsSetup } = useAuth();
   const location = useLocation();
   const isPublicInvite = /^\/(registro|entrar)\/[^/]+\/?$/.test(location.pathname);
   const successMessage = (location.state as { successMessage?: unknown } | null)?.successMessage;
@@ -37,6 +38,13 @@ function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={user && !hasOnboardingSuccess ? <Navigate to="/dashboard" replace /> : <LoginPage />} />
+      <Route path="/setup" element={needsSetup === null ? (
+        <main className="auth-loading"><BrandMark size={44} /><div className="loading-line shimmer" /><p>Preparando primeiro acesso…</p></main>
+      ) : needsSetup === true && !user ? (
+        <SetupPage />
+      ) : (
+        <Navigate to={user ? '/dashboard' : '/login'} replace />
+      )} />
       <Route path="/registro/:token" element={<RegisterPage />} />
       <Route path="/entrar/:token" element={<JoinPage />} />
       <Route element={<RequireAuth />}>

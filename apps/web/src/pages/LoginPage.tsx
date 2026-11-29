@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/auth-context';
 import { BrandMark, Icon } from '../components/Icon';
 import { ApiError, errorMessage } from '../lib/api';
 
 export function LoginPage() {
-  const { login } = useAuth();
+  const { login, needsSetup } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [email, setEmail] = useState('');
@@ -57,8 +57,11 @@ export function LoginPage() {
           <label className="field"><span>Senha</span><div className="input-with-icon password-input"><Icon name="eye-off" size={17} /><input type={showPassword ? 'text' : 'password'} name="password" autoComplete="current-password" required minLength={8} maxLength={128} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Sua senha" disabled={submitting} /><button type="button" className="password-toggle" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}><Icon name={showPassword ? 'eye-off' : 'eye'} size={17} /></button></div></label>
           <button className="button button-primary login-submit" type="submit" disabled={submitting}>{submitting ? <><span className="button-spinner" /> Entrando…</> : <>Entrar <Icon name="arrow-right" size={16} /></>}</button>
           <p className="login-security"><Icon name="check" size={14} /> Sessão protegida por cookie seguro.</p>
-        </form>
-      </section>
+          </form>
+          {needsSetup === true && (
+            <p className="login-link"><Link to="/setup">Primeiro acesso? Criar a primeira conta de administrador</Link></p>
+          )}
+        </section>
     </main>
   );
 }

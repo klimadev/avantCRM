@@ -1,12 +1,14 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
-import type { LoginInput, UserDto } from '@avantcrm/contracts';
+import { ConflictException, Inject, Injectable, UnauthorizedException } from '@nestjs/common';
+import { permissions } from '@avantcrm/contracts';
+import type { LoginInput, SetupInput, UserDto } from '@avantcrm/contracts';
 import { and, eq, gt } from 'drizzle-orm';
 import { AuditService } from '../common/audit.service.js';
 import { DATABASE, type AppDatabase } from '../database/database.js';
-import { roles, sessions, users } from '../database/schema.js';
+import { roles, sessions, tenants, teams, users } from '../database/schema.js';
 import { hashPassword, verifyPassword } from './password.js';
 import { toUserDto } from './user-dto.js';
+import { newId } from '../common/ids.js';
 
 const invalidCredentials = () => new UnauthorizedException({
   statusCode: 401,
@@ -55,6 +57,117 @@ export class AuthService {
       detail: 'Acesso realizado com sucesso pelo painel web.',
     });
     return { token, user, maxAge };
+  }
+
+  async needsSetup(): Promise<{ needsSetup: boolean }> {
+    const existing = this.db.select({ id: users.id }).from(users).limit(1).get();
+    return { needsSetup: !existing };
+  }
+
+  async setup(input: SetupInput): Promise<{ token: string; user: UserDto; maxAge: number }> {
+    const passwordHash = await hashPassword(input.password);
+
+    return this.db.transaction((tx) => {
+      const existing = tx.select({ id: users.id }).from(users).limit(1).get();
+      if (existing) {
+        throw new ConflictException({
+          statusCode: 409,
+          message: 'O setup de primeiro acesso já foi realizado.',
+          code: 'SETUP_UNAVAILABLE',
+        });
+      }
+
+      const tenantId = newId('tenant');
+      const teamId = newId('team');
+      const roleId = newId('role');
+      const userId = newId('user');
+      const now = new Date();
+      const iso = now.toISOString();
+      const initials = (input.name
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((part) => part[0]?.toUpperCase() ?? '')
+        .join('') || 'AV');
+
+      tx.insert(tenants).values({
+        id: tenantId,
+        name: input.tenantName?.trim() || 'avantCRM',
+        cnpj: '',
+        ownerName: input.name,
+        plan: 'Enterprise',
+        mrrCents: 0,
+        status: 'EM DIA',
+        trialDays: 0,
+        maxUsers: 25,
+        maxDeals: 500,
+        maxFunnels: 5,
+        maxApiCalls: 50_000,
+        modules: { financeiro: true, equipe: true, exportCsv: true },
+        createdAt: iso,
+      }).run();
+
+      tx.insert(teams).values({
+        id: teamId,
+        tenantId,
+        name: 'Geral',
+        desc: 'Equipe principal',
+        color: '#FA541C',
+        managerId: userId,
+      }).run();
+
+      tx.insert(roles).values({
+        id: roleId,
+        tenantId,
+        name: 'Dono',
+        level: 4,
+        dataScope: 'ALL',
+        permissions: [...permissions],
+      }).run();
+
+      tx.insert(users).values({
+        id: userId,
+        tenantId,
+        teamId,
+        roleId,
+        email: input.email,
+        name: input.name,
+        initials,
+        color: '#16181B',
+        isSuperAdmin: true,
+        passwordHash,
+        managerId: null,
+        lastLoginAt: null,
+      }).run();
+
+      const token = randomBytes(32).toString('base64url');
+      const maxAge = this.sessionTtlMs();
+      tx.insert(sessions).values({
+        tokenHash: this.hashToken(token),
+        tenantId,
+        userId,
+        expiresAt: now.getTime() + maxAge,
+        createdAt: iso,
+      }).run();
+
+      const row = tx.select({ user: users, role: roles })
+        .from(users)
+        .innerJoin(roles, and(eq(users.roleId, roles.id), eq(users.tenantId, roles.tenantId)))
+        .where(eq(users.id, userId))
+        .get();
+      if (!row) throw new Error('Falha ao ler o usuário criado no setup.');
+      const user = toUserDto(row.user, row.role);
+
+      this.audit.record({
+        tenantId,
+        actorId: userId,
+        actorName: input.name,
+        action: 'SETUP_COMPLETED',
+        detail: 'Primeiro superadmin criado via setup de primeiro acesso.',
+      });
+
+      return { token, user, maxAge };
+    });
   }
 
   authenticate(token: string | undefined): UserDto {

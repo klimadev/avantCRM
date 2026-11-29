@@ -422,7 +422,7 @@ export interface QuotaDto {
 export interface ApiErrorDto {
   statusCode: number;
   message: string;
-  code?: 'STAGE_GUARD' | 'FORBIDDEN_SCOPE' | 'INVALID_STAGE' | 'INVALID_CREDENTIALS' | 'QUOTA_EXCEEDED' | 'TOKEN_EXPIRED' | 'TOKEN_INVALID' | 'CONFLICT';
+  code?: 'STAGE_GUARD' | 'FORBIDDEN_SCOPE' | 'INVALID_STAGE' | 'INVALID_CREDENTIALS' | 'QUOTA_EXCEEDED' | 'TOKEN_EXPIRED' | 'TOKEN_INVALID' | 'CONFLICT' | 'SETUP_UNAVAILABLE';
   missing?: ChecklistItemDto[];
   targetStageId?: string;
 }
@@ -431,7 +431,12 @@ export const loginSchema = z.object({
   email: z.string().trim().email().max(254).transform((value) => value.toLowerCase()),
   password: z.string().min(8).max(128),
 });
-
+export const setupSchema = z.object({
+  name: z.string().trim().min(2).max(160),
+  email: z.string().trim().email().max(254).transform((value) => value.toLowerCase()),
+  password: z.string().min(8).max(128),
+  tenantName: z.string().trim().min(1).max(160).optional(),
+});
 export const createDealSchema = z.object({
   title: z.string().trim().min(3).max(160),
   valueCents: z.number().int().nonnegative().max(1_000_000_000_000),
@@ -592,6 +597,7 @@ export const readNotificationsSchema = z.object({ ids: z.array(z.string().min(1)
 export const commandSearchSchema = z.object({ query: z.string().trim().min(1).max(120) });
 
 export type LoginInput = z.infer<typeof loginSchema>;
+export type SetupInput = z.infer<typeof setupSchema>;
 export type CreateDealInput = z.infer<typeof createDealSchema>;
 export type CreateContactInput = z.infer<typeof createContactSchema>;
 export type MoveDealInput = z.infer<typeof moveDealSchema>;

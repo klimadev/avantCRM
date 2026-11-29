@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { LoginInput, UserDto } from '@avantcrm/contracts';
+import type { LoginInput, SetupInput, UserDto } from '@avantcrm/contracts';
 import { ApiError, apiRequest, errorMessage } from '../lib/api';
 import { AuthContext } from './auth-context';
 import type { AuthContextValue } from './auth-context';
@@ -9,6 +9,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [needsSetup, setNeedsSetup] = useState<boolean | null>(null);
+
   const [attempt, setAttempt] = useState(0);
   const requestSequence = useRef(0);
 
@@ -30,12 +32,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .finally(() => {
         if (requestSequence.current === requestId) setLoading(false);
       });
+    apiRequest<{ needsSetup: boolean }>('/api/auth/setup', { signal: controller.signal })
+      .then(({ needsSetup: value }) => setNeedsSetup(value))
+      .catch((reason: unknown) => {
+        if (reason instanceof DOMException && reason.name === 'AbortError') return;
+        setNeedsSetup(false);
+      });
     return () => controller.abort();
   }, [attempt]);
 
   const login = useCallback(async (input: LoginInput) => {
     const currentUser = await apiRequest<UserDto>('/api/auth/login', { method: 'POST', body: input });
     setUser(currentUser);
+    setError(null);
+  }, []);
+
+  const setup = useCallback(async (input: SetupInput) => {
+    const user = await apiRequest<UserDto>('/api/auth/setup', { method: 'POST', body: input });
+    setUser(user);
+    setNeedsSetup(false);
     setError(null);
   }, []);
 
@@ -53,10 +68,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     user,
     loading,
     error,
+    needsSetup,
     login,
     logout,
+    setup,
     retry,
-  }), [user, loading, error, login, logout, retry]);
+  }), [user, loading, error, needsSetup, login, logout, setup, retry]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
