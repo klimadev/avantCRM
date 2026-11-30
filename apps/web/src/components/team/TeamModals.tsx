@@ -104,7 +104,7 @@ export function InviteMemberModal({ roles, teams, onClose, onSubmit }: { roles: 
     if (!createdInvite) return;
     setError(null);
     try {
-      await navigator.clipboard.writeText(`${window.location.origin}/entrar/${createdInvite.token}`);
+      await navigator.clipboard.writeText(`${window.location.origin}${import.meta.env.BASE_URL}entrar/${createdInvite.token}`);
       setCopied(true);
     } catch (reason) {
       setError(errorMessage(reason));
@@ -115,7 +115,7 @@ export function InviteMemberModal({ roles, teams, onClose, onSubmit }: { roles: 
     {createdInvite ? <div className="team-modal-form">
       <div className="team-invite-success"><span><Icon name="check" size={20} /></span><div><strong>Convite criado para {createdInvite.email}</strong><p>Compartilhe o link abaixo para concluir o cadastro.</p></div></div>
       {error && <div className="form-error" role="alert"><Icon name="warning" size={16} />{error}</div>}
-      <label className="field"><span>Link de acesso</span><input className="text-input team-invite-link" readOnly value={`${window.location.origin}/entrar/${createdInvite.token}`} onFocus={(event) => event.currentTarget.select()} /></label>
+      <label className="field"><span>Link de acesso</span><input className="text-input team-invite-link" readOnly value={`${window.location.origin}${import.meta.env.BASE_URL}entrar/${createdInvite.token}`} onFocus={(event) => event.currentTarget.select()} /></label>
       <div className="modal-actions"><button className="button button-secondary" type="button" onClick={() => { void copyCreatedLink(); }}><Icon name={copied ? 'check' : 'copy'} size={15} />{copied ? 'Link copiado' : 'Copiar link'}</button><button className="button button-primary" type="button" onClick={onClose}>Concluir</button></div>
     </div> : <form className="team-modal-form" onSubmit={(event) => { void handleSubmit(event); }}>
       <p className="modal-intro">O convite gera um link individual para entrada na equipe.</p>

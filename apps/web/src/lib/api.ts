@@ -18,6 +18,8 @@ interface RequestOptions {
   signal?: AbortSignal | undefined;
 }
 
+const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
+
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const headers = new Headers({ Accept: 'application/json' });
   if (options.body !== undefined) headers.set('Content-Type', 'application/json');
@@ -32,7 +34,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 
   let response: Response;
   try {
-    response = await fetch(path, init);
+    response = await fetch(`${basePath}${path}`, init);
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') throw error;
     throw new ApiError('Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.', 0);

@@ -9,7 +9,7 @@ if (!root) throw new Error('Elemento raiz não encontrado.');
 
 createRoot(root).render(
   <StrictMode>
-    <BrowserRouter>
+    <BrowserRouter basename={import.meta.env.BASE_URL}>
       <App />
     </BrowserRouter>
   </StrictMode>,

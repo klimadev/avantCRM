@@ -34,6 +34,10 @@ pnpm dev
 
 API: `http://localhost:3000`. UI: `http://localhost:5173`.
 
+## Produção
+
+Defina `APP_ORIGIN` no `.env`, gere o web com `VITE_BASE_PATH=/ pnpm build` e suba a API com `pm2 start ecosystem.config.cjs && pm2 save`. Em `assessoriavant.com.br`, o Apache serve `apps/web/dist`, aplica o fallback do React Router e encaminha somente `/api` para a API na porta `3100`. O endereço antigo em `hypecrm.com.br/avant/` redireciona os deep links para o domínio dedicado.
+
 Usuários de demonstração, somente em desenvolvimento/teste:
 
 | Usuário | Escopo |

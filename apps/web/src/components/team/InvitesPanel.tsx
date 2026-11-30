@@ -13,7 +13,7 @@ export function InvitesPanel({ invites, canManage, onCreate, onRevoke }: { invit
   async function copyLink(invite: InviteDto) {
     setError(null);
     try {
-      await navigator.clipboard.writeText(`${window.location.origin}/entrar/${invite.token}`);
+      await navigator.clipboard.writeText(`${window.location.origin}${import.meta.env.BASE_URL}entrar/${invite.token}`);
       setCopiedId(invite.id);
     } catch (reason) {
       setError(errorMessage(reason));

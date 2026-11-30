@@ -119,7 +119,7 @@ export function BasePage() {
     setExporting(entity);
     setExportError(null);
     try {
-      const response = await fetch(`/api/export/csv?entity=${entity}`, { credentials: 'include', headers: { Accept: 'text/csv' } });
+      const response = await fetch(`${import.meta.env.BASE_URL}api/export/csv?entity=${entity}`, { credentials: 'include', headers: { Accept: 'text/csv' } });
       if (!response.ok) {
         const payload: unknown = await response.json().catch(() => null);
         const message = typeof payload === 'object' && payload !== null && 'message' in payload && typeof payload.message === 'string'

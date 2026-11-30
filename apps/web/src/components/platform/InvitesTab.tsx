@@ -74,7 +74,7 @@ export function InvitesTab() {
         {invites.length === 0 ? <EmptyState title="Nenhum convite criado" description="Gere um convite para uma nova empresa e compartilhe o link de ativação." action={<button className="button button-primary" type="button" onClick={() => setCreating(true)}><Icon name="plus" size={15} />Gerar primeiro convite</button>} /> : (
           <div className="platform-table-wrap"><table className="platform-table platform-invites-table"><thead><tr><th>Link / e-mail</th><th>Plano</th><th>Trial</th><th>Cotas</th><th>Expira em</th><th>Status</th><th className="is-numeric">Ação</th></tr></thead><tbody>{invites.map((invite) => (
             <tr key={invite.id}>
-              <td><div className="platform-invite-link"><code>/registro/{invite.token}</code><span>{invite.email}</span></div></td>
+              <td><div className="platform-invite-link"><code>{import.meta.env.BASE_URL}registro/{invite.token}</code><span>{invite.email}</span></div></td>
               <td>{invite.plan ?? '—'}</td>
               <td>{invite.trialDays === null ? '—' : invite.trialDays > 0 ? `${formatNumber(invite.trialDays)} dias` : 'Cobrança imediata'}</td>
               <td><span className="platform-quota-summary">{nullableNumber(invite.maxUsers)} usuários<br />{nullableNumber(invite.maxFunnels)} funis · {nullableNumber(invite.maxDeals)} negócios</span></td>
@@ -91,7 +91,7 @@ export function InvitesTab() {
 }
 
 function registrationUrl(token: string) {
-  return `${window.location.origin}/registro/${encodeURIComponent(token)}`;
+  return `${window.location.origin}${import.meta.env.BASE_URL}registro/${encodeURIComponent(token)}`;
 }
 
 function nullableNumber(value: number | null) {
