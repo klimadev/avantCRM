@@ -64,6 +64,16 @@ export function SetupPage() {
 
   return (
     <main className="login-page">
+      <section className="login-story" aria-label="Sobre o avantCRM">
+        <div className="login-brand"><BrandMark size={40} /><span>avantCRM</span></div>
+        <div className="login-story-copy">
+          <span className="login-kicker"><span /> CONFIGURAÇÃO INICIAL DO WORKSPACE</span>
+          <h1>Controle da operação desde o primeiro acesso.</h1>
+          <p>Crie a conta de administração que organizará sua equipe, os acessos e o trabalho comercial.</p>
+          <div className="login-proof"><Icon name="check" size={17} /><span>Depois, convide sua equipe e defina permissões por cargo.</span></div>
+        </div>
+        <p className="login-footnote">Preciso por princípio. Simples por escolha.</p>
+      </section>
       <section className="login-form-section">
         <div className="login-mobile-brand"><BrandMark /><strong>avantCRM</strong></div>
         <form className="login-form" onSubmit={(event) => { void handleSubmit(event); }}>
@@ -73,7 +83,7 @@ export function SetupPage() {
           <label className="field"><span>E-mail</span><div className="input-with-icon"><Icon name="mail" size={17} /><input type="email" name="email" autoComplete="email" inputMode="email" required maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} placeholder="voce@empresa.com.br" disabled={submitting} /></div></label>
           <label className="field"><span>Nome do tenant (opcional)</span><div className="input-with-icon"><Icon name="building" size={17} /><input type="text" name="tenantName" autoComplete="organization" maxLength={160} value={tenantName} onChange={(event) => setTenantName(event.target.value)} placeholder="avantCRM" disabled={submitting} /></div></label>
           <label className="field"><span>Senha</span><div className="input-with-icon password-input"><Icon name="lock" size={17} /><input type={showPassword ? 'text' : 'password'} name="password" autoComplete="new-password" required minLength={8} maxLength={128} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Sua senha" disabled={submitting} /><button type="button" className="password-toggle" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}><Icon name={showPassword ? 'eye-off' : 'eye'} size={17} /></button></div></label>
-          <button className="button button-primary" type="submit" disabled={submitting}>{submitting ? <><span className="button-spinner" /> Criando…</> : <>Criar conta e entrar <Icon name="arrow-right" size={16} /></>}</button>
+          <button className="button button-primary login-submit" type="submit" disabled={submitting}>{submitting ? <><span className="button-spinner" /> Criando…</> : <>Criar conta e entrar <Icon name="arrow-right" size={16} /></>}</button>
           <p className="login-security"><Icon name="check" size={14} /><span>Sessão protegida por cookie seguro.</span></p>
           <p className="login-link"><Link to="/login">Já tem conta? Entrar</Link></p>
         </form>
