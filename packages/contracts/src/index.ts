@@ -191,6 +191,7 @@ export interface MemberDto {
   managerId: string | null;
   managerName: string | null;
   status: MemberStatus;
+  isSuperAdmin: boolean;
   lastLoginAt: string | null;
   openDeals: number;
   openTasks: number;
@@ -591,6 +592,7 @@ export const updatePlatformTenantSchema = z.object({
   maxFunnels: z.number().int().min(1).max(1_000).optional(),
   maxApiCalls: z.number().int().min(1).max(100_000_000).optional(),
 });
+export const toggleSuperAdminSchema = z.object({ isSuperAdmin: z.boolean() });
 
 export const impersonateSchema = z.object({ tenantId: z.string().min(1) });
 export const readNotificationsSchema = z.object({ ids: z.array(z.string().min(1)).max(200).default([]) });
@@ -615,3 +617,4 @@ export type CreateFunnelInput = z.infer<typeof createFunnelSchema>;
 export type CreateStageInput = z.infer<typeof createStageSchema>;
 export type UpdateStageInput = z.infer<typeof updateStageSchema>;
 export type UpdatePlatformTenantInput = z.infer<typeof updatePlatformTenantSchema>;
+export type ToggleSuperAdminInput = z.infer<typeof toggleSuperAdminSchema>;

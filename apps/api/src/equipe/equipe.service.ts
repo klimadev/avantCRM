@@ -233,7 +233,7 @@ export class EquipeService {
       const last = user.lastSeenAt ? Date.parse(user.lastSeenAt) : 0;
       const status: MemberStatus = last && now - last < 10 * 60 * 1000 ? 'Online' : running ? 'Em tarefa' : last && now - last < 24 * 60 * 60 * 1000 ? 'Ativo' : 'Inativo';
       const manager = rows.find((row) => row.user.id === user.managerId)?.user.name ?? null;
-      return { id: user.id, name: user.name, email: user.email, initials: user.initials, color: user.color, roleId: role.id, roleName: role.name, level: role.level, dataScope: role.dataScope, teamId: team.id, teamName: team.name, managerId: user.managerId, managerName: manager, status, lastLoginAt: user.lastLoginAt, openDeals: ownedDeals.length, openTasks: assigned.filter((task) => !task.done).length, pipelineCents: ownedDeals.reduce((sum, deal) => sum + deal.valueCents, 0), trackedSeconds: assigned.reduce((sum, task) => sum + task.elapsedSeconds + (task.runningSince ? Math.max(0, Math.floor((now - Date.parse(task.runningSince)) / 1000)) : 0), 0) };
+      return { id: user.id, isSuperAdmin: user.isSuperAdmin, name: user.name, email: user.email, initials: user.initials, color: user.color, roleId: role.id, roleName: role.name, level: role.level, dataScope: role.dataScope, teamId: team.id, teamName: team.name, managerId: user.managerId, managerName: manager, status, lastLoginAt: user.lastLoginAt, openDeals: ownedDeals.length, openTasks: assigned.filter((task) => !task.done).length, pipelineCents: ownedDeals.reduce((sum, deal) => sum + deal.valueCents, 0), trackedSeconds: assigned.reduce((sum, task) => sum + task.elapsedSeconds + (task.runningSince ? Math.max(0, Math.floor((now - Date.parse(task.runningSince)) / 1000)) : 0), 0) };
     });
   }
 

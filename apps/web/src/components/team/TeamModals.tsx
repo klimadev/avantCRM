@@ -43,12 +43,14 @@ export function CreateTeamModal({ members, onClose, onSubmit }: { members: Membe
 interface MemberEditInput {
   roleId?: string;
   teamId: string;
+  isSuperAdmin?: boolean;
 }
 
-export function EditMemberDrawer({ member, roles, teams, canManageRoles, onClose, onSubmit }: { member: MemberDto; roles: RoleDto[]; teams: TeamDto[]; canManageRoles: boolean; onClose: () => void; onSubmit: (input: MemberEditInput) => Promise<void> }) {
+export function EditMemberDrawer({ member, roles, teams, canManageRoles, canManageSuperAdmin, onClose, onSubmit }: { member: MemberDto; roles: RoleDto[]; teams: TeamDto[]; canManageRoles: boolean; canManageSuperAdmin: boolean; onClose: () => void; onSubmit: (input: MemberEditInput) => Promise<void> }) {
   const delegableRoles = roles.filter((role) => role.level < 4);
   const [roleId, setRoleId] = useState(member.roleId);
   const [teamId, setTeamId] = useState(member.teamId);
+  const [isSuperAdmin, setIsSuperAdmin] = useState(member.isSuperAdmin);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -57,7 +59,9 @@ export function EditMemberDrawer({ member, roles, teams, canManageRoles, onClose
     setSubmitting(true);
     setError(null);
     try {
-      await onSubmit({ ...(roleId !== member.roleId ? { roleId } : {}), teamId });
+      const input: MemberEditInput = { teamId, ...(roleId !== member.roleId ? { roleId } : {}) };
+      if (canManageSuperAdmin) input.isSuperAdmin = isSuperAdmin;
+      await onSubmit(input);
       onClose();
     } catch (reason) {
       setError(errorMessage(reason));
@@ -71,6 +75,12 @@ export function EditMemberDrawer({ member, roles, teams, canManageRoles, onClose
     {error && <div className="form-error" role="alert"><Icon name="warning" size={16} />{error}</div>}
     <label className="field"><span>Equipe</span><select className="text-input" required value={teamId} onChange={(event) => setTeamId(event.target.value)} disabled={submitting || !teams.length}>{teams.map((team) => <option value={team.id} key={team.id}>{team.name}</option>)}</select></label>
     <label className="field"><span>Cargo</span><select className="text-input" required value={roleId} onChange={(event) => setRoleId(event.target.value)} disabled={submitting || !canManageRoles || !delegableRoles.length}>{delegableRoles.map((role) => <option value={role.id} key={role.id}>{role.name} · {role.dataScope}</option>)}</select></label>
+    {canManageSuperAdmin && (
+      <>
+        <label className="field"><span>Superadmin da plataforma</span><input type="checkbox" checked={isSuperAdmin} onChange={(event) => setIsSuperAdmin(event.target.checked)} disabled={submitting} /></label>
+        <p className="field-hint">Concede ou revoga o status de superadmin da plataforma. Não é possível deixar a plataforma sem nenhum superadmin.</p>
+      </>
+    )}
     <p className="field-hint">O cargo altera o nível e o escopo de dados do membro. A equipe define sua lotação e sua hierarquia.</p>
     <div className="modal-actions"><button className="button button-secondary" type="button" onClick={onClose} disabled={submitting}>Cancelar</button><button className="button button-primary" type="submit" disabled={submitting || !roleId || !teamId}>{submitting ? <><span className="button-spinner" />Salvando…</> : <><Icon name="check" size={15} />Salvar alterações</>}</button></div>
   </form></Drawer>;

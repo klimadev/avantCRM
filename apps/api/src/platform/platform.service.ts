@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Inject,
   Injectable,
   NotFoundException,
@@ -15,7 +16,7 @@ import {
   type UpdatePlatformTenantInput,
   type UserDto,
 } from '@avantcrm/contracts';
-import { asc, count, desc, eq } from 'drizzle-orm';
+import { asc, and, count, desc, eq } from 'drizzle-orm';
 import { DATABASE, type AppDatabase } from '../database/database.js';
 import {
   deals,
@@ -31,6 +32,7 @@ import {
 import { AuditService } from '../common/audit.service.js';
 import { requireSuperAdmin } from '../common/authorization.js';
 import { newId, newToken } from '../common/ids.js';
+import { toUserDto } from '../auth/user-dto.js';
 import { AuthService } from '../auth/auth.service.js';
 
 @Injectable()
@@ -262,6 +264,45 @@ export class PlatformService {
     });
     return { ok: true, tenantId: null };
   }
+  toggleSuperAdmin(actor: UserDto, userId: string, enabled: boolean): UserDto {
+    requireSuperAdmin(actor);
+
+    const target = this.db.select().from(users).where(eq(users.id, userId)).get();
+    if (!target) throw new NotFoundException({ statusCode: 404, message: 'Usuário não encontrado' });
+
+    if (enabled !== target.isSuperAdmin) {
+      if (!enabled) {
+        const remaining = this.db.select({ value: count() })
+          .from(users)
+          .where(eq(users.isSuperAdmin, true))
+          .get()?.value ?? 0;
+        if (remaining <= 1) {
+          throw new ConflictException({
+            statusCode: 409,
+            message: 'Não é possível remover o último superadmin da plataforma',
+            code: 'LAST_SUPERADMIN',
+          });
+        }
+      }
+      this.db.update(users).set({ isSuperAdmin: enabled }).where(eq(users.id, userId)).run();
+      this.audit.record({
+        tenantId: target.tenantId,
+        actorId: actor.id,
+        actorName: actor.name,
+        action: 'PLATFORM_SUPERADMIN_TOGGLED',
+        detail: `Superadmin ${enabled ? 'concedido a' : 'revogado de'} ${target.name} (${target.email}) por ${actor.name}.`,
+      });
+    }
+
+    const row = this.db.select({ user: users, role: roles })
+      .from(users)
+      .innerJoin(roles, and(eq(users.roleId, roles.id), eq(users.tenantId, roles.tenantId)))
+      .where(eq(users.id, userId))
+      .get();
+    if (!row) throw new Error('Falha ao ler o usuário atualizado.');
+    return toUserDto(row.user, row.role);
+  }
+
 
   private invite(row: typeof invites.$inferSelect): InviteDto {
     const role = row.roleId

@@ -13,6 +13,7 @@ import {
 import {
   createInviteSchema,
   impersonateSchema,
+  toggleSuperAdminSchema,
   updatePlatformTenantSchema,
   type CreateInviteInput,
   type InviteDto,
@@ -21,6 +22,7 @@ import {
   type PlatformImpersonationDto,
   type PlatformInvoiceDto,
   type PlatformTenantDto,
+  type ToggleSuperAdminInput,
   type UpdatePlatformTenantInput,
   type UserDto,
 } from '@avantcrm/contracts';
@@ -94,6 +96,15 @@ export class PlatformController {
   stopImpersonation(@CurrentUser() actor: UserDto, @Req() request: Request): PlatformImpersonationDto {
     return this.platform.stopImpersonation(actor, this.sessionToken(request));
   }
+  @Patch('users/:id/super-admin')
+  toggleSuperAdmin(
+    @CurrentUser() actor: UserDto,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(toggleSuperAdminSchema)) input: ToggleSuperAdminInput,
+  ): UserDto {
+    return this.platform.toggleSuperAdmin(actor, id, input.isSuperAdmin);
+  }
+
 
   private sessionToken(request: Request): string | undefined {
     const cookies = request.cookies as Record<string, unknown> | undefined;

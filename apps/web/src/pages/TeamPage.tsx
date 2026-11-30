@@ -19,7 +19,7 @@ import { MembersPanel } from '../components/team/MembersPanel';
 import { RolesPanel } from '../components/team/RolesPanel';
 import { CreateTeamModal, EditMemberDrawer, InviteMemberModal } from '../components/team/TeamModals';
 import { TeamsPanel } from '../components/team/TeamsPanel';
-import { apiRequest, errorMessage } from '../lib/api';
+import { apiRequest, errorMessage, toggleSuperAdmin } from '../lib/api';
 import '../styles/team.css';
 
 type TeamTab = 'members' | 'teams' | 'roles' | 'invites';
@@ -40,6 +40,7 @@ export function TeamPage() {
 
   const canManage = user?.role.permissions.includes('equipe.manage') ?? false;
   const canManageRoles = user?.role.permissions.includes('tenant.roles') ?? false;
+  const canManageSuperAdmin = user?.isSuperAdmin ?? false;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -85,7 +86,18 @@ export function TeamPage() {
     setData((current) => current ? { ...current, teams: [...current.teams, team] } : current);
   }, []);
 
-  const updateMember = useCallback(async (memberId: string, input: { roleId?: string; teamId: string }) => {
+  const updateMember = useCallback(async (memberId: string, input: { roleId?: string; teamId: string; isSuperAdmin?: boolean }) => {
+    if (input.isSuperAdmin !== undefined) {
+      await toggleSuperAdmin(memberId, input.isSuperAdmin);
+      setData((current) => {
+        if (!current) return current;
+        return {
+          ...current,
+          members: current.members.map((member) => member.id === memberId ? { ...member, isSuperAdmin: input.isSuperAdmin! } : member),
+        };
+      });
+      return;
+    }
     const updated = await apiRequest<MemberDto>(`/api/equipe/members/${encodeURIComponent(memberId)}`, { method: 'PATCH', body: input });
     setData((current) => {
       if (!current) return current;
@@ -170,7 +182,7 @@ export function TeamPage() {
 
       {teamModalOpen && <CreateTeamModal members={data.members} onClose={closeTeamModal} onSubmit={createTeam} />}
       {inviteModalOpen && <InviteMemberModal roles={data.roles} teams={data.teams} onClose={closeInviteModal} onSubmit={createInvite} />}
-      {editingMember && <EditMemberDrawer member={editingMember} roles={data.roles} teams={data.teams} canManageRoles={canManageRoles} onClose={closeMemberDrawer} onSubmit={(input) => updateMember(editingMember.id, input)} />}
+      {editingMember && <EditMemberDrawer member={editingMember} roles={data.roles} teams={data.teams} canManageRoles={canManageRoles} canManageSuperAdmin={canManageSuperAdmin} onClose={closeMemberDrawer} onSubmit={(input) => updateMember(editingMember.id, input)} />}
     </div>
   );
 }

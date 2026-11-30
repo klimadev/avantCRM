@@ -58,3 +58,9 @@ function isApiError(value: unknown): value is ApiErrorDto {
 export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Ocorreu um erro inesperado. Tente novamente.';
 }
+export function toggleSuperAdmin(memberId: string, isSuperAdmin: boolean): Promise<unknown> {
+  return apiRequest<unknown>(`/api/platform/users/${encodeURIComponent(memberId)}/super-admin`, {
+    method: 'PATCH',
+    body: { isSuperAdmin },
+  });
+}
