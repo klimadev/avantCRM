@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import type {
   ChecklistCatalogDto,
@@ -35,6 +35,8 @@ export function FunnelConfigDrawer({ initialFunnelId, onClose, onChanged }: Funn
   const [success, setSuccess] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const createFunnelRef = useRef<HTMLFormElement>(null);
+  const createStageRef = useRef<HTMLFormElement>(null);
 
   const loadFunnels = useCallback((signal?: AbortSignal) => {
     return apiRequest<FunnelConfigDto[]>('/api/funnels/config', { signal });
@@ -126,6 +128,43 @@ export function FunnelConfigDrawer({ initialFunnelId, onClose, onChanged }: Funn
     );
     if (saved) form.reset();
   }
+  async function createDefaultFunnel() {
+    setBusy('funnel:default');
+    setMutationError(null);
+    setSuccess(null);
+    let created: FunnelDto;
+    try {
+      created = await apiRequest<FunnelDto>('/api/funnels', { method: 'POST', body: { name: 'Funil padrão', dot: '#FA541C' } });
+    } catch (reason) {
+      setMutationError(errorMessage(reason));
+      setBusy(null);
+      return;
+    }
+    setSelectedFunnelId(created.id);
+    setSelectedStageId('');
+    const stages = ['Prospecção', 'Diagnóstico', 'Proposta Enviada', 'Fechamento'];
+    try {
+      for (let index = 0; index < stages.length; index++) {
+        await apiRequest<StageDto>(`/api/funnels/${encodeURIComponent(created.id)}/stages`, {
+          method: 'POST',
+          body: { name: stages[index], position: index, reqs: [] },
+        });
+      }
+    } catch (reason) {
+      setMutationError(errorMessage(reason));
+      setBusy(null);
+      return;
+    }
+    onChanged();
+    setSuccess('Funil padrão criado com as etapas Prospecção, Diagnóstico, Proposta Enviada e Fechamento.');
+    try {
+      applyFunnels(await loadFunnels());
+    } catch (reason) {
+      setRefreshError(`O funil padrão foi criado, mas a lista não pôde ser atualizada. ${errorMessage(reason)}`);
+    } finally {
+      setBusy(null);
+    }
+  }
 
   async function renameFunnel(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -213,16 +252,19 @@ export function FunnelConfigDrawer({ initialFunnelId, onClose, onChanged }: Funn
                   <span><strong>{funnel.name}</strong><small>{funnel.openDeals} {funnel.openDeals === 1 ? 'negócio aberto' : 'negócios abertos'}</small></span>
                 </button>
               ))}</div> : <p className="section-empty">Nenhum funil cadastrado. Crie o primeiro para montar o processo comercial.</p>}
-              <form className="funnel-config-form" onSubmit={(event) => { void createFunnel(event); }}>
+              <form className="funnel-config-form" ref={createFunnelRef} onSubmit={(event) => { void createFunnel(event); }}>
                 <h4>Novo funil</h4>
                 <label className="field"><span>Nome</span><input className="text-input" name="name" required minLength={2} maxLength={80} disabled={busy !== null} placeholder="Ex.: Expansão" /></label>
                 <label className="field"><span>Cor</span><input className="funnel-color-input" type="color" name="dot" defaultValue="#FA541C" disabled={busy !== null} aria-label="Cor do novo funil" /></label>
                 <button className="button button-primary button-compact" type="submit" disabled={busy !== null}><Icon name="plus" size={14} />{busy === 'funnel:create' ? 'Criando…' : 'Criar funil'}</button>
               </form>
+              <button className="button button-secondary button-compact" type="button" disabled={busy !== null} onClick={() => { void createDefaultFunnel(); }}>
+                <Icon name="funnel" size={14} /> {busy === 'funnel:default' ? 'Criando padrão…' : 'Criar funil padrão'}
+              </button>
             </aside>
 
             <div className="funnel-config-main">
-              {!selectedFunnel ? <EmptyState title="Selecione ou crie um funil" description="As etapas e condições do funil selecionado aparecerão aqui." /> : (
+              {!selectedFunnel ? <EmptyState title="Selecione ou crie um funil" description="As etapas e condições do funil selecionado aparecerão aqui." action={<button className="button button-primary" type="button" onClick={() => { const form = createFunnelRef.current; if (form) { form.scrollIntoView({ behavior: 'smooth', block: 'start' }); const input = form.querySelector<HTMLInputElement>('.text-input'); input?.focus(); } }}><Icon name="plus" size={15} />Criar primeiro funil</button>} /> : (
                 <>
                   <form className="funnel-config-rename" key={`${selectedFunnel.id}:${selectedFunnel.name}`} onSubmit={(event) => { void renameFunnel(event); }}>
                     <div><span className="funnel-config-dot" style={{ backgroundColor: selectedFunnel.dot }} /><label className="field"><span>Nome do funil selecionado</span><input className="text-input" name="name" defaultValue={selectedFunnel.name} required minLength={2} maxLength={80} disabled={busy !== null} /></label></div>
@@ -249,14 +291,14 @@ export function FunnelConfigDrawer({ initialFunnelId, onClose, onChanged }: Funn
                           </div>
                         </div>
                       ))}</div> : <p className="section-empty">Nenhuma etapa neste funil.</p>}
-                      <form className="funnel-config-form" onSubmit={(event) => { void createStage(event); }}>
+                      <form className="funnel-config-form" ref={createStageRef} onSubmit={(event) => { void createStage(event); }}>
                         <label className="field"><span>Nova etapa</span><input className="text-input" name="name" required minLength={2} maxLength={80} disabled={busy !== null} placeholder="Ex.: Negociação" /></label>
                         <button className="button button-secondary button-compact" type="submit" disabled={busy !== null}><Icon name="plus" size={14} />{busy === 'stage:create' ? 'Adicionando…' : 'Adicionar etapa'}</button>
                       </form>
                     </section>
 
                     <section className="funnel-guard-panel" aria-labelledby="funnel-guards-title">
-                      {!selectedStage ? <EmptyState title="Crie uma etapa" description="Depois defina os requisitos necessários para entrar nela." /> : (
+                      {!selectedStage ? <EmptyState title="Crie uma etapa" description="Depois defina os requisitos necessários para entrar nela." action={<button className="button button-primary" type="button" onClick={() => { const form = createStageRef.current; if (form) { form.scrollIntoView({ behavior: 'smooth', block: 'start' }); const input = form.querySelector<HTMLInputElement>('.text-input'); input?.focus(); } }}><Icon name="plus" size={15} />Adicionar primeira etapa</button>} /> : (
                         <>
                           <form className="funnel-stage-rename" key={`${selectedStage.id}:${selectedStage.name}`} onSubmit={(event) => { void renameStage(event); }}>
                             <label className="field"><span id="funnel-guards-title">Condições para entrar em</span><input className="text-input" name="name" defaultValue={selectedStage.name} required minLength={2} maxLength={80} disabled={busy !== null} aria-label="Nome da etapa" /></label>

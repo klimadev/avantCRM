@@ -7,7 +7,7 @@ export function TeamsPanel({ teams, canManage, onCreateTeam }: { teams: TeamDto[
     return <EmptyState
       title="Nenhuma equipe cadastrada"
       description="Crie equipes para organizar membros, responsáveis e escopos de trabalho."
-      action={canManage ? <button className="button button-primary" type="button" onClick={onCreateTeam}><Icon name="plus" size={15} />Criar equipe</button> : undefined}
+      action={<button className="button button-primary" type="button" disabled={!canManage} title={!canManage ? 'Você precisa da permissão equipe.manage para criar equipes.' : undefined} onClick={onCreateTeam}><Icon name="plus" size={15} />Criar equipe</button>}
     />;
   }
 

@@ -5,14 +5,15 @@ import { EmptyState } from '../Ui';
 
 interface StageDistributionProps {
   stages: FinanceSummaryDto['stageDistribution'];
+  onReload?: () => void;
 }
 
-export function StageDistribution({ stages }: StageDistributionProps) {
+export function StageDistribution({ stages, onReload }: StageDistributionProps) {
   const titleId = useId();
   const descriptionId = useId();
 
   if (!stages.length) {
-    return <EmptyState title="Sem distribuição por etapa" description="Os valores aparecerão aqui quando houver negócios abertos no funil." />;
+    return <EmptyState title="Sem distribuição por etapa" description="Os valores aparecerão aqui quando houver negócios abertos no funil." action={<button className="button button-secondary" type="button" onClick={onReload}>Recarregar</button>} />;
   }
 
   const width = 720;

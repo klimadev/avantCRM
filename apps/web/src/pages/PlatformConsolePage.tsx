@@ -117,7 +117,7 @@ export function PlatformConsolePage() {
         aria-labelledby={`platform-tab-${activeTab}`}
       >
         {activeTab === 'finance' && <FinanceTab />}
-        {activeTab === 'tenants' && <TenantsTab onImpersonate={startImpersonation} impersonationTarget={impersonationTarget} activeTenantId={user.impersonatedTenantId} />}
+        {activeTab === 'tenants' && <TenantsTab onImpersonate={startImpersonation} impersonationTarget={impersonationTarget} activeTenantId={user.impersonatedTenantId} onOpenInvites={() => setActiveTab('invites')} />}
         {activeTab === 'invites' && <InvitesTab />}
         {activeTab === 'audit' && <AuditTab />}
       </section>

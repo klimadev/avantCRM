@@ -255,7 +255,7 @@ export function TasksPage() {
       {error && <div className="inline-error" role="alert">{error}<button type="button" onClick={reload}>Tentar novamente</button></div>}
       {mutationError && <div className="inline-error" role="alert"><span>{mutationError} A alteração foi desfeita.</span><button type="button" aria-label="Fechar mensagem de erro" onClick={() => setMutationError(null)}><Icon name="close" size={14} /></button></div>}
 
-      {!tasks.length ? <EmptyState title="Nenhuma tarefa neste dia" description="Não há atividades agendadas para a data selecionada no seu escopo." action={canCreate ? <button className="button button-primary" type="button" onClick={() => setCreateOpen(true)}><Icon name="plus" size={15} />Agendar tarefa</button> : undefined} /> : view === 'gantt' ? (
+      {!tasks.length ? <EmptyState title="Nenhuma tarefa neste dia" description="Não há atividades agendadas para a data selecionada no seu escopo." action={<button className="button button-primary" type="button" disabled={!canCreate} title={!canCreate ? 'Seu perfil não tem permissão para criar tarefas.' : undefined} onClick={() => setCreateOpen(true)}><Icon name="plus" size={15} />Agendar tarefa</button>} /> : view === 'gantt' ? (
         <TasksGantt tasks={tasks} now={now} busy={busy} canEdit={canEditTask} onOpen={openTask} onToggleDone={(task) => { void toggleDone(task); }} onToggleTimer={(task) => { void toggleTimer(task); }} />
       ) : (
         <TasksList tasks={tasks} now={now} busy={busy} canEdit={canEditTask} onOpen={openTask} onToggleDone={(task) => { void toggleDone(task); }} onToggleTimer={(task) => { void toggleTimer(task); }} />

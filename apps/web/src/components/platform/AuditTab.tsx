@@ -50,7 +50,7 @@ export function AuditTab() {
       <section className="platform-card platform-table-card" aria-labelledby="platform-audit-title">
         <header className="platform-card-header"><div><h2 id="platform-audit-title">Auditoria global imutável</h2><p>Eventos administrativos registrados em todos os workspaces</p></div><button className="button button-secondary button-compact" type="button" onClick={reload} disabled={loading}><Icon name="refresh" size={14} />{loading ? 'Atualizando…' : 'Atualizar'}</button></header>
         {error && <div className="inline-error" role="alert">{error}</div>}
-        {!audit || audit.items.length === 0 ? <EmptyState title="Nenhum evento de auditoria" description="As ações administrativas da plataforma aparecerão aqui." /> : (
+        {!audit || audit.items.length === 0 ? <EmptyState title="Nenhum evento de auditoria" description="As ações administrativas da plataforma aparecerão aqui." action={<button className="button button-secondary" type="button" onClick={reload}>Recarregar</button>} /> : (
           <>
             <div className="platform-table-wrap"><table className="platform-table platform-audit-table"><thead><tr><th>Data</th><th>Ator</th><th>Ação</th><th>Detalhe</th><th>Empresa</th></tr></thead><tbody>{audit.items.map((log) => (
               <tr key={log.id}><td className="platform-audit-date">{formatDate(log.at)}</td><td className="platform-primary-cell">{log.actorName}</td><td><code className="platform-action-code">{log.action}</code></td><td>{log.detail}</td><td>{log.tenantName ?? 'Plataforma'}</td></tr>

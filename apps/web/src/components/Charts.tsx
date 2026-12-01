@@ -1,7 +1,9 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { DashboardDto } from '@avantcrm/contracts';
+import { Link } from 'react-router-dom';
 import { formatCurrency, formatNumber, formatPercent } from '../lib/format';
 import { EmptyState } from './Ui';
+import { Icon } from './Icon';
 
 export function ScoreGauge({ score, maxScore }: { score: number; maxScore: number }) {
   const titleId = useId();
@@ -43,7 +45,7 @@ export function MonthlyChart({ monthly }: { monthly: DashboardDto['monthly'] }) 
     if (scrollRef.current) scrollRef.current.scrollLeft = scrollRef.current.scrollWidth;
   }, [monthly.length]);
 
-  if (!monthly.length || !selected) return <EmptyState title="Sem histórico mensal" description="Os resultados mensais aparecerão aqui quando houver dados no período." />;
+  if (!monthly.length || !selected) return <EmptyState title="Sem histórico mensal" description="Os resultados mensais aparecerão aqui quando houver dados no período." action={<Link to="/funnel" className="button button-primary"><Icon name="funnel" size={15} />Abrir funil</Link>} />;
 
   const width = 780;
   const height = 252;
@@ -119,7 +121,7 @@ function formatCompactCurrency(cents: number): string {
 export function PerformanceHeatmap({ monthly }: { monthly: DashboardDto['monthly'] }) {
   const maxRevenue = Math.max(...monthly.map((item) => item.revenueCents), 1);
   const maxConversion = Math.max(...monthly.map((item) => item.conversionRate), 1);
-  if (!monthly.length) return <EmptyState title="Mapa sem dados" description="Não há resultados mensais para comparar." />;
+  if (!monthly.length) return <EmptyState title="Mapa sem dados" description="Não há resultados mensais para comparar." action={<Link to="/funnel" className="button button-primary"><Icon name="funnel" size={15} />Abrir funil</Link>} />;
 
   return (
     <div className="heatmap" role="group" aria-label="Intensidade mensal de receita e conversão">
@@ -153,7 +155,7 @@ export function ChannelsDonut({ channels, totalDeals }: { channels: DashboardDto
   }, [channels]);
   const colors = ['#FA541C', '#FFB094', '#FFE0D5', '#9AA3AF', '#D3D8E2'];
 
-  if (!channels.length) return <EmptyState title="Sem canais" description="Não há origens registradas para este período." />;
+  if (!channels.length) return <EmptyState title="Sem canais" description="Não há origens registradas para este período." action={<Link to="/funnel" className="button button-primary"><Icon name="funnel" size={15} />Abrir funil</Link>} />;
 
   return (
     <div className="channels-layout">

@@ -3,7 +3,7 @@ import type { NotificationDto } from '@avantcrm/contracts';
 import { apiRequest, errorMessage } from '../../lib/api';
 import { formatDate } from '../../lib/format';
 import { Icon } from '../Icon';
-
+import { Tooltip } from '../Ui';
 export function NotificationsBell() {
   const [notifications, setNotifications] = useState<NotificationDto[]>([]);
   const [open, setOpen] = useState(false);
@@ -45,10 +45,12 @@ export function NotificationsBell() {
 
   return (
     <div className="shell-popover-anchor">
-      <button className="icon-button bordered shell-bell" type="button" aria-label={`Notificações${unreadCount ? `, ${unreadCount} não lidas` : ''}`} aria-expanded={open} onClick={() => setOpen((value) => !value)}>
-        <Icon name="bell" size={17} />
-        {unreadCount > 0 && <span className="shell-notification-count">{unreadCount}</span>}
-      </button>
+      <Tooltip label={`Notificações${unreadCount ? `, ${unreadCount} não lidas` : ''}`}>
+        <button className="icon-button bordered shell-bell" type="button" aria-label={`Notificações${unreadCount ? `, ${unreadCount} não lidas` : ''}`} aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+          <Icon name="bell" size={17} />
+          {unreadCount > 0 && <span className="shell-notification-count">{unreadCount}</span>}
+        </button>
+      </Tooltip>
       {open && <>
         <button className="shell-popover-scrim" type="button" aria-label="Fechar notificações" onClick={() => setOpen(false)} />
         <section className="shell-popover shell-notifications" aria-label="Notificações">

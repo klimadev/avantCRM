@@ -75,7 +75,7 @@ export function FinanceTab() {
 
       <section className="platform-card platform-table-card" aria-labelledby="platform-invoices-title">
         <header className="platform-card-header"><div><h2 id="platform-invoices-title">Faturas por empresa</h2><p>Emissão, vencimento e situação dos recebimentos</p></div><span className="platform-count">{formatNumber(invoices.length)} faturas</span></header>
-        {invoices.length === 0 ? <EmptyState title="Nenhuma fatura emitida" description="As faturas das empresas clientes aparecerão aqui." /> : (
+        {invoices.length === 0 ? <EmptyState title="Nenhuma fatura emitida" description="As faturas das empresas clientes aparecerão aqui." action={<button className="button button-secondary" type="button" onClick={reload}>Recarregar</button>} /> : (
           <div className="platform-table-wrap">
             <table className="platform-table">
               <thead><tr><th>Empresa</th><th>Emissão</th><th className="is-numeric">Valor</th><th>Vencimento</th><th>Status</th><th>Pago em</th></tr></thead>

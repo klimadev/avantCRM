@@ -10,9 +10,11 @@ interface TenantsTabProps {
   onImpersonate: (tenantId: string) => Promise<void>;
   impersonationTarget: string | null;
   activeTenantId: string | null;
+  onOpenInvites: () => void;
 }
 
-export function TenantsTab({ onImpersonate, impersonationTarget, activeTenantId }: TenantsTabProps) {
+export function TenantsTab({ onImpersonate, impersonationTarget, activeTenantId, onOpenInvites }: TenantsTabProps) {
+
   const [tenants, setTenants] = useState<PlatformTenantDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -52,7 +54,7 @@ export function TenantsTab({ onImpersonate, impersonationTarget, activeTenantId 
       {error && <div className="inline-error" role="alert">{error}</div>}
       <section className="platform-card platform-table-card" aria-labelledby="platform-tenants-title">
         <header className="platform-card-header"><div><h2 id="platform-tenants-title">Empresas clientes</h2><p>Uso de cotas e ações administrativas</p></div><span className="platform-count">{formatNumber(tenants.length)} empresas</span></header>
-        {tenants.length === 0 ? <EmptyState title="Nenhuma empresa cliente" description="Crie um convite na aba Convites & Planos para ativar o primeiro workspace." /> : (
+        {tenants.length === 0 ? <EmptyState title="Nenhuma empresa cliente" description="Crie um convite na aba Convites & Planos para ativar o primeiro workspace." action={<button className="button button-primary" type="button" onClick={onOpenInvites}><Icon name="mail" size={15} />Criar primeiro convite</button>} /> : (
           <div className="platform-table-wrap">
             <table className="platform-table platform-tenants-table">
               <thead><tr><th>Empresa</th><th>Plano</th><th>Status</th><th className="is-numeric">MRR</th><th>Usuários</th><th>Negócios</th><th>Funis</th><th>Chamadas de API hoje</th><th>Trial restante</th><th className="is-numeric">Ações</th></tr></thead>

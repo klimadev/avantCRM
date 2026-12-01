@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ContactDto } from '@avantcrm/contracts';
+import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';
-import { EmptyState, ErrorState, LoadingSkeleton } from '../components/Ui';
+import { EmptyState, ErrorState, LoadingSkeleton, Tooltip } from '../components/Ui';
 import { apiRequest, errorMessage } from '../lib/api';
 
 export function ContactsPage() {
@@ -52,10 +53,10 @@ export function ContactsPage() {
         <div className="contact-toolbar">
           <label className="search-field"><span className="sr-only">Buscar contatos</span><Icon name="search" size={16} /><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar por nome, empresa ou e-mail" /></label>
           <label className="select-field compact-select"><span className="sr-only">Filtrar por tipo</span><select value={type} onChange={(event) => setType(event.target.value as 'Todos' | ContactDto['type'])}><option value="Todos">Todos os tipos</option><option value="Lead">Leads</option><option value="Cliente">Clientes</option></select><Icon name="chevron-down" size={14} /></label>
-          <button className="icon-button bordered" type="button" onClick={reload} disabled={loading} aria-label="Atualizar contatos"><Icon name="refresh" size={16} /></button>
+          <button className="icon-button bordered" type="button" onClick={reload} disabled={loading} aria-label="Atualizar contatos"><Tooltip label="Atualizar contatos"><Icon name="refresh" size={16} /></Tooltip></button>
         </div>
         {error && <div className="inline-error" role="alert">{error}</div>}
-        {!contacts?.length ? <EmptyState title="Nenhum contato por aqui" description="Os contatos disponíveis no seu escopo aparecerão nesta lista." /> : !filtered.length ? <EmptyState title="Nenhum resultado encontrado" description="Ajuste a busca ou o filtro para encontrar outro contato." action={<button className="button button-secondary" type="button" onClick={() => { setQuery(''); setType('Todos'); }}>Limpar filtros</button>} /> : (
+        {!contacts?.length ? <EmptyState title="Nenhum contato por aqui" description="Os contatos disponíveis no seu escopo aparecerão nesta lista." action={<Link to="/base" className="button button-primary"><Icon name="base" size={15} />Abrir cadastro base</Link>} /> : !filtered.length ? <EmptyState title="Nenhum resultado encontrado" description="Ajuste a busca ou o filtro para encontrar outro contato." action={<button className="button button-secondary" type="button" onClick={() => { setQuery(''); setType('Todos'); }}>Limpar filtros</button>} /> : (
           <div className="contacts-table-wrap">
             <table className="contacts-table">
               <thead><tr><th>Contato</th><th>Empresa</th><th>Contato direto</th><th>Tipo</th><th>Responsável</th></tr></thead>

@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Icon } from './Icon';
 
 export function LoadingSkeleton({ variant = 'page' }: { variant?: 'page' | 'board' | 'table' }) {
@@ -25,7 +26,7 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
   );
 }
 
-export function EmptyState({ title, description, action }: { title: string; description: string; action?: ReactNode }) {
+export function EmptyState({ title, description, action }: { title: string; description: string; action: ReactNode }) {
   return (
     <div className="state-panel empty-state">
       <span className="state-icon"><Icon name="deal" size={22} /></span>
@@ -118,5 +119,118 @@ export function Modal({ title, onClose, children, dismissDisabled = false }: { t
         <div className="modal-body">{children}</div>
       </div>
     </div>
+  );
+}
+export function Tooltip({ children, label }: { children: React.ReactElement; label: string }) {
+  const [open, setOpen] = useState(false);
+  const [place, setPlace] = useState({ top: 0, left: 0 });
+  const ref = useRef<HTMLElement>(null);
+
+  const position = useCallback(() => {
+    const trigger = ref.current;
+    if (!open || !trigger) return;
+    const rect = trigger.getBoundingClientRect();
+    const viewportBottom = window.innerHeight + window.pageYOffset;
+    const viewportRight = window.innerWidth + window.pageXOffset;
+    let top = rect.bottom + window.pageYOffset + 8;
+    let left = rect.left + window.pageXOffset + rect.width / 2 - 90;
+    if (top + 32 > viewportBottom) top = rect.top + window.pageYOffset - 40;
+    left = Math.max(8, Math.min(left, viewportRight - 180));
+    setPlace({ top, left });
+  }, [open]);
+
+  useEffect(() => position(), [open, position]);
+
+  return (
+    <span ref={ref} onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)} style={{ display: 'inline-flex', position: 'relative' }}>
+      {children}
+      {open && <div role="tooltip" className="tooltip" style={{ position: 'absolute', top: place.top, left: place.left }}>{label}</div>}
+    </span>
+  );
+}
+
+interface OnboardingChecklistItem {
+  key: string;
+  label: string;
+  to?: string;
+  onClick?: () => void;
+}
+
+interface OnboardingChecklistProps {
+  items: OnboardingChecklistItem[];
+  user?: { id: string } | null;
+  title?: string;
+  subtitle?: string;
+  dismissLabel?: string;
+}
+
+export function OnboardingChecklist({ items, user, title = 'Primeiros passos', subtitle = 'Tarefas para colocar a operação em dia', dismissLabel = 'Não mostrar novamente' }: OnboardingChecklistProps) {
+  const navigate = useNavigate();
+  const storageKey = useMemo(() => (user?.id ? `avantcrm:onboarding:${user.id}` : null), [user?.id]);
+
+  const stored = useMemo(() => {
+    if (!storageKey) return null;
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (!raw) return null;
+      return JSON.parse(raw) as { dismissed?: boolean; done?: Record<string, boolean> } | null;
+    } catch { return null; }
+  }, [storageKey]);
+
+  const [dismissed, setDismissed] = useState(() => stored?.dismissed ?? false);
+  const [done, setDone] = useState<Record<string, boolean>>(() => stored?.done ?? {});
+
+  const persist = useCallback(
+    (next: Record<string, boolean>) => {
+      if (!storageKey) return;
+      try {
+        localStorage.setItem(storageKey, JSON.stringify({ dismissed, done: next }));
+      } catch { /* sem storage disponível */ }
+    },
+    [storageKey, dismissed],
+  );
+
+  if (dismissed || (items.length > 0 && items.every((item) => done[item.key]))) return null;
+
+  return (
+    <section className="onboarding-checklist" aria-label="Checklist de primeiros passos">
+      <header className="onboarding-checklist-header">
+        <div>
+          <h3>{title}</h3>
+          <p>{subtitle}</p>
+        </div>
+        <button className="button button-secondary button-compact" type="button" onClick={() => { setDismissed(true); persist(done); }}>{dismissLabel}</button>
+      </header>
+      <ul className="onboarding-checklist-list">
+        {items.map((item) => {
+          const isDone = !!done[item.key];
+          const handleDone = () => {
+            if (item.to) void navigate(item.to);
+            const next = { ...done, [item.key]: true };
+            setDone(next);
+            persist(next);
+          };
+          return (
+            <li key={item.key} className={`onboarding-checklist-item${isDone ? ' is-done' : ''}`}>
+              <label className="onboarding-checklist-checkbox" onClick={(event) => { event.preventDefault(); handleDone(); }}>
+                <input type="checkbox" checked={isDone} readOnly />
+                <span className="onboarding-checklist-check" />
+              </label>
+              {item.to || item.onClick ? (
+                <button
+                  type="button"
+                  className="onboarding-checklist-action"
+                  onClick={(event) => { event.stopPropagation(); handleDone(); }}
+                >
+                  {item.label}
+                </button>
+              ) : (
+                <span>{item.label}</span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }

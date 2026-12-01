@@ -68,7 +68,7 @@ export function FinancePage() {
 
         <article className="finance-card finance-distribution-card">
           <header className="finance-card-header"><div><h2>Distribuição financeira por etapa</h2><p>Valor, quantidade de negócios e participação sobre o total distribuído</p></div><span className="finance-card-tag">Valores reais</span></header>
-          <StageDistribution stages={data.stageDistribution} />
+          <StageDistribution stages={data.stageDistribution} onReload={reload} />
         </article>
       </section>
 

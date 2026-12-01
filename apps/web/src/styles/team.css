@@ -3,6 +3,8 @@
 .team-tabs { display: inline-flex; flex-wrap: wrap; gap: 3px; min-width: 0; max-width: 100%; padding: 3px; background: var(--bg-subtle); border-radius: 9px; }
 .team-tab { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 5px; min-height: 28px; padding: 6px 10px; color: var(--ink-500); background: transparent; border: 0; border-radius: 7px; font-size: 10px; font-weight: 600; white-space: nowrap; transition: color 140ms var(--ease-snappy), background 140ms var(--ease-snappy); }
 .team-tab:hover { color: var(--ink-950); }
+.team-tab[aria-disabled="true"] { color: var(--ink-400); cursor: not-allowed; }
+.team-tab[aria-disabled="true"]:hover { color: var(--ink-400); background: transparent; }
 .team-tab[aria-selected="true"] { color: var(--ink-950); background: #fff; box-shadow: 0 1px 2px rgba(17, 19, 21, 0.08); font-weight: 700; }
 .team-toolbar-actions { display: flex; flex: 0 0 auto; gap: 6px; min-width: 0; }
 .team-tabpanel { min-width: 0; max-width: 100%; overflow-x: clip; contain: layout paint; }

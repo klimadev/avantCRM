@@ -1,6 +1,6 @@
 import type { EquipeOverviewDto, MemberDto } from '@avantcrm/contracts';
 import { Icon } from '../Icon';
-import { EmptyState } from '../Ui';
+import { EmptyState, Tooltip } from '../Ui';
 import { formatCurrency } from '../../lib/format';
 
 interface MembersPanelProps {
@@ -8,9 +8,10 @@ interface MembersPanelProps {
   canManage: boolean;
   highlightedMemberId: string | null;
   onEditMember: (member: MemberDto) => void;
+  onInvite?: () => void;
 }
 
-export function MembersPanel({ data, canManage, highlightedMemberId, onEditMember }: MembersPanelProps) {
+export function MembersPanel({ data, canManage, highlightedMemberId, onEditMember, onInvite }: MembersPanelProps) {
   const maxLoad = Math.max(1, ...data.load.values.flat());
   const showEditActions = canManage && data.members.some((member) => member.level !== 4);
 
@@ -21,7 +22,7 @@ export function MembersPanel({ data, canManage, highlightedMemberId, onEditMembe
           <div><h2 id="team-members-heading">Membros da equipe</h2><p>Capacidade, carteira e atividade de cada colaborador.</p></div>
           <span className="team-count-badge">{data.members.length} {data.members.length === 1 ? 'membro' : 'membros'}</span>
         </header>
-        {data.members.length === 0 ? <EmptyState title="Nenhum membro encontrado" description="Convide colaboradores para formar sua equipe." /> : <div className="team-table-wrap">
+        {data.members.length === 0 ? <EmptyState title="Nenhum membro encontrado" description="Convide colaboradores para formar sua equipe." action={canManage && onInvite ? <button className="button button-primary" type="button" onClick={onInvite}><Icon name="mail" size={15} />Convidar primeiro membro</button> : <button className="button button-secondary" type="button" disabled>Sem permissão para convidar</button>} /> : <div className="team-table-wrap">
           <table className="team-table">
             <caption className="sr-only">Membros, escopos, atividades e resultados da equipe</caption>
             <thead><tr><th>Membro</th><th>Cargo & escopo</th><th>Equipe</th><th>Status</th><th className="numeric">Negócios</th><th className="numeric">Tarefas</th><th className="numeric">Pipeline</th><th className="numeric">Tempo</th>{showEditActions && <th><span className="sr-only">Ações</span></th>}</tr></thead>
@@ -34,7 +35,7 @@ export function MembersPanel({ data, canManage, highlightedMemberId, onEditMembe
               <td className="numeric">{member.openTasks}</td>
               <td className="numeric">{formatCurrency(member.pipelineCents)}</td>
               <td className="numeric">{formatTrackedTime(member.trackedSeconds)}</td>
-              {showEditActions && <td className="team-row-actions">{member.level !== 4 && <button className="icon-button bordered" type="button" onClick={() => onEditMember(member)} aria-label={`Editar ${member.name}`}><Icon name="edit" size={14} /></button>}</td>}
+              {showEditActions && <td className="team-row-actions">{member.level !== 4 && <button className="icon-button bordered" type="button" disabled={!canManage} title={!canManage ? 'Você precisa da permissão equipe.manage para editar membros.' : undefined} onClick={() => onEditMember(member)} aria-label={`Editar ${member.name}`}><Tooltip label={`Editar ${member.name}`}><Icon name="edit" size={14} /></Tooltip></button>}</td>}
             </tr>)}</tbody>
           </table>
         </div>}

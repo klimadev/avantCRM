@@ -7,6 +7,7 @@ import type {
   EquipeOverviewDto,
   InviteDto,
   MemberDto,
+  Permission,
   RoleDto,
   UpdateRoleInput,
 } from '@avantcrm/contracts';
@@ -50,7 +51,6 @@ export function TeamPage() {
     ]).then(([overview, inviteList]) => {
       setData(overview);
       setInvites(inviteList);
-      if (!canManage) setActiveTab((current) => current === 'invites' ? 'members' : current);
       const requestedMember = overview.members.find((member) => member.id === requestedMemberId);
       if (requestedMember) {
         setActiveTab('members');
@@ -138,49 +138,53 @@ export function TeamPage() {
   if (error && !data) return <ErrorState message={error} onRetry={reload} />;
   if (!data) return <EmptyState title="Equipe indisponível" description="Nenhum dado da equipe foi retornado." action={<button className="button button-secondary" type="button" onClick={reload}>Recarregar</button>} />;
 
-  const tabs: Array<{ id: TeamTab; label: string; icon: IconName }> = [
+  const tabs: Array<{ id: TeamTab; label: string; icon: IconName; permission?: string }> = [
     { id: 'members', label: 'Visão geral', icon: 'users' },
     { id: 'teams', label: 'Equipes', icon: 'team' },
-    ...(canManageRoles ? [{ id: 'roles' as const, label: 'Cargos & Permissões', icon: 'shield' as const }] : []),
-    ...(canManage ? [{ id: 'invites' as const, label: 'Convites', icon: 'mail' as const }] : []),
+    { id: 'roles', label: 'Cargos & Permissões', icon: 'shield', permission: 'tenant.roles' },
+    { id: 'invites', label: 'Convites', icon: 'mail', permission: 'equipe.manage' },
   ];
 
   return (
     <div className="team-page">
       <header className="team-toolbar">
         <div className="team-tabs" role="tablist" aria-label="Seções da equipe">
-          {tabs.map((tab) => <button
-            id={`team-tab-${tab.id}`}
-            key={tab.id}
-            className="team-tab"
-            type="button"
-            role="tab"
-            aria-selected={activeTab === tab.id}
-            aria-controls={`team-panel-${tab.id}`}
-            onClick={() => setActiveTab(tab.id)}
-          ><Icon name={tab.icon} size={14} />{tab.label}</button>)}
+          {tabs.map((tab) => {
+            const allowed = !tab.permission || user?.role.permissions.includes(tab.permission as Permission);
+            return <button
+              id={`team-tab-${tab.id}`}
+              key={tab.id}
+              className="team-tab"
+              type="button"
+              role="tab"
+              aria-selected={activeTab === tab.id}
+              aria-disabled={!allowed}
+              aria-controls={`team-panel-${tab.id}`}
+              title={allowed ? undefined : `Sem permissão para acessar ${tab.label.toLowerCase()} (${tab.permission}).`}
+              onClick={() => { if (!allowed) return; setActiveTab(tab.id); }}
+            ><Icon name={tab.icon} size={14} />{tab.label}</button>;
+          })}
         </div>
-        {canManage && <div className="team-toolbar-actions">
-          <button className="button button-secondary button-compact" type="button" onClick={() => { setActiveTab('invites'); setInviteModalOpen(true); }}><Icon name="mail" size={14} />Novo convite</button>
-          <button className="button button-primary button-compact" type="button" onClick={() => setTeamModalOpen(true)}><Icon name="plus" size={14} />Nova equipe</button>
-        </div>}
+        <div className="team-toolbar-actions">
+          <button className="button button-secondary button-compact" type="button" disabled={!canManage} title={!canManage ? 'Você precisa da permissão equipe.manage para convidar membros.' : undefined} onClick={() => { setActiveTab('invites'); setInviteModalOpen(true); }}><Icon name="mail" size={14} />Novo convite</button>
+          <button className="button button-primary button-compact" type="button" disabled={!canManage} title={!canManage ? 'Você precisa da permissão equipe.manage para criar equipes.' : undefined} onClick={() => setTeamModalOpen(true)}><Icon name="plus" size={14} />Nova equipe</button>
+        </div>
       </header>
       {error && <div className="inline-error" role="alert">{error}<button type="button" onClick={reload}>Tentar novamente</button></div>}
-
       <section id="team-panel-members" className="team-tabpanel" role="tabpanel" aria-labelledby="team-tab-members" hidden={activeTab !== 'members'}>
         {activeTab === 'members' && <MembersPanel data={data} canManage={canManage} highlightedMemberId={requestedMemberId} onEditMember={setEditingMember} />}
       </section>
       <section id="team-panel-teams" className="team-tabpanel" role="tabpanel" aria-labelledby="team-tab-teams" hidden={activeTab !== 'teams'}>
         {activeTab === 'teams' && <TeamsPanel teams={data.teams} canManage={canManage} onCreateTeam={() => setTeamModalOpen(true)} />}
       </section>
-      {canManageRoles && <section id="team-panel-roles" className="team-tabpanel" role="tabpanel" aria-labelledby="team-tab-roles" hidden={activeTab !== 'roles'}>
+      <section id="team-panel-roles" className="team-tabpanel" role="tabpanel" aria-labelledby="team-tab-roles" hidden={activeTab !== 'roles'}>
         {activeTab === 'roles' && <RolesPanel roles={data.roles} onCreate={createRole} onUpdate={updateRole} />}
-      </section>}
-      {canManage && <section id="team-panel-invites" className="team-tabpanel" role="tabpanel" aria-labelledby="team-tab-invites" hidden={activeTab !== 'invites'}>
+      </section>
+      <section id="team-panel-invites" className="team-tabpanel" role="tabpanel" aria-labelledby="team-tab-invites" hidden={activeTab !== 'invites'}>
         {activeTab === 'invites' && <InvitesPanel invites={invites} canManage={canManage} onCreate={() => setInviteModalOpen(true)} onRevoke={revokeInvite} />}
-      </section>}
-
+      </section>
       {teamModalOpen && <CreateTeamModal members={data.members} onClose={closeTeamModal} onSubmit={createTeam} />}
+
       {inviteModalOpen && <InviteMemberModal roles={data.roles} teams={data.teams} onClose={closeInviteModal} onSubmit={createInvite} />}
       {editingMember && <EditMemberDrawer member={editingMember} roles={data.roles} teams={data.teams} canManageRoles={canManageRoles} canManageSuperAdmin={canManageSuperAdmin} onClose={closeMemberDrawer} onSubmit={(input) => updateMember(editingMember.id, input)} />}
     </div>
