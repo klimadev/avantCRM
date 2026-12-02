@@ -63,6 +63,16 @@ export class FunnelsService {
         .orderBy(asc(stageRequirements.position))
         .all()
       : [];
+    const openRows = this.db.select({ funnelId: deals.funnelId, value: count() })
+      .from(deals)
+      .where(and(
+        eq(deals.tenantId, actor.tenantId),
+        eq(deals.status, 'OPEN'),
+        scopeCondition(actor, deals.ownerId),
+      ))
+      .groupBy(deals.funnelId)
+      .all();
+    const openByFunnel = new Map(openRows.map((row) => [row.funnelId, row.value]));
 
     return funnelRows.map((funnel) => ({
       id: funnel.id,
@@ -75,6 +85,7 @@ export class FunnelsService {
         reqs: requirementRows.filter((requirement) => requirement.stageId === stage.id)
           .map((requirement) => requirement.key),
       })),
+      openDeals: openByFunnel.get(funnel.id) ?? 0,
     }));
   }
 
@@ -137,7 +148,7 @@ export class FunnelsService {
       name: input.name,
       dot: input.dot,
     }).run();
-    return { id, name: input.name, dot: input.dot, stages: [] };
+    return { id, name: input.name, dot: input.dot, stages: [], openDeals: 0 };
   }
 
   update(actor: UserDto, id: string, input: FunnelUpdate): FunnelDto {
@@ -152,11 +163,13 @@ export class FunnelsService {
     this.db.update(funnels).set({ name, dot })
       .where(and(eq(funnels.id, id), eq(funnels.tenantId, actor.tenantId)))
       .run();
+    const listed = this.list(actor).find((item) => item.id === id);
     return {
       id,
       name,
       dot,
-      stages: this.list(actor).find((item) => item.id === id)?.stages ?? [],
+      stages: listed?.stages ?? [],
+      openDeals: listed?.openDeals ?? 0,
     };
   }
 

@@ -1,4 +1,4 @@
-import { ForbiddenException, UnprocessableEntityException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, UnprocessableEntityException } from '@nestjs/common';
 import type { UserDto } from '@avantcrm/contracts';
 import { and, eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -109,6 +109,58 @@ describe('DealsService', () => {
 
     expect(db.select({ channel: deals.channel }).from(deals).where(eq(deals.id, created.id)).get())
       .toEqual({ channel: 'Parceiro' });
+  });
+
+  it('cria o negócio na etapa inicial válida informada', () => {
+    const created = service.create(actor('m-lucas'), {
+      title: 'Diagnóstico comercial',
+      valueCents: 250_000,
+      contactId: 'c-1',
+      funnelId: 'f-regiao',
+      stageId: 'st-2',
+    });
+
+    expect(created.stageId).toBe('st-2');
+    expect(created.history.at(-1)).toMatchObject({ type: 'CREATE', detail: 'Etapa Diagnóstico' });
+  });
+
+  it('rejeita etapa inicial de outro funil ou de outro tenant sem criar o negócio', () => {
+    const lucas = actor('m-lucas');
+    const countBefore = db.select({ id: deals.id }).from(deals).all().length;
+
+    for (const stageId of ['ex-1', 'beta-st-1']) {
+      let thrown: unknown;
+      try {
+        service.create(lucas, {
+          title: 'Tentativa com etapa inválida',
+          valueCents: 100_000,
+          contactId: 'c-1',
+          funnelId: 'f-regiao',
+          stageId,
+        });
+      } catch (error) {
+        thrown = error;
+      }
+
+      expect(thrown).toBeInstanceOf(BadRequestException);
+      expect((thrown as BadRequestException).getResponse()).toMatchObject({
+        statusCode: 400,
+        message: 'Etapa inicial inválida para o funil informado',
+      });
+    }
+    expect(db.select({ id: deals.id }).from(deals).all()).toHaveLength(countBefore);
+  });
+
+  it('mantém a primeira etapa ordenada como padrão quando stageId não é informado', () => {
+    const created = service.create(actor('m-lucas'), {
+      title: 'Negócio com etapa padrão',
+      valueCents: 100_000,
+      contactId: 'c-1',
+      funnelId: 'f-regiao',
+    });
+
+    expect(created.stageId).toBe('st-1');
+    expect(created.history.at(-1)).toMatchObject({ type: 'CREATE', detail: 'Etapa Prospecção' });
   });
 
   it('deriva dias parados da última atividade e usa a criação quando não há histórico', () => {

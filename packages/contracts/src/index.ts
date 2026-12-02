@@ -183,6 +183,7 @@ export interface FunnelDto {
   name: string;
   dot: string;
   stages: StageDto[];
+  openDeals: number;
 }
 
 export interface DealHistoryDto {
@@ -550,6 +551,7 @@ export const createDealSchema = z.object({
   valueCents: z.number().int().nonnegative().max(1_000_000_000_000),
   contactId: z.string().min(1),
   funnelId: z.string().min(1),
+  stageId: z.string().min(1).optional(),
   channel: z.enum(dealChannels).optional(),
 });
 

@@ -88,13 +88,23 @@ export class DealsService {
         .get();
       if (!contact) throw new BadRequestException({ statusCode: 400, message: 'Contato inválido' });
 
-      const firstStage = tx.select({ stage: stages }).from(stages)
+      const stageId: string | undefined = input.stageId;
+      const initialStage = tx.select({ stage: stages }).from(stages)
         .innerJoin(funnels, and(eq(stages.funnelId, funnels.id), eq(stages.tenantId, funnels.tenantId)))
-        .where(and(eq(stages.funnelId, input.funnelId), eq(stages.tenantId, actor.tenantId)))
+        .where(and(
+          eq(stages.funnelId, input.funnelId),
+          eq(stages.tenantId, actor.tenantId),
+          ...(stageId ? [eq(stages.id, stageId)] : []),
+        ))
         .orderBy(asc(stages.position))
         .limit(1)
         .get();
-      if (!firstStage) throw new BadRequestException({ statusCode: 400, message: 'Funil inválido' });
+      if (!initialStage) {
+        throw new BadRequestException({
+          statusCode: 400,
+          message: input.stageId ? 'Etapa inicial inválida para o funil informado' : 'Funil inválido',
+        });
+      }
 
       const dealId = `d-${randomUUID()}`;
       const at = new Date().toISOString();
@@ -102,7 +112,7 @@ export class DealsService {
         id: dealId,
         tenantId: actor.tenantId,
         funnelId: input.funnelId,
-        stageId: firstStage.stage.id,
+        stageId: initialStage.stage.id,
         contactId: contact.id,
         ownerId: actor.id,
         title: input.title,
@@ -129,7 +139,7 @@ export class DealsService {
           position: item.position,
         }))).run();
       }
-      this.recordHistory(tx, actor, dealId, at, 'CREATE', 'Criou o negócio (contrato)', `Etapa ${firstStage.stage.name}`);
+      this.recordHistory(tx, actor, dealId, at, 'CREATE', 'Criou o negócio (contrato)', `Etapa ${initialStage.stage.name}`);
       return dealId;
     });
     return this.get(actor, id);

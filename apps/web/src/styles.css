@@ -113,9 +113,6 @@ table.sr-only { display: block; max-width: 1px; max-height: 1px; overflow: hidde
 .select-field svg, .search-field svg { position: absolute; right: 8px; pointer-events: none; }
 .search-field input { width: 240px; padding-left: 30px; }
 .search-field svg { left: 9px; right: auto; }
-.funnel-select { min-width: 150px; }
-.funnel-select select { padding-left: 24px; }
-.funnel-dot { position: absolute; left: 9px; width: 7px; height: 7px; border-radius: 50%; }
 .compact-select select { min-height: 28px; }
 
 /* Dashboard */
@@ -492,8 +489,6 @@ table.sr-only { display: block; max-width: 1px; max-height: 1px; overflow: hidde
   .funnel-toolbar-left, .funnel-toolbar-right { flex-wrap: wrap; width: 100%; min-width: 0; }
   .funnel-toolbar .select-field, .funnel-toolbar .search-field, .funnel-toolbar .button { min-width: 0; }
   .funnel-toolbar select { max-width: 100%; }
-  .funnel-select { flex: 1 1 150px; }
-  .funnel-select select { width: 100%; }
   .funnel-search { flex: 1 1 180px; }
   .funnel-search input { min-width: 0; }
   .score-panel { min-height: 180px; }

@@ -1,0 +1,394 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { FormEvent } from 'react';
+import type {
+  CompanyDto,
+  ContactDto,
+  CreateCompanyInput,
+  CreateContactInput,
+  CreateDealInput,
+  DealDto,
+  FunnelDto,
+  StageDto,
+} from '@avantcrm/contracts';
+import { dealChannels } from '@avantcrm/contracts';
+import { apiRequest, errorMessage } from '../lib/api';
+import { formatCurrency, parseCurrencyToCents } from '../lib/format';
+import '../styles/create-deal.css';
+import { Icon } from './Icon';
+import { Drawer } from './Ui';
+
+type Step = 'company' | 'contact' | 'deal';
+type Mode = 'existing' | 'create';
+type DealChannel = NonNullable<CreateDealInput['channel']>;
+
+const steps: { id: Step; label: string }[] = [
+  { id: 'company', label: 'Empresa' },
+  { id: 'contact', label: 'Contato' },
+  { id: 'deal', label: 'Negócio' },
+];
+
+function sortedStages(funnel: FunnelDto): StageDto[] {
+  return [...funnel.stages].sort((a, b) => a.position - b.position);
+}
+
+interface CreateDealDrawerProps {
+  companies: CompanyDto[];
+  contacts: ContactDto[];
+  funnels: FunnelDto[];
+  onClose: () => void;
+  onCreated: (deal: DealDto) => void;
+  onCompanyCreated?: (company: CompanyDto) => void;
+  onContactCreated?: (contact: ContactDto) => void;
+  onFunnelCreated?: (funnel: FunnelDto) => void;
+}
+
+export function CreateDealDrawer({
+  companies,
+  contacts,
+  funnels,
+  onClose,
+  onCreated,
+  onCompanyCreated,
+  onContactCreated,
+  onFunnelCreated,
+}: CreateDealDrawerProps) {
+  const [companyList, setCompanyList] = useState(companies);
+  const [contactList, setContactList] = useState(contacts);
+  const [funnelList, setFunnelList] = useState(funnels);
+  const [defaultFunnelDraftId, setDefaultFunnelDraftId] = useState<string | null>(null);
+  const defaultFunnelDraft = funnelList.find((funnel) => funnel.id === defaultFunnelDraftId) ?? null;
+  const availableFunnels = funnelList.filter((funnel) => funnel.stages.length > 0 && funnel.id !== defaultFunnelDraftId);
+  const [step, setStep] = useState<Step>('company');
+  const [companyMode, setCompanyMode] = useState<Mode>(companies.length ? 'existing' : 'create');
+  const [contactMode, setContactMode] = useState<Mode>(contacts.length ? 'existing' : 'create');
+  const [companyId, setCompanyId] = useState('');
+  const [contactId, setContactId] = useState('');
+  const [companyQuery, setCompanyQuery] = useState('');
+  const [contactQuery, setContactQuery] = useState('');
+  const [companyForm, setCompanyForm] = useState({ razao: '', cnpj: '', segment: '' });
+  const [contactForm, setContactForm] = useState<{ name: string; roleTitle: string; email: string; phone: string; type: CreateContactInput['type'] }>({
+    name: '', roleTitle: '', email: '', phone: '', type: 'Lead',
+  });
+  const [funnelId, setFunnelId] = useState(availableFunnels[0]?.id ?? '');
+  const [stageId, setStageId] = useState(() => availableFunnels[0] ? sortedStages(availableFunnels[0])[0]?.id ?? '' : '');
+  const [title, setTitle] = useState('');
+  const [value, setValue] = useState('');
+  const [channel, setChannel] = useState<DealChannel>('Direto');
+  const [submitting, setSubmitting] = useState(false);
+  const [creatingDefaultFunnel, setCreatingDefaultFunnel] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const requestInFlight = useRef(false);
+
+  const selectedCompany = companyList.find((company) => company.id === companyId) ?? null;
+  const selectedContact = contactList.find((contact) => contact.id === contactId) ?? null;
+  const companyContacts = useMemo(
+    () => contactList.filter((contact) => contact.companyPjId === companyId).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
+    [companyId, contactList],
+  );
+  const filteredCompanies = useMemo(() => {
+    const query = companyQuery.trim().toLocaleLowerCase('pt-BR');
+    if (!query) return companyList;
+    return companyList.filter((company) => [company.razao, company.cnpj, company.segment]
+      .some((text) => text.toLocaleLowerCase('pt-BR').includes(query)));
+  }, [companyList, companyQuery]);
+  const filteredContacts = useMemo(() => {
+    const query = contactQuery.trim().toLocaleLowerCase('pt-BR');
+    if (!query) return companyContacts;
+    return companyContacts.filter((contact) => [contact.name, contact.roleTitle, contact.email]
+      .some((text) => text.toLocaleLowerCase('pt-BR').includes(query)));
+  }, [companyContacts, contactQuery]);
+  const selectedFunnelId = availableFunnels.some((funnel) => funnel.id === funnelId) ? funnelId : availableFunnels[0]?.id ?? '';
+  const selectedFunnel = availableFunnels.find((funnel) => funnel.id === selectedFunnelId) ?? null;
+  const initialStages = selectedFunnel ? sortedStages(selectedFunnel) : [];
+  const selectedStageId = initialStages.some((stage) => stage.id === stageId) ? stageId : initialStages[0]?.id ?? '';
+  const stepIndex = steps.findIndex((item) => item.id === step);
+  const stepIntroRef = useRef<HTMLParagraphElement>(null);
+  const hasMounted = useRef(false);
+
+  useEffect(() => {
+    if (!hasMounted.current) {
+      hasMounted.current = true;
+      return;
+    }
+    stepIntroRef.current?.focus();
+  }, [step]);
+
+  const requestClose = useCallback(() => {
+    if (!requestInFlight.current) onClose();
+  }, [onClose]);
+
+  function beginRequest(): boolean {
+    if (requestInFlight.current) return false;
+    requestInFlight.current = true;
+    setSubmitting(true);
+    return true;
+  }
+
+  function endRequest() {
+    requestInFlight.current = false;
+    setSubmitting(false);
+  }
+
+  function selectCompany(id: string) {
+    setCompanyId(id);
+    setContactId((current) => contactList.find((contact) => contact.id === current)?.companyPjId === id ? current : '');
+    setContactMode(contactList.some((contact) => contact.companyPjId === id) ? 'existing' : 'create');
+    setError(null);
+  }
+
+  function updateValue(raw: string) {
+    const digits = raw.replace(/\D/g, '');
+    if (!digits) { setValue(''); return; }
+    const padded = digits.padStart(3, '0');
+    const cents = parseCurrencyToCents(`${padded.slice(0, -2)},${padded.slice(-2)}`);
+    if (cents !== null) setValue(formatCurrency(cents, true));
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (requestInFlight.current) return;
+    setError(null);
+
+    if (step === 'company') {
+      if (companyMode === 'existing') {
+        if (!selectedCompany) { setError('Selecione uma empresa.'); return; }
+        if (selectedContact?.companyPjId !== companyId) {
+          setContactId('');
+          setContactMode(companyContacts.length ? 'existing' : 'create');
+        }
+        setStep('contact');
+        return;
+      }
+      const input: CreateCompanyInput = {
+        razao: companyForm.razao.trim(),
+        cnpj: companyForm.cnpj.trim(),
+        segment: companyForm.segment.trim(),
+      };
+      if (!beginRequest()) return;
+      try {
+        const company = await apiRequest<CompanyDto>('/api/companies', { method: 'POST', body: input });
+        setCompanyList((current) => [...current, company]);
+        setCompanyId(company.id);
+        setCompanyMode('existing');
+        setContactId('');
+        setContactMode('create');
+        onCompanyCreated?.(company);
+        setStep('contact');
+      } catch (reason) {
+        setError(errorMessage(reason));
+      } finally {
+        endRequest();
+      }
+      return;
+    }
+
+    if (step === 'contact') {
+      if (contactMode === 'existing') {
+        if (!selectedContact || selectedContact.companyPjId !== companyId) {
+          setError('Selecione um contato da empresa.');
+          return;
+        }
+        setStep('deal');
+        return;
+      }
+      if (!companyId) { setError('Selecione uma empresa antes de cadastrar o contato.'); return; }
+      const input: CreateContactInput = {
+        name: contactForm.name.trim(),
+        roleTitle: contactForm.roleTitle.trim(),
+        email: contactForm.email.trim(),
+        phone: contactForm.phone.trim(),
+        type: contactForm.type,
+        companyPjId: companyId,
+      };
+      if (!beginRequest()) return;
+      try {
+        const contact = await apiRequest<ContactDto>('/api/contacts', { method: 'POST', body: input });
+        setContactList((current) => [...current, contact]);
+        setContactId(contact.id);
+        setContactMode('existing');
+        onContactCreated?.(contact);
+        setStep('deal');
+      } catch (reason) {
+        setError(errorMessage(reason));
+      } finally {
+        endRequest();
+      }
+      return;
+    }
+
+    const valueCents = parseCurrencyToCents(value);
+    if (valueCents === null || valueCents > 1_000_000_000_000) {
+      setError('Informe um valor entre R$ 0,00 e R$ 10.000.000.000,00.');
+      return;
+    }
+    if (title.trim().length < 3) { setError('Informe um nome de negócio com ao menos 3 caracteres.'); return; }
+    if (!selectedContact || selectedContact.companyPjId !== companyId) { setError('Selecione um contato da empresa.'); return; }
+    if (!selectedFunnelId || !selectedStageId) { setError('Selecione um funil e uma etapa inicial.'); return; }
+    const input: CreateDealInput = {
+      title: title.trim(),
+      valueCents,
+      contactId,
+      funnelId: selectedFunnelId,
+      stageId: selectedStageId,
+      channel,
+    };
+    if (!beginRequest()) return;
+    try {
+      const deal = await apiRequest<DealDto>('/api/deals', { method: 'POST', body: input });
+      onCreated(deal);
+    } catch (reason) {
+      setError(errorMessage(reason));
+    } finally {
+      endRequest();
+    }
+  }
+
+  async function createDefaultFunnel() {
+    if (!beginRequest()) return;
+    setCreatingDefaultFunnel(true);
+    setError(null);
+    const saveFunnel = (funnel: FunnelDto) => {
+      setFunnelList((current) => current.some((item) => item.id === funnel.id)
+        ? current.map((item) => item.id === funnel.id ? funnel : item)
+        : [...current, funnel]);
+      onFunnelCreated?.(funnel);
+    };
+    try {
+      let created = defaultFunnelDraft ?? await apiRequest<FunnelDto>('/api/funnels', {
+        method: 'POST',
+        body: { name: 'Funil padrão', dot: '#FA541C' },
+      });
+      if (!defaultFunnelDraft) {
+        setDefaultFunnelDraftId(created.id);
+        saveFunnel(created);
+      }
+      const names = ['Prospecção', 'Diagnóstico', 'Proposta Enviada', 'Fechamento'];
+      for (let index = created.stages.length; index < names.length; index++) {
+        const stage = await apiRequest<StageDto>(`/api/funnels/${encodeURIComponent(created.id)}/stages`, {
+          method: 'POST',
+          body: { name: names[index], position: index, reqs: [] },
+        });
+        created = { ...created, stages: [...created.stages, stage] };
+        saveFunnel(created);
+      }
+      setDefaultFunnelDraftId(null);
+      setFunnelId(created.id);
+      setStageId(sortedStages(created)[0]?.id ?? '');
+    } catch (reason) {
+      setError(errorMessage(reason));
+    } finally {
+      setCreatingDefaultFunnel(false);
+      endRequest();
+    }
+  }
+
+  const loadingLabel = creatingDefaultFunnel ? 'Criando funil padrão…' : step === 'company' ? 'Cadastrando empresa…' : step === 'contact' ? 'Cadastrando contato…' : 'Criando negócio…';
+  const submitLabel = step === 'company' ? 'Avançar para Contato →' : step === 'contact' ? 'Avançar para Negócio →' : 'Criar negócio';
+
+  return (
+    <Drawer title="Novo negócio" onClose={requestClose} testId="create-deal-drawer" dismissDisabled={submitting}>
+      <span className="sr-only" role="status" aria-live="polite">{submitting ? loadingLabel : ''}</span>
+      <div className="create-deal-wizard">
+        <ol className="create-deal-stepper" aria-label="Etapas do novo negócio">
+          {steps.map((item, index) => {
+            const state = index < stepIndex ? 'complete' : index === stepIndex ? 'current' : 'future';
+            return (
+              <li key={item.id} className={state} aria-current={state === 'current' ? 'step' : undefined}>
+                <span className="create-deal-step-marker">{state === 'complete' ? <Icon name="check" size={13} /> : index + 1}</span>
+                <span>{item.label}</span>
+                <span className="sr-only">{state === 'complete' ? ' (concluído)' : state === 'current' ? ' (atual)' : ' (pendente)'}</span>
+              </li>
+            );
+          })}
+        </ol>
+        <form className="create-deal-form" aria-busy={submitting} onSubmit={(event) => { void handleSubmit(event); }}>
+          {error && <div className="form-error" role="alert"><Icon name="warning" size={17} /><span>{error}</span></div>}
+          <fieldset className="create-deal-step-fields" disabled={submitting}>
+            {step === 'company' && (
+              <>
+                <p className="create-deal-intro" ref={stepIntroRef} tabIndex={-1}>Passo 1 de 3 · Quem é a empresa contratante?</p>
+                <div className="create-deal-mode" role="group" aria-label="Origem da empresa">
+                  <button type="button" aria-pressed={companyMode === 'existing'} className={companyMode === 'existing' ? 'active' : ''} onClick={() => { setCompanyMode('existing'); setError(null); }} disabled={!companyList.length}>Selecionar existente</button>
+                  <button type="button" aria-pressed={companyMode === 'create'} className={companyMode === 'create' ? 'active' : ''} onClick={() => { setCompanyMode('create'); setError(null); }}>Cadastrar nova empresa</button>
+                </div>
+                {companyMode === 'existing' ? (
+                  <>
+                    <label className="create-deal-search"><span className="sr-only">Buscar empresa</span><Icon name="search" size={16} /><input className="text-input" type="search" value={companyQuery} onChange={(event) => setCompanyQuery(event.target.value)} placeholder="Buscar por razão social, CNPJ ou segmento" /></label>
+                    <ul className="create-deal-choices" aria-label="Empresas encontradas">
+                      {filteredCompanies.map((company) => (
+                        <li key={company.id}><button type="button" className={company.id === companyId ? 'selected' : ''} aria-pressed={company.id === companyId} onClick={() => selectCompany(company.id)}><span><strong>{company.razao}</strong><small>{company.segment} · {company.cnpj}</small></span>{company.id === companyId && <Icon name="check" size={17} />}</button></li>
+                      ))}
+                      {!filteredCompanies.length && <li className="create-deal-empty">Nenhuma empresa encontrada. Ajuste a busca ou cadastre uma nova.</li>}
+                    </ul>
+                  </>
+                ) : (
+                  <div className="create-deal-fields-grid">
+                    <p className="field-hint">Os dados fiscais identificam a empresa em contatos e negócios.</p>
+                    <label className="field"><span>Razão social</span><input className="text-input" required minLength={2} maxLength={160} value={companyForm.razao} onChange={(event) => setCompanyForm((current) => ({ ...current, razao: event.target.value }))} /></label>
+                    <label className="field"><span>CNPJ</span><input className="text-input" required minLength={11} maxLength={18} inputMode="numeric" placeholder="00.000.000/0000-00" value={companyForm.cnpj} onChange={(event) => setCompanyForm((current) => ({ ...current, cnpj: event.target.value }))} /></label>
+                    <label className="field"><span>Segmento</span><input className="text-input" required minLength={2} maxLength={80} value={companyForm.segment} onChange={(event) => setCompanyForm((current) => ({ ...current, segment: event.target.value }))} /></label>
+                  </div>
+                )}
+              </>
+            )}
+            {step === 'contact' && (
+              <>
+                <p className="create-deal-intro" ref={stepIntroRef} tabIndex={-1}>Passo 2 de 3 · Quem representa essa empresa?</p>
+                <div className="create-deal-context"><Icon name="building" size={17} /><span>Vinculado a<strong>{selectedCompany?.razao}</strong></span></div>
+                <div className="create-deal-mode" role="group" aria-label="Origem do contato">
+                  <button type="button" aria-pressed={contactMode === 'existing'} className={contactMode === 'existing' ? 'active' : ''} onClick={() => { setContactMode('existing'); setError(null); }} disabled={!companyContacts.length}>Selecionar existente</button>
+                  <button type="button" aria-pressed={contactMode === 'create'} className={contactMode === 'create' ? 'active' : ''} onClick={() => { setContactMode('create'); setError(null); }}>Cadastrar novo contato</button>
+                </div>
+                {contactMode === 'existing' ? (
+                  <>
+                    <label className="create-deal-search"><span className="sr-only">Buscar contato</span><Icon name="search" size={16} /><input className="text-input" type="search" value={contactQuery} onChange={(event) => setContactQuery(event.target.value)} placeholder={`Buscar contato de ${selectedCompany?.razao ?? 'empresa'}`} /></label>
+                    <ul className="create-deal-choices" aria-label="Contatos da empresa">
+                      {filteredContacts.map((contact) => (
+                        <li key={contact.id}><button type="button" className={contact.id === contactId ? 'selected' : ''} aria-pressed={contact.id === contactId} onClick={() => { setContactId(contact.id); setError(null); }}><span><strong>{contact.name}</strong><small>{contact.roleTitle} · {contact.email}</small></span>{contact.id === contactId && <Icon name="check" size={17} />}</button></li>
+                      ))}
+                      {!filteredContacts.length && <li className="create-deal-empty">Nenhum contato encontrado para esta empresa.</li>}
+                    </ul>
+                  </>
+                ) : (
+                  <div className="create-deal-fields-grid">
+                    <p className="field-hint">O contato será vinculado automaticamente a {selectedCompany?.razao}.</p>
+                    <label className="field"><span>Nome</span><input className="text-input" required minLength={2} maxLength={160} value={contactForm.name} onChange={(event) => setContactForm((current) => ({ ...current, name: event.target.value }))} /></label>
+                    <label className="field"><span>Cargo</span><input className="text-input" required minLength={2} maxLength={120} value={contactForm.roleTitle} onChange={(event) => setContactForm((current) => ({ ...current, roleTitle: event.target.value }))} /></label>
+                    <label className="field"><span>E-mail</span><input className="text-input" type="email" required maxLength={254} value={contactForm.email} onChange={(event) => setContactForm((current) => ({ ...current, email: event.target.value }))} /></label>
+                    <label className="field"><span>Telefone</span><input className="text-input" required minLength={8} maxLength={32} value={contactForm.phone} onChange={(event) => setContactForm((current) => ({ ...current, phone: event.target.value }))} /></label>
+                    <label className="field"><span>Tipo</span><select className="text-input" required value={contactForm.type} onChange={(event) => setContactForm((current) => ({ ...current, type: event.target.value as CreateContactInput['type'] }))}><option value="Lead">Lead</option><option value="Cliente">Cliente</option></select></label>
+                  </div>
+                )}
+              </>
+            )}
+            {step === 'deal' && (
+              <>
+                <p className="create-deal-intro" ref={stepIntroRef} tabIndex={-1}>Passo 3 de 3 · Qual é a oportunidade comercial?</p>
+                <div className="create-deal-summary"><span><Icon name="building" size={15} />{selectedCompany?.razao}</span><span><Icon name="user" size={15} />{selectedContact?.name}</span></div>
+                <div className="create-deal-fields-grid">
+                  <label className="field"><span>Funil</span>{availableFunnels.length ? (
+                    <select className="text-input" required value={selectedFunnelId} onChange={(event) => {
+                      const next = availableFunnels.find((funnel) => funnel.id === event.target.value);
+                      setFunnelId(event.target.value);
+                      setStageId(next ? sortedStages(next)[0]?.id ?? '' : '');
+                    }}>{availableFunnels.map((funnel) => <option key={funnel.id} value={funnel.id}>{funnel.name}</option>)}</select>
+                  ) : <span className="field-hint">Nenhum funil pronto para receber negócios.</span>}</label>
+                  {(!availableFunnels.length || defaultFunnelDraft) && <button className="button button-secondary" type="button" onClick={() => { void createDefaultFunnel(); }}>{creatingDefaultFunnel ? 'Criando funil padrão…' : defaultFunnelDraft ? 'Continuar criando funil padrão' : 'Criar funil padrão'}</button>}
+                  {defaultFunnelDraft ? <p className="field-hint">O funil padrão está incompleto. Continue para criar somente as etapas restantes.</p> : !availableFunnels.length && <p className="field-hint">Não há funis com etapas. Crie o funil padrão para escolher a etapa inicial.</p>}
+                  {availableFunnels.length > 0 && <label className="field"><span>Etapa inicial</span><select className="text-input" required value={selectedStageId} onChange={(event) => setStageId(event.target.value)}>{initialStages.map((stage) => <option key={stage.id} value={stage.id}>{stage.name}</option>)}</select></label>}
+                  <label className="field"><span>Nome do negócio</span><input className="text-input" required minLength={3} maxLength={160} placeholder="Ex.: Implantação para matriz" value={title} onChange={(event) => setTitle(event.target.value)} /></label>
+                  <label className="field"><span>Valor</span><input className="text-input create-deal-currency" required inputMode="decimal" placeholder="R$ 0,00" value={value} onChange={(event) => updateValue(event.target.value)} /></label>
+                  <label className="field"><span>Canal</span><select className="text-input" required value={channel} onChange={(event) => setChannel(event.target.value as DealChannel)}>{dealChannels.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
+                </div>
+              </>
+            )}
+          </fieldset>
+          <div className="create-deal-actions">
+            {step === 'company' ? <button className="button button-secondary" type="button" onClick={requestClose} disabled={submitting}>Cancelar</button> : <button className="button button-secondary" type="button" onClick={() => { setError(null); setStep(step === 'deal' ? 'contact' : 'company'); }} disabled={submitting}>← Voltar</button>}
+            <button className="button button-primary" type="submit" disabled={submitting}>{submitting ? loadingLabel : submitLabel}</button>
+          </div>
+        </form>
+      </div>
+    </Drawer>
+  );
+}

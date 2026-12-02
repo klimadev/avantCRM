@@ -41,11 +41,17 @@ interface DrawerProps {
   onClose: () => void;
   children: ReactNode;
   testId?: string;
+  dismissDisabled?: boolean;
 }
 
-export function Drawer({ title, eyebrow, onClose, children, testId }: DrawerProps) {
+export function Drawer({ title, eyebrow, onClose, children, testId, dismissDisabled = false }: DrawerProps) {
   const titleId = useId();
   const panelRef = useRef<HTMLElement>(null);
+  const dismissDisabledRef = useRef(dismissDisabled);
+
+  useEffect(() => {
+    dismissDisabledRef.current = dismissDisabled;
+  }, [dismissDisabled]);
 
   useEffect(() => {
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -57,15 +63,22 @@ export function Drawer({ title, eyebrow, onClose, children, testId }: DrawerProp
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
         event.preventDefault();
-        onClose();
+        if (!dismissDisabledRef.current) onClose();
         return;
       }
       if (event.key !== 'Tab' || !panel) return;
       const focusable = Array.from(panel.querySelectorAll<HTMLElement>('button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'));
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
-      if (!first || !last) return;
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      if (!first || !last) {
+        event.preventDefault();
+        panel.focus();
+        return;
+      }
+      if (!panel.contains(document.activeElement)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      } else if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
     }
 
@@ -78,11 +91,11 @@ export function Drawer({ title, eyebrow, onClose, children, testId }: DrawerProp
   }, [onClose]);
 
   return (
-    <div className="overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <aside className="drawer" ref={panelRef} role="dialog" aria-modal="true" aria-labelledby={titleId} {...(testId ? { 'data-testid': testId } : {})}>
+    <div className="overlay" onMouseDown={(event) => { if (!dismissDisabled && event.target === event.currentTarget) onClose(); }}>
+      <aside className="drawer" ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} {...(testId ? { 'data-testid': testId } : {})}>
         <header className="drawer-header">
           <div>{eyebrow && <p className="eyebrow">{eyebrow}</p>}<h2 id={titleId}>{title}</h2></div>
-          <button className="icon-button" type="button" onClick={onClose} aria-label="Fechar painel"><Icon name="close" /></button>
+          <button className="icon-button" type="button" onClick={onClose} disabled={dismissDisabled} aria-label="Fechar painel"><Icon name="close" /></button>
         </header>
         <div className="drawer-body">{children}</div>
       </aside>
