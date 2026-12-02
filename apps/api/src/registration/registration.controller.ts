@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Inject, Param, Post } from '@nestjs/common';
 import {
   acceptInviteSchema,
   type AcceptInviteInput,
@@ -11,7 +11,7 @@ import { RegistrationService } from './registration.service.js';
 
 @Controller('registration')
 export class RegistrationController {
-  constructor(private readonly registration: RegistrationService) {}
+  constructor(@Inject(RegistrationService) private readonly registration: RegistrationService) {}
 
   @Public()
   @Get(':token')

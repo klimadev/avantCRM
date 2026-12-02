@@ -96,7 +96,7 @@ describe('EquipeService', () => {
     })).toThrow(ForbiddenException);
   });
 
-  it('permite delegação administrativa autorizada sem permitir um novo dono', () => {
+  it('permite delegação administrativa autorizada e convite de dono pelo próprio dono', () => {
     const owner = actor('m-carla');
 
     const invite = service.createInvite(owner, {
@@ -108,12 +108,14 @@ describe('EquipeService', () => {
     expect(invite.roleName).toBe('Administrador');
     expect(invite.teamName).toBe('Expansão & Carteira');
 
-    expect(() => service.createInvite(owner, {
+    const ownerInvite = service.createInvite(owner, {
       kind: 'INTERNAL',
       email: 'outro.dono@avant.com.br',
       roleId: 'r-owner',
       teamId: 'team-sul',
-    })).toThrow(ForbiddenException);
+    });
+    expect(ownerInvite.roleName).toBe('Dono (OWNER)');
+    expect(ownerInvite.status).toBe('ATIVO');
   });
 
   it('limita os convites de um gestor à própria equipe', () => {

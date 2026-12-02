@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { sql } from 'drizzle-orm';
 import { hashPassword } from '../auth/password.js';
 import { createDatabase, type AppDatabase } from './database.js';
+import { ensureRolePresets } from './role-presets.js';
 import {
   auditLogs,
   checklistCatalog,
@@ -943,6 +944,7 @@ export async function seedDatabase(db: AppDatabase): Promise<void> {
       },
     }).run();
     tx.insert(roles).values(roleRows).onConflictDoNothing().run();
+    for (const tenantId of [AVANT, BETA]) ensureRolePresets(tx, tenantId);
     tx.insert(users).values(userRows).onConflictDoUpdate({
       target: users.id,
       set: {

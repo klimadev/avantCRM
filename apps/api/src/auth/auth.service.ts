@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { ConflictException, Inject, Injectable, UnauthorizedException } from '@nestjs/common';
-import { permissions } from '@avantcrm/contracts';
 import type { LoginInput, SetupInput, UserDto } from '@avantcrm/contracts';
+import { ensureRolePresets } from '../database/role-presets.js';
 import { and, eq, gt } from 'drizzle-orm';
 import { AuditService } from '../common/audit.service.js';
 import { DATABASE, type AppDatabase } from '../database/database.js';
@@ -79,7 +79,6 @@ export class AuthService {
 
       const tenantId = newId('tenant');
       const teamId = newId('team');
-      const roleId = newId('role');
       const userId = newId('user');
       const now = new Date();
       const iso = now.toISOString();
@@ -116,14 +115,7 @@ export class AuthService {
         managerId: userId,
       }).run();
 
-      tx.insert(roles).values({
-        id: roleId,
-        tenantId,
-        name: 'Dono',
-        level: 4,
-        dataScope: 'ALL',
-        permissions: [...permissions],
-      }).run();
+      const roleId = ensureRolePresets(tx, tenantId).OWNER.id;
 
       tx.insert(users).values({
         id: userId,

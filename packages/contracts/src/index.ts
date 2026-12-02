@@ -37,6 +37,85 @@ export type DealChannel = (typeof dealChannels)[number];
 export type FinancialStatus = (typeof financialStatuses)[number];
 export type Permission = (typeof permissions)[number];
 
+export const rolePresets = ['OWNER', 'SALES_MANAGER', 'SELLER_SDR'] as const;
+export const rolePresetSchema = z.enum(rolePresets);
+export type RolePreset = z.infer<typeof rolePresetSchema>;
+
+export const dataScopeMetadataSchema = z.object({
+  label: z.string().trim().min(1).max(60),
+  description: z.string().trim().min(1).max(240),
+  defaultLevel: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+});
+export type DataScopeMetadata = z.infer<typeof dataScopeMetadataSchema>;
+
+export const dataScopeMetadata = {
+  ALL: {
+    label: 'Toda a organização',
+    description: 'Acessa dados de todas as equipes do tenant.',
+    defaultLevel: 3,
+  },
+  TEAM: {
+    label: 'Própria equipe',
+    description: 'Acessa dados próprios e da equipe sob sua gestão.',
+    defaultLevel: 2,
+  },
+  OWN: {
+    label: 'Próprios registros',
+    description: 'Acessa somente os registros atribuídos ao próprio usuário.',
+    defaultLevel: 1,
+  },
+} satisfies Record<DataScope, DataScopeMetadata>;
+
+export const rolePresetMetadataSchema = z.object({
+  name: z.string().trim().min(2).max(60),
+  description: z.string().trim().min(1).max(240),
+  level: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
+  dataScope: z.enum(dataScopes),
+  permissions: z.array(z.enum(permissions)).min(1),
+  system: z.boolean(),
+  immutable: z.boolean(),
+});
+export type RolePresetMetadata = z.infer<typeof rolePresetMetadataSchema>;
+
+export const rolePresetMetadata = {
+  OWNER: {
+    name: 'Dono',
+    description: 'Acesso total ao tenant, incluindo cobrança e cargos.',
+    level: 4,
+    dataScope: 'ALL',
+    permissions: [...permissions],
+    system: true,
+    immutable: true,
+  },
+  SALES_MANAGER: {
+    name: 'Gerente Comercial',
+    description: 'Gerencia negócios, tarefas e equipe; visualiza financeiro e dashboard, sem cobrança ou administração de cargos.',
+    level: 2,
+    dataScope: 'TEAM',
+    permissions: [
+      'vendas.create',
+      'vendas.archive',
+      'vendas.funnels',
+      'tarefas.self',
+      'tarefas.manage',
+      'financeiro.view',
+      'equipe.view',
+      'equipe.manage',
+    ],
+    system: false,
+    immutable: false,
+  },
+  SELLER_SDR: {
+    name: 'Vendedor / SDR',
+    description: 'Cria e edita os próprios negócios e tarefas.',
+    level: 1,
+    dataScope: 'OWN',
+    permissions: ['vendas.create', 'tarefas.self'],
+    system: false,
+    immutable: false,
+  },
+} satisfies Record<RolePreset, RolePresetMetadata>;
+
 export interface RoleDto {
   id: string;
   name: string;
@@ -64,6 +143,14 @@ export interface CompanyDto {
   razao: string;
   cnpj: string;
   segment: string;
+}
+
+export interface CnpjIntegrationDto {
+  razaoSocial: string;
+  nomeFantasia: string;
+  cnaePrincipal: { codigo: string; descricao: string };
+  segmento: string;
+  situacaoCadastral: string;
 }
 
 export interface ContactDto {
@@ -248,6 +335,13 @@ export interface InvitePreviewDto {
   expiresAt: string;
 }
 
+export interface InviteValidationDto {
+  /** E-mail mascarado; o endereço completo permanece associado ao token no servidor. */
+  email: string;
+  organizationName: string;
+  roleName: string;
+}
+
 export interface ProductDto {
   id: string;
   name: string;
@@ -349,6 +443,12 @@ export interface RegistrationResultDto {
   tenantId: string | null;
 }
 
+export interface AcceptInviteResultDto {
+  token: string;
+  user: UserDto;
+  maxAge: number;
+}
+
 export interface PlatformImpersonationDto {
   ok: boolean;
   tenantId: string | null;
@@ -427,6 +527,13 @@ export interface ApiErrorDto {
   missing?: ChecklistItemDto[];
   targetStageId?: string;
 }
+
+export const cnpjSchema = z.string()
+  .trim()
+  .min(11)
+  .max(18)
+  .transform((value) => value.replace(/\D/g, ''))
+  .pipe(z.string().regex(/^\d{14}$/));
 
 export const loginSchema = z.object({
   email: z.string().trim().email().max(254).transform((value) => value.toLowerCase()),
@@ -529,21 +636,54 @@ export const createInviteSchema = z.object({
   maxFunnels: z.number().int().min(1).max(1_000).optional(),
   trialDays: z.number().int().min(0).max(365).optional(),
   companyName: z.string().trim().min(2).max(160).optional(),
-  cnpj: z.string().trim().min(11).max(18).optional(),
+  cnpj: cnpjSchema.optional(),
 });
 
+/** Contrato legado de POST /api/registration/:token. */
 export const acceptInviteSchema = z.object({
   name: z.string().trim().min(2).max(120),
   password: z.string().min(8).max(128),
   companyName: z.string().trim().min(2).max(160).optional(),
-  cnpj: z.string().trim().min(11).max(18).optional(),
+  cnpj: cnpjSchema.optional(),
+});
+
+const inviteTokenSchema = z.string().trim().min(1).max(512);
+
+export const validateInviteQuerySchema = z.object({
+  token: inviteTokenSchema,
+}).strict();
+
+export const acceptInviteRequestSchema = z.object({
+  token: inviteTokenSchema,
+  password: z.string().min(8).max(128),
+  confirmPassword: z.string().min(8).max(128),
+  name: z.string().trim().min(2).max(120).optional(),
+}).strict().refine((input) => input.password === input.confirmPassword, {
+  message: 'As senhas não coincidem',
+  path: ['confirmPassword'],
 });
 
 export const createCompanySchema = z.object({
   razao: z.string().trim().min(2).max(160),
-  cnpj: z.string().trim().min(11).max(18),
+  cnpj: cnpjSchema,
   segment: z.string().trim().min(2).max(80),
 });
+
+/** A resposta do PATCH permanece CompanyDto; apenas a entrada usa razaoSocial/segmento. */
+export const updateCompanySchema = z.object({
+  razaoSocial: z.string().trim().min(2).max(160).optional(),
+  cnpj: cnpjSchema.optional(),
+  segmento: z.string().trim().min(2).max(80).optional(),
+}).strict().refine(
+  (input) => input.razaoSocial !== undefined || input.cnpj !== undefined || input.segmento !== undefined,
+  { message: 'Informe ao menos um campo para atualização' },
+).transform((input) => ({
+  ...(input.razaoSocial === undefined ? {} : { razao: input.razaoSocial }),
+  ...(input.cnpj === undefined ? {} : { cnpj: input.cnpj }),
+  ...(input.segmento === undefined ? {} : { segment: input.segmento }),
+}));
+
+export const cnpjLookupParamsSchema = z.object({ cnpj: cnpjSchema }).strict();
 
 export const createProductSchema = z.object({
   name: z.string().trim().min(2).max(120),
@@ -611,7 +751,12 @@ export type UpdateRoleInput = z.infer<typeof updateRoleSchema>;
 export type CreateRoleInput = z.infer<typeof createRoleSchema>;
 export type CreateInviteInput = z.infer<typeof createInviteSchema>;
 export type AcceptInviteInput = z.infer<typeof acceptInviteSchema>;
+export type ValidateInviteQueryInput = z.infer<typeof validateInviteQuerySchema>;
+export type AcceptInviteRequestInput = z.infer<typeof acceptInviteRequestSchema>;
 export type CreateCompanyInput = z.infer<typeof createCompanySchema>;
+export type UpdateCompanyDto = z.input<typeof updateCompanySchema>;
+export type UpdateCompanyInput = z.infer<typeof updateCompanySchema>;
+export type CnpjLookupParams = z.infer<typeof cnpjLookupParamsSchema>;
 export type CreateProductInput = z.infer<typeof createProductSchema>;
 export type CreateFunnelInput = z.infer<typeof createFunnelSchema>;
 export type CreateStageInput = z.infer<typeof createStageSchema>;

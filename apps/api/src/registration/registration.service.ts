@@ -9,9 +9,11 @@ import {
 import {
   type AcceptInviteInput,
   type InvitePreviewDto,
+  type InviteValidationDto,
   type RegistrationResultDto,
+  rolePresetMetadata,
+  rolePresets,
 } from '@avantcrm/contracts';
-import { permissions } from '@avantcrm/contracts';
 import { and, eq, gt, isNull } from 'drizzle-orm';
 import { hashPassword } from '../auth/password.js';
 import { QuotaService } from '../common/quota.service.js';
@@ -26,24 +28,6 @@ import {
   tenants,
   users,
 } from '../database/schema.js';
-
-const managerPermissions = [
-  'vendas.create',
-  'vendas.archive',
-  'vendas.funnels',
-  'vendas.exportCsv',
-  'tarefas.self',
-  'tarefas.manage',
-  'financeiro.view',
-  'equipe.view',
-  'equipe.manage',
-] as const;
-
-const collaboratorPermissions = [
-  'vendas.create',
-  'tarefas.self',
-  'vendas.exportCsv',
-] as const;
 
 @Injectable()
 export class RegistrationService {
@@ -82,16 +66,40 @@ export class RegistrationService {
     };
   }
 
-  async accept(token: string, input: AcceptInviteInput): Promise<RegistrationResultDto> {
+  validate(token: string): InviteValidationDto {
+    const preview = this.preview(token);
+    const organizationName = preview.kind === 'COMPANY' ? preview.companyName : preview.tenantName;
+    const roleName = preview.kind === 'COMPANY' ? 'Dono' : preview.roleName;
+    if (!organizationName || !roleName) {
+      throw new ConflictException({
+        statusCode: 409,
+        message: 'Convite sem dados completos',
+        code: 'CONFLICT',
+      });
+    }
+    const [local = '', domain = ''] = preview.email.split('@');
+    return {
+      email: `${local.slice(0, 1)}***@${domain}`,
+      organizationName,
+      roleName,
+    };
+  }
+
+  async accept(
+    token: string,
+    input: Omit<AcceptInviteInput, 'name'> & { name?: string },
+  ): Promise<RegistrationResultDto> {
     const invite = this.db.select().from(invites).where(eq(invites.token, token)).get();
     if (!invite) throw this.invalidToken();
     this.ensureUsable(invite);
 
+    const name = input.name ?? (invite.email.split('@', 1)[0]?.slice(0, 120) || 'Usuário');
+    const acceptInput: AcceptInviteInput = { ...input, name };
     const passwordHash = await hashPassword(input.password);
     if (invite.kind === 'COMPANY') {
-      return this.registerCompany(invite, input, passwordHash);
+      return this.registerCompany(invite, acceptInput, passwordHash);
     }
-    return this.registerInternal(invite, input, passwordHash);
+    return this.registerInternal(invite, acceptInput, passwordHash);
   }
 
   private registerCompany(
@@ -106,20 +114,13 @@ export class RegistrationService {
         code: 'CONFLICT',
       });
     }
-    if (this.db.select({ id: users.id }).from(users).where(eq(users.email, invite.email)).get()) {
-      throw new ConflictException({
-        statusCode: 409,
-        message: 'Já existe uma conta com este e-mail',
-        code: 'CONFLICT',
-      });
-    }
-
     const tenantId = newId('tenant');
     const teamId = newId('team');
-    const ownerRoleId = newId('role');
-    const adminRoleId = newId('role');
-    const managerRoleId = newId('role');
-    const collaboratorRoleId = newId('role');
+    const roleIds = {
+      OWNER: newId('role'),
+      SALES_MANAGER: newId('role'),
+      SELLER_SDR: newId('role'),
+    };
     const userId = newId('user');
     const now = new Date().toISOString();
     const trialDays = invite.trialDays ?? 14;
@@ -135,6 +136,13 @@ export class RegistrationService {
         ))
         .run();
       if (!accepted.changes) throw this.expiredInvite();
+      if (tx.select({ id: users.id }).from(users).where(eq(users.email, invite.email)).get()) {
+        throw new ConflictException({
+          statusCode: 409,
+          message: 'Já existe uma conta com este e-mail',
+          code: 'CONFLICT',
+        });
+      }
 
       tx.insert(tenants).values({
         id: tenantId,
@@ -161,45 +169,22 @@ export class RegistrationService {
         color: '#FA541C',
         managerId: userId,
       }).run();
-      tx.insert(roles).values([
-        {
-          id: ownerRoleId,
+      tx.insert(roles).values(rolePresets.map((preset) => {
+        const role = rolePresetMetadata[preset];
+        return {
+          id: roleIds[preset],
           tenantId,
-          name: 'Dono',
-          level: 4,
-          dataScope: 'ALL',
-          permissions: [...permissions],
-        },
-        {
-          id: adminRoleId,
-          tenantId,
-          name: 'Administrador',
-          level: 3,
-          dataScope: 'ALL',
-          permissions: permissions.filter((permission) => permission !== 'tenant.billing'),
-        },
-        {
-          id: managerRoleId,
-          tenantId,
-          name: 'Gerente',
-          level: 2,
-          dataScope: 'TEAM',
-          permissions: [...managerPermissions],
-        },
-        {
-          id: collaboratorRoleId,
-          tenantId,
-          name: 'Colaborador',
-          level: 1,
-          dataScope: 'OWN',
-          permissions: [...collaboratorPermissions],
-        },
-      ]).run();
+          name: role.name,
+          level: role.level,
+          dataScope: role.dataScope,
+          permissions: [...role.permissions],
+        };
+      })).run();
       tx.insert(users).values({
         id: userId,
         tenantId,
         teamId,
-        roleId: ownerRoleId,
+        roleId: roleIds.OWNER,
         email: invite.email,
         name: input.name,
         initials: this.initials(input.name),
@@ -261,15 +246,6 @@ export class RegistrationService {
         code: 'CONFLICT',
       });
     }
-    if (this.db.select({ id: users.id }).from(users).where(eq(users.email, invite.email)).get()) {
-      throw new ConflictException({
-        statusCode: 409,
-        message: 'Já existe uma conta com este e-mail',
-        code: 'CONFLICT',
-      });
-    }
-    this.quota.assert('users', invite.tenantId);
-
     const userId = newId('user');
     const now = new Date().toISOString();
     this.db.transaction((tx) => {
@@ -283,6 +259,14 @@ export class RegistrationService {
         ))
         .run();
       if (!accepted.changes) throw this.expiredInvite();
+      this.quota.assert('users', invite.tenantId);
+      if (tx.select({ id: users.id }).from(users).where(eq(users.email, invite.email)).get()) {
+        throw new ConflictException({
+          statusCode: 409,
+          message: 'Já existe uma conta com este e-mail',
+          code: 'CONFLICT',
+        });
+      }
 
       tx.insert(users).values({
         id: userId,

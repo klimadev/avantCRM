@@ -6,7 +6,9 @@ import {
   type CreateCompanyInput,
   type CreateProductInput,
   type ProductDto,
+  type UpdateCompanyInput,
   type UserDto,
+  updateCompanySchema,
   updateProductSchema,
 } from '@avantcrm/contracts';
 import type { Response } from 'express';
@@ -36,6 +38,16 @@ export class BaseController {
     @Body(new ZodValidationPipe(createCompanySchema)) input: CreateCompanyInput,
   ): CompanyDto {
     return this.base.createCompany(actor, input);
+  }
+
+  @Patch('companies/:id')
+  @UseGuards(OriginGuard)
+  updateCompany(
+    @CurrentUser() actor: UserDto,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(updateCompanySchema)) input: UpdateCompanyInput,
+  ): CompanyDto {
+    return this.base.updateCompany(actor, id, input);
   }
 
   @Get('products')

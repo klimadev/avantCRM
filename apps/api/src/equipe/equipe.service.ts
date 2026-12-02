@@ -145,9 +145,20 @@ export class EquipeService {
     requirePermission(actor, 'equipe.manage');
     if (input.kind !== 'INTERNAL') throw new BadRequestException({ statusCode: 400, message: 'Convite interno inválido' });
     if (!input.roleId || !input.teamId) throw new BadRequestException({ statusCode: 400, message: 'Papel e equipe são obrigatórios' });
-    const role = this.db.select().from(roles).where(and(eq(roles.id, input.roleId), eq(roles.tenantId, actor.tenantId))).get();
+    const role = this.db.select().from(roles).where(eq(roles.id, input.roleId)).get();
     if (!role) throw new BadRequestException({ statusCode: 400, message: 'Papel inválido' });
-    this.assertRoleDelegation(actor, role);
+    if (role.level === 4) {
+      const authorized = !actor.impersonatedTenantId
+        && actor.tenantId === actor.homeTenantId
+        && role.tenantId === actor.tenantId
+        && actor.role.level === 4
+        && actor.role.dataScope === 'ALL'
+        && actor.role.permissions.includes('tenant.roles');
+      if (!authorized) throw new ForbiddenException({ statusCode: 403, message: 'Papel não pode ser delegado', code: 'FORBIDDEN_SCOPE' });
+    } else {
+      if (role.tenantId !== actor.tenantId) throw new BadRequestException({ statusCode: 400, message: 'Papel inválido' });
+      this.assertRoleDelegation(actor, role);
+    }
     if (!this.db.select().from(teams).where(and(
       eq(teams.id, input.teamId),
       eq(teams.tenantId, actor.tenantId),

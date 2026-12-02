@@ -1,9 +1,10 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import {
   type CompanyDto,
   type CreateCompanyInput,
   type CreateProductInput,
   type ProductDto,
+  type UpdateCompanyInput,
   type updateProductSchema,
   type UserDto,
 } from '@avantcrm/contracts';
@@ -17,6 +18,14 @@ import { scopeCondition } from '../crm/data-scope.js';
 
 export type ExportEntity = 'contacts' | 'deals';
 export type UpdateProductInput = z.infer<typeof updateProductSchema>;
+
+function normalizeCompanyCnpj(value: string): string {
+  const cnpj = value.replace(/\D/g, '');
+  if (!/^\d{14}$/.test(cnpj)) {
+    throw new BadRequestException({ statusCode: 400, message: 'CNPJ deve conter 14 dígitos' });
+  }
+  return cnpj;
+}
 
 @Injectable()
 export class BaseService {
@@ -38,20 +47,50 @@ export class BaseService {
 
   createCompany(actor: UserDto, input: CreateCompanyInput): CompanyDto {
     requirePermission(actor, 'vendas.create');
-    const company = {
-      id: newId('company'),
-      tenantId: actor.tenantId,
-      razao: input.razao,
-      cnpj: input.cnpj,
-      segment: input.segment,
-    };
-    this.db.insert(companies).values(company).run();
-    return {
-      id: company.id,
-      razao: company.razao,
-      cnpj: company.cnpj,
-      segment: company.segment,
-    };
+    const cnpj = normalizeCompanyCnpj(input.cnpj);
+    return this.db.transaction((tx) => {
+      this.assertUniqueCnpj(tx, actor.tenantId, cnpj);
+      const company = {
+        id: newId('company'),
+        tenantId: actor.tenantId,
+        razao: input.razao,
+        cnpj,
+        segment: input.segment,
+      };
+      tx.insert(companies).values(company).run();
+      return {
+        id: company.id,
+        razao: company.razao,
+        cnpj: company.cnpj,
+        segment: company.segment,
+      };
+    });
+  }
+
+  updateCompany(actor: UserDto, id: string, input: UpdateCompanyInput): CompanyDto {
+    requirePermission(actor, 'vendas.create');
+    const cnpj = input.cnpj === undefined ? undefined : normalizeCompanyCnpj(input.cnpj);
+    return this.db.transaction((tx) => {
+      const existing = tx.select()
+        .from(companies)
+        .where(and(eq(companies.id, id), eq(companies.tenantId, actor.tenantId)))
+        .get();
+      if (!existing) {
+        throw new NotFoundException({ statusCode: 404, message: 'Empresa não encontrada' });
+      }
+      if (cnpj !== undefined) this.assertUniqueCnpj(tx, actor.tenantId, cnpj, id);
+
+      const updated = {
+        razao: input.razao ?? existing.razao,
+        cnpj: cnpj ?? existing.cnpj,
+        segment: input.segment ?? existing.segment,
+      };
+      tx.update(companies)
+        .set(updated)
+        .where(and(eq(companies.id, id), eq(companies.tenantId, actor.tenantId)))
+        .run();
+      return { id: existing.id, ...updated };
+    });
   }
 
   listProducts(actor: UserDto): ProductDto[] {
@@ -173,6 +212,25 @@ export class BaseService {
       ]),
     ];
     return { content: this.toCsv(lines), filename: 'negocios.csv' };
+  }
+
+  private assertUniqueCnpj(
+    db: Pick<AppDatabase, 'select'>,
+    tenantId: string,
+    cnpj: string,
+    excludeId?: string,
+  ): void {
+    const rows = db.select({ id: companies.id, cnpj: companies.cnpj })
+      .from(companies)
+      .where(eq(companies.tenantId, tenantId))
+      .all();
+    if (rows.some((row) => row.id !== excludeId && row.cnpj.replace(/\D/g, '') === cnpj)) {
+      throw new ConflictException({
+        statusCode: 409,
+        message: 'CNPJ já cadastrado neste tenant',
+        code: 'CNPJ_CONFLICT',
+      });
+    }
   }
 
   private toCsv(rows: string[][]): string {
