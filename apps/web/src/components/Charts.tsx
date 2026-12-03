@@ -38,14 +38,14 @@ export function MonthlyChart({ monthly }: { monthly: DashboardDto['monthly'] }) 
   const patternId = useId();
   const scrollRef = useRef<HTMLDivElement>(null);
   const maxRevenue = Math.max(...monthly.map((item) => item.revenueCents), 1);
-  const selectedIndex = activeIndex !== null && activeIndex < monthly.length ? activeIndex : monthly.length - 1;
-  const selected = monthly[selectedIndex];
+  const selectedIndex = activeIndex !== null && activeIndex >= 0 && activeIndex < monthly.length ? activeIndex : null;
+  const selected = selectedIndex === null ? null : monthly[selectedIndex];
 
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollLeft = scrollRef.current.scrollWidth;
   }, [monthly.length]);
 
-  if (!monthly.length || !selected) return <EmptyState title="Sem histórico mensal" description="Os resultados mensais aparecerão aqui quando houver dados no período." action={<Link to="/funnel" className="button button-primary"><Icon name="funnel" size={15} />Abrir funil</Link>} />;
+  if (!monthly.length) return <EmptyState title="Sem histórico mensal" description="Os resultados mensais aparecerão aqui quando houver dados no período." action={<Link to="/funnel" className="button button-primary"><Icon name="funnel" size={15} />Abrir funil</Link>} />;
 
   const width = 780;
   const height = 252;
@@ -61,7 +61,7 @@ export function MonthlyChart({ monthly }: { monthly: DashboardDto['monthly'] }) 
 
   return (
     <div className="monthly-chart-wrap">
-      <div className="chart-selection" aria-live="polite"><div><span>{selected.month}</span><strong>{formatCurrency(selected.revenueCents)}</strong></div><span>Conversão <strong>{formatPercent(selected.conversionRate)}</strong></span></div>
+      {selected && <div className="chart-selection" aria-live="polite"><div><span>{selected.month}</span><strong>{formatCurrency(selected.revenueCents)}</strong></div><span>Conversão <strong>{formatPercent(selected.conversionRate)}</strong></span></div>}
       <div className="monthly-chart-scroll" ref={scrollRef}>
         <svg className="monthly-chart" viewBox={`0 0 ${width} ${height}`} role="group" aria-labelledby={titleId}>
         <title id={titleId}>Receita e conversão mensais. Selecione uma barra para ver os valores.</title>
@@ -74,16 +74,20 @@ export function MonthlyChart({ monthly }: { monthly: DashboardDto['monthly'] }) 
           const barHeight = item.revenueCents === 0 ? 2 : Math.max(5, (item.revenueCents / maxRevenue) * chartHeight);
           const x = left + slot * index + (slot - barWidth) / 2;
           const y = chartBottom - barHeight;
-          const active = index === selectedIndex;
+          const active = index === activeIndex;
           return (
             <g
               className={`chart-bar${active ? ' active' : ''}`}
+              data-testid={`chart-bar:${index}`}
               key={`${item.month}-${index}`}
               role="button"
               tabIndex={0}
+              aria-pressed={active}
               aria-label={`${item.month}: receita ${formatCurrency(item.revenueCents)}, conversão ${formatPercent(item.conversionRate)}`}
               onMouseEnter={() => setActiveIndex(index)}
+              onMouseLeave={() => setActiveIndex(null)}
               onFocus={() => setActiveIndex(index)}
+              onBlur={() => setActiveIndex(null)}
               onClick={() => setActiveIndex(index)}
               onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setActiveIndex(index); } }}
             >

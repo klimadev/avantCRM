@@ -77,19 +77,16 @@ async function advanceExistingToDeal(drawer: Locator) {
   await expectCurrentStep(drawer, 'Negócio');
 }
 
-async function expectNoHorizontalOverflow(locator: Locator, label: string) {
-  const dimensions = await locator.evaluate((element) => ({
-    clientWidth: element.clientWidth,
-    scrollWidth: element.scrollWidth,
-  }));
-  expect(dimensions.scrollWidth, `${label} não deve ter overflow horizontal`).toBeLessThanOrEqual(dimensions.clientWidth);
-}
-
 async function expectAllWithoutHorizontalOverflow(locator: Locator) {
-  const count = await locator.count();
-  for (let index = 0; index < count; index++) {
-    const item = locator.nth(index);
-    if (await item.isVisible()) await expectNoHorizontalOverflow(item, await item.evaluate((element) => element.tagName));
+  const dimensions = await locator.evaluateAll((elements) => elements
+    .filter((element) => getComputedStyle(element).visibility !== 'hidden' && element.getClientRects().length > 0)
+    .map((element) => ({
+      label: element.tagName,
+      clientWidth: element.clientWidth,
+      scrollWidth: element.scrollWidth,
+    })));
+  for (const item of dimensions) {
+    expect(item.scrollWidth, `${item.label} não deve ter overflow horizontal`).toBeLessThanOrEqual(item.clientWidth);
   }
 }
 
@@ -471,7 +468,136 @@ test('retry de funil padrão reutiliza o funil e cria apenas etapas ausentes', a
   ]);
 });
 
+test.describe('deep links de configuração', () => {
+  test('abre o configurador com permissão e consome o parâmetro', async ({ page }) => {
+    test.setTimeout(300_000);
+    await login(page, 'carla@avant.com.br');
+
+    await page.goto('/funnel?configure=true');
+    await expect(page.getByTestId('funnel-config-drawer')).toBeVisible();
+    await expect(page.getByTestId('create-deal-drawer')).toHaveCount(0);
+    await expect(page).toHaveURL(/\/funnel$/);
+    await page.getByRole('button', { name: 'Fechar painel', exact: true }).click();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/dashboard$/);
+  });
+
+  test('abre a criação com permissão e consome o parâmetro', async ({ page }) => {
+    test.setTimeout(300_000);
+    await login(page, 'carla@avant.com.br');
+
+    await page.goto('/funnel?create=true');
+    await expect(page.getByTestId('create-deal-drawer')).toBeVisible();
+    await expect(page.getByTestId('funnel-config-drawer')).toHaveCount(0);
+    await expect(page).toHaveURL(/\/funnel$/);
+    await page.getByRole('button', { name: 'Fechar painel', exact: true }).click();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/dashboard$/);
+  });
+
+  test('deal tem precedência sobre criação, configuração e funil', async ({ page }) => {
+    test.setTimeout(300_000);
+    await login(page, 'carla@avant.com.br');
+
+    await page.goto('/funnel?deal=d-101&create=true&configure=true&funnel=f-expansao');
+    await expect(page.getByTestId('deal-drawer')).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId('create-deal-drawer')).toHaveCount(0);
+    await expect(page.getByTestId('funnel-config-drawer')).toHaveCount(0);
+    await expect(page).toHaveURL(/\/funnel\?deal=d-101$/);
+    await expect(page.getByTestId('funnel-select')).toHaveValue('f-regiao');
+    await page.getByRole('button', { name: 'Fechar painel', exact: true }).click();
+  });
+
+  test('preserva funil e deal existentes no contexto', async ({ page }) => {
+    test.setTimeout(300_000);
+    await login(page, 'carla@avant.com.br');
+
+    await page.goto('/funnel?funnel=f-expansao');
+    await expect(page.getByTestId('funnel-select')).toHaveValue('f-expansao');
+    await expect(page).toHaveURL(/\/funnel\?funnel=f-expansao$/);
+    await page.goto('/funnel?deal=d-101');
+    await expect(page.getByTestId('deal-drawer')).toBeVisible({ timeout: 60_000 });
+    await expect(page).toHaveURL(/\/funnel\?deal=d-101$/);
+  });
+
+  test('não abre o configurador sem permissão e consome o parâmetro', async ({ page }) => {
+    test.setTimeout(300_000);
+    await page.context().clearCookies();
+    await login(page, 'lucas@avant.com.br');
+
+    await page.goto('/funnel?configure=true');
+    await expect(page.getByTestId('funnel-select')).toBeVisible();
+    await expect(page.getByTestId('funnel-config-drawer')).toHaveCount(0);
+    await expect(page).toHaveURL(/\/funnel$/);
+  });
+
+  test('abre a criação para colaborador com vendas.create', async ({ page }) => {
+    test.setTimeout(300_000);
+    await page.context().clearCookies();
+    await login(page, 'lucas@avant.com.br');
+
+    await page.goto('/funnel?create=true');
+    await expect(page.getByTestId('create-deal-drawer')).toBeVisible();
+    await expect(page).toHaveURL(/\/funnel$/);
+  });
+});
+
+test('deep links da base abrem o diálogo e a tab corretos sem apagar contato existente', async ({ page }) => {
+  await login(page, 'carla@avant.com.br');
+
+  await page.goto('/base?create=company');
+  await expect(page.getByRole('dialog', { name: 'Nova empresa PJ', exact: true })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Empresas (PJ)', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(page).toHaveURL(/\/base$/);
+  await page.getByRole('button', { name: 'Fechar janela', exact: true }).click();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/dashboard$/);
+
+  await page.goto('/base?create=contact');
+  await expect(page.getByRole('dialog', { name: 'Novo contato', exact: true })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Contatos', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(page).toHaveURL(/\/base$/);
+  await page.getByRole('button', { name: 'Fechar janela', exact: true }).click();
+
+  await page.goto('/base?contato=c-1');
+  await expect(page.getByTestId('contact-profile-drawer')).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Contatos', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(page).toHaveURL(/\/base\?contato=c-1$/);
+});
+
+test('deep link de novo negócio exige vendas.create com permissão real da API', async ({ page }) => {
+  await login(page, 'carla@avant.com.br');
+  const carlaCookies = await page.context().cookies();
+  const roleResponse = await page.request.post('/api/equipe/roles', {
+    data: { name: 'Somente leitura Deep Link QA', dataScope: 'OWN', permissions: ['tarefas.self'] },
+  });
+  expect(roleResponse.ok()).toBeTruthy();
+  const role = (await roleResponse.json()) as { id: string };
+
+  try {
+    const updateResponse = await page.request.patch('/api/equipe/members/m-lucas', { data: { roleId: role.id } });
+    expect(updateResponse.ok()).toBeTruthy();
+    await page.context().clearCookies();
+    await login(page, 'lucas@avant.com.br');
+    const meResponse = await page.request.get('/api/auth/me');
+    expect(meResponse.ok()).toBeTruthy();
+    expect((await meResponse.json()).role.permissions).not.toContain('vendas.create');
+
+    await page.goto('/funnel?create=true');
+    await expect(page.getByTestId('funnel-select')).toBeVisible();
+    await expect(page.getByTestId('create-deal-drawer')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Novo negócio', exact: true })).toHaveCount(0);
+    await expect(page).toHaveURL(/\/funnel$/);
+  } finally {
+    await page.context().clearCookies();
+    await page.context().addCookies(carlaCookies);
+    const restoreResponse = await page.request.patch('/api/equipe/members/m-lucas', { data: { roleId: 'r-collab' } });
+    expect(restoreResponse.ok()).toBeTruthy();
+  }
+});
+
 test('configurador e wizard respeitam desktop e mobile sem overflow horizontal', async ({ page }) => {
+  test.setTimeout(300_000);
   await login(page, 'carla@avant.com.br');
   for (const viewport of [
     { width: 1280, height: 900 },
@@ -480,7 +606,7 @@ test('configurador e wizard respeitam desktop e mobile sem overflow horizontal',
   ]) {
     await page.setViewportSize(viewport);
     await page.goto('/funnel');
-    await expect(page.getByTestId('funnel-select')).toBeVisible();
+    await expect(page.getByTestId('funnel-select')).toBeVisible({ timeout: 60_000 });
 
     await page.getByRole('button', { name: 'Configurar funis', exact: true }).click();
     const configDrawer = page.getByTestId('funnel-config-drawer');

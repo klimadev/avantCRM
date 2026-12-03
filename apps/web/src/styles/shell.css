@@ -1,7 +1,8 @@
 /* Global shell: plane switch, command palette, notifications and task dock. */
 body { background: var(--bg-canvas); }
 .app-canvas { padding: 0; background: var(--bg-canvas); }
-.app-frame { max-width: none; height: 100dvh; min-height: 0; margin: 0; border: 0; border-radius: 0; box-shadow: none; }
+.app-frame { display: flex; width: 100%; max-width: none; height: 100dvh; min-height: 0; margin: 0; overflow: hidden; background: var(--bg-canvas); border: 0; border-radius: 0; box-shadow: none; }
+.workspace { min-height: 0; }
 .sidebar { flex-basis: 232px; padding: 16px 14px 12px; }
 .brand { padding: 2px 4px 16px; }
 .brand strong { font-size: 14px; }

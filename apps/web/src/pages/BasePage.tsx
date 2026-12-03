@@ -52,6 +52,7 @@ export function BasePage() {
   const [mutationError, setMutationError] = useState<string | null>(null);
   const [productBusy, setProductBusy] = useState<string | null>(null);
   const requestedContactId = searchParams.get('contato');
+  const requestedCreate = searchParams.get('create');
   const canCreate = user?.role.permissions.includes('vendas.create') === true;
   const canExport = user?.role.permissions.includes('vendas.exportCsv') === true;
 
@@ -74,12 +75,31 @@ export function BasePage() {
   }, [attempt]);
 
   useEffect(() => {
-    if (!requestedContactId || !data?.contacts.some((contact) => contact.id === requestedContactId)) return;
+    if (!data) return;
+    const requestedContact = requestedContactId && data.contacts.some((contact) => contact.id === requestedContactId) ? requestedContactId : null;
+    if (!requestedContact && requestedCreate === null) return;
+    const next = new URLSearchParams(searchParams);
+    if (requestedCreate !== null) next.delete('create');
+
+    let cancelled = false;
     queueMicrotask(() => {
-      setActiveTab('CONTATOS');
-      setSelectedContactId(requestedContactId);
+      if (cancelled) return;
+      if (requestedContact) {
+        setActiveTab('CONTATOS');
+        setSelectedContactId(requestedContact);
+      } else if (canCreate && requestedCreate === 'company') {
+        setActiveTab('PJ');
+        setContactOpen(false);
+        setCompanyOpen(true);
+      } else if (canCreate && requestedCreate === 'contact') {
+        setActiveTab('CONTATOS');
+        setCompanyOpen(false);
+        setContactOpen(true);
+      }
+      if (requestedCreate !== null) setSearchParams(next, { replace: true });
     });
-  }, [data, requestedContactId]);
+    return () => { cancelled = true; };
+  }, [canCreate, data, requestedContactId, requestedCreate, searchParams, setSearchParams]);
 
   const reload = useCallback(() => {
     setLoading(true);

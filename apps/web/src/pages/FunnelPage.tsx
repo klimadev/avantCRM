@@ -19,6 +19,7 @@ export function FunnelPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedDealId = searchParams.get('deal');
   const requestedFunnelId = searchParams.get('funnel');
+  const canConfigure = user?.role.permissions.includes('vendas.funnels') === true;
   const [funnels, setFunnels] = useState<FunnelDto[]>([]);
   const [deals, setDeals] = useState<DealDto[]>([]);
   const [contacts, setContacts] = useState<ContactDto[]>([]);
@@ -66,6 +67,7 @@ export function FunnelPage() {
     const requestedDeal = requestedDealId ? deals.find((deal) => deal.id === requestedDealId) ?? null : null;
     const requestedFunnel = requestedFunnelId ? funnels.find((item) => item.id === requestedFunnelId) ?? null : null;
     const requestedCreate = searchParams.get('create') === 'true';
+    const requestedConfigure = searchParams.get('configure') === 'true';
     const next = new URLSearchParams(searchParams);
     let changed = false;
     if (requestedDealId && !requestedDeal) {
@@ -78,6 +80,10 @@ export function FunnelPage() {
     }
     if (requestedCreate) {
       next.delete('create');
+      changed = true;
+    }
+    if (requestedConfigure) {
+      next.delete('configure');
       changed = true;
     }
 
@@ -93,11 +99,15 @@ export function FunnelPage() {
         setSelectedDealId(null);
         if (requestedFunnel) setSelectedFunnelId(requestedFunnel.id);
       }
-      if (requestedCreate) setCreateOpen(true);
+      if (requestedCreate && user?.role.permissions.includes('vendas.create') && !requestedDeal) setCreateOpen(true);
+      if (requestedConfigure && canConfigure && !requestedDeal && !requestedCreate) {
+        setCreateOpen(false);
+        setConfigOpen(true);
+      }
       if (changed) setSearchParams(next, { replace: true });
     });
     return () => { cancelled = true; };
-  }, [deals, error, funnels, loading, requestedDealId, requestedFunnelId, searchParams, setSearchParams]);
+  }, [canConfigure, deals, error, funnels, loading, requestedDealId, requestedFunnelId, searchParams, setSearchParams, user]);
 
   const funnel = funnels.find((item) => item.id === selectedFunnelId) ?? null;
   const selectedDeal = deals.find((deal) => deal.id === selectedDealId) ?? null;

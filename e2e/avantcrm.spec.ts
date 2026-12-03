@@ -286,7 +286,215 @@ test('autenticação, escopos, isolamento e funil operam de ponta a ponta', asyn
   await expect(page).toHaveURL(/\/login$/);
 });
 
-test('dashboard preserva proporção, eixo e seleção do gráfico em telas estreitas', async ({ page }) => {
+async function loginWithPendingCompany(page: Page) {
+  await page.route('**/api/companies', async (route) => {
+    if (route.request().method() !== 'GET') {
+      await route.continue();
+      return;
+    }
+    await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+  });
+  await login(page, 'carla@avant.com.br');
+  await expect(page.getByTestId('onboarding-checklist')).toBeVisible();
+}
+
+test('dashboard termina após o conteúdo e mantém os KPIs na primeira dobra desktop', async ({ page }) => {
+  await login(page, 'carla@avant.com.br');
+
+  for (const viewport of [
+    { width: 1366, height: 768 },
+    { width: 1920, height: 1080 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.reload();
+    await expect(page.getByTestId('analytics-chart')).toBeVisible();
+    const mobile = viewport.width === 390;
+    const layout = await page.evaluate(() => {
+      const root = document.documentElement;
+      const body = document.body;
+      const main = document.querySelector<HTMLElement>('.page-content')!;
+      const dashboard = document.querySelector<HTMLElement>('.dashboard-page')!;
+      const mainStyle = getComputedStyle(main);
+      const dashboardRect = dashboard.getBoundingClientRect();
+      return {
+        rootWidth: root.scrollWidth,
+        rootHeight: root.scrollHeight,
+        bodyHeight: body.scrollHeight,
+        mainHeight: main.scrollHeight,
+        mainClientHeight: main.clientHeight,
+        maxScroll: main.scrollHeight - main.clientHeight,
+        mainOverflowY: mainStyle.overflowY,
+        contentHeight: dashboardRect.height + parseFloat(mainStyle.paddingTop) + parseFloat(mainStyle.paddingBottom),
+        documentContentEnd: dashboardRect.bottom + parseFloat(mainStyle.paddingBottom),
+      };
+    });
+    expect(layout.rootWidth).toBeLessThanOrEqual(viewport.width + 1);
+    expect(layout.mainOverflowY).toBe(mobile ? 'visible' : 'auto');
+    if (mobile) {
+      expect(Math.abs(layout.rootHeight - layout.documentContentEnd)).toBeLessThanOrEqual(1);
+      expect(Math.abs(layout.bodyHeight - layout.documentContentEnd)).toBeLessThanOrEqual(1);
+    } else {
+      expect(layout.rootHeight).toBeLessThanOrEqual(viewport.height + 1);
+      expect(layout.bodyHeight).toBeLessThanOrEqual(viewport.height + 1);
+      expect(Math.abs(layout.mainHeight - Math.max(layout.mainClientHeight, layout.contentHeight))).toBeLessThanOrEqual(1);
+    }
+
+    const metrics = page.locator('.metric-card');
+    await expect(metrics).toHaveCount(4);
+    if (!mobile) {
+      for (let index = 0; index < 4; index++) {
+        const box = await metrics.nth(index).boundingBox();
+        expect(box).not.toBeNull();
+        expect(box!.y).toBeGreaterThanOrEqual(0);
+        expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height + 1);
+      }
+    }
+
+    await page.screenshot({
+      path: `.artifacts/dashboard-qa/dashboard-${viewport.width}x${viewport.height}.png`,
+      fullPage: mobile,
+      animations: 'disabled',
+    });
+    if (mobile) {
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    } else {
+      await page.locator('.page-content').evaluate((main) => { main.scrollTop = main.scrollHeight; });
+    }
+    if (mobile || layout.maxScroll > 1) {
+      const endGap = await page.locator('.analytics-secondary').evaluate((last) => {
+        const main = document.querySelector<HTMLElement>('.page-content')!;
+        const paddingBottom = parseFloat(getComputedStyle(main).paddingBottom);
+        return Math.abs(last.getBoundingClientRect().bottom + paddingBottom - (window.innerWidth <= 760
+          ? window.innerHeight
+          : main.getBoundingClientRect().bottom));
+      });
+      expect(endGap, 'A última linha deve terminar somente com o padding previsto').toBeLessThanOrEqual(1);
+    } else {
+      expect(layout.maxScroll, 'Dashboard sem overflow não pode ganhar uma faixa rolável vazia').toBe(0);
+    }
+    await page.screenshot({
+      path: `.artifacts/dashboard-qa/dashboard-${viewport.width}x${viewport.height}-fim.png`,
+      animations: 'disabled',
+    });
+  }
+});
+
+test('onboarding tem indicador único, estado real, controles acessíveis e dismiss persistente', async ({ page }) => {
+  await loginWithPendingCompany(page);
+  const checklist = page.getByTestId('onboarding-checklist');
+  const keys = ['dashboard', 'funil', 'empresa', 'contato', 'negocio'];
+  for (const key of keys) {
+    const item = page.getByTestId(`onboarding-item:${key}`);
+    const action = page.getByTestId(`onboarding-action:${key}`);
+    const indicator = page.getByTestId(`onboarding-checkbox:${key}`);
+    await expect(item).toBeVisible();
+    await expect(action).toHaveCount(1);
+    await expect(action).toHaveRole('button');
+    await expect(indicator).toHaveCount(1);
+    await expect(indicator).toHaveAttribute('aria-hidden', 'true');
+    await expect(item.locator('input')).toHaveCount(0);
+    await expect(item.getByRole('checkbox')).toHaveCount(0);
+    const expectedState = key === 'empresa' ? 'Pendente' : 'Concluído';
+    await expect(action).toHaveAccessibleName(new RegExp(`\\. ${expectedState}\\.`));
+    if (key === 'empresa') await expect(item).not.toHaveClass(/is-done/);
+    else await expect(item).toHaveClass(/is-done/);
+    const [itemBox, actionBox] = await Promise.all([item.boundingBox(), action.boundingBox()]);
+    expect(itemBox).not.toBeNull();
+    expect(actionBox).not.toBeNull();
+    expect(Math.abs(itemBox!.width - actionBox!.width)).toBeLessThanOrEqual(1);
+    expect(Math.abs(itemBox!.height - actionBox!.height)).toBeLessThanOrEqual(1);
+  }
+
+  const toggle = page.getByTestId('onboarding-toggle');
+  const list = checklist.locator('.onboarding-checklist-list');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(list).toHaveAttribute('id', (await toggle.getAttribute('aria-controls'))!);
+  await expect(list).toBeVisible();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(list).toBeHidden();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(list).toBeVisible();
+
+  await page.getByTestId('onboarding-item:empresa').getByText('Cadastre a primeira empresa (PJ)', { exact: true }).click();
+  await expect(page).toHaveURL(/\/base\?create=company$/);
+  await expect(page.getByRole('dialog', { name: 'Nova empresa PJ', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Fechar janela', exact: true }).click();
+  await page.goto('/dashboard');
+  await expect(page.getByTestId('onboarding-checklist')).toBeVisible();
+  await expect(page.getByTestId('onboarding-action:empresa')).toHaveAccessibleName(/\. Pendente\./);
+  await expect(page.getByTestId('onboarding-item:empresa')).not.toHaveClass(/is-done/);
+
+  await page.getByTestId('onboarding-dismiss').click();
+  await expect(checklist).toHaveCount(0);
+  const dismissed = await page.evaluate(() => Object.keys(localStorage)
+    .filter((key) => key.startsWith('avantcrm:onboarding:'))
+    .map((key) => localStorage.getItem(key)));
+  expect(dismissed).toEqual(['{"dismissed":true}']);
+  await page.reload();
+  await expect(page.getByTestId('analytics-chart')).toBeVisible();
+  await expect(page.getByTestId('onboarding-checklist')).toHaveCount(0);
+});
+
+test('spotlight do score abre por clique e teclado, fecha e respeita reduced motion sem storage', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await loginWithPendingCompany(page);
+  const storageBefore = await page.evaluate(() => Object.keys(localStorage).sort().map((key) => [key, localStorage.getItem(key)]));
+  const score = page.getByTestId('score-gauge');
+  await expect(score).toHaveAttribute('data-spotlight-id', 'score');
+  await score.evaluate((target) => {
+    const scrollIntoView = target.scrollIntoView.bind(target);
+    target.scrollIntoView = (options) => {
+      target.setAttribute('data-test-scroll-behavior', typeof options === 'object' ? options?.behavior ?? 'auto' : 'auto');
+      scrollIntoView(options);
+    };
+  });
+  const action = page.getByTestId('onboarding-action:dashboard');
+  const assertOpen = async () => {
+    await expect(page.getByTestId('spotlight-dim')).toBeVisible();
+    await expect(page.getByTestId('spotlight-ring')).toBeVisible();
+    await expect(page.getByTestId('spotlight-tooltip')).toBeVisible();
+    await expect(page.getByTestId('spotlight-dismiss')).toBeVisible();
+    const [scoreBox, ringBox] = await Promise.all([score.boundingBox(), page.getByTestId('spotlight-ring').boundingBox()]);
+    expect(scoreBox).not.toBeNull();
+    expect(ringBox).not.toBeNull();
+    expect(scoreBox!.y).toBeGreaterThanOrEqual(0);
+    expect(scoreBox!.y + scoreBox!.height).toBeLessThanOrEqual(768);
+    expect(ringBox!.x).toBeLessThanOrEqual(scoreBox!.x);
+    expect(ringBox!.y).toBeLessThanOrEqual(scoreBox!.y);
+    expect(ringBox!.x + ringBox!.width).toBeGreaterThanOrEqual(scoreBox!.x + scoreBox!.width);
+    expect(ringBox!.y + ringBox!.height).toBeGreaterThanOrEqual(scoreBox!.y + scoreBox!.height);
+  };
+
+  await action.click();
+  await assertOpen();
+  await expect(score).toHaveAttribute('data-test-scroll-behavior', 'instant');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('spotlight-tooltip')).toHaveCount(0);
+
+  await action.focus();
+  await action.press('Enter');
+  await assertOpen();
+  await page.locator('.topbar-title').click();
+  await expect(page.getByTestId('spotlight-tooltip')).toHaveCount(0);
+
+  await action.click();
+  await assertOpen();
+  await page.getByTestId('spotlight-dismiss').click();
+  await expect(page.getByTestId('spotlight-tooltip')).toHaveCount(0);
+
+  await action.click();
+  await assertOpen();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('spotlight-tooltip')).toHaveCount(0);
+  const storageAfter = await page.evaluate(() => Object.keys(localStorage).sort().map((key) => [key, localStorage.getItem(key)]));
+  expect(storageAfter).toEqual(storageBefore);
+});
+
+test('dashboard preserva proporção, eixo e interações do gráfico sem seleção inicial', async ({ page }) => {
   await login(page, 'carla@avant.com.br');
 
   for (const viewport of [
@@ -298,6 +506,9 @@ test('dashboard preserva proporção, eixo e seleção do gráfico em telas estr
     await page.setViewportSize(viewport);
     await page.reload();
     await expect(page.getByTestId('analytics-chart')).toBeVisible();
+    await expect(page.locator('.chart-selection')).toHaveCount(0);
+    await expect(page.locator('.chart-bar.active')).toHaveCount(0);
+    await expect(page.locator('.monthly-chart')).toHaveAttribute('viewBox', '0 0 780 252');
 
     const dimensions = await page.locator('.monthly-chart-scroll').evaluate((scroll) => {
       const svg = scroll.querySelector('svg')!.getBoundingClientRect();
@@ -310,12 +521,36 @@ test('dashboard preserva proporção, eixo e seleção do gráfico em telas estr
       expect(dimensions.scrollLeft).toBeGreaterThan(0);
     }
 
-    const activeBar = await page.locator('.chart-bar.active .bar-shape').boundingBox();
+    const lastBar = page.locator('.chart-bar').last();
+    const lastBarShape = await lastBar.locator('.bar-shape').boundingBox();
     const scrollBox = await page.locator('.monthly-chart-scroll').boundingBox();
-    expect(activeBar).not.toBeNull();
+    expect(lastBarShape).not.toBeNull();
     expect(scrollBox).not.toBeNull();
-    expect(activeBar!.x).toBeGreaterThanOrEqual(scrollBox!.x - 1);
-    expect(activeBar!.x + activeBar!.width).toBeLessThanOrEqual(scrollBox!.x + dimensions.clientWidth + 1);
+    expect(lastBarShape!.x).toBeGreaterThanOrEqual(scrollBox!.x - 1);
+    expect(lastBarShape!.x + lastBarShape!.width).toBeLessThanOrEqual(scrollBox!.x + dimensions.clientWidth + 1);
+
+    await lastBar.hover();
+    await expect(lastBar).toHaveClass(/active/);
+    await expect(page.locator('.chart-selection')).toBeVisible();
+    await page.locator('.sales-panel .panel-header').hover();
+    await expect(page.locator('.chart-selection')).toHaveCount(0);
+    await expect(page.locator('.chart-bar.active')).toHaveCount(0);
+
+    await lastBar.focus();
+    await expect(lastBar).toHaveClass(/active/);
+    await lastBar.press('Enter');
+    await expect(page.locator('.chart-selection')).toBeVisible();
+    await page.getByRole('button', { name: 'Atualizar', exact: true }).focus();
+    await expect(page.locator('.chart-selection')).toHaveCount(0);
+    await expect(page.locator('.chart-bar.active')).toHaveCount(0);
+
+    await lastBar.focus();
+    await lastBar.press('Space');
+    await expect(lastBar).toHaveClass(/active/);
+    await expect(page.locator('.chart-selection')).toBeVisible();
+    await page.getByRole('button', { name: 'Atualizar', exact: true }).focus();
+    await expect(page.locator('.chart-selection')).toHaveCount(0);
+    await expect(page.locator('.chart-bar.active')).toHaveCount(0);
 
     await page.locator('.monthly-chart-scroll').evaluate((scroll) => { scroll.scrollLeft = 0; });
     const axisBoxes = await page.locator('.axis-value').evaluateAll((labels) => labels.map((label) => {

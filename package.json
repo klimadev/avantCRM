@@ -8,7 +8,7 @@
   "scripts": {
     "dev": "pnpm --filter @avantcrm/contracts build && pnpm --parallel --filter @avantcrm/api --filter @avantcrm/web dev",
     "build": "pnpm -r build",
-    "lint": "eslint .",
+    "lint": "eslint . --cache --cache-location node_modules/.cache/.eslintcache",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
     "test:e2e": "PLAYWRIGHT_BROWSERS_PATH=0 playwright test",
