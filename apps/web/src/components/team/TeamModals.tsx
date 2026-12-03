@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import type { CreateInviteInput, CreateTeamInput, InviteDto, MemberDto, RoleDto, TeamDto } from '@avantcrm/contracts';
+import { useAuth } from '../../auth/auth-context';
 import { errorMessage } from '../../lib/api';
 import { Icon } from '../Icon';
 import { Drawer, Modal } from '../Ui';
@@ -87,7 +88,8 @@ export function EditMemberDrawer({ member, roles, teams, canManageRoles, canMana
 }
 
 export function InviteMemberModal({ roles, teams, onClose, onSubmit }: { roles: RoleDto[]; teams: TeamDto[]; onClose: () => void; onSubmit: (input: CreateInviteInput) => Promise<InviteDto> }) {
-  const delegableRoles = roles.filter((role) => role.level !== 4);
+  const { user } = useAuth();
+  const delegableRoles = roles.filter((role) => role.level !== 4 || user?.role.level === 4);
   const [email, setEmail] = useState('');
   const [roleId, setRoleId] = useState(delegableRoles[0]?.id ?? '');
   const [teamId, setTeamId] = useState(teams[0]?.id ?? '');

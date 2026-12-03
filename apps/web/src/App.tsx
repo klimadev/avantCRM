@@ -24,7 +24,7 @@ export default function App() {
 function AppRoutes() {
   const { loading, error, user, retry, needsSetup } = useAuth();
   const location = useLocation();
-  const isPublicInvite = /^\/(registro|entrar)\/[^/]+\/?$/.test(location.pathname);
+  const isPublicInvite = /^\/(?:registro\/[^/]+|entrar(?:\/[^/]+)?)\/?$/.test(location.pathname);
   const successMessage = (location.state as { successMessage?: unknown } | null)?.successMessage;
   const hasOnboardingSuccess = typeof successMessage === 'string';
 
@@ -36,7 +36,9 @@ function AppRoutes() {
   }
 
   return (
-    <Routes>
+    <>
+      {user && typeof successMessage === 'string' && <div className="form-success" role="status">{successMessage}</div>}
+      <Routes>
       <Route path="/login" element={user && !hasOnboardingSuccess ? <Navigate to="/dashboard" replace /> : <LoginPage />} />
       <Route path="/setup" element={needsSetup === null ? (
         <main className="auth-loading"><BrandMark size={44} /><div className="loading-line shimmer" /><p>Preparando primeiro acesso…</p></main>
@@ -46,6 +48,7 @@ function AppRoutes() {
         <Navigate to={user ? '/dashboard' : '/login'} replace />
       )} />
       <Route path="/registro/:token" element={<RegisterPage />} />
+      <Route path="/entrar" element={<JoinPage />} />
       <Route path="/entrar/:token" element={<JoinPage />} />
       <Route element={<RequireAuth />}>
         <Route element={<AppLayout />}>
@@ -60,7 +63,8 @@ function AppRoutes() {
         </Route>
       </Route>
       <Route path="*" element={<Navigate to={user ? '/dashboard' : '/login'} replace />} />
-    </Routes>
+      </Routes>
+    </>
   );
 }
 
