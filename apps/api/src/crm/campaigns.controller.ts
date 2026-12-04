@@ -1,0 +1,107 @@
+import { Body, Controller, Get, Param, Patch, Post, Query, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import {
+  campaignRecipientsQuerySchema,
+  createCampaignFromContactsSchema,
+  createCampaignFromCsvSchema,
+  createChannelConnectionSchema,
+  updateCampaignSchema,
+  type CampaignDto,
+  type CampaignRecipientsQuery,
+  type ChannelConnectionDto,
+  type CreateCampaignResult,
+  type CreateChannelConnectionInput,
+  type RecipientPage,
+  type UpdateCampaignInput,
+  type UserDto,
+} from '@avantcrm/contracts';
+import { AuthGuard } from '../auth/auth.guard.js';
+import { CurrentUser } from '../auth/current-user.js';
+import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
+import { CampaignsService } from './campaigns.service.js';
+
+@Controller('channel-connections')
+@UseGuards(AuthGuard)
+export class ChannelConnectionsController {
+  constructor(private readonly campaigns: CampaignsService) {}
+
+  @Get()
+  list(@CurrentUser() actor: UserDto): Promise<ChannelConnectionDto[]> {
+    return this.campaigns.listConnections(actor);
+  }
+
+  @Post()
+  create(
+    @CurrentUser() actor: UserDto,
+    @Body(new ZodValidationPipe(createChannelConnectionSchema)) input: CreateChannelConnectionInput,
+  ): Promise<ChannelConnectionDto> {
+    return this.campaigns.createConnection(actor, input);
+  }
+}
+
+@Controller('campaigns')
+@UseGuards(AuthGuard)
+export class CampaignsController {
+  constructor(private readonly campaigns: CampaignsService) {}
+
+  @Post('csv-preview')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024 } }))
+  previewCsv(
+    @UploadedFile() file: { buffer: Buffer; size: number } | undefined,
+  ): Promise<{ headers: string[]; rows: Record<string, string>[] }> {
+    return this.campaigns.previewCsv(file);
+  }
+
+  @Post()
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024 } }))
+  create(
+    @CurrentUser() actor: UserDto,
+    @UploadedFile() file: { buffer: Buffer; size: number } | undefined,
+    @Body() body: unknown,
+  ): Promise<CreateCampaignResult> {
+    if ((body as { sourceType?: unknown } | null)?.sourceType === 'csv') {
+      const input = new ZodValidationPipe(createCampaignFromCsvSchema).transform(body);
+      return this.campaigns.createFromCsv(actor, input, file);
+    }
+    const input = new ZodValidationPipe(createCampaignFromContactsSchema).transform(body);
+    return this.campaigns.createFromContacts(actor, input);
+  }
+
+  @Get()
+  list(@CurrentUser() actor: UserDto): Promise<CampaignDto[]> {
+    return this.campaigns.listCampaigns(actor);
+  }
+
+  @Get(':id')
+  get(@CurrentUser() actor: UserDto, @Param('id') id: string): Promise<CampaignDto> {
+    return this.campaigns.getCampaign(actor, id);
+  }
+
+  @Patch(':id')
+  update(
+    @CurrentUser() actor: UserDto,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(updateCampaignSchema)) input: UpdateCampaignInput,
+  ): Promise<CampaignDto> {
+    return this.campaigns.updateCampaign(actor, id, input);
+  }
+
+  @Post(':id/pause')
+  pause(@CurrentUser() actor: UserDto, @Param('id') id: string): Promise<CampaignDto> {
+    return this.campaigns.pauseCampaign(actor, id);
+  }
+
+  @Post(':id/resume')
+  resume(@CurrentUser() actor: UserDto, @Param('id') id: string): Promise<CampaignDto> {
+    return this.campaigns.resumeCampaign(actor, id);
+  }
+
+  @Get(':id/recipients')
+  getRecipients(
+    @CurrentUser() actor: UserDto,
+    @Param('id') id: string,
+    @Query(new ZodValidationPipe(campaignRecipientsQuerySchema)) query: CampaignRecipientsQuery,
+  ): Promise<RecipientPage> {
+    return this.campaigns.getRecipients(actor, id, query);
+  }
+}

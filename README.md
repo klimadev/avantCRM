@@ -50,6 +50,8 @@ Usuários de demonstração, somente em desenvolvimento/teste:
 
 A senha local é `avant2026`. Em produção, defina `SEED_DEMO_PASSWORD` com um segredo exclusivo e `NODE_ENV=production`; o cookie de sessão passa a exigir HTTPS.
 
+Campanhas Baileygate: defina `CAMPAIGN_ENCRYPTION_SECRET` com um segredo longo e exclusivo para cifrar as API keys no SQLite. O worker inicia com a API; use `CAMPAIGN_WORKER_ENABLED=false` somente em ambientes que não devam disparar mensagens.
+
 ## Verificar
 
 ```sh
@@ -57,7 +59,36 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm test:e2e
 ```
 
 O Playwright inicia API e UI com um banco SQLite isolado por execução. Os E2E cobrem autenticação segura, `dataScope`, isolamento de tenant, Stage Guards e transições do funil, além de tarefas, equipe, base, financeiro, console SaaS, onboarding, impersonação e busca global.
+## Versionamento e Release
 
+O projeto usa **Changesets** com versionamento fixo entre `apps/web`, `apps/api` e `packages/contracts`. O pacote web representa o produto; os demais recebem o mesmo bump sem duplicar notas.
+
+### Convenção de PR
+
+- **Título**: segue *Conventional Commits* (`feat:`, `fix:`, `docs:`, `chore:`, etc.). Exemplo: `feat(api): adiciona endpoint de releases`
+- **Mudança visível ao usuário**: exige changeset. Rode `pnpm changeset`, escolha `patch`/`minor`/`major` e escreva a nota editorial no formato:
+  ```
+  **Novidade** — Título curto: descrição do que mudou para o usuário.
+  ```
+  Categorias permitidas: **Novidade**, **Melhoria**, **Correção**, **Segurança**.
+- **Apenas docs/testes/refatoração**: adicione a label `skip-release` no PR para pular changeset.
+
+### Fluxo de release
+
+1. PRs com changeset abertos na `main` disparam o workflow **Changesets**.
+2. Ele abre um **PR automático de release** (`chore: release X.Y.Z`) que roda `pnpm release:version` (versiona pacotes + reconstrói `CHANGELOG.md` raiz + `release-feed.json`).
+3. Revisão humana no PR de release → merge.
+4. Merge na `main` cria **uma única tag `vX.Y.Z`** e **GitHub Release** cujo corpo é a seção correspondente do `CHANGELOG.md` (não usa `--generate-notes`).
+5. **Deploy continua manual** (PM2 + Apache). Nenhuma publicação no npm.
+
+### Comandos úteis
+
+```sh
+pnpm changeset           # cria changeset interativo
+pnpm changelog:build     # reconstrói CHANGELOG.md raiz + release-feed.json a partir de apps/web/CHANGELOG.md
+pnpm release:version     # roda changeset version + changelog:build
+pnpm lint && pnpm typecheck && pnpm test && pnpm test:e2e  # verificação completa
+```
 ## Limites do produto
 
 Não há IA, automações complexas nem omnichannel. Contatos, empresas e contratos são entidades separadas. Toda leitura e mutação é autorizada no backend; filtros na UI nunca são a fronteira de segurança.

@@ -13,6 +13,7 @@ import { EquipeModule } from './equipe/equipe.module.js';
 import { FinanceModule } from './finance/finance.module.js';
 import { PlatformModule } from './platform/platform.module.js';
 import { RegistrationModule } from './registration/registration.module.js';
+import { ReleasesModule } from './releases/releases.module.js';
 import { SearchModule } from './search/search.module.js';
 import { TasksModule } from './tasks/tasks.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
@@ -35,6 +36,7 @@ import { IntegrationsModule } from './integrations/integrations.module.js';
     TasksModule,
     NotificationsModule,
     IntegrationsModule,
+    ReleasesModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: OriginGuard },

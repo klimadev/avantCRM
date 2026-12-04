@@ -1,0 +1,610 @@
+import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { parse } from 'csv-parse/sync';
+import { and, count, desc, eq, inArray, sql } from 'drizzle-orm';
+import { requirePermission } from '../common/authorization.js';
+import { DATABASE, type AppDatabase } from '../database/database.js';
+import { channelConnections, campaignDailyUsage, campaignRecipients, campaigns, companies, contacts } from '../database/schema.js';
+import { scopeCondition } from './data-scope.js';
+import type {
+  CampaignDto,
+  CampaignRecipientDto,
+  CampaignRecipientsQuery,
+  CampaignStatsDto,
+  CampaignTodayDto,
+  ChannelConnectionDto,
+  CreateCampaignFromContactsInput,
+  CreateCampaignFromCsvInput,
+  CreateCampaignResult,
+  CreateChannelConnectionInput,
+  RecipientPage,
+  UpdateCampaignInput,
+  UserDto,
+} from '@avantcrm/contracts';
+import { newId } from '../common/ids.js';
+import { decryptApiKey, encryptApiKey } from '../common/crypto.js';
+
+function toConnectionDto(row: typeof channelConnections.$inferSelect): ChannelConnectionDto {
+  return {
+    id: row.id,
+    name: row.name,
+    instance: row.instance,
+    baseUrl: row.baseUrl,
+    status: row.status,
+    createdAt: row.createdAt,
+  };
+}
+
+function toCampaignDto(
+  row: typeof campaigns.$inferSelect,
+  stats: CampaignStatsDto,
+  today: CampaignTodayDto
+): CampaignDto {
+  return {
+    id: row.id,
+    name: row.name,
+    status: row.status,
+    sourceType: row.sourceType,
+    connectionId: row.connectionId,
+    dailyLimit: row.dailyLimit,
+    timezone: row.timezone,
+    messageVariants: row.messageVariants,
+    blockedUntil: row.blockedUntil,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    stats,
+    today,
+  };
+}
+
+function toRecipientDto(row: typeof campaignRecipients.$inferSelect): CampaignRecipientDto {
+  return {
+    id: row.id,
+    contactId: row.contactId,
+    phone: row.phone,
+    chatId: row.chatId,
+    context: row.context,
+    status: row.status,
+    attempts: row.attempts,
+    chosenVariant: row.chosenVariant,
+    renderedMessage: row.renderedMessage,
+    providerMessageId: row.providerMessageId,
+    sentAt: row.sentAt,
+    lastError: row.lastError,
+  };
+}
+
+type CsvUpload = { buffer: Buffer; size: number };
+type ParsedCsv = { headers: string[]; rows: Array<Record<string, string>> };
+
+function readCsv(file: CsvUpload | undefined): ParsedCsv {
+  if (!file) throw new BadRequestException({ statusCode: 400, message: 'Arquivo não enviado' });
+  if (file.size > 5 * 1024 * 1024) {
+    throw new BadRequestException({ statusCode: 400, message: 'Arquivo muito grande (máx 5MB)' });
+  }
+
+  let records: string[][];
+  try {
+    records = parse(file.buffer, {
+      bom: true,
+      delimiter: [',', ';'],
+      skip_empty_lines: true,
+      trim: true,
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'conteúdo inválido';
+    throw new BadRequestException({ statusCode: 400, message: `CSV inválido: ${message}` });
+  }
+
+  const [rawHeaders, ...rows] = records;
+  if (!rawHeaders || rows.length === 0) {
+    throw new BadRequestException({ statusCode: 400, message: 'CSV deve ter cabeçalho e ao menos uma linha' });
+  }
+
+  const headers = rawHeaders.map((header) => header.trim());
+  if (headers.some((header) => !header) || new Set(headers).size !== headers.length) {
+    throw new BadRequestException({ statusCode: 400, message: 'Cabeçalhos devem ser preenchidos e únicos' });
+  }
+
+  return {
+    headers,
+    rows: rows.map((values) => Object.fromEntries(headers.map((header, index) => [header, values[index] ?? '']))),
+  };
+}
+
+function normalizePhone(phone: string): string {
+  const digits = phone.replace(/\D/g, '');
+  return digits.length === 10 || digits.length === 11 ? `55${digits}` : digits;
+}
+
+function getTodayInTimezone(timezone: string, now = new Date()): string {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: timezone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(now);
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
+@Injectable()
+export class CampaignsService {
+  constructor(@Inject(DATABASE) private readonly db: AppDatabase) {}
+
+  // Channel Connections
+  async listConnections(actor: UserDto): Promise<ChannelConnectionDto[]> {
+    requirePermission(actor, 'campaigns.view');
+    const rows = this.db
+      .select()
+      .from(channelConnections)
+      .where(eq(channelConnections.tenantId, actor.tenantId))
+      .orderBy(desc(channelConnections.createdAt))
+      .all();
+    return rows.map(toConnectionDto);
+  }
+
+  async createConnection(actor: UserDto, input: CreateChannelConnectionInput): Promise<ChannelConnectionDto> {
+    requirePermission(actor, 'campaigns.manage');
+    const id = newId('conn');
+    const now = new Date().toISOString();
+    this.db.insert(channelConnections).values({
+      id,
+      tenantId: actor.tenantId,
+      name: input.name,
+      instance: input.instance,
+      baseUrl: input.baseUrl,
+      apiKeyEncrypted: encryptApiKey(input.apiKey),
+      status: 'connected',
+      createdAt: now,
+    }).run();
+    return this.getConnection(actor, id);
+  }
+
+  private async getConnection(actor: UserDto, id: string): Promise<ChannelConnectionDto> {
+    const row = this.db
+      .select()
+      .from(channelConnections)
+      .where(and(eq(channelConnections.id, id), eq(channelConnections.tenantId, actor.tenantId)))
+      .get();
+    if (!row) throw new NotFoundException({ statusCode: 404, message: 'Conexão não encontrada' });
+    return toConnectionDto(row);
+  }
+
+  async previewCsv(file: CsvUpload | undefined): Promise<ParsedCsv> {
+    const parsed = readCsv(file);
+    return { headers: parsed.headers, rows: parsed.rows.slice(0, 5) };
+  }
+
+  // Campaign CRUD
+  async createFromContacts(actor: UserDto, input: CreateCampaignFromContactsInput): Promise<CreateCampaignResult> {
+    requirePermission(actor, 'campaigns.manage');
+    await this.validateConnection(actor, input.connectionId);
+
+    const contactRows = this.db
+      .select({
+        id: contacts.id,
+        phone: contacts.phone,
+        name: contacts.name,
+        email: contacts.email,
+        companyName: companies.razao,
+      })
+      .from(contacts)
+      .innerJoin(companies, eq(contacts.companyPjId, companies.id))
+      .where(and(
+        eq(contacts.tenantId, actor.tenantId),
+        inArray(contacts.id, input.contactIds),
+        scopeCondition(actor, contacts.ownerId),
+      ))
+      .all();
+
+    let duplicates = 0;
+    let invalid = 0;
+    const seenPhones = new Set<string>();
+    const campaignId = newId('camp');
+    const recipientRows: Array<typeof campaignRecipients.$inferInsert> = [];
+
+    for (const contact of contactRows) {
+      const normalized = normalizePhone(contact.phone);
+      if (normalized.length < 12 || normalized.length > 15) { invalid++; continue; }
+      if (seenPhones.has(normalized)) { duplicates++; continue; }
+      seenPhones.add(normalized);
+      recipientRows.push({
+        id: newId('rcp'),
+        campaignId,
+        contactId: contact.id,
+        phone: normalized,
+        chatId: `${normalized}@s.whatsapp.net`,
+        context: {
+          nome: contact.name,
+          email: contact.email,
+          telefone: normalized,
+          empresa: contact.companyName,
+        },
+        status: 'pending',
+        attempts: 0,
+      });
+    }
+
+    if (recipientRows.length === 0) {
+      throw new BadRequestException({ statusCode: 400, message: 'Nenhum contato válido encontrado no seu escopo' });
+    }
+
+    const now = new Date().toISOString();
+    this.db.transaction((tx) => {
+      tx.insert(campaigns).values({
+        id: campaignId,
+        tenantId: actor.tenantId,
+        connectionId: input.connectionId,
+        name: input.name,
+        status: 'running',
+        sourceType: 'contacts',
+        dailyLimit: input.dailyLimit ?? 10,
+        timezone: input.timezone ?? 'America/Sao_Paulo',
+        messageVariants: input.messageVariants,
+        blockedUntil: null,
+        createdAt: now,
+        updatedAt: now,
+      }).run();
+      for (const recipient of recipientRows) tx.insert(campaignRecipients).values(recipient).run();
+    });
+
+    const campaign = await this.getCampaign(actor, campaignId);
+    return { campaign, importSummary: { created: recipientRows.length, duplicates, invalid } };
+  }
+
+  async createFromCsv(actor: UserDto, input: CreateCampaignFromCsvInput, file: CsvUpload | undefined): Promise<CreateCampaignResult> {
+    requirePermission(actor, 'campaigns.manage');
+    await this.validateConnection(actor, input.connectionId);
+    const messageVariants: unknown = input.messageVariants;
+    if (!Array.isArray(messageVariants) || !messageVariants.every((variant): variant is string => typeof variant === 'string')) {
+      throw new BadRequestException({ statusCode: 400, message: 'Variantes de mensagem inválidas' });
+    }
+    const dailyLimit = Number(input.dailyLimit ?? 10);
+    if (!Number.isInteger(dailyLimit) || dailyLimit < 1 || dailyLimit > 10000) {
+      throw new BadRequestException({ statusCode: 400, message: 'Limite diário inválido' });
+    }
+
+    const { headers, rows } = readCsv(file);
+    if (rows.length > 50000) {
+      throw new BadRequestException({ statusCode: 400, message: 'CSV excede o limite de 50.000 destinatários' });
+    }
+    if (!headers.includes(input.phoneColumn)) {
+      throw new BadRequestException({ statusCode: 400, message: `Coluna ${input.phoneColumn} não encontrada` });
+    }
+
+    let duplicates = 0;
+    let invalid = 0;
+    const seenPhones = new Set<string>();
+    const campaignId = newId('camp');
+    const recipientRows: Array<typeof campaignRecipients.$inferInsert> = [];
+
+    for (const row of rows) {
+      const normalized = normalizePhone(row[input.phoneColumn] ?? '');
+      if (normalized.length < 12 || normalized.length > 15) { invalid++; continue; }
+      if (seenPhones.has(normalized)) { duplicates++; continue; }
+      seenPhones.add(normalized);
+      recipientRows.push({
+        id: newId('rcp'),
+        campaignId,
+        contactId: null,
+        phone: normalized,
+        chatId: `${normalized}@s.whatsapp.net`,
+        context: Object.fromEntries(headers.filter((header) => header !== input.phoneColumn).map((header) => [header, row[header] ?? ''])),
+        status: 'pending',
+        attempts: 0,
+      });
+    }
+
+    if (recipientRows.length === 0) {
+      throw new BadRequestException({ statusCode: 400, message: 'Nenhum telefone válido encontrado no CSV' });
+    }
+
+    const now = new Date().toISOString();
+    const campaignRow: typeof campaigns.$inferInsert = {
+      id: campaignId,
+      tenantId: actor.tenantId,
+      connectionId: input.connectionId,
+      name: input.name,
+      status: 'running',
+      sourceType: 'csv',
+      dailyLimit,
+      timezone: input.timezone ?? 'America/Sao_Paulo',
+      messageVariants,
+      blockedUntil: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.db.transaction((tx) => {
+      tx.insert(campaigns).values(campaignRow).run();
+      for (const recipient of recipientRows) tx.insert(campaignRecipients).values(recipient).run();
+    });
+
+    const campaign = await this.getCampaign(actor, campaignId);
+    return { campaign, importSummary: { created: recipientRows.length, duplicates, invalid } };
+  }
+
+  private async validateConnection(actor: UserDto, connectionId: string): Promise<void> {
+    const conn = this.db
+      .select({ id: channelConnections.id })
+      .from(channelConnections)
+      .where(and(eq(channelConnections.id, connectionId), eq(channelConnections.tenantId, actor.tenantId)))
+      .get();
+    if (!conn) throw new BadRequestException({ statusCode: 400, message: 'Conexão não encontrada' });
+  }
+
+  async listCampaigns(actor: UserDto): Promise<CampaignDto[]> {
+    requirePermission(actor, 'campaigns.view');
+    const rows = this.db
+      .select()
+      .from(campaigns)
+      .where(eq(campaigns.tenantId, actor.tenantId))
+      .orderBy(desc(campaigns.createdAt))
+      .all();
+
+    return Promise.all(rows.map(row => this.enrichCampaign(row)));
+  }
+
+  async getCampaign(actor: UserDto, id: string): Promise<CampaignDto> {
+    requirePermission(actor, 'campaigns.view');
+    const row = this.db
+      .select()
+      .from(campaigns)
+      .where(and(eq(campaigns.id, id), eq(campaigns.tenantId, actor.tenantId)))
+      .get();
+    if (!row) throw new NotFoundException({ statusCode: 404, message: 'Campanha não encontrada' });
+    return this.enrichCampaign(row);
+  }
+
+  private async enrichCampaign(row: typeof campaigns.$inferSelect): Promise<CampaignDto> {
+    const stats = await this.computeStats(row.id);
+    const today = await this.computeToday(row.id, row.timezone, row.dailyLimit);
+    return toCampaignDto(row, stats, today);
+  }
+
+  private async computeStats(campaignId: string): Promise<CampaignStatsDto> {
+    const rows = this.db
+      .select({ status: campaignRecipients.status, count: count() })
+      .from(campaignRecipients)
+      .where(eq(campaignRecipients.campaignId, campaignId))
+      .groupBy(campaignRecipients.status)
+      .all();
+
+    const stats: CampaignStatsDto = { total: 0, pending: 0, sending: 0, sent: 0, failed: 0 };
+    for (const r of rows) {
+      stats.total += r.count;
+      stats[r.status as keyof CampaignStatsDto] = r.count;
+    }
+    return stats;
+  }
+
+  private async computeToday(campaignId: string, timezone: string, dailyLimit: number): Promise<CampaignTodayDto> {
+    const today = getTodayInTimezone(timezone);
+    const row = this.db
+      .select({ attempts: campaignDailyUsage.attempts, sent: campaignDailyUsage.sent })
+      .from(campaignDailyUsage)
+      .where(and(eq(campaignDailyUsage.campaignId, campaignId), eq(campaignDailyUsage.day, today)))
+      .get();
+
+    const attempts = row?.attempts ?? 0;
+    const sent = row?.sent ?? 0;
+    return {
+      attempts,
+      sent,
+      limit: dailyLimit,
+      remaining: Math.max(0, dailyLimit - attempts),
+    };
+  }
+
+  async updateCampaign(actor: UserDto, id: string, input: UpdateCampaignInput): Promise<CampaignDto> {
+    requirePermission(actor, 'campaigns.manage');
+    const row = this.db
+      .select()
+      .from(campaigns)
+      .where(and(eq(campaigns.id, id), eq(campaigns.tenantId, actor.tenantId)))
+      .get();
+    if (!row) throw new NotFoundException({ statusCode: 404, message: 'Campanha não encontrada' });
+
+    const updates: Partial<typeof campaigns.$inferInsert> = { updatedAt: new Date().toISOString() };
+    if (input.name !== undefined) updates.name = input.name;
+    if (input.dailyLimit !== undefined) updates.dailyLimit = input.dailyLimit;
+    if (input.messageVariants !== undefined) updates.messageVariants = input.messageVariants;
+
+    this.db.update(campaigns).set(updates).where(eq(campaigns.id, id)).run();
+    return this.getCampaign(actor, id);
+  }
+
+  async pauseCampaign(actor: UserDto, id: string): Promise<CampaignDto> {
+    requirePermission(actor, 'campaigns.manage');
+    const row = this.db
+      .select()
+      .from(campaigns)
+      .where(and(eq(campaigns.id, id), eq(campaigns.tenantId, actor.tenantId)))
+      .get();
+    if (!row) throw new NotFoundException({ statusCode: 404, message: 'Campanha não encontrada' });
+    if (row.status === 'finished') throw new ConflictException({ statusCode: 409, message: 'Campanha finalizada não pode ser pausada' });
+
+    this.db.update(campaigns).set({ status: 'paused', updatedAt: new Date().toISOString() }).where(eq(campaigns.id, id)).run();
+    return this.getCampaign(actor, id);
+  }
+
+  async resumeCampaign(actor: UserDto, id: string): Promise<CampaignDto> {
+    requirePermission(actor, 'campaigns.manage');
+    const row = this.db
+      .select()
+      .from(campaigns)
+      .where(and(eq(campaigns.id, id), eq(campaigns.tenantId, actor.tenantId)))
+      .get();
+    if (!row) throw new NotFoundException({ statusCode: 404, message: 'Campanha não encontrada' });
+    if (row.status === 'finished') throw new ConflictException({ statusCode: 409, message: 'Campanha finalizada não pode ser retomada' });
+
+    this.db.update(campaigns).set({ status: 'running', updatedAt: new Date().toISOString() }).where(eq(campaigns.id, id)).run();
+    return this.getCampaign(actor, id);
+  }
+
+  async getRecipients(actor: UserDto, campaignId: string, query: CampaignRecipientsQuery): Promise<RecipientPage> {
+    requirePermission(actor, 'campaigns.view');
+    const campaign = this.db
+      .select({ id: campaigns.id })
+      .from(campaigns)
+      .where(and(eq(campaigns.id, campaignId), eq(campaigns.tenantId, actor.tenantId)))
+      .get();
+    if (!campaign) throw new NotFoundException({ statusCode: 404, message: 'Campanha não encontrada' });
+    const conditions = [eq(campaignRecipients.campaignId, campaignId)];
+    if (query.status) conditions.push(eq(campaignRecipients.status, query.status));
+
+    const totalRow = this.db.select({ count: count() }).from(campaignRecipients).where(and(...conditions)).get();
+    const total = totalRow?.count ?? 0;
+
+    const rows = this.db
+      .select()
+      .from(campaignRecipients)
+      .where(and(...conditions))
+      .orderBy(desc(campaignRecipients.id))
+      .limit(query.pageSize)
+      .offset((query.page - 1) * query.pageSize)
+      .all();
+
+    return {
+      items: rows.map(toRecipientDto),
+      page: query.page,
+      pageSize: query.pageSize,
+      total,
+    };
+  }
+
+  // Worker methods
+  async getRunnableCampaigns(): Promise<Array<typeof campaigns.$inferSelect & { connection: typeof channelConnections.$inferSelect }>> {
+    const now = new Date().toISOString();
+    const rows = this.db
+      .select()
+      .from(campaigns)
+      .innerJoin(channelConnections, eq(campaigns.connectionId, channelConnections.id))
+      .where(and(
+        eq(campaigns.status, 'running'),
+        sql`${campaigns.blockedUntil} IS NULL OR ${campaigns.blockedUntil} <= ${now}`
+      ))
+      .all();
+
+    // Filter by daily limit
+    const runnable = [];
+    for (const r of rows) {
+      const campaign = r.campaigns;
+      const today = getTodayInTimezone(campaign.timezone);
+      const usage = this.db
+        .select({ attempts: campaignDailyUsage.attempts })
+        .from(campaignDailyUsage)
+        .where(and(eq(campaignDailyUsage.campaignId, campaign.id), eq(campaignDailyUsage.day, today)))
+        .get();
+      const attemptsToday = usage?.attempts ?? 0;
+      if (attemptsToday < campaign.dailyLimit) {
+        runnable.push({ ...campaign, connection: r.channel_connections });
+      }
+    }
+    return runnable;
+  }
+
+  async reservePendingForSending(campaignId: string, limit: number): Promise<typeof campaignRecipients.$inferSelect[]> {
+    if (limit <= 0) return [];
+    return this.db.transaction((tx) => {
+      const campaign = tx.select({
+        status: campaigns.status,
+        dailyLimit: campaigns.dailyLimit,
+        timezone: campaigns.timezone,
+        blockedUntil: campaigns.blockedUntil,
+      }).from(campaigns).where(eq(campaigns.id, campaignId)).get();
+      const now = new Date().toISOString();
+      if (!campaign || campaign.status !== 'running' || (campaign.blockedUntil && campaign.blockedUntil > now)) return [];
+
+      const day = getTodayInTimezone(campaign.timezone);
+      const usage = tx.select({ attempts: campaignDailyUsage.attempts })
+        .from(campaignDailyUsage)
+        .where(and(eq(campaignDailyUsage.campaignId, campaignId), eq(campaignDailyUsage.day, day)))
+        .get();
+      const remaining = Math.min(limit, campaign.dailyLimit - (usage?.attempts ?? 0));
+      if (remaining <= 0) return [];
+
+      const candidates = tx.select().from(campaignRecipients)
+        .where(and(eq(campaignRecipients.campaignId, campaignId), eq(campaignRecipients.status, 'pending')))
+        .orderBy(campaignRecipients.id)
+        .limit(remaining)
+        .all();
+      const claimedIds: string[] = [];
+      for (const recipient of candidates) {
+        const claimed = tx.update(campaignRecipients)
+          .set({ status: 'sending', attempts: sql`${campaignRecipients.attempts} + 1` })
+          .where(and(eq(campaignRecipients.id, recipient.id), eq(campaignRecipients.status, 'pending')))
+          .run();
+        if (claimed.changes === 1) claimedIds.push(recipient.id);
+      }
+      if (claimedIds.length === 0) return [];
+
+      tx.insert(campaignDailyUsage)
+        .values({ campaignId, day, attempts: claimedIds.length, sent: 0 })
+        .onConflictDoUpdate({
+          target: [campaignDailyUsage.campaignId, campaignDailyUsage.day],
+          set: { attempts: sql`${campaignDailyUsage.attempts} + ${claimedIds.length}` },
+        })
+        .run();
+
+      return candidates
+        .filter((recipient) => claimedIds.includes(recipient.id))
+        .map((recipient) => ({ ...recipient, status: 'sending' as const, attempts: recipient.attempts + 1 }));
+    });
+  }
+
+  async markSent(recipientId: string, providerMessageId: string | null, chosenVariant: string, renderedMessage: string): Promise<void> {
+    const now = new Date().toISOString();
+    this.db.update(campaignRecipients)
+      .set({ status: 'sent', providerMessageId, chosenVariant, renderedMessage, sentAt: now, lastError: null })
+      .where(and(eq(campaignRecipients.id, recipientId), eq(campaignRecipients.status, 'sending')))
+      .run();
+  }
+
+  async markFailed(recipientId: string, error: string): Promise<void> {
+    this.db.update(campaignRecipients)
+      .set({ status: 'failed', lastError: error })
+      .where(and(eq(campaignRecipients.id, recipientId), eq(campaignRecipients.status, 'sending')))
+      .run();
+  }
+
+  async incrementDailySent(campaignId: string, timezone: string): Promise<void> {
+    const day = getTodayInTimezone(timezone);
+    this.db.update(campaignDailyUsage)
+      .set({ sent: sql`${campaignDailyUsage.sent} + 1` })
+      .where(and(eq(campaignDailyUsage.campaignId, campaignId), eq(campaignDailyUsage.day, day)))
+      .run();
+  }
+
+  async checkAndUpdateCampaignStatus(campaignId: string): Promise<void> {
+    const stats = await this.computeStats(campaignId);
+    if (stats.pending === 0 && stats.sending === 0 && stats.total > 0) {
+      this.db.update(campaigns).set({ status: 'finished', updatedAt: new Date().toISOString() }).where(eq(campaigns.id, campaignId)).run();
+    }
+  }
+
+  async blockCampaign(campaignId: string, retryAfterSeconds: number): Promise<void> {
+    const blockedUntil = new Date(Date.now() + retryAfterSeconds * 1000).toISOString();
+    this.db.update(campaigns).set({ blockedUntil, updatedAt: new Date().toISOString() }).where(eq(campaigns.id, campaignId)).run();
+  }
+
+  async getConnectionApiKey(connectionId: string): Promise<string> {
+    const row = this.db
+      .select({ apiKeyEncrypted: channelConnections.apiKeyEncrypted })
+      .from(channelConnections)
+      .where(eq(channelConnections.id, connectionId))
+      .get();
+    if (!row) throw new Error('Connection not found');
+    return decryptApiKey(row.apiKeyEncrypted);
+  }
+
+  async recoverStuckSending(): Promise<number> {
+    const result = this.db.update(campaignRecipients)
+      .set({
+        status: 'failed',
+        lastError: 'Envio interrompido; confirmação do provedor indisponível. Não reenviado automaticamente.',
+      })
+      .where(eq(campaignRecipients.status, 'sending'))
+      .run();
+    return result.changes;
+  }
+}

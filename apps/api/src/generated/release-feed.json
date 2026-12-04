@@ -1,0 +1,49 @@
+{
+  "currentVersion": "0.2.0",
+  "releases": [
+    {
+      "version": "0.2.0",
+      "releasedAt": "2026-12-04",
+      "summary": "Novidade: Campanhas Baileygate",
+      "items": [
+        {
+          "category": "feature",
+          "title": "Campanhas Baileygate",
+          "description": "Crie campanhas com conexões protegidas, importação de CSV ou contatos, variantes de mensagem, limite diário persistente e acompanhamento, pausa e edição de destinatários."
+        },
+        {
+          "category": "feature",
+          "title": "Histórico de evolução do CRM",
+          "description": "Acompanhe funcionalidades, melhorias e correções na nova página Novidades, com avisos de releases ainda não lidas."
+        },
+        {
+          "category": "improvement",
+          "title": "Releases no sino",
+          "description": "Veja novas versões no centro de notificações com contador unificado e acesso direto ao histórico, usando a mesma leitura da página Novidades."
+        }
+      ]
+    },
+    {
+      "version": "0.1.0",
+      "releasedAt": "2026-12-03",
+      "summary": "Novidade: MVP Inicial",
+      "items": [
+        {
+          "category": "feature",
+          "title": "MVP Inicial",
+          "description": "Plataforma Avant CRM funcional com autenticação, gestão de empresas, contatos, funis de vendas, negócios, tarefas e equipe."
+        },
+        {
+          "category": "improvement",
+          "title": "Configuração Inicial Assistida",
+          "description": "Wizard de primeira execução para criar empresa, administrador e funil padrão em poucos passos."
+        },
+        {
+          "category": "fix",
+          "title": "Persistência de Sessão",
+          "description": "Correção no cookie HttpOnly para manter login entre reinicializações do navegador."
+        }
+      ]
+    }
+  ]
+}

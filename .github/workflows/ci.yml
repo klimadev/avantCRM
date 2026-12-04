@@ -1,0 +1,155 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-typecheck-test:
+    name: Lint, Typecheck, Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12
+          run_install: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Test
+        run: pnpm test
+
+      - name: Build changelog
+        run: pnpm changelog:build
+
+      - name: Verify derived artifacts up to date
+        run: |
+          if ! git diff --exit-code CHANGELOG.md apps/api/src/generated/release-feed.json; then
+            echo "::error::Derived artifacts are stale. Run 'pnpm changelog:build' and commit the changes."
+            echo "Changed files:"
+            git diff --name-only CHANGELOG.md apps/api/src/generated/release-feed.json
+            exit 1
+          fi
+
+  test-e2e:
+    name: E2E Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12
+          run_install: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm build
+
+      - name: Install Playwright browsers
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Run E2E tests
+        run: pnpm test:e2e
+
+  validate-pr:
+    name: Validate PR
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12
+          run_install: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check Conventional Commit title
+        run: |
+          TITLE="${{ github.event.pull_request.title }}"
+          if ! echo "$TITLE" | grep -qE '^(feat|fix|docs|style|refactor|perf|test|chore|build|ci|revert)(\(.+\))?: .+'; then
+            echo "::error::PR title must follow Conventional Commits format: <type>(<scope>): <description>"
+            echo "Example: feat(api): add new endpoint"
+            exit 1
+          fi
+
+      - name: Check for changeset when needed
+        id: changeset-check
+        run: |
+          # Skip if skip-release label is present
+          if echo "${{ github.event.pull_request.labels.*.name }}" | grep -q "skip-release"; then
+            echo "skip-release label found, skipping changeset check"
+            exit 0
+          fi
+
+          # Skip if this is a release PR (created by changesets/action)
+          PR_TITLE="${{ github.event.pull_request.title }}"
+          if echo "$PR_TITLE" | grep -q '^chore: release '; then
+            echo "Release PR detected, skipping changeset check"
+            exit 0
+          fi
+
+          # Use changeset status to detect if changeset is needed
+          # This correctly ignores test files, docs, config, etc.
+          if pnpm changeset status --since=origin/main 2>/dev/null | grep -q 'No unreleased changesets'; then
+            echo "No changeset needed (no product changes detected by changesets)"
+            exit 0
+          fi
+
+          # Check if changeset exists
+          if [ ! -f .changeset/*.md ] && [ -z "$(ls -A .changeset/*.md 2>/dev/null)" ]; then
+            echo "::error::Changeset required for this PR. Run 'pnpm changeset' to create one."
+            echo "Add 'skip-release' label to bypass for docs-only or test-only changes."
+            exit 1
+          fi
+          echo "Changeset check passed"

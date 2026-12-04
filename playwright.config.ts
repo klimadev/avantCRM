@@ -12,7 +12,10 @@ const serverEnv = {
   NODE_ENV: 'test',
   SEED_DEMO_PASSWORD: 'avant2026',
   AUTH_LOGIN_RATE_LIMIT: '50',
-  PORT: '3000',
+  CAMPAIGN_WORKER_ENABLED: 'false',
+  CAMPAIGN_ENCRYPTION_SECRET: 'playwright-only-campaign-encryption-secret',
+  PORT: '3101',
+  VITE_API_PROXY_TARGET: 'http://127.0.0.1:3101',
   TZ: 'UTC',
 };
 
@@ -35,14 +38,14 @@ export default defineConfig({
   webServer: [
     {
       command:
-        'pnpm --filter @avantcrm/contracts build && pnpm --filter @avantcrm/api db:migrate && pnpm --filter @avantcrm/api db:seed && pnpm --filter @avantcrm/api dev',
-      url: 'http://127.0.0.1:3000/api/auth/me',
+        'pnpm --filter @avantcrm/api db:migrate && pnpm --filter @avantcrm/api db:seed && pnpm --filter @avantcrm/api start',
+      url: 'http://127.0.0.1:3101/api/auth/setup',
       env: serverEnv,
       reuseExistingServer: false,
       timeout: 300_000,
     },
     {
-      command: 'pnpm --filter @avantcrm/web build && pnpm --filter @avantcrm/web preview',
+      command: 'pnpm --filter @avantcrm/web preview',
       url: 'http://127.0.0.1:5173/login',
       env: serverEnv,
       reuseExistingServer: false,

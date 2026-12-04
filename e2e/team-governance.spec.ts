@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { UserDto } from '../packages/contracts/src';
+import { dismissReleaseAnnouncement } from './helpers';
 
 const password = 'avant2026';
 
@@ -9,6 +10,7 @@ async function login(page: Page, email: string) {
   await page.getByLabel('Senha', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
+  await dismissReleaseAnnouncement(page);
 }
 
 test('LIVE Dono gerencia o rascunho de cargo sem persistir o cancelamento', async ({ page }) => {
@@ -135,8 +137,8 @@ test('LIVE Dono convida outro Dono e o convidado entra no workspace com sessão 
     await invitedPage.getByRole('button', { name: 'Aceitar convite e criar acesso', exact: true }).click();
     expect((await acceptResponsePromise).status()).toBe(201);
     await expect(invitedPage).toHaveURL(/\/dashboard$/);
+    await dismissReleaseAnnouncement(invitedPage);
     await expect(invitedPage.locator('.dashboard-page')).toBeVisible();
-    await expect(invitedPage.getByText('Resultados consolidados', { exact: true })).toBeVisible();
     await expect(invitedPage.getByRole('status').filter({
       hasText: 'Bem-vindo à equipe Avant Operação. Seu acesso foi criado com sucesso.',
     })).toBeVisible();

@@ -4,26 +4,34 @@
   "private": true,
   "type": "module",
   "packageManager": "pnpm@12.21.0",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "pnpm --filter @avantcrm/contracts build && pnpm --parallel --filter @avantcrm/api --filter @avantcrm/web dev",
     "build": "pnpm -r build",
     "lint": "eslint . --cache --cache-location node_modules/.cache/.eslintcache",
     "typecheck": "pnpm -r typecheck",
-    "test": "pnpm -r test",
-    "test:e2e": "PLAYWRIGHT_BROWSERS_PATH=0 playwright test",
+    "test": "pnpm -r test && pnpm vitest run scripts/release/build-feed.test.ts",
+    "test:e2e": "pnpm build && PLAYWRIGHT_BROWSERS_PATH=0 playwright test",
+    "changelog:build": "tsx scripts/release/build-feed.ts",
+    "release:version": "changeset version && pnpm changelog:build",
     "db:migrate": "pnpm --filter @avantcrm/api db:migrate",
     "db:seed": "pnpm --filter @avantcrm/api db:seed",
     "db:backfill-role-presets": "pnpm --filter @avantcrm/api db:backfill-role-presets"
   },
   "devDependencies": {
+    "@changesets/changelog-github": "^2.0.0",
+    "@changesets/cli": "^3.1.0",
     "@eslint/js": "^9.39.0",
     "@playwright/test": "^1.56.1",
     "eslint": "^9.39.0",
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.4.24",
     "globals": "^16.5.0",
+    "tsx": "^4.23.15",
     "typescript": "^5.9.3",
-    "typescript-eslint": "^8.46.4"
+    "typescript-eslint": "^8.46.4",
+    "vitest": "^3.2.7"
   }
 }

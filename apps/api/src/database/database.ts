@@ -249,13 +249,80 @@ CREATE TABLE IF NOT EXISTS notifications (
   read_at TEXT
 );
 CREATE INDEX IF NOT EXISTS notifications_tenant_idx ON notifications(tenant_id);
+CREATE TABLE IF NOT EXISTS release_reads (
+  tenant_id TEXT NOT NULL REFERENCES tenants(id),
+  user_id TEXT NOT NULL REFERENCES users(id),
+  version TEXT NOT NULL,
+  read_at TEXT NOT NULL,
+  PRIMARY KEY(tenant_id, user_id, version)
+);
+CREATE INDEX IF NOT EXISTS release_reads_tenant_user_idx ON release_reads(tenant_id, user_id);
+CREATE INDEX IF NOT EXISTS release_reads_version_idx ON release_reads(version);
 CREATE TABLE IF NOT EXISTS tenant_usage (
   tenant_id TEXT NOT NULL REFERENCES tenants(id),
   day TEXT NOT NULL,
   api_calls INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY(tenant_id, day)
 );
-PRAGMA user_version = 2;
+CREATE TABLE IF NOT EXISTS channel_connections (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL REFERENCES tenants(id),
+  name TEXT NOT NULL,
+  instance TEXT NOT NULL,
+  base_url TEXT NOT NULL,
+  api_key_encrypted TEXT NOT NULL,
+  status TEXT NOT NULL CHECK(status IN ('connected', 'disconnected', 'error')) DEFAULT 'disconnected',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS channel_connections_tenant_idx ON channel_connections(tenant_id);
+CREATE TABLE IF NOT EXISTS campaigns (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL REFERENCES tenants(id),
+  connection_id TEXT NOT NULL REFERENCES channel_connections(id),
+  name TEXT NOT NULL,
+  status TEXT NOT NULL CHECK(status IN ('running', 'paused', 'finished')) DEFAULT 'running',
+  source_type TEXT NOT NULL CHECK(source_type IN ('csv', 'contacts')),
+  daily_limit INTEGER NOT NULL DEFAULT 10,
+  timezone TEXT NOT NULL DEFAULT 'America/Sao_Paulo',
+  message_variants TEXT NOT NULL,
+  blocked_until TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS campaigns_tenant_idx ON campaigns(tenant_id);
+CREATE INDEX IF NOT EXISTS campaigns_connection_idx ON campaigns(connection_id);
+CREATE INDEX IF NOT EXISTS campaigns_status_idx ON campaigns(status);
+CREATE TABLE IF NOT EXISTS campaign_recipients (
+  id TEXT PRIMARY KEY,
+  campaign_id TEXT NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+  contact_id TEXT REFERENCES contacts(id),
+  phone TEXT NOT NULL,
+  chat_id TEXT NOT NULL,
+  context TEXT NOT NULL,
+  status TEXT NOT NULL CHECK(status IN ('pending', 'sending', 'sent', 'failed')) DEFAULT 'pending',
+  attempts INTEGER NOT NULL DEFAULT 0,
+  chosen_variant TEXT,
+  rendered_message TEXT,
+  provider_message_id TEXT,
+  sent_at TEXT,
+  last_error TEXT
+);
+CREATE INDEX IF NOT EXISTS campaign_recipients_campaign_idx ON campaign_recipients(campaign_id);
+CREATE INDEX IF NOT EXISTS campaign_recipients_status_idx ON campaign_recipients(status);
+CREATE INDEX IF NOT EXISTS campaign_recipients_phone_idx ON campaign_recipients(phone);
+CREATE UNIQUE INDEX IF NOT EXISTS campaign_recipients_campaign_phone_unique ON campaign_recipients(campaign_id, phone);
+CREATE TABLE IF NOT EXISTS campaign_daily_usage (
+  campaign_id TEXT NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+  day TEXT NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  sent INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY(campaign_id, day)
+);
+UPDATE roles SET permissions = json_insert(permissions, '$[#]', 'campaigns.view')
+WHERE level = 4 AND NOT EXISTS (SELECT 1 FROM json_each(roles.permissions) WHERE json_each.value = 'campaigns.view');
+UPDATE roles SET permissions = json_insert(permissions, '$[#]', 'campaigns.manage')
+WHERE level = 4 AND NOT EXISTS (SELECT 1 FROM json_each(roles.permissions) WHERE json_each.value = 'campaigns.manage');
+PRAGMA user_version = 4;
 `;
 
 const columnMigrations = [

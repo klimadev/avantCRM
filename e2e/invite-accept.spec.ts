@@ -1,6 +1,6 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 import type { InvitePreviewDto, InviteValidationDto, UserDto } from '../packages/contracts/src';
-
+import { dismissReleaseAnnouncement } from './helpers';
 const validation: InviteValidationDto = {
   email: 'n***@empresa.com.br',
   organizationName: 'Empresa Convite',
@@ -162,6 +162,7 @@ test('aceita uma única vez, desabilita controles e entra autenticado sem enviar
   });
   releaseAccept();
   await expect(page).toHaveURL(/\/dashboard$/);
+  await dismissReleaseAnnouncement(page);
   await expect(page.getByRole('status').filter({ hasText: 'Bem-vindo à equipe Empresa Convite. Seu acesso foi criado com sucesso.' })).toBeVisible();
   expect(acceptBody).toEqual({
     token: 'token-valido',

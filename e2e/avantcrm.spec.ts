@@ -6,6 +6,7 @@ import type {
   FunnelDto,
   UserDto,
 } from '../packages/contracts/src';
+import { dismissReleaseAnnouncement } from './helpers';
 
 const password = 'avant2026';
 
@@ -20,7 +21,9 @@ async function login(page: Page, email: string) {
   expect((await responsePromise).ok()).toBeTruthy();
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByTestId('analytics-chart')).toBeVisible();
+  await dismissReleaseAnnouncement(page);
 }
+
 
 async function logout(page: Page) {
   const responsePromise = page.waitForResponse(
@@ -184,6 +187,7 @@ test('autenticação, escopos, isolamento e funil operam de ponta a ponta', asyn
   expect(initial.checklist.find((item) => item.key === 'proposta_enviada')?.done).toBeFalsy();
 
   await page.goto('/funnel');
+  await dismissReleaseAnnouncement(page);
   await expect(page.getByTestId('stage-st-1').getByTestId('deal-card-d-101')).toBeVisible();
   await page.getByTestId('deal-card-d-101').click();
   await expect(page.getByTestId('deal-drawer')).toBeVisible();

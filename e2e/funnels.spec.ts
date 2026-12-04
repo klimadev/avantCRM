@@ -11,6 +11,7 @@ import type {
   InviteDto,
   StageDto,
 } from '../packages/contracts/src';
+import { dismissReleaseAnnouncement } from './helpers';
 
 const password = 'avant2026';
 
@@ -20,6 +21,7 @@ async function login(page: Page, email: string, secret = password) {
   await page.getByLabel('Senha', { exact: true }).fill(secret);
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
+  await dismissReleaseAnnouncement(page);
 }
 
 async function getJson<T>(page: Page, path: string): Promise<T> {
@@ -479,6 +481,7 @@ test.describe('deep links de configuração', () => {
     await expect(page).toHaveURL(/\/funnel$/);
     await page.getByRole('button', { name: 'Fechar painel', exact: true }).click();
     await page.goBack();
+    await dismissReleaseAnnouncement(page);
     await expect(page).toHaveURL(/\/dashboard$/);
   });
 
@@ -492,6 +495,7 @@ test.describe('deep links de configuração', () => {
     await expect(page).toHaveURL(/\/funnel$/);
     await page.getByRole('button', { name: 'Fechar painel', exact: true }).click();
     await page.goBack();
+    await dismissReleaseAnnouncement(page);
     await expect(page).toHaveURL(/\/dashboard$/);
   });
 
@@ -551,6 +555,7 @@ test('deep links da base abrem o diálogo e a tab corretos sem apagar contato ex
   await expect(page).toHaveURL(/\/base$/);
   await page.getByRole('button', { name: 'Fechar janela', exact: true }).click();
   await page.goBack();
+  await dismissReleaseAnnouncement(page);
   await expect(page).toHaveURL(/\/dashboard$/);
 
   await page.goto('/base?create=contact');

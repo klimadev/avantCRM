@@ -12,6 +12,7 @@ import type {
   TeamDto,
   UserDto,
 } from '../packages/contracts/src';
+import { dismissReleaseAnnouncement } from './helpers';
 
 const password = 'avant2026';
 
@@ -21,6 +22,7 @@ async function login(page: Page, email: string) {
   await page.getByLabel('Senha', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
+  await dismissReleaseAnnouncement(page);
 }
 
 test('módulos completos operam com dados reais, onboarding e console SaaS', async ({ page }) => {
@@ -261,6 +263,7 @@ test('módulos completos operam com dados reais, onboarding e console SaaS', asy
   expect(((await (await page.request.get('/api/auth/me')).json()) as UserDto).tenantId).toBe('tenant-avant');
 
   await page.goto('/dashboard');
+  await dismissReleaseAnnouncement(page);
   await expect(page.getByTestId('design-system-link')).toHaveCount(0);
   await page.getByTestId('command-button').click();
   await page.getByLabel('Buscar no workspace', { exact: true }).fill('Multi-Unidades');

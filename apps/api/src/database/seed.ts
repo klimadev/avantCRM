@@ -130,6 +130,8 @@ const roleRows: (typeof roles.$inferInsert)[] = [
       'vendas.archive',
       'vendas.funnels',
       'vendas.exportCsv',
+      'campaigns.view',
+      'campaigns.manage',
       'tarefas.self',
       'tarefas.manage',
       'financeiro.view',
@@ -143,7 +145,7 @@ const roleRows: (typeof roles.$inferInsert)[] = [
     name: 'Colaborador',
     level: 1,
     dataScope: 'OWN',
-    permissions: ['vendas.create', 'tarefas.self', 'vendas.exportCsv'],
+    permissions: ['vendas.create', 'tarefas.self', 'vendas.exportCsv', 'campaigns.view'],
   },
   {
     id: 'beta-r-owner',
@@ -172,6 +174,8 @@ const roleRows: (typeof roles.$inferInsert)[] = [
       'vendas.archive',
       'vendas.funnels',
       'vendas.exportCsv',
+      'campaigns.view',
+      'campaigns.manage',
       'tarefas.self',
       'tarefas.manage',
       'financeiro.view',
@@ -185,7 +189,7 @@ const roleRows: (typeof roles.$inferInsert)[] = [
     name: 'Colaborador',
     level: 1,
     dataScope: 'OWN',
-    permissions: ['vendas.create', 'tarefas.self', 'vendas.exportCsv'],
+    permissions: ['vendas.create', 'tarefas.self', 'vendas.exportCsv', 'campaigns.view'],
   },
 ];
 

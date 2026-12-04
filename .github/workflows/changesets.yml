@@ -1,0 +1,144 @@
+name: Changesets
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: changesets-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  release:
+    name: Create Release PR
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12
+          run_install: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Create Release PR
+        uses: changesets/action@v1
+        with:
+          version: pnpm release:version
+          commit: 'chore: version packages'
+          title: 'chore: release %{version}'
+          publish: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  release-on-merge:
+    name: Tag and GitHub Release
+    runs-on: ubuntu-latest
+    needs: release
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12
+          run_install: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check if this is a release commit
+        id: release-check
+        run: |
+          LAST_COMMIT_MSG=$(git log -1 --pretty=%B)
+          if echo "$LAST_COMMIT_MSG" | grep -q '^chore: version packages$'; then
+            echo "is_release=true" >> $GITHUB_OUTPUT
+            VERSION=$(cat apps/web/package.json | grep '"version"' | head -1 | sed 's/.*"version": "\(.*\)".*/\1/')
+            echo "version=$VERSION" >> $GITHUB_OUTPUT
+          else
+            echo "is_release=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Validate release artifacts
+        if: steps.release-check.outputs.is_release == 'true'
+        run: |
+          pnpm changelog:build
+          pnpm vitest run scripts/release/build-feed.test.ts
+          if ! git diff --exit-code CHANGELOG.md apps/api/src/generated/release-feed.json; then
+            echo "::error::Derived artifacts don't match committed state"
+            exit 1
+          fi
+
+      - name: Verify tag does not already exist
+        if: steps.release-check.outputs.is_release == 'true'
+        id: tag-check
+        run: |
+          VERSION="${{ steps.release-check.outputs.version }}"
+          if git rev-parse "v$VERSION" >/dev/null 2>&1; then
+            echo "Tag v$VERSION already exists, skipping tag and release creation"
+            echo "skip=true" >> $GITHUB_OUTPUT
+          else
+            echo "skip=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Create Git Tag
+        if: steps.release-check.outputs.is_release == 'true' && steps.tag-check.outputs.skip == 'false'
+        run: |
+          VERSION="${{ steps.release-check.outputs.version }}"
+          git tag "v$VERSION"
+          git push origin "v$VERSION"
+
+      - name: Extract release notes from CHANGELOG
+        if: steps.release-check.outputs.is_release == 'true' && steps.tag-check.outputs.skip == 'false'
+        id: extract-notes
+        run: |
+          VERSION="${{ steps.release-check.outputs.version }}"
+          awk -v ver="$VERSION" '
+            /^## \[/ { in_section=0 }
+            $0 ~ "^## \\[" ver "\\]" { in_section=1; next }
+            in_section { print }
+          ' CHANGELOG.md > release-body.md || echo "Release ${VERSION}" > release-body.md
+          echo "body<<EOF" >> $GITHUB_OUTPUT
+          cat release-body.md >> $GITHUB_OUTPUT
+          echo "EOF" >> $GITHUB_OUTPUT
+
+      - name: Create GitHub Release
+        if: steps.release-check.outputs.is_release == 'true' && steps.tag-check.outputs.skip == 'false'
+        uses: softprops/action-gh-release@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: v${{ steps.release-check.outputs.version }}
+          name: v${{ steps.release-check.outputs.version }}
+          body_path: ./release-body.md
+          draft: false
+          prerelease: false

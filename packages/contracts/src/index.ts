@@ -9,6 +9,8 @@ export const permissions = [
   'vendas.archive',
   'vendas.funnels',
   'vendas.exportCsv',
+  'campaigns.view',
+  'campaigns.manage',
   'tarefas.self',
   'tarefas.manage',
   'financeiro.view',
@@ -96,6 +98,8 @@ export const rolePresetMetadata = {
       'vendas.create',
       'vendas.archive',
       'vendas.funnels',
+      'campaigns.view',
+      'campaigns.manage',
       'tarefas.self',
       'tarefas.manage',
       'financeiro.view',
@@ -110,7 +114,7 @@ export const rolePresetMetadata = {
     description: 'Cria e edita os próprios negócios e tarefas.',
     level: 1,
     dataScope: 'OWN',
-    permissions: ['vendas.create', 'tarefas.self'],
+    permissions: ['vendas.create', 'tarefas.self', 'campaigns.view'],
     system: false,
     immutable: false,
   },
@@ -493,6 +497,37 @@ export interface NotificationDto {
   readAt: string | null;
 }
 
+export type ReleaseCategory = 'feature' | 'improvement' | 'fix' | 'security';
+
+export interface ReleaseItemDto {
+  category: ReleaseCategory;
+  title: string;
+  description: string;
+}
+
+export interface ReleaseDto {
+  version: string;
+  releasedAt: string;
+  summary: string;
+  items: ReleaseItemDto[];
+  readAt: string | null;
+}
+
+export interface ReleaseFeedDto {
+  currentVersion: string;
+  unreadCount: number;
+  releases: ReleaseDto[];
+}
+
+export interface ReleaseReadDto {
+  version: string;
+  readAt: string;
+}
+
+export interface AppMetaDto {
+  version: string;
+  commitSha: string | null;
+}
 export interface StageConfigDto {
   id: string;
   name: string;
@@ -535,6 +570,148 @@ export const cnpjSchema = z.string()
   .max(18)
   .transform((value) => value.replace(/\D/g, ''))
   .pipe(z.string().regex(/^\d{14}$/));
+export const campaignStatuses = ['running', 'paused', 'finished'] as const;
+export const campaignSourceTypes = ['csv', 'contacts'] as const;
+export const recipientStatuses = ['pending', 'sending', 'sent', 'failed'] as const;
+
+export type CampaignStatus = (typeof campaignStatuses)[number];
+export type CampaignSourceType = (typeof campaignSourceTypes)[number];
+export type RecipientStatus = (typeof recipientStatuses)[number];
+
+export interface ChannelConnectionDto {
+  id: string;
+  name: string;
+  instance: string;
+  baseUrl: string;
+  status: 'connected' | 'disconnected' | 'error';
+  createdAt: string;
+}
+
+
+export interface CampaignStatsDto {
+  total: number;
+  pending: number;
+  sending: number;
+  sent: number;
+  failed: number;
+}
+
+export interface CampaignTodayDto {
+  attempts: number;
+  sent: number;
+  limit: number;
+  remaining: number;
+}
+
+export interface CampaignDto {
+  id: string;
+  name: string;
+  status: CampaignStatus;
+  sourceType: CampaignSourceType;
+  connectionId: string;
+  dailyLimit: number;
+  timezone: string;
+  messageVariants: string[];
+  blockedUntil: string | null;
+  createdAt: string;
+  updatedAt: string;
+  stats: CampaignStatsDto;
+  today: CampaignTodayDto;
+}
+
+export interface CampaignRecipientDto {
+  id: string;
+  contactId: string | null;
+  phone: string;
+  chatId: string;
+  context: Record<string, string>;
+  status: RecipientStatus;
+  attempts: number;
+  chosenVariant: string | null;
+  renderedMessage: string | null;
+  providerMessageId: string | null;
+  sentAt: string | null;
+  lastError: string | null;
+}
+
+export interface RecipientPage {
+  items: CampaignRecipientDto[];
+  page: number;
+  pageSize: number;
+  total: number;
+}
+
+export interface CreateCampaignResult {
+  campaign: CampaignDto;
+  importSummary: {
+    created: number;
+    duplicates: number;
+    invalid: number;
+  };
+}
+
+export const createChannelConnectionSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  instance: z.string().trim().min(1).max(80),
+  baseUrl: z.string().url().max(512),
+  apiKey: z.string().trim().min(1).max(512),
+});
+
+export const campaignCsvPreviewSchema = z.object({
+  headers: z.array(z.string()),
+  rows: z.array(z.record(z.string(), z.string())).max(5),
+});
+
+const campaignMessageVariantsSchema = z.array(z.string().trim().min(1).max(4096)).min(1).max(10);
+const campaignTimezoneSchema = z.string().trim().min(1).max(80).default('America/Sao_Paulo');
+
+function parseMultipartJson(value: unknown): unknown {
+  if (typeof value !== 'string') return value;
+  try {
+    return JSON.parse(value) as unknown;
+  } catch {
+    return value;
+  }
+}
+
+export const createCampaignFromContactsSchema = z.object({
+  connectionId: z.string().min(1),
+  name: z.string().trim().min(1).max(120),
+  sourceType: z.literal('contacts'),
+  contactIds: z.array(z.string().min(1)).min(1).max(10000),
+  dailyLimit: z.number().int().min(1).max(10000).default(10),
+  timezone: campaignTimezoneSchema,
+  messageVariants: campaignMessageVariantsSchema,
+});
+
+export const createCampaignFromCsvSchema = z.object({
+  connectionId: z.string().min(1),
+  name: z.string().trim().min(1).max(120),
+  sourceType: z.literal('csv'),
+  phoneColumn: z.string().min(1),
+  dailyLimit: z.coerce.number().int().min(1).max(10000).default(10),
+  timezone: campaignTimezoneSchema,
+  messageVariants: z.preprocess(parseMultipartJson, campaignMessageVariantsSchema),
+});
+
+export const updateCampaignSchema = z.object({
+  name: z.string().trim().min(1).max(120).optional(),
+  dailyLimit: z.number().int().min(1).max(10000).optional(),
+  messageVariants: campaignMessageVariantsSchema.optional(),
+});
+
+export const campaignRecipientsQuerySchema = z.object({
+  status: z.enum(recipientStatuses).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(200).default(50),
+});
+
+export type CreateChannelConnectionInput = z.infer<typeof createChannelConnectionSchema>;
+export type CampaignCsvPreview = z.infer<typeof campaignCsvPreviewSchema>;
+export type CreateCampaignFromContactsInput = z.input<typeof createCampaignFromContactsSchema>;
+export type CreateCampaignFromCsvInput = z.input<typeof createCampaignFromCsvSchema>;
+export type UpdateCampaignInput = z.infer<typeof updateCampaignSchema>;
+export type CampaignRecipientsQuery = z.infer<typeof campaignRecipientsQuerySchema>;
 
 export const loginSchema = z.object({
   email: z.string().trim().email().max(254).transform((value) => value.toLowerCase()),

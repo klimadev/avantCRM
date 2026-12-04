@@ -5,6 +5,7 @@ import { BrandMark } from './components/Icon';
 import { ErrorState } from './components/Ui';
 import { AppLayout } from './components/Layout';
 import { BasePage } from './pages/BasePage';
+import { CampaignsPage } from './pages/CampaignsPage';
 import { ContactsPage } from './pages/ContactsPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { FinancePage } from './pages/FinancePage';
@@ -13,9 +14,11 @@ import { JoinPage } from './pages/JoinPage';
 import { LoginPage } from './pages/LoginPage';
 import { PlatformConsolePage } from './pages/PlatformConsolePage';
 import { RegisterPage } from './pages/RegisterPage';
+import { ReleasesPage } from './pages/ReleasesPage';
 import { SetupPage } from './pages/SetupPage';
 import { TasksPage } from './pages/TasksPage';
 import { TeamPage } from './pages/TeamPage';
+import { ReleasesProvider } from './releases/ReleasesContext';
 
 export default function App() {
   return <AuthProvider><AppRoutes /></AuthProvider>;
@@ -51,7 +54,7 @@ function AppRoutes() {
       <Route path="/entrar" element={<JoinPage />} />
       <Route path="/entrar/:token" element={<JoinPage />} />
       <Route element={<RequireAuth />}>
-        <Route element={<AppLayout />}>
+        <Route element={<ReleasesProvider key={`${user?.tenantId ?? ''}:${user?.id ?? ''}`}><AppLayout /></ReleasesProvider>}>
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/funnel" element={<FunnelPage />} />
           <Route path="/contacts" element={<ContactsPage />} />
@@ -59,6 +62,8 @@ function AppRoutes() {
           <Route path="/team" element={<TeamPage />} />
           <Route path="/base" element={<BasePage />} />
           <Route path="/finance" element={<FinancePage />} />
+          <Route path="/campanhas" element={<CampaignsPage />} />
+          <Route path="/novidades" element={<ReleasesPage />} />
           <Route path="/platform" element={<PlatformConsolePage />} />
         </Route>
       </Route>

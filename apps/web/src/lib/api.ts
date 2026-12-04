@@ -22,14 +22,15 @@ const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const headers = new Headers({ Accept: 'application/json' });
-  if (options.body !== undefined) headers.set('Content-Type', 'application/json');
+  const isMultipart = typeof FormData !== 'undefined' && options.body instanceof FormData;
+  if (options.body !== undefined && !isMultipart) headers.set('Content-Type', 'application/json');
 
   const init: RequestInit = {
     method: options.method ?? 'GET',
     credentials: 'include',
     headers,
   };
-  if (options.body !== undefined) init.body = JSON.stringify(options.body);
+  if (options.body !== undefined) init.body = isMultipart ? options.body as FormData : JSON.stringify(options.body);
   if (options.signal !== undefined) init.signal = options.signal;
 
   let response: Response;

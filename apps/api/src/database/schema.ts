@@ -305,12 +305,84 @@ export const notifications = sqliteTable('notifications', {
   index('notifications_tenant_idx').on(table.tenantId),
 ]);
 
+export const releaseReads = sqliteTable('release_reads', {
+  tenantId: text('tenant_id').notNull().references(() => tenants.id),
+  userId: text('user_id').notNull().references(() => users.id),
+  version: text('version').notNull(),
+  readAt: text('read_at').notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.tenantId, table.userId, table.version] }),
+  index('release_reads_tenant_user_idx').on(table.tenantId, table.userId),
+  index('release_reads_version_idx').on(table.version),
+]);
 export const tenantUsage = sqliteTable('tenant_usage', {
   tenantId: text('tenant_id').notNull().references(() => tenants.id),
   day: text('day').notNull(),
   apiCalls: integer('api_calls').notNull().default(0),
 }, (table) => [
   primaryKey({ columns: [table.tenantId, table.day] }),
+]);
+
+export const channelConnections = sqliteTable('channel_connections', {
+  id: text('id').primaryKey(),
+  tenantId: text('tenant_id').notNull().references(() => tenants.id),
+  name: text('name').notNull(),
+  instance: text('instance').notNull(),
+  baseUrl: text('base_url').notNull(),
+  apiKeyEncrypted: text('api_key_encrypted').notNull(),
+  status: text('status', { enum: ['connected', 'disconnected', 'error'] }).notNull().default('disconnected'),
+  createdAt: text('created_at').notNull(),
+}, (table) => [
+  index('channel_connections_tenant_idx').on(table.tenantId),
+]);
+
+export const campaigns = sqliteTable('campaigns', {
+  id: text('id').primaryKey(),
+  tenantId: text('tenant_id').notNull().references(() => tenants.id),
+  connectionId: text('connection_id').notNull().references(() => channelConnections.id),
+  name: text('name').notNull(),
+  status: text('status', { enum: ['running', 'paused', 'finished'] }).notNull().default('running'),
+  sourceType: text('source_type', { enum: ['csv', 'contacts'] }).notNull(),
+  dailyLimit: integer('daily_limit').notNull().default(10),
+  timezone: text('timezone').notNull().default('America/Sao_Paulo'),
+  messageVariants: text('message_variants', { mode: 'json' }).notNull().$type<string[]>(),
+  blockedUntil: text('blocked_until'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+}, (table) => [
+  index('campaigns_tenant_idx').on(table.tenantId),
+  index('campaigns_connection_idx').on(table.connectionId),
+  index('campaigns_status_idx').on(table.status),
+]);
+
+export const campaignRecipients = sqliteTable('campaign_recipients', {
+  id: text('id').primaryKey(),
+  campaignId: text('campaign_id').notNull().references(() => campaigns.id, { onDelete: 'cascade' }),
+  contactId: text('contact_id').references(() => contacts.id),
+  phone: text('phone').notNull(),
+  chatId: text('chat_id').notNull(),
+  context: text('context', { mode: 'json' }).notNull().$type<Record<string, string>>(),
+  status: text('status', { enum: ['pending', 'sending', 'sent', 'failed'] }).notNull().default('pending'),
+  attempts: integer('attempts').notNull().default(0),
+  chosenVariant: text('chosen_variant'),
+  renderedMessage: text('rendered_message'),
+  providerMessageId: text('provider_message_id'),
+  sentAt: text('sent_at'),
+  lastError: text('last_error'),
+}, (table) => [
+  index('campaign_recipients_campaign_idx').on(table.campaignId),
+  index('campaign_recipients_status_idx').on(table.status),
+  index('campaign_recipients_phone_idx').on(table.phone),
+  uniqueIndex('campaign_recipients_campaign_phone_unique').on(table.campaignId, table.phone),
+]);
+
+export const campaignDailyUsage = sqliteTable('campaign_daily_usage', {
+  campaignId: text('campaign_id').notNull().references(() => campaigns.id, { onDelete: 'cascade' }),
+  day: text('day').notNull(),
+  attempts: integer('attempts').notNull().default(0),
+  sent: integer('sent').notNull().default(0),
+}, (table) => [
+  primaryKey({ columns: [table.campaignId, table.day] }),
 ]);
 
 export const dealRelations = relations(deals, ({ one, many }) => ({
@@ -344,5 +416,10 @@ export const schema = {
   platformInvoices,
   auditLogs,
   notifications,
+  releaseReads,
   tenantUsage,
+  channelConnections,
+  campaigns,
+  campaignRecipients,
+  campaignDailyUsage,
 };

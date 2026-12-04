@@ -7,7 +7,9 @@ import { BrandMark, Icon } from './Icon';
 import type { IconName } from './Icon';
 import { CommandPalette } from './shell/CommandPalette';
 import { NotificationsBell } from './shell/NotificationsBell';
+import { ReleaseAnnouncement } from './shell/ReleaseAnnouncement';
 import { TaskDock } from './shell/TaskDock';
+import { useReleases } from '../releases/releases-context';
 import '../styles/shell.css';
 
 interface NavigationItem {
@@ -26,6 +28,8 @@ const navigation: NavigationItem[] = [
   { to: '/team', label: 'Minha Equipe', icon: 'team', testId: 'team-link', show: (user) => user.role.permissions.includes('equipe.view') || user.role.permissions.includes('tenant.roles') },
   { to: '/contacts', label: 'Contatos', icon: 'contacts', testId: 'contacts-link' },
   { to: '/base', label: 'Contatos, PJ & Base', icon: 'base', testId: 'base-link' },
+  { to: '/campanhas', label: 'Campanhas', icon: 'target', testId: 'campaigns-link' },
+  { to: '/novidades', label: 'Novidades', icon: 'spark', testId: 'releases-link' },
 ];
 
 const pageTitles: Record<string, { title: string; subtitle: string }> = {
@@ -36,6 +40,8 @@ const pageTitles: Record<string, { title: string; subtitle: string }> = {
   '/team': { title: 'Minha Equipe & Governança', subtitle: 'Pessoas, hierarquia, carga e permissões' },
   '/contacts': { title: 'Contatos', subtitle: 'Pessoas e empresas dentro do seu escopo' },
   '/base': { title: 'Contatos, PJ & Base', subtitle: 'Cadastro comercial, produtos e exportação' },
+  '/campanhas': { title: 'Campanhas', subtitle: 'Disparos em massa via Baileygate' },
+  '/novidades': { title: 'Novidades', subtitle: 'O que evoluiu no seu Avant CRM, versão por versão' },
   '/platform': { title: 'Console SaaS', subtitle: 'Empresas, receita, convites e auditoria global' },
 };
 
@@ -43,6 +49,7 @@ const scopeLabels = { ALL: 'Todos os dados', TEAM: 'Sua equipe', OWN: 'Seus neg�
 
 export function AppLayout() {
   const { user, logout, retry } = useAuth();
+  const { feed: releaseFeed, loading: releasesLoading } = useReleases();
   const location = useLocation();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -95,7 +102,7 @@ export function AppLayout() {
   }
 
   return (
-    <div className="app-canvas">
+    <div className="app-canvas" data-releases-ready={!releasesLoading}>
       <div className="app-frame">
         {menuOpen && <button className="nav-scrim" aria-label="Fechar navegação" type="button" onClick={() => setMenuOpen(false)} />}
         <aside className={`sidebar${menuOpen ? ' is-open' : ''}`} aria-label="Navegação principal">
@@ -105,8 +112,9 @@ export function AppLayout() {
           <div className="nav-section-label">Workspace</div>
           <nav className="main-nav">
             {navigation.filter((item) => !item.show || item.show(user)).map((item) => (
-              <NavLink key={item.to} to={item.to} data-testid={item.testId} onClick={() => setMenuOpen(false)} className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}>
+              <NavLink key={item.to} to={item.to} data-testid={item.testId} aria-label={item.to === '/novidades' ? 'Novidades' : undefined} onClick={() => setMenuOpen(false)} className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}>
                 <span className="nav-rail" /><Icon name={item.icon} size={17} /><span>{item.label}</span>
+                {item.to === '/novidades' && releaseFeed && releaseFeed.unreadCount > 0 && <span className="shell-notification-count nav-release-count" aria-label={`${releaseFeed.unreadCount} não lidas`}>{releaseFeed.unreadCount}</span>}
               </NavLink>
             ))}
           </nav>
@@ -121,7 +129,7 @@ export function AppLayout() {
               {(user.role.permissions.includes('tarefas.self') || user.role.permissions.includes('tarefas.manage')) && <TaskDock />}
               <NotificationsBell />
               <span className="scope-pill">{user.role.dataScope}</span>
-              <div className="shell-popover-anchor"><button className="shell-user-trigger" type="button" aria-expanded={userOpen} onClick={() => setUserOpen((open) => !open)}><span className="avatar avatar-small" style={{ backgroundColor: user.color }}>{user.initials}</span><span>{user.name.split(' ')[0]}</span><Icon name="chevron-down" size={12} /></button>{userOpen && <><button className="shell-popover-scrim" type="button" aria-label="Fechar menu da conta" onClick={() => setUserOpen(false)} /><section className="shell-popover shell-user-menu"><div><strong>{user.name}</strong><span>{user.email}</span><small>{user.role.name} · {user.role.dataScope}</small></div><button type="button" disabled={loggingOut} onClick={() => { void handleLogout(); }}><Icon name="logout" size={15} />{loggingOut ? 'Saindo…' : 'Sair da conta'}</button></section></>}</div>
+              <div className="shell-popover-anchor"><button className="shell-user-trigger" type="button" aria-expanded={userOpen} onClick={() => setUserOpen((open) => !open)}><span className="avatar avatar-small" style={{ backgroundColor: user.color }}>{user.initials}</span><span>{user.name.split(' ')[0]}</span><Icon name="chevron-down" size={12} /></button>{userOpen && <><button className="shell-popover-scrim" type="button" aria-label="Fechar menu da conta" onClick={() => setUserOpen(false)} /><section className="shell-popover shell-user-menu"><div><strong>{user.name}</strong><span>{user.email}</span><small>{user.role.name} · {user.role.dataScope}</small><small className="shell-user-version">{releasesLoading ? 'Verificando versão…' : releaseFeed ? `Versão ${releaseFeed.currentVersion}` : 'Versão indisponível'}</small></div><button type="button" disabled={loggingOut} onClick={() => { void handleLogout(); }}><Icon name="logout" size={15} />{loggingOut ? 'Saindo…' : 'Sair da conta'}</button></section></>}</div>
             </div>
           </header>
           {logoutError && <p className="shell-error-banner" role="alert">{logoutError}</p>}
@@ -130,6 +138,7 @@ export function AppLayout() {
         </div>
       </div>
       {commandOpen && <CommandPalette onClose={closeCommand} />}
+      <ReleaseAnnouncement />
     </div>
   );
 }

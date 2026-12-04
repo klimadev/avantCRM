@@ -1,0 +1,382 @@
+// @vitest-environment jsdom
+
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CampaignDto, ChannelConnectionDto, UserDto, RoleDto } from '@avantcrm/contracts';
+import { apiRequest } from '../lib/api';
+import { CampaignsPage } from './CampaignsPage';
+import { useAuth } from '../auth/auth-context';
+
+afterEach(() => cleanup());
+
+vi.mock('../lib/api', () => ({
+  apiRequest: vi.fn(),
+  errorMessage: vi.fn((e: unknown) => (e instanceof Error ? e.message : 'Erro')),
+}));
+
+vi.mock('../auth/auth-context', () => ({
+  useAuth: vi.fn(),
+  AuthProvider: ({ children }: { children: React.ReactNode }) => children,
+}));
+
+const mockRole: RoleDto = {
+  id: 'role-1',
+  name: 'Vendedor',
+  level: 1,
+  permissions: ['vendas.create', 'campaigns.view', 'campaigns.manage'],
+  dataScope: 'OWN',
+};
+
+const mockUser: UserDto = {
+  id: 'user-1',
+  tenantId: 'tenant-1',
+  homeTenantId: 'tenant-1',
+  impersonatedTenantId: null,
+  name: 'Test User',
+  email: 'test@test.com',
+  initials: 'TU',
+  color: '#fa541c',
+  role: mockRole,
+  isSuperAdmin: false,
+  teamId: 'team-1',
+};
+
+const mockCampaigns: CampaignDto[] = [
+  {
+    id: 'camp-1',
+    name: 'Black Friday 2024',
+    status: 'running',
+    sourceType: 'csv',
+    connectionId: 'conn-1',
+    dailyLimit: 50,
+    timezone: 'America/Sao_Paulo',
+    messageVariants: ['Olá {{nome}}, promoção!'],
+    blockedUntil: null,
+    createdAt: '2024-11-01T10:00:00Z',
+    updatedAt: '2024-11-01T10:00:00Z',
+    stats: { total: 100, pending: 50, sending: 10, sent: 30, failed: 10 },
+    today: { attempts: 40, sent: 30, limit: 50, remaining: 20 },
+  },
+  {
+    id: 'camp-2',
+    name: 'Natal 2024',
+    status: 'paused',
+    sourceType: 'contacts',
+    connectionId: 'conn-1',
+    dailyLimit: 20,
+    timezone: 'America/Sao_Paulo',
+    messageVariants: ['Feliz Natal {{nome}}!'],
+    blockedUntil: null,
+    createdAt: '2024-12-01T10:00:00Z',
+    updatedAt: '2024-12-01T10:00:00Z',
+    stats: { total: 50, pending: 30, sending: 0, sent: 20, failed: 0 },
+    today: { attempts: 20, sent: 20, limit: 20, remaining: 0 },
+  },
+  {
+    id: 'camp-3',
+    name: 'Ano Novo',
+    status: 'finished',
+    sourceType: 'csv',
+    connectionId: 'conn-1',
+    dailyLimit: 100,
+    timezone: 'America/Sao_Paulo',
+    messageVariants: ['Feliz Ano Novo!'],
+    blockedUntil: null,
+    createdAt: '2025-01-01T10:00:00Z',
+    updatedAt: '2025-01-01T10:00:00Z',
+    stats: { total: 200, pending: 0, sending: 0, sent: 195, failed: 5 },
+    today: { attempts: 0, sent: 0, limit: 100, remaining: 100 },
+  },
+];
+
+const primaryCampaign = mockCampaigns[0]!;
+
+const mockConnections: ChannelConnectionDto[] = [
+  { id: 'conn-1', name: 'Principal', instance: 'main', baseUrl: 'https://baileygate.local', status: 'connected', createdAt: '2024-01-01T00:00:00Z' },
+  { id: 'conn-2', name: 'Backup', instance: 'backup', baseUrl: 'https://baileygate2.local', status: 'connected', createdAt: '2024-01-01T00:00:00Z' },
+];
+
+const apiRequestMock = vi.mocked(apiRequest);
+const useAuthMock = vi.mocked(useAuth);
+
+function renderPage(canManage = true) {
+  useAuthMock.mockReturnValue({
+    user: {
+      ...mockUser,
+      role: {
+        ...mockRole,
+        permissions: canManage ? mockRole.permissions : ['campaigns.view'],
+      },
+    },
+    loading: false,
+    error: null,
+    retry: vi.fn(),
+    needsSetup: false,
+    login: vi.fn(),
+    setup: vi.fn(),
+    logout: vi.fn(),
+  });
+
+  return render(
+    <MemoryRouter initialEntries={['/campanhas']}>
+      <CampaignsPage />
+    </MemoryRouter>
+  );
+}
+
+async function openCreateDrawer() {
+  fireEvent.click(await screen.findByRole('button', { name: /Nova campanha/i }));
+  await screen.findByText('Nova Campanha');
+}
+
+async function completeCsvSourceStep() {
+  const file = new File(['nome,telefone\nAna,11999999999'], 'contatos.csv', { type: 'text/csv' });
+  fireEvent.change(screen.getByLabelText('Arquivo CSV', { selector: 'input[type="file"]' }), { target: { files: [file] } });
+  apiRequestMock.mockResolvedValueOnce({ headers: ['nome', 'telefone'], rows: [{ nome: 'Ana', telefone: '11999999999' }] });
+  fireEvent.click(screen.getByRole('button', { name: /Visualizar amostra/i }));
+  await waitFor(() => expect(screen.getByLabelText('Coluna de telefone').hasAttribute('disabled')).toBe(false));
+  fireEvent.change(screen.getByLabelText('Coluna de telefone'), { target: { value: 'telefone' } });
+  fireEvent.click(screen.getByRole('button', { name: /Próximo/i }));
+}
+
+describe('CampaignsPage', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    apiRequestMock.mockReset();
+    apiRequestMock.mockImplementation(async (path: string) => {
+      if (path === '/api/campaigns') return mockCampaigns;
+      if (path === '/api/channel-connections') return mockConnections;
+      if (path === '/api/campaigns/camp-1') return primaryCampaign;
+      if (path.startsWith('/api/campaigns/camp-1/recipients')) {
+        return { items: [], page: 1, pageSize: 20, total: 0 };
+      }
+      throw new Error(`Unexpected request: ${path}`);
+    });
+  });
+
+  it('renders campaign list with status counts', async () => {
+    renderPage();
+
+    const summary = await screen.findByLabelText('Resumo de campanhas');
+    await waitFor(() => expect(within(summary).getByText('3')).toBeTruthy());
+    expect(screen.getByText('Em execução')).toBeTruthy();
+    expect(screen.getByTitle('Pausadas')).toBeTruthy();
+    expect(screen.getByTitle('Finalizadas')).toBeTruthy();
+  });
+
+  it('renders campaign rows with correct data', async () => {
+    renderPage();
+
+    await waitFor(() => expect(screen.getByText('Black Friday 2024')).toBeTruthy());
+    expect(screen.getByText('Natal 2024')).toBeTruthy();
+    expect(screen.getByText('Ano Novo')).toBeTruthy();
+    expect(screen.getAllByText('Principal').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('CSV').length).toBeGreaterThan(0);
+    expect(screen.getByText('Contatos')).toBeTruthy();
+  });
+
+  it('shows status badges with correct colors', async () => {
+    renderPage();
+
+    await waitFor(() => {
+      const runningBadge = screen.getByText('Em execução').closest('.status-badge');
+      expect(runningBadge?.classList.contains('running')).toBe(true);
+      const pausedBadge = screen.getByText('Pausada').closest('.status-badge');
+      expect(pausedBadge?.classList.contains('paused')).toBe(true);
+      const finishedBadge = screen.getByText('Finalizada').closest('.status-badge');
+      expect(finishedBadge?.classList.contains('finished')).toBe(true);
+    });
+  });
+
+  it('shows today progress with limit', async () => {
+    renderPage();
+
+    await waitFor(() => {
+      expect(screen.getByText('30 / 50')).toBeTruthy(); // camp-1 today
+      expect(screen.getByText('20 / 20')).toBeTruthy(); // camp-2 today
+    });
+  });
+
+  it('shows blocked badge when campaign is blocked', async () => {
+    const blockedCampaigns = [{ ...primaryCampaign, blockedUntil: '2024-12-31T23:59:59Z' }, ...mockCampaigns.slice(1)];
+    apiRequestMock
+      .mockResolvedValueOnce(blockedCampaigns)
+      .mockResolvedValueOnce(mockConnections);
+
+    renderPage();
+
+    await waitFor(() => expect(screen.getByText('Bloqueada')).toBeTruthy());
+  });
+
+  it('shows empty state when no campaigns', async () => {
+    apiRequestMock
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce(mockConnections);
+
+    renderPage();
+
+    await waitFor(() => expect(screen.getByText('Nenhuma campanha ainda')).toBeTruthy());
+    expect(screen.getByText(/Crie sua primeira campanha/)).toBeTruthy();
+  });
+
+  it('opens create campaign drawer when button clicked', async () => {
+    renderPage();
+
+    await waitFor(() => expect(screen.getByRole('button', { name: /Nova campanha/i })).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: /Nova campanha/i }));
+
+    await waitFor(() => expect(screen.getByText('Nova Campanha')).toBeTruthy());
+    expect(screen.getByText('Conexão Baileygate')).toBeTruthy();
+  });
+
+  it('create drawer step 1 requires connection and name', async () => {
+    renderPage();
+    await openCreateDrawer();
+
+    await waitFor(() => {
+      const nextButton = screen.getByRole('button', { name: /Próximo/i });
+      expect(nextButton.hasAttribute('disabled')).toBe(true);
+    });
+
+    // Select connection
+    fireEvent.change(screen.getByLabelText('Conexão'), { target: { value: 'conn-1' } });
+    // Fill name
+    fireEvent.change(screen.getByLabelText('Nome da campanha'), { target: { value: 'Test Campaign' } });
+
+    await waitFor(() => {
+      const nextButton = screen.getByRole('button', { name: /Próximo/i });
+      expect(nextButton.hasAttribute('disabled')).toBe(false);
+    });
+  });
+
+  it('create drawer step 2 shows CSV and contacts options', async () => {
+    renderPage();
+    await openCreateDrawer();
+
+    // Complete step 1
+    fireEvent.change(screen.getByLabelText('Conexão'), { target: { value: 'conn-1' } });
+    fireEvent.change(screen.getByLabelText('Nome da campanha'), { target: { value: 'Test Campaign' } });
+    fireEvent.click(screen.getByRole('button', { name: /Próximo/i }));
+
+    await waitFor(() => expect(screen.getByText('Origem dos destinatários')).toBeTruthy());
+    expect(screen.getAllByText('Arquivo CSV').length).toBeGreaterThan(0);
+    expect(screen.getByText('Contatos existentes')).toBeTruthy();
+  });
+
+  it('create drawer step 2 CSV requires file and phone column', async () => {
+    renderPage();
+    await openCreateDrawer();
+
+    fireEvent.change(screen.getByLabelText('Conexão'), { target: { value: 'conn-1' } });
+    fireEvent.change(screen.getByLabelText('Nome da campanha'), { target: { value: 'Test Campaign' } });
+    fireEvent.click(screen.getByRole('button', { name: /Próximo/i }));
+
+    await waitFor(() => {
+      const nextButton = screen.getByRole('button', { name: /Próximo/i });
+      expect(nextButton.hasAttribute('disabled')).toBe(true);
+    });
+  });
+
+  it('create drawer step 3 shows message variants with preview', async () => {
+    renderPage();
+    await openCreateDrawer();
+
+    fireEvent.change(screen.getByLabelText('Conexão'), { target: { value: 'conn-1' } });
+    fireEvent.change(screen.getByLabelText('Nome da campanha'), { target: { value: 'Test Campaign' } });
+    fireEvent.click(screen.getByRole('button', { name: /Próximo/i }));
+
+    await completeCsvSourceStep();
+
+    // Wait for message step
+    await waitFor(() => expect(screen.getByText('Variantes de mensagem')).toBeTruthy());
+    expect(screen.getByPlaceholderText('Ex: Olá {{nome}}, tudo bem?')).toBeTruthy();
+    expect(screen.getByText('Preview de interpolação')).toBeTruthy();
+  });
+
+  it('create drawer step 4 shows review summary', async () => {
+    renderPage();
+    await openCreateDrawer();
+
+    fireEvent.change(screen.getByLabelText('Conexão'), { target: { value: 'conn-1' } });
+    fireEvent.change(screen.getByLabelText('Nome da campanha'), { target: { value: 'Test Campaign' } });
+    fireEvent.click(screen.getByRole('button', { name: /Próximo/i }));
+    await completeCsvSourceStep();
+
+    // Fill message
+    fireEvent.change(screen.getByPlaceholderText('Ex: Olá {{nome}}, tudo bem?'), { target: { value: 'Olá {{nome}}!' } });
+    fireEvent.click(screen.getByRole('button', { name: /Próximo/i }));
+
+    await waitFor(() => expect(screen.getAllByText('Revisão').length).toBeGreaterThan(0));
+    expect(screen.getByText('Test Campaign')).toBeTruthy();
+    expect(screen.getAllByText('Principal').length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: /Criar e iniciar/i })).toBeTruthy();
+  });
+
+  it('opens detail drawer when clicking campaign row', async () => {
+    const detailCampaign = { ...primaryCampaign, stats: { ...primaryCampaign.stats, total: 100 } };
+    const detailRecipients = { items: [], page: 1, pageSize: 20, total: 0 };
+
+    apiRequestMock
+      .mockResolvedValueOnce(mockCampaigns)
+      .mockResolvedValueOnce(mockConnections)
+      .mockResolvedValueOnce(detailCampaign)
+      .mockResolvedValueOnce(detailRecipients);
+
+    renderPage();
+
+    await waitFor(() => {
+      fireEvent.click(screen.getByText('Black Friday 2024').closest('tr')!);
+    });
+
+    const detail = await screen.findByTestId('campaign-detail-drawer');
+    expect(within(detail).getByText('Black Friday 2024')).toBeTruthy();
+    expect(within(detail).getByText('Destinatários')).toBeTruthy();
+    expect(within(detail).getByText('Total')).toBeTruthy();
+    expect(within(detail).getByText('100')).toBeTruthy();
+  });
+
+  it('shows pause button for running campaign', async () => {
+    renderPage();
+
+    await waitFor(() => {
+      const pauseButton = screen.getByRole('button', { name: /Pausar Black Friday 2024/i });
+      expect(pauseButton).toBeTruthy();
+    });
+  });
+
+  it('shows resume button for paused campaign', async () => {
+    renderPage();
+
+    await waitFor(() => {
+      const resumeButton = screen.getByRole('button', { name: /Retomar Natal 2024/i });
+      expect(resumeButton).toBeTruthy();
+    });
+  });
+
+  it('keeps read-only users out of management actions', async () => {
+    renderPage(false);
+    expect(await screen.findByText('Black Friday 2024')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Nova campanha/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Pausar Black Friday 2024/i })).toBeNull();
+  });
+
+  it('shows edit button in detail drawer', async () => {
+    const detailCampaign = { ...primaryCampaign, stats: { ...primaryCampaign.stats } };
+    const detailRecipients = { items: [], page: 1, pageSize: 20, total: 0 };
+
+    apiRequestMock
+      .mockResolvedValueOnce(mockCampaigns)
+      .mockResolvedValueOnce(mockConnections)
+      .mockResolvedValueOnce(detailCampaign)
+      .mockResolvedValueOnce(detailRecipients);
+
+    renderPage();
+
+    await waitFor(() => {
+      fireEvent.click(screen.getByText('Black Friday 2024').closest('tr')!);
+    });
+
+    await waitFor(() => expect(screen.getByRole('button', { name: /Editar/i })).toBeTruthy());
+  });
+});

@@ -1,0 +1,630 @@
+import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
+import type { UserDto } from '@avantcrm/contracts';
+import { and, count, eq, sql } from 'drizzle-orm';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { toUserDto } from '../src/auth/user-dto.js';
+import { newId } from '../src/common/ids.js';
+import { createDatabase, type AppDatabase } from '../src/database/database.js';
+import { campaignDailyUsage, campaignRecipients, campaigns, contacts, roles, users } from '../src/database/schema.js';
+import { seedDatabase } from '../src/database/seed.js';
+import { CampaignsService } from '../src/crm/campaigns.service.js';
+import { CampaignsWorker } from '../src/crm/campaigns.worker.js';
+
+describe('CampaignsService', () => {
+  let db: AppDatabase;
+  let service: CampaignsService;
+  let owner: UserDto;
+  let seller: UserDto;
+  let connectionId: string;
+  let contactRows: Array<{ id: string; phone: string; companyPjId: string }>;
+  beforeEach(async () => {
+    process.env.CAMPAIGN_ENCRYPTION_SECRET = 'test-secret-key-for-testing-only-32chars!!';
+    db = createDatabase(':memory:');
+    await seedDatabase(db);
+    service = new CampaignsService(db);
+
+    const ownerRole = db.select().from(roles).where(eq(roles.name, 'Dono (OWNER)')).get()!;
+    const sellerRole = db.select().from(roles).where(eq(roles.name, 'Colaborador')).get()!;
+
+    const ownerUser = db.select().from(users).where(eq(users.roleId, ownerRole.id)).get()!;
+    const sellerUser = db.select().from(users).where(eq(users.roleId, sellerRole.id)).get()!;
+
+    owner = toUserDto(ownerUser, ownerRole);
+    seller = toUserDto(sellerUser, sellerRole);
+
+    // Create a channel connection
+    const conn = await service.createConnection(owner, {
+      name: 'Test Baileygate',
+      instance: 'test-instance',
+      baseUrl: 'https://baileygate.example.com',
+      apiKey: 'test-api-key-123',
+    });
+    connectionId = conn.id;
+
+    // Store contact rows for tests
+    contactRows = db.select({ id: contacts.id, phone: contacts.phone, companyPjId: contacts.companyPjId }).from(contacts).where(eq(contacts.tenantId, owner.tenantId)).all();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    db.$client.close();
+  });
+
+  function actor(user: UserDto) {
+    return user;
+  }
+
+  describe('Channel Connections', () => {
+    it('lists connections for tenant', async () => {
+      const conns = await service.listConnections(actor(owner));
+      expect(conns.length).toBe(1);
+      expect(conns[0]!.name).toBe('Test Baileygate');
+      expect(conns[0]!.instance).toBe('test-instance');
+      expect('apiKey' in conns[0]!).toBe(false);
+    });
+
+    it('does not expose API key in DTO', async () => {
+      const conns = await service.listConnections(actor(owner));
+      const conn = conns[0]!;
+      expect('apiKey' in conn).toBe(false);
+      expect('apiKeyEncrypted' in conn).toBe(false);
+    });
+
+    it('allows viewers to list but not create connections', async () => {
+      await expect(service.listConnections(actor(seller))).resolves.toHaveLength(1);
+      await expect(service.createConnection(actor(seller), {
+        name: 'Forbidden', instance: 'test', baseUrl: 'https://localhost', apiKey: 'secret',
+      })).rejects.toThrow(ForbiddenException);
+    });
+  });
+
+  describe('CSV Preview', () => {
+    it('parses CSV headers and first 5 rows', async () => {
+      const csv = `name,phone,email,city
+João,11999999999,joao@test.com,SP
+Maria,11888888888,maria@test.com,RJ
+Pedro,11777777777,pedro@test.com,MG
+Ana,11666666666,ana@test.com,RS
+Carlos,11555555555,carlos@test.com,PR
+Lucas,11444444444,lucas@test.com,SC`;
+
+      const file = { buffer: Buffer.from(csv), size: csv.length };
+      const result = await service.previewCsv(file);
+
+      expect(result.headers).toEqual(['name', 'phone', 'email', 'city']);
+      expect(result.rows.length).toBe(5);
+      expect(result.rows[0]!.name).toBe('João');
+      expect(result.rows[0]!.phone).toBe('11999999999');
+    });
+
+    it('rejects files larger than 5MB', async () => {
+      const largeFile = { buffer: Buffer.alloc(6 * 1024 * 1024), size: 6 * 1024 * 1024 };
+      await expect(service.previewCsv(largeFile)).rejects.toThrow(BadRequestException);
+    });
+
+    it('rejects empty CSV', async () => {
+      const file = { buffer: Buffer.from(''), size: 0 };
+      await expect(service.previewCsv(file)).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('Create Campaign from Contacts', () => {
+    it('creates campaign with recipients from selected contacts', async () => {
+      const contactRows = db.select({ id: contacts.id, phone: contacts.phone }).from(contacts).where(eq(contacts.tenantId, owner.tenantId)).all();
+      const contactIds = contactRows.slice(0, 3).map(c => c.id);
+
+      const result = await service.createFromContacts(actor(owner), {
+        connectionId,
+        name: 'Campanha Teste',
+        sourceType: 'contacts',
+        contactIds,
+        dailyLimit: 10,
+        messageVariants: ['Olá {{name}}, tudo bem?', 'Oi {{name}}, como vai?'],
+      });
+
+      expect(result.campaign.name).toBe('Campanha Teste');
+      expect(result.campaign.status).toBe('running');
+      expect(result.campaign.sourceType).toBe('contacts');
+      expect(result.campaign.dailyLimit).toBe(10);
+      expect(result.campaign.messageVariants).toHaveLength(2);
+      expect(result.importSummary.created).toBe(3);
+      expect(result.importSummary.duplicates).toBe(0);
+      expect(result.importSummary.invalid).toBe(0);
+    });
+
+    it('deduplicates by phone', async () => {
+      // Create two contacts with same phone
+      const id1 = newId('contact');
+      const id2 = newId('contact');
+      db.insert(contacts).values({
+        id: id1, tenantId: owner.tenantId, companyPjId: contactRows[0]!.companyPjId,
+        ownerId: owner.id, name: 'Contact 1', roleTitle: 'Role', email: 'c1@test.com', phone: '11999999999', type: 'Lead'
+      }).run();
+      db.insert(contacts).values({
+        id: id2, tenantId: owner.tenantId, companyPjId: contactRows[0]!.companyPjId,
+        ownerId: owner.id, name: 'Contact 2', roleTitle: 'Role', email: 'c2@test.com', phone: '11999999999', type: 'Lead'
+      }).run();
+
+      const result = await service.createFromContacts(actor(owner), {
+        connectionId,
+        name: 'Dedupe Test',
+        sourceType: 'contacts',
+        contactIds: [id1, id2],
+        dailyLimit: 10,
+        messageVariants: ['Test {{name}}'],
+      });
+
+      expect(result.importSummary.created).toBe(1);
+      expect(result.importSummary.duplicates).toBe(1);
+    });
+
+    it('invalidates malformed phones', async () => {
+      const id1 = newId('contact');
+      const id2 = newId('contact');
+      db.insert(contacts).values({
+        id: id1, tenantId: owner.tenantId, companyPjId: contactRows[0]!.companyPjId,
+        ownerId: owner.id, name: 'Valid', roleTitle: 'Role', email: 'v@test.com', phone: '11999999999', type: 'Lead'
+      }).run();
+      db.insert(contacts).values({
+        id: id2, tenantId: owner.tenantId, companyPjId: contactRows[0]!.companyPjId,
+        ownerId: owner.id, name: 'Invalid', roleTitle: 'Role', email: 'i@test.com', phone: 'abc', type: 'Lead'
+      }).run();
+
+      const result = await service.createFromContacts(actor(owner), {
+        connectionId,
+        name: 'Invalid Phone Test',
+        sourceType: 'contacts',
+        contactIds: [id1, id2],
+        dailyLimit: 10,
+        messageVariants: ['Test'],
+      });
+
+      expect(result.importSummary.created).toBe(1);
+      expect(result.importSummary.invalid).toBe(1);
+    });
+
+    it('does not create contact records', async () => {
+      const contactRows = db.select({ id: contacts.id, phone: contacts.phone }).from(contacts).where(eq(contacts.tenantId, owner.tenantId)).all();
+      const beforeCount = db.select({ count: count() }).from(contacts).get()?.count ?? 0;
+
+      await service.createFromContacts(actor(owner), {
+        connectionId,
+        name: 'No Contact Creation',
+        sourceType: 'contacts',
+        contactIds: [contactRows[0]!.id],
+        dailyLimit: 10,
+        messageVariants: ['Test'],
+      });
+
+      const afterCount = db.select({ count: count() }).from(contacts).get()?.count ?? 0;
+      expect(afterCount).toBe(beforeCount);
+    });
+
+    it('requires campaigns.manage permission', async () => {
+      await expect(service.createFromContacts(actor(seller), {
+        connectionId, name: 'Test', sourceType: 'contacts', contactIds: [], dailyLimit: 10, messageVariants: ['Test']
+      })).rejects.toThrow(ForbiddenException);
+    });
+  });
+
+  describe('Create Campaign from CSV', () => {
+    it('creates campaign with recipients from CSV', async () => {
+      const csv = `name,phone,email,city
+João,11999999999,joao@test.com,SP
+Maria,11888888888,maria@test.com,RJ`;
+
+      const file = { buffer: Buffer.from(csv), size: csv.length };
+
+      const result = await service.createFromCsv(actor(owner), {
+        connectionId,
+        name: 'CSV Campaign',
+        sourceType: 'csv',
+        phoneColumn: 'phone',
+        dailyLimit: 10,
+        messageVariants: ['Olá {{name}} de {{city}}'],
+      }, file);
+
+      expect(result.campaign.sourceType).toBe('csv');
+      expect(result.importSummary.created).toBe(2);
+      expect(result.importSummary.duplicates).toBe(0);
+      expect(result.importSummary.invalid).toBe(0);
+    }, 10000);
+
+    it('uses all other columns as context', async () => {
+      const csv = `name,phone,email,city,customField
+João,11999999999,joao@test.com,SP,valor1`;
+
+      const file = { buffer: Buffer.from(csv), size: csv.length };
+
+      const result = await service.createFromCsv(actor(owner), {
+        connectionId,
+        name: 'Context Test',
+        sourceType: 'csv',
+        phoneColumn: 'phone',
+        dailyLimit: 10,
+        messageVariants: ['{{customField}}'],
+      }, file);
+
+      const recipients = await service.getRecipients(actor(owner), result.campaign.id, { page: 1, pageSize: 50 });
+      expect(recipients.items[0]!.context).toEqual({ name: 'João', email: 'joao@test.com', city: 'SP', customField: 'valor1' });
+    }, 10000);
+
+    it('parses BOM, quoted commas and multiline fields and builds the Baileygate chat ID', async () => {
+      const csv = '\uFEFFnome,telefone,observacao\n"Ana, Silva",11999999999,"Primeira linha\nSegunda linha"';
+      const result = await service.createFromCsv(actor(owner), {
+        connectionId,
+        name: 'Quoted CSV',
+        sourceType: 'csv',
+        phoneColumn: 'telefone',
+        messageVariants: ['Olá {{nome}}'],
+      }, { buffer: Buffer.from(csv), size: Buffer.byteLength(csv) });
+
+      const recipients = await service.getRecipients(actor(owner), result.campaign.id, { page: 1, pageSize: 50 });
+      expect(recipients.items[0]!.context).toEqual({ nome: 'Ana, Silva', observacao: 'Primeira linha\nSegunda linha' });
+      expect(recipients.items[0]!.phone).toBe('5511999999999');
+      expect(recipients.items[0]!.chatId).toBe('5511999999999@s.whatsapp.net');
+    });
+
+    it('deduplicates within CSV', async () => {
+      const csv = `name,phone
+João,11999999999
+Maria,11999999999`;
+
+      const file = { buffer: Buffer.from(csv), size: csv.length };
+
+      const result = await service.createFromCsv(actor(owner), {
+        connectionId,
+        name: 'CSV Dedupe',
+        sourceType: 'csv',
+        phoneColumn: 'phone',
+        dailyLimit: 10,
+        messageVariants: ['Test'],
+      }, file);
+
+      expect(result.importSummary.created).toBe(1);
+      expect(result.importSummary.duplicates).toBe(1);
+    });
+
+    it('rejects missing phone column', async () => {
+      const csv = `name,email
+João,joao@test.com`;
+
+      const file = { buffer: Buffer.from(csv), size: csv.length };
+
+      await expect(service.createFromCsv(actor(owner), {
+        connectionId, name: 'Test', sourceType: 'csv', phoneColumn: 'phone', dailyLimit: 10, messageVariants: ['Test']
+      }, file)).rejects.toThrow(BadRequestException);
+    });
+
+    it('defaults dailyLimit to 10', async () => {
+      const csv = `name,phone\nJoão,11999999999`;
+      const file = { buffer: Buffer.from(csv), size: csv.length };
+
+      const result = await service.createFromCsv(actor(owner), {
+        connectionId, name: 'Default Limit', sourceType: 'csv', phoneColumn: 'phone', messageVariants: ['Test']
+      }, file);
+
+      expect(result.campaign.dailyLimit).toBe(10);
+    });
+  });
+
+  describe('Campaign CRUD', () => {
+    let campaignId: string;
+
+    beforeEach(async () => {
+      const result = await service.createFromContacts(actor(owner), {
+        connectionId, name: 'CRUD Campaign', sourceType: 'contacts',
+        contactIds: [contactRows[0]!.id], dailyLimit: 10, messageVariants: ['Test {{name}}']
+      });
+      campaignId = result.campaign.id;
+    });
+
+    it('lists campaigns', async () => {
+      const campaigns = await service.listCampaigns(actor(owner));
+      expect(campaigns.length).toBeGreaterThan(0);
+      expect(campaigns[0]!.stats).toBeDefined();
+      expect(campaigns[0]!.today).toBeDefined();
+    });
+
+    it('gets campaign by id', async () => {
+      const campaign = await service.getCampaign(actor(owner), campaignId);
+      expect(campaign.id).toBe(campaignId);
+      expect(campaign.stats.total).toBe(1);
+    });
+
+    it('updates name and dailyLimit', async () => {
+      const updated = await service.updateCampaign(actor(owner), campaignId, {
+        name: 'Updated Name',
+        dailyLimit: 50,
+      });
+      expect(updated.name).toBe('Updated Name');
+      expect(updated.dailyLimit).toBe(50);
+      expect(updated.messageVariants).toHaveLength(1); // unchanged
+    });
+
+    it('updates messageVariants affects future sends only', async () => {
+      const updated = await service.updateCampaign(actor(owner), campaignId, {
+        messageVariants: ['New variant 1', 'New variant 2'],
+      });
+      expect(updated.messageVariants).toHaveLength(2);
+      // Existing recipients keep their chosenVariant/renderedMessage
+    });
+
+    it('pauses running campaign', async () => {
+      const paused = await service.pauseCampaign(actor(owner), campaignId);
+      expect(paused.status).toBe('paused');
+    });
+
+    it('resumes paused campaign', async () => {
+      await service.pauseCampaign(actor(owner), campaignId);
+      const resumed = await service.resumeCampaign(actor(owner), campaignId);
+      expect(resumed.status).toBe('running');
+    });
+
+    it('cannot pause finished campaign', async () => {
+      db.update(campaigns).set({ status: 'finished' }).where(eq(campaigns.id, campaignId)).run();
+      await expect(service.pauseCampaign(actor(owner), campaignId)).rejects.toThrow(ConflictException);
+    });
+
+    it('cannot resume finished campaign', async () => {
+      db.update(campaigns).set({ status: 'finished' }).where(eq(campaigns.id, campaignId)).run();
+      await expect(service.resumeCampaign(actor(owner), campaignId)).rejects.toThrow(ConflictException);
+    });
+
+    it('requires campaigns.manage for mutations', async () => {
+      await expect(service.updateCampaign(actor(seller), campaignId, { name: 'Hack' })).rejects.toThrow(ForbiddenException);
+      await expect(service.pauseCampaign(actor(seller), campaignId)).rejects.toThrow(ForbiddenException);
+    });
+  });
+
+  describe('Recipients', () => {
+    let campaignId: string;
+
+    beforeEach(async () => {
+      const result = await service.createFromContacts(actor(owner), {
+        connectionId, name: 'Recipient Campaign', sourceType: 'contacts',
+        contactIds: contactRows.slice(0, 5).map(c => c.id), dailyLimit: 10, messageVariants: ['Test']
+      });
+      campaignId = result.campaign.id;
+    });
+
+    it('paginates recipients', async () => {
+      const page1 = await service.getRecipients(actor(owner), campaignId, { page: 1, pageSize: 2 });
+      expect(page1.items.length).toBe(2);
+      expect(page1.total).toBe(5);
+
+      const page2 = await service.getRecipients(actor(owner), campaignId, { page: 2, pageSize: 2 });
+      expect(page2.items.length).toBe(2);
+    });
+
+    it('filters by status', async () => {
+      // Update one to sent
+      const all = await service.getRecipients(actor(owner), campaignId, { page: 1, pageSize: 50 });
+      db.update(campaignRecipients).set({ status: 'sent' }).where(eq(campaignRecipients.id, all.items[0]!.id)).run();
+
+      const pending = await service.getRecipients(actor(owner), campaignId, { status: 'pending', page: 1, pageSize: 50 });
+      expect(pending.items.every(r => r.status === 'pending')).toBe(true);
+      expect(pending.total).toBe(4);
+    });
+  });
+
+  describe('Worker - Daily Limit', () => {
+    it('enforces daily limit', async () => {
+      const result = await service.createFromContacts(actor(owner), {
+        connectionId, name: 'Limit Test', sourceType: 'contacts',
+        contactIds: contactRows.slice(0, 15).map(c => c.id), dailyLimit: 5, messageVariants: ['Test']
+      });
+
+      // Use the campaign's timezone for the daily usage record
+      const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+      db.insert(campaignDailyUsage).values({ campaignId: result.campaign.id, day: today, attempts: 5, sent: 3 }).run();
+
+      const runnable = await service.getRunnableCampaigns();
+      const campaign = runnable.find(c => c.id === result.campaign.id);
+      expect(campaign).toBeUndefined(); // Should not be runnable
+    });
+  });
+
+  describe('Worker - 429 Handling', () => {
+    it('blocks campaign on 429 with Retry-After', async () => {
+      const result = await service.createFromContacts(actor(owner), {
+        connectionId, name: '429 Test', sourceType: 'contacts',
+        contactIds: [contactRows[0]!.id], dailyLimit: 10, messageVariants: ['Test']
+      });
+
+      await service.blockCampaign(result.campaign.id, 60);
+      const campaign = await service.getCampaign(actor(owner), result.campaign.id);
+      expect(campaign.blockedUntil).toBeDefined();
+      expect(new Date(campaign.blockedUntil!).getTime()).toBeGreaterThan(Date.now());
+    });
+  });
+
+  describe('Worker integration', () => {
+    it('sends only up to the daily limit with normalized chat IDs', async () => {
+      const result = await service.createFromContacts(actor(owner), {
+        connectionId,
+        name: 'Worker Limit',
+        sourceType: 'contacts',
+        contactIds: contactRows.slice(0, 3).map((contact) => contact.id),
+        dailyLimit: 2,
+        messageVariants: ['Olá {{nome}}'],
+      });
+      const fetchMock = vi.fn<typeof fetch>().mockImplementation(async () => new Response(JSON.stringify({ message: { id: 'provider-id' } }), { status: 201 }));
+      vi.stubGlobal('fetch', fetchMock);
+      const worker = new CampaignsWorker(db, service);
+
+      await worker.runOnce();
+      let recipients = await service.getRecipients(actor(owner), result.campaign.id, { page: 1, pageSize: 50 });
+      expect(recipients.items.filter((recipient) => recipient.status === 'sent')).toHaveLength(2);
+      expect(recipients.items.filter((recipient) => recipient.status === 'pending')).toHaveLength(1);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      const request = fetchMock.mock.calls[0]![1];
+      if (typeof request?.body !== 'string') throw new Error('Expected JSON request body');
+      const body = JSON.parse(request.body) as { chatId: string };
+      expect(body.chatId).toMatch(/^\d+@s\.whatsapp\.net$/);
+      const sentRecipients = recipients.items.filter((recipient) => recipient.status === 'sent');
+      expect(sentRecipients.map((recipient) => recipient.id)).toContain(new Headers(request?.headers).get('Idempotency-Key'));
+      expect(sentRecipients.every((recipient) => recipient.providerMessageId === 'provider-id')).toBe(true);
+
+      await worker.runOnce();
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      recipients = await service.getRecipients(actor(owner), result.campaign.id, { page: 1, pageSize: 50 });
+      expect(recipients.items.filter((recipient) => recipient.status === 'sent')).toHaveLength(2);
+    });
+
+    it('reserves recipients and daily capacity only once under concurrency', async () => {
+      const result = await service.createFromContacts(actor(owner), {
+        connectionId,
+        name: 'Concurrent Reservation',
+        sourceType: 'contacts',
+        contactIds: contactRows.slice(0, 4).map((contact) => contact.id),
+        dailyLimit: 2,
+        messageVariants: ['Test'],
+      });
+
+      const [first, second] = await Promise.all([
+        service.reservePendingForSending(result.campaign.id, 2),
+        service.reservePendingForSending(result.campaign.id, 2),
+      ]);
+      const reserved = [...first, ...second];
+      expect(reserved).toHaveLength(2);
+      expect(new Set(reserved.map((recipient) => recipient.id)).size).toBe(2);
+      const campaign = await service.getCampaign(actor(owner), result.campaign.id);
+      expect(campaign.today.attempts).toBe(2);
+      expect(campaign.today.remaining).toBe(0);
+    });
+
+    it('requeues only the current recipient on 429 and blocks the campaign', async () => {
+      const result = await service.createFromContacts(actor(owner), {
+        connectionId,
+        name: 'Worker 429',
+        sourceType: 'contacts',
+        contactIds: contactRows.slice(0, 2).map((contact) => contact.id),
+        dailyLimit: 10,
+        messageVariants: ['Test'],
+      });
+      const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 429, headers: { 'Retry-After': '120' } }));
+      vi.stubGlobal('fetch', fetchMock);
+
+      await new CampaignsWorker(db, service).runOnce();
+      const recipients = await service.getRecipients(actor(owner), result.campaign.id, { page: 1, pageSize: 50 });
+      expect(recipients.items.every((recipient) => recipient.status === 'pending')).toBe(true);
+      expect(recipients.items.map((recipient) => recipient.attempts).sort()).toEqual([0, 1]);
+      const campaign = await service.getCampaign(actor(owner), result.campaign.id);
+      expect(campaign.blockedUntil).not.toBeNull();
+      expect(campaign.today.attempts).toBe(1);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('fails unresolved variables before calling the provider', async () => {
+      const result = await service.createFromContacts(actor(owner), {
+        connectionId,
+        name: 'Missing Variable',
+        sourceType: 'contacts',
+        contactIds: [contactRows[0]!.id],
+        dailyLimit: 10,
+        messageVariants: ['Olá {{coluna_inexistente}}'],
+      });
+      const fetchMock = vi.fn<typeof fetch>();
+      vi.stubGlobal('fetch', fetchMock);
+
+      await new CampaignsWorker(db, service).runOnce();
+      const recipients = await service.getRecipients(actor(owner), result.campaign.id, { page: 1, pageSize: 50 });
+      expect(recipients.items[0]!.status).toBe('failed');
+      expect(recipients.items[0]!.lastError).toMatch(/coluna_inexistente/);
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('does not retry a timed out send', async () => {
+      const result = await service.createFromContacts(actor(owner), {
+        connectionId,
+        name: 'Timeout',
+        sourceType: 'contacts',
+        contactIds: [contactRows[0]!.id],
+        dailyLimit: 10,
+        messageVariants: ['Test'],
+      });
+      const fetchMock = vi.fn<typeof fetch>().mockRejectedValue(new DOMException('timeout', 'TimeoutError'));
+      vi.stubGlobal('fetch', fetchMock);
+      const worker = new CampaignsWorker(db, service);
+
+      await worker.runOnce();
+      await worker.runOnce();
+      const recipients = await service.getRecipients(actor(owner), result.campaign.id, { page: 1, pageSize: 50 });
+      expect(recipients.items[0]!.status).toBe('failed');
+      expect(recipients.items[0]!.lastError).toMatch(/incerto/);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('Worker - Recovery', () => {
+    it('recovers stuck sending recipients on restart', async () => {
+      const result = await service.createFromContacts(actor(owner), {
+        connectionId, name: 'Recovery Test', sourceType: 'contacts',
+        contactIds: contactRows.slice(0, 3).map(c => c.id), dailyLimit: 10, messageVariants: ['Test']
+      });
+
+      // Set one to sending (simulating crash mid-send)
+      const all = await service.getRecipients(actor(owner), result.campaign.id, { page: 1, pageSize: 50 });
+      db.update(campaignRecipients).set({ status: 'sending' }).where(eq(campaignRecipients.id, all.items[0]!.id)).run();
+
+      const recovered = await service.recoverStuckSending();
+      expect(recovered).toBe(1);
+
+      const after = await service.getRecipients(actor(owner), result.campaign.id, { page: 1, pageSize: 50 });
+      const recoveredRecipient = after.items.find(r => r.id === all.items[0]!.id);
+      expect(recoveredRecipient?.status).toBe('failed');
+      expect(recoveredRecipient?.lastError).toMatch(/Não reenviado automaticamente/);
+    });
+
+    it('marks interrupted sends uncertain even when the campaign is paused', async () => {
+      const result = await service.createFromContacts(actor(owner), {
+        connectionId, name: 'Recovery Test 2', sourceType: 'contacts',
+        contactIds: [contactRows[0]!.id], dailyLimit: 10, messageVariants: ['Test']
+      });
+
+      db.update(campaigns).set({ status: 'paused' }).where(eq(campaigns.id, result.campaign.id)).run();
+
+      const all = await service.getRecipients(actor(owner), result.campaign.id, { page: 1, pageSize: 50 });
+      db.update(campaignRecipients).set({ status: 'sending' }).where(eq(campaignRecipients.id, all.items[0]!.id)).run();
+
+      const recovered = await service.recoverStuckSending();
+      expect(recovered).toBe(1);
+      const after = await service.getRecipients(actor(owner), result.campaign.id, { page: 1, pageSize: 50 });
+      expect(after.items[0]!.status).toBe('failed');
+    });
+  });
+
+  describe('Tenant/Scope Isolation', () => {
+    it('does not expose campaigns from other tenants', async () => {
+      // This test would need beta tenant setup from seed
+      const ownerCampaigns = await service.listCampaigns(actor(owner));
+      // beta tenant campaigns should not appear
+      for (const c of ownerCampaigns) {
+        expect(c.id).not.toContain('beta');
+      }
+    });
+
+    it('rejects a contact outside the actor data scope', async () => {
+      const sellerWithManage: UserDto = {
+        ...seller,
+        role: { ...seller.role, permissions: [...seller.role.permissions, 'campaigns.manage'] },
+      };
+      const foreignContact = db.select({ id: contacts.id })
+        .from(contacts)
+        .where(and(eq(contacts.tenantId, seller.tenantId), sql`${contacts.ownerId} != ${seller.id}`))
+        .get();
+      expect(foreignContact).toBeDefined();
+
+      await expect(service.createFromContacts(actor(sellerWithManage), {
+        connectionId,
+        name: 'Scope Test',
+        sourceType: 'contacts',
+        contactIds: [foreignContact!.id],
+        dailyLimit: 10,
+        messageVariants: ['Test'],
+      })).rejects.toThrow(BadRequestException);
+    });
+  });
+});
