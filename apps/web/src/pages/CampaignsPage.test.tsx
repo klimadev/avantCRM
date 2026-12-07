@@ -239,8 +239,8 @@ describe('CampaignsPage', () => {
       expect(nextButton.hasAttribute('disabled')).toBe(true);
     });
 
-    // Select connection
-    fireEvent.change(screen.getByLabelText('Conexão'), { target: { value: 'conn-1' } });
+    // Select connection - use the select inside the drawer
+    fireEvent.change(screen.getByLabelText('Conexão', { selector: 'select' }), { target: { value: 'conn-1' } });
     // Fill name
     fireEvent.change(screen.getByLabelText('Nome da campanha'), { target: { value: 'Test Campaign' } });
 
@@ -255,7 +255,7 @@ describe('CampaignsPage', () => {
     await openCreateDrawer();
 
     // Complete step 1
-    fireEvent.change(screen.getByLabelText('Conexão'), { target: { value: 'conn-1' } });
+    fireEvent.change(screen.getByLabelText('Conexão', { selector: 'select' }), { target: { value: 'conn-1' } });
     fireEvent.change(screen.getByLabelText('Nome da campanha'), { target: { value: 'Test Campaign' } });
     fireEvent.click(screen.getByRole('button', { name: /Próximo/i }));
 
@@ -268,7 +268,7 @@ describe('CampaignsPage', () => {
     renderPage();
     await openCreateDrawer();
 
-    fireEvent.change(screen.getByLabelText('Conexão'), { target: { value: 'conn-1' } });
+    fireEvent.change(screen.getByLabelText('Conexão', { selector: 'select' }), { target: { value: 'conn-1' } });
     fireEvent.change(screen.getByLabelText('Nome da campanha'), { target: { value: 'Test Campaign' } });
     fireEvent.click(screen.getByRole('button', { name: /Próximo/i }));
 
@@ -282,7 +282,7 @@ describe('CampaignsPage', () => {
     renderPage();
     await openCreateDrawer();
 
-    fireEvent.change(screen.getByLabelText('Conexão'), { target: { value: 'conn-1' } });
+    fireEvent.change(screen.getByLabelText('Conexão', { selector: 'select' }), { target: { value: 'conn-1' } });
     fireEvent.change(screen.getByLabelText('Nome da campanha'), { target: { value: 'Test Campaign' } });
     fireEvent.click(screen.getByRole('button', { name: /Próximo/i }));
 
@@ -298,7 +298,7 @@ describe('CampaignsPage', () => {
     renderPage();
     await openCreateDrawer();
 
-    fireEvent.change(screen.getByLabelText('Conexão'), { target: { value: 'conn-1' } });
+    fireEvent.change(screen.getByLabelText('Conexão', { selector: 'select' }), { target: { value: 'conn-1' } });
     fireEvent.change(screen.getByLabelText('Nome da campanha'), { target: { value: 'Test Campaign' } });
     fireEvent.click(screen.getByRole('button', { name: /Próximo/i }));
     await completeCsvSourceStep();
@@ -325,8 +325,9 @@ describe('CampaignsPage', () => {
 
     renderPage();
 
+    // Click the "Ver detalhes" action in the row actions menu
     await waitFor(() => {
-      fireEvent.click(screen.getByText('Black Friday 2024').closest('tr')!);
+      fireEvent.click(screen.getByRole('row', { name: /Black Friday 2024/i }));
     });
 
     const detail = await screen.findByTestId('campaign-detail-drawer');
@@ -340,7 +341,8 @@ describe('CampaignsPage', () => {
     renderPage();
 
     await waitFor(() => {
-      const pauseButton = screen.getByRole('button', { name: /Pausar Black Friday 2024/i });
+      // Find the pause button in the row actions for the running campaign
+      const pauseButton = screen.getByRole('button', { name: /Pausar/i });
       expect(pauseButton).toBeTruthy();
     });
   });
@@ -349,7 +351,8 @@ describe('CampaignsPage', () => {
     renderPage();
 
     await waitFor(() => {
-      const resumeButton = screen.getByRole('button', { name: /Retomar Natal 2024/i });
+      // Find the resume button in the row actions for the paused campaign
+      const resumeButton = screen.getByRole('button', { name: /Retomar/i });
       expect(resumeButton).toBeTruthy();
     });
   });
@@ -358,7 +361,7 @@ describe('CampaignsPage', () => {
     renderPage(false);
     expect(await screen.findByText('Black Friday 2024')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Nova campanha/i })).toBeNull();
-    expect(screen.queryByRole('button', { name: /Pausar Black Friday 2024/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Pausar/i })).toBeNull();
   });
 
   it('shows edit button in detail drawer', async () => {

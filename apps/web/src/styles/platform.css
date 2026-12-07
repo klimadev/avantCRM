@@ -8,7 +8,7 @@
 .platform-tab-panel { min-width: 0; }
 .platform-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
 .platform-toolbar p { color: var(--ink-500); font-size: 11px; }
-.platform-toolbar-actions, .platform-row-actions { display: flex; align-items: center; gap: 7px; }
+.platform-toolbar-actions { display: flex; align-items: center; gap: 7px; }
 .platform-card { min-width: 0; padding: 20px; background: #fff; border: 1px solid var(--border); border-radius: 16px; }
 .platform-card-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
 .platform-card-header h2, .platform-invite-intro h2 { font-size: 14px; font-weight: 750; letter-spacing: -0.015em; }
@@ -63,13 +63,6 @@
 .platform-composition-footer strong { color: var(--ink-700); }
 
 .platform-table-card { overflow: hidden; }
-.platform-table-wrap { width: 100%; overflow-x: auto; }
-.platform-table { width: 100%; border-collapse: collapse; color: var(--ink-700); font-size: 11px; text-align: left; }
-.platform-table th { padding: 9px 10px; color: var(--ink-400); border-bottom: 1px solid var(--border); font-size: 9px; font-weight: 700; letter-spacing: 0.045em; text-transform: uppercase; white-space: nowrap; }
-.platform-table td { padding: 12px 10px; border-bottom: 1px solid #f1f3f5; vertical-align: middle; }
-.platform-table tbody tr:last-child td { border-bottom: 0; }
-.platform-table tbody tr:hover { background: #fcfcfd; }
-.platform-table .is-numeric { text-align: right; }
 .platform-primary-cell { color: var(--ink-950); font-weight: 650; }
 .platform-money { color: var(--ink-950); font-weight: 750; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .platform-status { display: inline-flex; align-items: center; gap: 5px; padding: 4px 7px; color: var(--ink-700); background: var(--bg-subtle); border-radius: 999px; font-size: 8px; font-weight: 750; white-space: nowrap; }
@@ -81,14 +74,12 @@
 .platform-tenant-name { display: grid; min-width: 145px; gap: 3px; }
 .platform-tenant-name strong { color: var(--ink-950); font-size: 11px; }
 .platform-tenant-name span { color: var(--ink-500); font-size: 8px; white-space: nowrap; }
-.platform-tenants-table { min-width: 1220px; }
 .platform-quota { display: grid; min-width: 98px; gap: 5px; }
 .platform-quota > div:first-child { display: flex; justify-content: space-between; gap: 6px; font-size: 9px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .platform-quota small { color: var(--ink-400); font-size: 8px; }
 .platform-quota-track { height: 5px; overflow: hidden; background: var(--bg-subtle); border-radius: 999px; }
 .platform-quota-track > span { display: block; height: 100%; background: var(--orange-500); border-radius: inherit; }
 .platform-quota-track > span.is-dark { background: var(--ink-900); }
-.platform-row-actions { justify-content: flex-end; min-width: 185px; }
 .platform-form { display: grid; gap: 13px; }
 .platform-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 
@@ -104,10 +95,8 @@
 .platform-invite-link { display: grid; min-width: 190px; gap: 4px; }
 .platform-invite-link code { overflow: hidden; max-width: 250px; color: var(--orange-600); font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
 .platform-invite-link span { color: var(--ink-500); font-size: 9px; }
-.platform-invites-table { min-width: 960px; }
 .platform-quota-summary { color: var(--ink-500); font-size: 9px; line-height: 1.6; white-space: nowrap; }
 
-.platform-audit-table { min-width: 850px; }
 .platform-audit-date { min-width: 135px; color: var(--ink-500); font-size: 9px; white-space: nowrap; }
 .platform-action-code { display: inline-block; padding: 4px 7px; color: #fff; background: var(--ink-900); border-radius: 5px; font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 8px; font-weight: 700; white-space: nowrap; }
 .platform-pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 14px; color: var(--ink-500); border-top: 1px solid var(--border); font-size: 9px; }
@@ -186,6 +175,8 @@
   .platform-composition-footer { flex-direction: column; }
   .platform-form-grid, .onboarding-invite-summary dl { grid-template-columns: 1fr; }
   .platform-pagination { align-items: flex-start; flex-direction: column; }
+  .platform-pagination > div { width: 100%; }
+  .platform-pagination .button { flex: 1; min-height: 44px; }
   .onboarding-heading { align-items: flex-start; }
   .onboarding-heading h1 { font-size: 18px; }
 }

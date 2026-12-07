@@ -256,10 +256,6 @@ table.sr-only { display: block; max-width: 1px; max-height: 1px; overflow: hidde
 .lead-dot, .client-dot { width: 7px; height: 7px; background: var(--orange-500); border-radius: 50%; }
 .client-dot { background: var(--success); }
 .contact-toolbar { display: flex; align-items: center; gap: 7px; margin-bottom: 8px; }
-.contacts-table-wrap { overflow-x: auto; }
-.contacts-table { width: 100%; border-collapse: collapse; }
-.contacts-table th { padding: 6px 8px; color: var(--ink-500); border-bottom: 1px solid var(--border); font-size: 8px; font-weight: 700; text-align: left; text-transform: uppercase; letter-spacing: 0.05em; }
-.contacts-table td { padding: 8px; border-bottom: 1px solid var(--border); font-size: 10px; }
 .contact-person { display: flex; align-items: center; gap: 7px; }
 .contact-person > div { display: grid; min-width: 0; gap: 2px; }
 .contact-initials { display: grid; width: 24px; height: 24px; place-items: center; color: var(--orange-600); background: var(--orange-100); border-radius: 50%; font-size: 8px; font-weight: 700; }
@@ -479,8 +475,6 @@ table.sr-only { display: block; max-width: 1px; max-height: 1px; overflow: hidde
   .chart-selection { right: 4%; gap: 8px; padding: 6px 8px; font-size: 9px; }
   .chart-selection strong { font-size: 10px; }
   .gauge-value strong { font-size: 22px; }
-  .contacts-table { min-width: 720px; }
-  .contacts-table th:nth-child(4), .contacts-table td:nth-child(4) { display: none; }
   .sidebar-user .user-copy { display: none; }
 }
 

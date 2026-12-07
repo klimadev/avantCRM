@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { CreateInviteInput, InviteDto } from '@avantcrm/contracts';
 import { Icon } from '../Icon';
 import { EmptyState, ErrorState, LoadingSkeleton, Modal } from '../Ui';
+import { DataTable, type DataTableColumn, type DataTableRowAction, type SortDirection } from '../DataTable';
 import { apiRequest, errorMessage } from '../../lib/api';
 import { formatDate, formatNumber } from '../../lib/format';
 
@@ -11,6 +12,8 @@ export function InvitesTab() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [sortColumn, setSortColumn] = useState<string | null>(null);
+  const [sortDirection, setSortDirection] = useState<SortDirection>(null);
   const [creating, setCreating] = useState(false);
   const [createdInvite, setCreatedInvite] = useState<InviteDto | null>(null);
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
@@ -33,6 +36,20 @@ export function InvitesTab() {
     setError(null);
     setAttempt((value) => value + 1);
   }, []);
+  const sortedInvites = useMemo(() => {
+    if (!sortDirection || !sortColumn) return invites;
+    return [...invites].sort((a, b) => {
+      let cmp = 0;
+      if (sortColumn === 'expiresAt') cmp = a.expiresAt.localeCompare(b.expiresAt);
+      else if (sortColumn === 'status') cmp = a.status.localeCompare(b.status);
+      return sortDirection === 'asc' ? cmp : -cmp;
+    });
+  }, [invites, sortColumn, sortDirection]);
+
+  const handleSort = (column: string, direction: SortDirection) => {
+    setSortColumn(column);
+    setSortDirection(direction);
+  };
 
   async function createInvite(input: CreateInviteInput) {
     const invite = await apiRequest<InviteDto>('/api/platform/invites', { method: 'POST', body: input });
@@ -55,6 +72,19 @@ export function InvitesTab() {
   if (loading && invites.length === 0) return <LoadingSkeleton variant="table" />;
   if (error && invites.length === 0) return <ErrorState message={error} onRetry={reload} />;
 
+  const inviteRowActions: DataTableRowAction<InviteDto>[] = [
+    { key: 'copy', label: 'Copiar link', icon: 'copy', variant: 'secondary' },
+  ];
+
+  const invitesColumns: DataTableColumn<InviteDto>[] = [
+    { key: 'email', header: 'Link / e-mail', sticky: true, render: (_, invite) => (<div className="platform-invite-link"><code>{import.meta.env.BASE_URL}registro/{invite.token}</code><span>{invite.email}</span></div>) },
+    { key: 'plan', header: 'Plano', render: (_, invite) => invite.plan ?? '—' },
+    { key: 'trial', header: 'Trial', render: (_, invite) => invite.trialDays === null ? '—' : invite.trialDays > 0 ? `${formatNumber(invite.trialDays)} dias` : 'Cobrança imediata' },
+    { key: 'quota', header: 'Cotas', render: (_, invite) => <span className="platform-quota-summary">{nullableNumber(invite.maxUsers)} usuários<br />{nullableNumber(invite.maxFunnels)} funis · {nullableNumber(invite.maxDeals)} negócios</span> },
+    { key: 'expiresAt', header: 'Expira em', sortable: true, render: (_, invite) => formatDate(invite.expiresAt) },
+    { key: 'status', header: 'Status', align: 'center', render: (_, invite) => <span className={`platform-status invite-${invite.status.toLowerCase()}`}><i />{invite.status}</span> },
+  ];
+
   return (
     <div className="platform-stack">
       <section className="platform-card platform-invite-intro">
@@ -72,17 +102,21 @@ export function InvitesTab() {
       <section className="platform-card platform-table-card" aria-labelledby="platform-invites-title">
         <header className="platform-card-header"><div><h2 id="platform-invites-title">Convites & planos</h2><p>Links de registro e seus limites contratados</p></div><span className="platform-count">{formatNumber(invites.length)} convites</span></header>
         {invites.length === 0 ? <EmptyState title="Nenhum convite criado" description="Gere um convite para uma nova empresa e compartilhe o link de ativação." action={<button className="button button-primary" type="button" onClick={() => setCreating(true)}><Icon name="plus" size={15} />Gerar primeiro convite</button>} /> : (
-          <div className="platform-table-wrap"><table className="platform-table platform-invites-table"><thead><tr><th>Link / e-mail</th><th>Plano</th><th>Trial</th><th>Cotas</th><th>Expira em</th><th>Status</th><th className="is-numeric">Ação</th></tr></thead><tbody>{invites.map((invite) => (
-            <tr key={invite.id}>
-              <td><div className="platform-invite-link"><code>{import.meta.env.BASE_URL}registro/{invite.token}</code><span>{invite.email}</span></div></td>
-              <td>{invite.plan ?? '—'}</td>
-              <td>{invite.trialDays === null ? '—' : invite.trialDays > 0 ? `${formatNumber(invite.trialDays)} dias` : 'Cobrança imediata'}</td>
-              <td><span className="platform-quota-summary">{nullableNumber(invite.maxUsers)} usuários<br />{nullableNumber(invite.maxFunnels)} funis · {nullableNumber(invite.maxDeals)} negócios</span></td>
-              <td>{formatDate(invite.expiresAt)}</td>
-              <td><span className={`platform-status invite-${invite.status.toLowerCase()}`}><i />{invite.status}</span></td>
-              <td className="is-numeric"><button className="button button-secondary button-compact" type="button" onClick={() => { void copyInvite(invite); }} aria-label={`Copiar link de registro para ${invite.email}`}><Icon name={copiedToken === invite.token ? 'check' : 'copy'} size={13} />{copiedToken === invite.token ? 'Copiado' : 'Copiar'}</button></td>
-            </tr>
-          ))}</tbody></table></div>
+          <DataTable<InviteDto>
+            columns={invitesColumns}
+            rows={sortedInvites}
+            getRowId={(invite) => invite.id}
+            caption="Convites de empresas: links de registro e limites contratados"
+            ariaLabel="Convites de empresas"
+            variant="operational"
+            stickyHeader
+            stickyFirstColumn
+            {...(sortColumn ? { sortColumn } : {})}
+            sortDirection={sortDirection}
+            onSort={handleSort}
+            rowActions={inviteRowActions}
+            onRowAction={(_key, invite) => { void copyInvite(invite); }}
+          />
         )}
       </section>
       {creating && <InviteModal onClose={() => setCreating(false)} onCreate={createInvite} />}

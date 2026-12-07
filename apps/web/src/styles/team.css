@@ -16,15 +16,6 @@
 .team-card-header h2 { color: var(--ink-950); font-size: 12px; font-weight: 750; letter-spacing: -0.01em; }
 .team-card-header p { margin-top: 3px; color: var(--ink-500); font-size: 9px; line-height: 1.5; }
 .team-count-badge, .team-role-level { flex: 0 0 auto; max-width: 100%; padding: 4px 7px; color: var(--ink-700); background: var(--bg-subtle); border-radius: 999px; font-size: 9px; font-weight: 700; }
-.team-table-wrap { width: 100%; max-width: 100%; min-width: 0; overflow-x: auto; }
-.team-table { width: 100%; min-width: 940px; border-collapse: collapse; color: var(--ink-700); text-align: left; }
-.team-table th { padding: 8px 10px; color: var(--ink-400); background: #fcfcfd; border-bottom: 1px solid var(--border); font-size: 8px; font-weight: 700; letter-spacing: 0.045em; text-transform: uppercase; white-space: nowrap; }
-.team-table td { padding: 10px; border-bottom: 1px solid #f1f3f6; font-size: 10px; vertical-align: middle; }
-.team-table tbody tr:last-child td { border-bottom: 0; }
-.team-table tbody tr { transition: background 140ms var(--ease-snappy); }
-.team-table tbody tr:hover { background: #fafbfc; }
-.team-table tbody tr.team-member-highlighted, .team-table tbody tr.team-member-highlighted:hover { background: var(--orange-100); }
-.team-table .numeric { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .team-member-cell { display: flex; align-items: center; gap: 8px; min-width: 170px; }
 .team-member-cell .avatar { width: 30px; height: 30px; font-size: 9px; }
 .team-member-cell > div, .team-role-cell, .team-invite-email { display: grid; gap: 2px; min-width: 0; }
@@ -33,8 +24,6 @@
 .team-member-cell span:not(.avatar), .team-invite-email strong { overflow-wrap: anywhere; }
 .team-invite-email strong { overflow: visible; text-overflow: clip; white-space: normal; }
 .team-role-cell { min-width: 105px; }
-.team-row-actions { width: 42px; text-align: right; }
-.team-row-actions .icon-button { width: 26px; height: 26px; }
 .team-member-status, .team-invite-status { display: inline-flex; align-items: center; gap: 5px; padding: 4px 7px; border-radius: 999px; font-size: 8px; font-weight: 700; white-space: nowrap; }
 .team-member-status i, .team-invite-status i { width: 5px; height: 5px; background: currentColor; border-radius: 50%; }
 .team-member-status { color: var(--info); background: #eff6ff; }
@@ -115,13 +104,17 @@
 .team-role-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
 .team-role-actions > span { color: var(--ink-500); font-size: 9px; }
 .team-invites-card > .form-error { margin: 10px 14px 0; }
-.team-invites-table { min-width: 850px; }
 .team-invite-email { min-width: 160px; }
 .team-invite-status { color: var(--warning); background: #fef4e6; }
 .team-invite-status[data-status="ACEITO"] { color: var(--success); background: #e6f7ee; }
 .team-invite-status[data-status="EXPIRADO"] { color: var(--ink-500); background: var(--bg-subtle); }
-.team-copy-button { white-space: nowrap; }
-.team-revoke-button { color: var(--orange-600); white-space: nowrap; }
+
+.datatable-body-row.team-member-highlighted {
+  background: var(--orange-100);
+}
+.datatable-body-row.team-member-highlighted:hover {
+  background: var(--orange-100);
+}
 .team-modal-form { display: grid; gap: 12px; }
 .team-member-form { min-height: 100%; align-content: start; }
 .team-textarea { min-height: 74px; resize: vertical; }

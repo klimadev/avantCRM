@@ -8,7 +8,7 @@
 .tasks-segmented { display: inline-flex; gap: 2px; padding: 3px; background: var(--bg-subtle); border-radius: 9px; }
 .tasks-segmented button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 26px; padding: 5px 9px; color: var(--ink-500); background: transparent; border: 0; border-radius: 7px; font-size: 10px; font-weight: 600; white-space: nowrap; }
 .tasks-segmented button:hover { color: var(--ink-950); }
-.tasks-segmented button[aria-pressed="true"] { color: var(--ink-950); background: #fff; box-shadow: 0 1px 2px rgba(17, 19, 21, 0.09); font-weight: 700; }
+.tasks-segmented button[aria-pressed="true"] { color: var(--ink-950); background: var(--bg-canvas); box-shadow: 0 1px 2px rgba(17, 19, 21, 0.09); font-weight: 700; }
 .tasks-day-shortcuts button[aria-pressed="true"] { color: #fff; background: var(--ink-900); }
 .tasks-date-picker { position: relative; display: flex; align-items: center; color: var(--ink-500); }
 .tasks-date-picker > svg { position: absolute; left: 9px; pointer-events: none; }
@@ -29,7 +29,7 @@
 .gantt-hours > .gantt-last-hour { position: absolute; right: 4px; padding: 0; border: 0; }
 .gantt-row { min-height: 66px; border-bottom: 1px solid var(--border); }
 .gantt-row:last-child { border-bottom: 0; }
-.gantt-row:hover { background: #fcfcfd; }
+.gantt-row:hover { background: var(--bg-subtle); }
 .gantt-task-info { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; min-width: 0; gap: 6px; padding: 9px 12px; border-right: 1px solid var(--border); }
 .gantt-task-title-line, .task-list-title-line { display: flex; align-items: center; justify-content: space-between; min-width: 0; gap: 7px; }
 .gantt-task-title-line { grid-column: 1 / -1; }
@@ -69,7 +69,7 @@
 .gantt-bar.is-running .task-done-button { color: #fff; background: #30343a; border-color: #4b5058; }
 .gantt-bar.is-running .button-spinner.dark, .task-timer-button.is-running .button-spinner.dark { border-color: #fff; border-right-color: transparent; }
 .gantt-outside { position: absolute; top: 50%; left: 8px; padding: 5px 8px; color: var(--ink-500); background: var(--bg-subtle); border: 1px dashed var(--border-strong); border-radius: 7px; font-size: 8px; transform: translateY(-50%); }
-.gantt-legend { display: flex; flex-wrap: wrap; gap: 12px; padding: 8px 12px; color: var(--ink-500); background: #fcfcfd; border-top: 1px solid var(--border); font-size: 8px; }
+.gantt-legend { display: flex; flex-wrap: wrap; gap: 12px; padding: 8px 12px; color: var(--ink-500); background: var(--bg-subtle); border-top: 1px solid var(--border); font-size: 8px; }
 .gantt-legend > span { display: flex; align-items: center; gap: 4px; }
 .gantt-legend i { width: 10px; height: 7px; background: #fff; border: 1px solid var(--border-strong); border-radius: 2px; }
 .gantt-legend .legend-alta { background: var(--orange-100); border-color: var(--orange-500); }
@@ -87,7 +87,7 @@
 .task-group-rows { display: grid; }
 .task-list-row { display: grid; grid-template-columns: auto minmax(180px, 1fr) auto auto auto; align-items: center; gap: 12px; min-width: 0; padding: 10px 12px; border-bottom: 1px solid var(--border); }
 .task-list-row:last-child { border-bottom: 0; }
-.task-list-row:hover { background: #fcfcfd; }
+.task-list-row:hover { background: var(--bg-subtle); }
 .task-list-row.is-running { background: #fffaf7; box-shadow: inset 2px 0 var(--orange-500); }
 .task-list-main { display: grid; min-width: 0; gap: 5px; }
 .task-list-main .task-open-title { font-size: 11px; }

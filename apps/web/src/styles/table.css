@@ -1,0 +1,929 @@
+/* DataTable — avantCRM table system */
+.datatable-wrapper {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+}
+
+.datatable-scroll {
+  overflow: auto;
+  position: relative;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+}
+
+.datatable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  table-layout: auto;
+}
+
+.datatable caption.datatable-caption {
+  padding: 8px 12px;
+  caption-side: top;
+  text-align: left;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-500);
+  background: var(--bg-subtle);
+  border-bottom: 1px solid var(--border);
+}
+
+/* Variants */
+.datatable--operational {
+  /* default operational density */
+}
+
+.datatable--compact {
+  font-size: 12px;
+}
+
+.datatable--selector {
+  /* selector/preview variant — minimal chrome */
+}
+
+.datatable--comfortable .datatable-th,
+.datatable--comfortable .datatable-td {
+  padding: 10px 12px;
+}
+
+.datatable--compact .datatable-th,
+.datatable--compact .datatable-td {
+  padding: 6px 10px;
+}
+
+/* Density variants via CSS custom properties */
+.datatable--comfortable { --row-height: 48px; }
+.datatable--compact { --row-height: 40px; }
+
+/* Sticky support */
+.datatable--sticky-header thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #fff;
+}
+
+.datatable--sticky-first-col .datatable-col--first-sticky,
+.datatable--sticky-first-col .datatable-th--first-sticky,
+.datatable--sticky-first-col .datatable-td--first-sticky {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  background: #fff;
+  box-shadow: inset -1px 0 0 var(--border);
+}
+
+.datatable--sticky-header.datatable--sticky-first-col thead th.datatable-th--first-sticky {
+  z-index: 4;
+  box-shadow: inset -1px 0 0 var(--border), 0 1px 0 var(--border);
+}
+
+.datatable-col--sticky {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+}
+
+/* Header */
+.datatable-head {
+  border-bottom: 1px solid var(--border);
+}
+
+.datatable-header-row {
+  height: var(--row-height);
+}
+
+.datatable-th {
+  font-weight: 700;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-500);
+  white-space: nowrap;
+  vertical-align: bottom;
+  border-bottom: 1px solid var(--border);
+  background: #fff;
+  transition: background 140ms var(--ease-snappy), color 140ms var(--ease-snappy);
+}
+
+.datatable-th--sortable {
+  cursor: pointer;
+  user-select: none;
+}
+
+.datatable-th--sortable:hover {
+  color: var(--ink-950);
+  background: var(--bg-subtle);
+}
+
+.datatable-th--sorted-asc,
+.datatable-th--sorted-desc {
+  color: var(--orange-600);
+  background: var(--orange-100);
+}
+
+.datatable-sort-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.datatable-sort-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  transition: transform 140ms var(--ease-snappy), opacity 140ms var(--ease-snappy);
+}
+
+.datatable-th-label {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* Body */
+.datatable-body-row {
+  height: var(--row-height);
+  border-bottom: 1px solid var(--border);
+  transition: background 140ms var(--ease-snappy), box-shadow 140ms var(--ease-snappy);
+}
+
+.datatable-body-row:last-child {
+  border-bottom: 0;
+}
+
+.datatable-body-row:hover:not(.datatable-row--selected):not(.datatable-row--disabled) {
+  background: var(--bg-subtle);
+}
+
+.datatable-body-row:focus-visible {
+  outline: 3px solid rgba(250, 84, 28, 0.35);
+  outline-offset: -3px;
+  box-shadow: inset 0 0 0 1px var(--orange-500);
+  z-index: 1;
+}
+
+.datatable-row--selected {
+  background: var(--orange-100);
+}
+
+.datatable-row--selected:hover {
+  background: var(--orange-100);
+}
+
+.datatable-row--selected:focus-visible {
+  background: var(--orange-100);
+  box-shadow: inset 0 0 0 1px var(--orange-500), 0 0 0 3px rgba(250, 84, 28, 0.25);
+}
+
+.datatable-row--focused {
+  box-shadow: inset 0 0 0 1px var(--orange-500);
+}
+
+.datatable-row--disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+/* Cells */
+.datatable-td {
+  vertical-align: middle;
+  color: var(--ink-950);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.datatable-td--sticky {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: #fff;
+  box-shadow: inset -1px 0 0 var(--border);
+}
+
+/* Selection column */
+.datatable-col-select {
+  width: 44px;
+}
+
+.datatable-th--select,
+.datatable-td--select {
+  padding: 0;
+  width: 44px;
+  text-align: center;
+}
+
+.datatable-select-all,
+.datatable-row-select {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.datatable-select-all input,
+.datatable-row-select input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+  width: 18px;
+  height: 18px;
+}
+
+.datatable-checkbox-indicator {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: #fff;
+  color: transparent;
+  transition: border-color 140ms var(--ease-snappy), background 140ms var(--ease-snappy), color 140ms var(--ease-snappy);
+}
+
+.datatable-select-all:hover .datatable-checkbox-indicator,
+.datatable-row-select:hover .datatable-checkbox-indicator {
+  border-color: var(--orange-500);
+}
+
+.datatable-select-all input:checked + .datatable-checkbox-indicator,
+.datatable-row-select input:checked + .datatable-checkbox-indicator {
+  background: var(--orange-500);
+  border-color: var(--orange-500);
+  color: #fff;
+}
+
+.datatable-select-all input:indeterminate + .datatable-checkbox-indicator {
+  background: var(--orange-500);
+  border-color: var(--orange-500);
+  color: #fff;
+}
+
+.datatable-select-all input:indeterminate + .datatable-checkbox-indicator::before {
+  content: '';
+  display: block;
+  width: 8px;
+  height: 2px;
+  background: #fff;
+  border-radius: 1px;
+}
+
+.datatable-select-all input:checked + .datatable-checkbox-indicator::before,
+.datatable-row-select input:checked + .datatable-checkbox-indicator::before {
+  content: '';
+  display: block;
+  width: 5px;
+  height: 9px;
+  border: 2px solid #fff;
+  border-top: 0;
+  border-left: 0;
+  transform: rotate(45deg) translateY(-1px);
+}
+
+.datatable-select-all input:focus-visible + .datatable-checkbox-indicator,
+.datatable-row-select input:focus-visible + .datatable-checkbox-indicator {
+  outline: 3px solid rgba(250, 84, 28, 0.35);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* Actions column */
+.datatable-col-actions {
+  width: 48px;
+}
+
+.datatable-th--actions {
+  width: 48px;
+  padding: 0;
+}
+
+.datatable-td--actions {
+  padding: 4px;
+  width: 48px;
+  text-align: center;
+}
+
+.datatable-actions {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+}
+
+.datatable-action-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 32px;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-700);
+  background: var(--bg-subtle);
+  transition: background 140ms var(--ease-snappy), color 140ms var(--ease-snappy), filter 140ms var(--ease-snappy);
+}
+
+.datatable-action-button:hover:not(.datatable-action-button--disabled) {
+  background: #e8ebf0;
+  color: var(--ink-950);
+}
+
+.datatable-action-button:active:not(.datatable-action-button--disabled) {
+  transform: scale(0.97);
+}
+
+.datatable-action-button--primary {
+  color: #fff;
+  background: var(--ink-950);
+}
+
+.datatable-action-button--primary:hover:not(.datatable-action-button--disabled) {
+  filter: brightness(1.25);
+}
+
+.datatable-action-button--danger {
+  color: var(--orange-600);
+  background: var(--orange-100);
+}
+
+.datatable-action-button--danger:hover:not(.datatable-action-button--disabled) {
+  background: var(--orange-200);
+}
+
+.datatable-action-button--quiet {
+  color: var(--ink-600);
+  background: transparent;
+}
+
+.datatable-action-button--quiet:hover:not(.datatable-action-button--disabled) {
+  background: var(--bg-subtle);
+  color: var(--ink-950);
+}
+
+.datatable-action-button--disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.datatable-action-label {
+  display: none;
+}
+
+.datatable-action-button:focus-visible {
+  outline: 3px solid rgba(250, 84, 28, 0.35);
+  outline-offset: 2px;
+}
+
+/* Column visibility */
+.datatable-column-visibility {
+  position: relative;
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 8px;
+}
+
+.datatable-col-vis-trigger {
+  position: relative;
+}
+
+.datatable-col-vis-panel {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 50;
+  min-width: 180px;
+  max-height: 300px;
+  overflow-y: auto;
+  padding: 6px;
+  background: #fff;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px -12px rgba(17, 19, 21, 0.24);
+  animation: datatable-panel-in 140ms var(--ease-out-expo);
+}
+
+@keyframes datatable-panel-in {
+  from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+.datatable-col-vis-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--ink-950);
+  cursor: pointer;
+  transition: background 140ms var(--ease-snappy);
+}
+
+.datatable-col-vis-item:hover {
+  background: var(--bg-subtle);
+}
+
+.datatable-col-vis-item input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--orange-500);
+}
+
+.datatable-col-vis-label {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Pagination */
+.datatable-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  flex-wrap: wrap;
+}
+
+.datatable-pagination-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--ink-500);
+}
+
+.datatable-pagination-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.datatable-page-size select {
+  min-height: 28px;
+  padding: 4px 28px 4px 8px;
+  font-size: 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ink-700);
+  appearance: none;
+}
+
+.datatable-page-size select:focus {
+  outline: 0;
+  border-color: var(--orange-500);
+  box-shadow: 0 0 0 3px rgba(250, 84, 28, 0.14);
+}
+
+/* Selection bar */
+.datatable-selection-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  background: var(--orange-100);
+  border: 1px solid var(--orange-200);
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--orange-600);
+  animation: datatable-selection-in 160ms var(--ease-out-expo);
+}
+
+@keyframes datatable-selection-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Loading skeleton */
+.datatable-loading {
+  min-height: 200px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.datatable-skeleton {
+  display: grid;
+  gap: 0;
+}
+
+.datatable-skeleton-row {
+  display: grid;
+  grid-template-columns: 44px repeat(var(--col-count, 6), 1fr) 48px;
+  height: var(--row-height);
+  border-bottom: 1px solid var(--border);
+  padding: 0 12px;
+  align-items: center;
+}
+
+.datatable-skeleton-cell {
+  height: 12px;
+  border-radius: 4px;
+  background: var(--bg-subtle);
+  animation: shimmer 1.25s infinite;
+}
+
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+/* Empty state */
+.datatable-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 200px;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+  text-align: center;
+  color: var(--ink-500);
+}
+
+.datatable-empty-icon {
+  color: var(--ink-300);
+  flex-shrink: 0;
+}
+
+.datatable-empty-text {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-600);
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .datatable-th,
+  .datatable-td,
+  .datatable-body-row,
+  .datatable-checkbox-indicator,
+  .datatable-action-button,
+  .datatable-col-vis-panel,
+  .datatable-selection-bar,
+  .datatable-sort-icon {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* Responsive — cartões quando a área útil não comporta uma tabela legível */
+@media (max-width: 900px) {
+  .datatable:not(.datatable--selector):not(.datatable--preserve-table) .datatable-scroll {
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .datatable:not(.datatable--selector):not(.datatable--preserve-table) table {
+    display: block;
+    width: 100%;
+  }
+
+  .datatable:not(.datatable--selector):not(.datatable--preserve-table) caption {
+    display: block;
+    width: 100%;
+  }
+
+  /* Cabeçalho continua no DOM e na árvore de acessibilidade; rótulos de texto
+     são ocultos visualmente (não com display:none). Ordenação e select-all
+     continuam visíveis e operáveis nesta barra. */
+  .datatable:not(.datatable--selector):not(.datatable--preserve-table) thead {
+    display: block;
+  }
+
+  .datatable:not(.datatable--selector):not(.datatable--preserve-table) .datatable-header-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0;
+    height: auto;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    background: #fff;
+  }
+
+  .datatable:not(.datatable--selector):not(.datatable--preserve-table) .datatable-th {
+    display: flex;
+    align-items: center;
+    padding: 6px 8px;
+    border: 0;
+    width: auto;
+    min-width: 0;
+    height: auto;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-transform: none;
+    letter-spacing: normal;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--ink-500);
+    background: transparent;
+    position: static;
+  }
+
+  .datatable:not(.datatable--selector):not(.datatable--preserve-table) .datatable-th:not(.datatable-th--sortable):not(.datatable-th--select) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+
+  .datatable:not(.datatable--selector):not(.datatable--preserve-table) .datatable-th--sortable {
+    cursor: pointer;
+  }
+
+  .datatable:not(.datatable--selector):not(.datatable--preserve-table) .datatable-sort-button {
+    flex: 0 0 auto;
+    width: auto;
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+    gap: 6px;
+    padding: 0 10px;
+  }
+
+  .datatable:not(.datatable--selector):not(.datatable--preserve-table) .datatable-th-label,
+  .datatable:not(.datatable--selector):not(.datatable--preserve-table) .datatable-th--actions .datatable-th-label {
+    /* Cabeçalho de coluna substituído pelo data-label nos cartões: mantém na
+       árvore de acessibilidade, não ocupa espaço visual. */
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    border: 0;
+    white-space: nowrap;
+  }
+
+  /* Linha = cartão */
+  .datatable:not(.datatable--selector):not(.datatable--preserve-table) .datatable-body {
+    display: block;
+  }
+
+  .datatable:not(.datatable--selector):not(.datatable--preserve-table) .datatable-body-row {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    height: auto;
+    margin: 0 0 10px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: #fff;
+    overflow: hidden;
+    transition: none;
+  }
+
+  .datatable:not(.datatable--selector):not(.datatable--preserve-table) .datatable-body-row.datatable-row--selected {
+    background: var(--orange-100);
+    border-color: var(--orange-200);
+  }
+
+  .datatable:not(.datatable--selector):not(.datatable--preserve-table) .datatable-body-row:focus-visible {
+    outline: 3px solid rgba(250, 84, 28, 0.35);
+    outline-offset: 2px;
+  }
+
+  .datatable:not(.datatable--selector):not(.datatable--preserve-table) .datatable-body-row.datatable-row--disabled {
+    opacity: 0.5;
+    pointer-events: none;
+  }
+
+  /* Célula = campo do cartão */
+  .datatable:not(.datatable--selector):not(.datatable--preserve-table) .datatable-td,
+  .datatable:not(.datatable--selector):not(.datatable--preserve-table) .datatable-td--sticky,
+  .datatable:not(.datatable--selector):not(.datatable--preserve-table) .datatable-td--first-sticky {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    padding: 12px;
+    border: 0;
+    border-bottom: 1px solid var(--bg-subtle);
+    height: auto;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
+    overflow: visible;
+    background: transparent;
+    position: static;
+    text-align: left;
+  }
+
+  .datatable:not(.datatable--selector):not(.datatable--preserve-table) .datatable-td:last-child {
+    border-bottom: 0;
+  }
+
+  .datatable:not(.datatable--selector):not(.datatable--preserve-table) .datatable-td[data-label]::before {
+    display: block;
+    content: attr(data-label);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--ink-500);
+    margin-bottom: 3px;
+  }
+
+  /* Seleção e ações não recebem rótulo de coluna */
+  .datatable:not(.datatable--selector):not(.datatable--preserve-table) .datatable-td--select,
+  .datatable:not(.datatable--selector):not(.datatable--preserve-table) .datatable-td--actions {
+    padding-top: 8px;
+  }
+
+  .datatable:not(.datatable--selector):not(.datatable--preserve-table) .datatable-row-select {
+    min-height: 44px;
+  }
+
+  .datatable:not(.datatable--selector):not(.datatable--preserve-table) .datatable-select-all,
+  .datatable:not(.datatable--selector):not(.datatable--preserve-table) .datatable-row-select {
+    width: 100%;
+    height: auto;
+    min-height: 44px;
+    padding: 8px 12px;
+    gap: 8px;
+  }
+
+  .datatable:not(.datatable--selector):not(.datatable--preserve-table) .datatable-checkbox-indicator {
+    width: 32px;
+    height: 32px;
+  }
+
+  /* Ações em rodapé flexível, rótulos visíveis e alvos de toque ~44px */
+  .datatable:not(.datatable--selector):not(.datatable--preserve-table) .datatable-td--actions {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    border-top: 1px solid var(--bg-subtle);
+  }
+
+  .datatable:not(.datatable--selector):not(.datatable--preserve-table) .datatable-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    justify-content: flex-start;
+    width: 100%;
+  }
+
+  .datatable:not(.datatable--selector):not(.datatable--preserve-table) .datatable-action-button {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    min-width: 44px;
+    min-height: 44px;
+    height: auto;
+    padding: 6px 4px;
+    font-size: 10px;
+    line-height: 1.2;
+    justify-content: center;
+    text-align: center;
+  }
+
+  .datatable:not(.datatable--selector):not(.datatable--preserve-table) .datatable-action-label {
+    display: block;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  /* Controles externos à tabela acompanham o mesmo modo responsivo */
+  .datatable-wrapper--responsive-cards .datatable-pagination {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+  }
+
+  .datatable-wrapper--responsive-cards .datatable-page-info {
+    text-align: center;
+  }
+
+  .datatable-wrapper--responsive-cards .datatable-page-btn {
+    width: 44px;
+    min-height: 44px;
+    height: 44px;
+  }
+
+  .datatable-wrapper--responsive-cards .datatable-page-size {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+
+  .datatable-wrapper--responsive-cards .datatable-page-size select {
+    width: 100%;
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  .datatable-wrapper--responsive-cards .datatable-column-visibility {
+    position: relative;
+    width: 100%;
+  }
+
+  .datatable-wrapper--responsive-cards .datatable-col-vis-trigger {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .datatable-wrapper--responsive-cards .datatable-col-vis-panel {
+    position: static;
+    width: 100%;
+    min-width: auto;
+    max-height: none;
+    border-radius: 0;
+    border-left: 0;
+    border-right: 0;
+    box-shadow: none;
+  }
+
+  .datatable-wrapper--responsive-cards .datatable-col-vis-item {
+    justify-content: space-between;
+  }
+
+  /* Skeleton sem grade larga em cartões */
+  .datatable-wrapper--responsive-cards .datatable-skeleton-row {
+    display: flex;
+    gap: 8px;
+    grid-template-columns: none;
+    height: auto;
+    min-height: 40px;
+    padding: 8px 12px;
+  }
+
+  .datatable-wrapper--responsive-cards .datatable-skeleton-cell {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .datatable-wrapper--responsive-cards .datatable-skeleton-cell:first-child {
+    flex: 0 0 auto;
+    width: 44px;
+  }
+}
+
+/* Reflow em laptops pequenos: texto quebra naturalmente e o scroll interno
+   permanece como fallback quando as larguras legíveis não couberem. */
+@media (min-width: 901px) and (max-width: 1100px) {
+  .datatable {
+    font-size: 12px;
+  }
+
+  .datatable-th,
+  .datatable-td {
+    padding: 7px 8px;
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+
+  .datatable-th {
+    height: auto;
+  }
+
+  .datatable-td {
+    min-width: 0;
+  }
+
+  .datatable-td--numeric {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .datatable-scroll {
+    overflow: auto;
+  }
+}

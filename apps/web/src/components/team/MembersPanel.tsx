@@ -1,6 +1,8 @@
+import { useMemo, useState } from 'react';
 import type { EquipeOverviewDto, MemberDto } from '@avantcrm/contracts';
+import { DataTable, type DataTableColumn, type DataTableRowAction, type SortDirection } from '../DataTable';
 import { Icon } from '../Icon';
-import { EmptyState, Tooltip } from '../Ui';
+import { EmptyState } from '../Ui';
 import { formatCurrency } from '../../lib/format';
 
 interface MembersPanelProps {
@@ -11,9 +13,93 @@ interface MembersPanelProps {
   onInvite?: () => void;
 }
 
+function formatTrackedTime(seconds: number) {
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  if (hours === 0) return `${minutes}min`;
+  return `${hours}h ${String(minutes).padStart(2, '0')}min`;
+}
+
 export function MembersPanel({ data, canManage, highlightedMemberId, onEditMember, onInvite }: MembersPanelProps) {
   const maxLoad = Math.max(1, ...data.load.values.flat());
   const showEditActions = canManage && data.members.some((member) => member.level !== 4);
+
+  const [sortColumn, setSortColumn] = useState<string | null>(null);
+  const [sortDirection, setSortDirection] = useState<SortDirection>(null);
+
+  const sortedMembers = useMemo(() => {
+    if (!sortDirection || sortColumn !== 'name') return data.members;
+    return [...data.members].sort((a, b) => {
+      const cmp = a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' });
+      return sortDirection === 'asc' ? cmp : -cmp;
+    });
+  }, [data.members, sortColumn, sortDirection]);
+
+  const editRowActions: DataTableRowAction<MemberDto>[] | undefined = showEditActions
+    ? [
+        {
+          key: 'edit',
+          label: 'Editar membro',
+          icon: 'edit',
+          variant: 'secondary',
+          disabled: () => !canManage,
+          hidden: (member: MemberDto) => member.level === 4,
+        },
+      ]
+    : undefined;
+
+  const columns: DataTableColumn<MemberDto>[] = [
+    {
+      key: 'name',
+      header: 'Membro',
+      sortable: true,
+      render: (_, member) => (
+        <div className="team-member-cell">
+          <span className="avatar" style={{ backgroundColor: member.color }}>{member.initials}</span>
+          <div>
+            <strong>{member.name}</strong>
+            <span>{member.email}</span>
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'role',
+      header: 'Cargo & escopo',
+      render: (_, member) => (
+        <div className="team-role-cell">
+          <strong>{member.roleName}</strong>
+          <span>{member.dataScope} · Nível {member.level}</span>
+        </div>
+      ),
+    },
+    { key: 'team', header: 'Equipe', render: (_, member) => member.teamName },
+    {
+      key: 'status',
+      header: 'Status',
+      align: 'center',
+      render: (_, member) => (
+        <span className="team-member-status" data-status={member.status}>
+          <i />
+          {member.status}
+        </span>
+      ),
+    },
+    { key: 'openDeals', header: 'Negócios', align: 'numeric' },
+    { key: 'openTasks', header: 'Tarefas', align: 'numeric' },
+    {
+      key: 'pipeline',
+      header: 'Pipeline',
+      align: 'numeric',
+      render: (_, member) => formatCurrency(member.pipelineCents),
+    },
+    {
+      key: 'tracked',
+      header: 'Tempo',
+      align: 'numeric',
+      render: (_, member) => formatTrackedTime(member.trackedSeconds),
+    },
+  ];
 
   return (
     <div className="team-overview">
@@ -22,23 +108,28 @@ export function MembersPanel({ data, canManage, highlightedMemberId, onEditMembe
           <div><h2 id="team-members-heading">Membros da equipe</h2><p>Capacidade, carteira e atividade de cada colaborador.</p></div>
           <span className="team-count-badge">{data.members.length} {data.members.length === 1 ? 'membro' : 'membros'}</span>
         </header>
-        {data.members.length === 0 ? <EmptyState title="Nenhum membro encontrado" description="Convide colaboradores para formar sua equipe." action={canManage && onInvite ? <button className="button button-primary" type="button" onClick={onInvite}><Icon name="mail" size={15} />Convidar primeiro membro</button> : <button className="button button-secondary" type="button" disabled>Sem permissão para convidar</button>} /> : <div className="team-table-wrap">
-          <table className="team-table">
-            <caption className="sr-only">Membros, escopos, atividades e resultados da equipe</caption>
-            <thead><tr><th>Membro</th><th>Cargo & escopo</th><th>Equipe</th><th>Status</th><th className="numeric">Negócios</th><th className="numeric">Tarefas</th><th className="numeric">Pipeline</th><th className="numeric">Tempo</th>{showEditActions && <th><span className="sr-only">Ações</span></th>}</tr></thead>
-            <tbody>{data.members.map((member) => <tr key={member.id} className={member.id === highlightedMemberId ? 'team-member-highlighted' : undefined}>
-              <td><div className="team-member-cell"><span className="avatar" style={{ backgroundColor: member.color }}>{member.initials}</span><div><strong>{member.name}</strong><span>{member.email}</span></div></div></td>
-              <td><div className="team-role-cell"><strong>{member.roleName}</strong><span>{member.dataScope} · Nível {member.level}</span></div></td>
-              <td>{member.teamName}</td>
-              <td><span className="team-member-status" data-status={member.status}><i />{member.status}</span></td>
-              <td className="numeric">{member.openDeals}</td>
-              <td className="numeric">{member.openTasks}</td>
-              <td className="numeric">{formatCurrency(member.pipelineCents)}</td>
-              <td className="numeric">{formatTrackedTime(member.trackedSeconds)}</td>
-              {showEditActions && <td className="team-row-actions">{member.level !== 4 && <button className="icon-button bordered" type="button" disabled={!canManage} title={!canManage ? 'Você precisa da permissão equipe.manage para editar membros.' : undefined} onClick={() => onEditMember(member)} aria-label={`Editar ${member.name}`}><Tooltip label={`Editar ${member.name}`}><Icon name="edit" size={14} /></Tooltip></button>}</td>}
-            </tr>)}</tbody>
-          </table>
-        </div>}
+        {data.members.length === 0 ? <EmptyState title="Nenhum membro encontrado" description="Convide colaboradores para formar sua equipe." action={canManage && onInvite ? <button className="button button-primary" type="button" onClick={onInvite}><Icon name="mail" size={15} />Convidar primeiro membro</button> : <button className="button button-secondary" type="button" disabled>Sem permissão para convidar</button>} /> : (
+          <DataTable<MemberDto>
+            columns={columns}
+            rows={sortedMembers}
+            getRowId={(member) => member.id}
+            caption="Membros, escopos, atividades e resultados da equipe"
+            ariaLabel="Membros da equipe"
+            variant="operational"
+            stickyHeader
+            stickyFirstColumn
+            showColumnVisibility
+            rowClassName={(member) => (member.id === highlightedMemberId ? 'team-member-highlighted' : '')}
+            {...(editRowActions ? { rowActions: editRowActions } : {})}
+            onRowAction={(_key, member) => onEditMember(member)}
+            {...(sortColumn ? { sortColumn } : {})}
+            sortDirection={sortDirection}
+            onSort={(column, direction) => {
+              setSortColumn(column);
+              setSortDirection(direction);
+            }}
+          />
+        )}
       </section>
 
       <section className="team-card team-load-card" aria-labelledby="team-load-heading">
@@ -69,11 +160,4 @@ export function MembersPanel({ data, canManage, highlightedMemberId, onEditMembe
       </section>
     </div>
   );
-}
-
-function formatTrackedTime(seconds: number) {
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  if (hours === 0) return `${minutes}min`;
-  return `${hours}h ${String(minutes).padStart(2, '0')}min`;
 }

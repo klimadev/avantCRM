@@ -10,9 +10,11 @@ import type {
 } from '@avantcrm/contracts';
 import { useAuth } from '../auth/auth-context';
 import { Icon } from '../components/Icon';
-import { Drawer, EmptyState, ErrorState, LoadingSkeleton, Modal, Tooltip } from '../components/Ui';
+import { Drawer, EmptyState, ErrorState, LoadingSkeleton, Modal } from '../components/Ui';
 import { apiRequest, errorMessage } from '../lib/api';
 import { formatDate } from '../lib/format';
+import { DataTable } from '../components/DataTable';
+import type { DataTableColumn, DataTableRowAction } from '../components/DataTable';
 import '../styles/campaigns.css';
 
 type CampaignStatus = CampaignDto['status'];
@@ -88,6 +90,79 @@ function canProceed(step: CreateCampaignState['step'], state: CreateCampaignStat
   return true;
 }
 
+const campaignRow_actions = (canManage: boolean, openDetail: (id: string) => void, handlePause: (id: string) => Promise<void>, handleResume: (id: string) => Promise<void>): DataTableRowAction<CampaignDto>[] => {
+  const actions: DataTableRowAction<CampaignDto>[] = [
+    {
+      key: 'detail',
+      label: 'Ver detalhes',
+      icon: 'eye',
+      variant: 'ghost',
+      onClick: (campaign: CampaignDto) => openDetail(campaign.id),
+    },
+  ];
+  if (canManage) {
+    actions.push({
+      key: 'pause',
+      label: 'Pausar',
+      icon: 'pause',
+      variant: 'secondary',
+      hidden: (campaign: CampaignDto) => campaign.status !== 'running',
+      onClick: (campaign: CampaignDto) => { void handlePause(campaign.id); },
+    });
+    actions.push({
+      key: 'resume',
+      label: 'Retomar',
+      icon: 'play',
+      variant: 'primary',
+      hidden: (campaign: CampaignDto) => campaign.status !== 'paused',
+      onClick: (campaign: CampaignDto) => { void handleResume(campaign.id); },
+    });
+  }
+  return actions;
+};
+
+const handleCampaignRowAction = (actionKey: string, campaign: CampaignDto, canManage: boolean, openDetail: (id: string) => void, handlePause: (id: string) => Promise<void>, handleResume: (id: string) => Promise<void>) => {
+  const actions = campaignRow_actions(canManage, openDetail, handlePause, handleResume);
+  const action = actions.find(a => a.key === actionKey);
+  if (action?.onClick) action.onClick(campaign);
+};
+
+type CsvPreviewRow = Record<string, string>;
+
+const csvPreviewColumns = (headers: string[]): DataTableColumn<CsvPreviewRow>[] =>
+  headers.map((h) => ({
+    key: h,
+    header: h,
+    render: (_, row) => row[h] ?? '—',
+  }));
+
+const contactsSelectionColumns: DataTableColumn<ContactDto>[] = [
+  {
+    key: 'select',
+    header: '',
+    width: 44,
+    render: () => null, // Selection handled by DataTable variant="selector"
+  },
+  {
+    key: 'name',
+    header: 'Contato',
+    sticky: true,
+    sortable: true,
+    render: (_, contact) => contact.name,
+  },
+  {
+    key: 'phone',
+    header: 'Telefone',
+    align: 'center',
+    render: (_, contact) => contact.phone,
+  },
+  {
+    key: 'company',
+    header: 'Empresa',
+    render: (_, contact) => contact.company.razao,
+  },
+];
+
 export function CampaignsPage() {
   const { user } = useAuth();
   const canManage = user?.role?.permissions?.includes('campaigns.manage') ?? false;
@@ -128,6 +203,13 @@ export function CampaignsPage() {
     editing: null,
   });
   const [, forceDetailUpdate] = useState(0);
+  const [sortColumn, setSortColumn] = useState<string | null>(null);
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc' | null>(null);
+
+  const handleSort = useCallback((column: string, direction: 'asc' | 'desc' | null) => {
+    setSortColumn(column);
+    setSortDirection(direction);
+  }, []);
 
   const reload = useCallback(() => {
     setLoading(true);
@@ -354,6 +436,75 @@ export function CampaignsPage() {
       alert(errorMessage(e));
     }
   }, [reload, detailId, loadDetail]);
+  const campaignColumns = useMemo((): DataTableColumn<CampaignDto>[] => [
+    {
+      key: 'name',
+      header: 'Campanha',
+      sticky: true,
+      sortable: true,
+      render: (_, campaign) => (
+        <div className="campaign-name-cell">
+          <strong>{campaign.name}</strong>
+          {campaign.blockedUntil && (
+            <span className="blocked-badge" title={`Bloqueada até ${new Date(campaign.blockedUntil).toLocaleString('pt-BR')}`}>
+              <Icon name="warning" size={10} /> Bloqueada
+            </span>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      align: 'center',
+      render: (_, campaign) => (
+        <span className={`status-badge ${campaign.status}`}>{STATUS_LABELS[campaign.status]}</span>
+      ),
+    },
+    {
+      key: 'connection',
+      header: 'Conexão',
+      render: (_, campaign) => connections?.find((c) => c.id === campaign.connectionId)?.name ?? '—',
+    },
+    {
+      key: 'sourceType',
+      header: 'Origem',
+      align: 'center',
+      render: (_, campaign) => (campaign.sourceType === 'csv' ? 'CSV' : 'Contatos'),
+    },
+    {
+      key: 'dailyLimit',
+      header: 'Limite/dia',
+      align: 'numeric',
+      render: (_, campaign) => <span className="tabular-nums">{campaign.dailyLimit}</span>,
+    },
+    {
+      key: 'todaySent',
+      header: 'Hoje',
+      align: 'numeric',
+      render: (_, campaign) => (
+        <span className="tabular-nums" style={{ color: campaign.today.sent >= campaign.dailyLimit ? 'var(--orange-600)' : 'inherit', fontWeight: campaign.today.sent >= campaign.dailyLimit ? 700 : 400 }}>
+          {campaign.today.sent} / {campaign.dailyLimit}
+        </span>
+      ),
+    },
+    {
+      key: 'createdAt',
+      header: 'Criada',
+      sortable: true,
+      render: (_, campaign) => formatDate(campaign.createdAt),
+    },
+  ], [connections]);
+  const sortedCampaigns = useMemo(() => {
+    if (!campaigns || !sortColumn || !sortDirection) return campaigns ?? [];
+    if (sortColumn !== 'name' && sortColumn !== 'createdAt') return campaigns;
+    return [...campaigns].sort((a, b) => {
+      const comparison = sortColumn === 'name'
+        ? a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' })
+        : a.createdAt.localeCompare(b.createdAt, 'pt-BR', { numeric: true });
+      return sortDirection === 'asc' ? comparison : -comparison;
+    });
+  }, [campaigns, sortColumn, sortDirection]);
 
   const handleUpdateCampaign = useCallback(async (id: string, patch: { name?: string; dailyLimit?: number; messageVariants?: string[] }) => {
     try {
@@ -438,85 +589,24 @@ export function CampaignsPage() {
           />
         ) : (
           <>
-            <div className="campaigns-table-wrap">
-              <table className="campaigns-table">
-                <thead>
-                  <tr>
-                    <th>Campanha</th>
-                    <th>Status</th>
-                    <th>Conexão</th>
-                    <th>Origem</th>
-                    <th>Limite/dia</th>
-                    <th>Hoje</th>
-                    <th>Criada</th>
-                    <th></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {campaigns.map((campaign) => (
-                    <tr key={campaign.id} onClick={() => openDetail(campaign.id)} style={{ cursor: 'pointer' }}>
-                      <td>
-                        <div className="campaign-name-cell">
-                          <strong>{campaign.name}</strong>
-                          {campaign.blockedUntil && (
-                            <span className="blocked-badge" title={`Bloqueada até ${new Date(campaign.blockedUntil).toLocaleString('pt-BR')}`}>
-                              <Icon name="warning" size={10} /> Bloqueada
-                            </span>
-                          )}
-                        </div>
-                      </td>
-                      <td>
-                        <span className={`status-badge ${campaign.status}`}>{STATUS_LABELS[campaign.status]}</span>
-                      </td>
-                      <td>{connections?.find((c) => c.id === campaign.connectionId)?.name ?? '—'}</td>
-                      <td>{campaign.sourceType === 'csv' ? 'CSV' : 'Contatos'}</td>
-                      <td className="tabular-nums">{campaign.dailyLimit}</td>
-                      <td className="tabular-nums">
-                        <span className={campaign.today.sent >= campaign.dailyLimit ? 'limit-exceeded' : ''}>
-                          {campaign.today.sent} / {campaign.dailyLimit}
-                        </span>
-                      </td>
-                      <td>{formatDate(campaign.createdAt)}</td>
-                      <td>
-                        <div className="table-actions">
-                          <button
-                            className="icon-button bordered"
-                            type="button"
-                            onClick={(e) => { e.stopPropagation(); openDetail(campaign.id); }}
-                            aria-label={`Ver detalhes de ${campaign.name}`}
-                          >
-                            <Tooltip label="Ver detalhes"><Icon name="eye" size={16} /></Tooltip>
-                          </button>
-                          {canManage && campaign.status === 'running' && (
-                            <button
-                              className="icon-button bordered"
-                              type="button"
-                              onClick={(e) => { e.stopPropagation(); void handlePause(campaign.id); }}
-                              aria-label={`Pausar ${campaign.name}`}
-                            >
-                              <Tooltip label="Pausar"><Icon name="pause" size={16} /></Tooltip>
-                            </button>
-                          )}
-                          {canManage && campaign.status === 'paused' && (
-                            <button
-                              className="icon-button bordered"
-                              type="button"
-                              onClick={(e) => { e.stopPropagation(); void handleResume(campaign.id); }}
-                              aria-label={`Retomar ${campaign.name}`}
-                            >
-                              <Tooltip label="Retomar"><Icon name="play" size={16} /></Tooltip>
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <footer className="table-footer">
-              <span>Exibindo {campaigns.length} campanha{campaigns.length !== 1 ? 's' : ''}</span>
-            </footer>
+            <DataTable<CampaignDto>
+              columns={campaignColumns}
+              rows={sortedCampaigns}
+              getRowId={(c) => c.id}
+              caption="Campanhas ativas"
+              ariaLabel="Lista de campanhas"
+              variant="operational"
+              density="comfortable"
+              stickyHeader
+              stickyFirstColumn
+              showColumnVisibility
+              rowActions={campaignRow_actions(canManage, openDetail, handlePause, handleResume)}
+              onRowAction={(actionKey, campaign) => handleCampaignRowAction(actionKey, campaign, canManage, openDetail, handlePause, handleResume)}
+              rowActionLabel="Ações"
+              {...(sortColumn !== null ? { sortColumn } : {})}
+              sortDirection={sortDirection}
+              onSort={handleSort}
+            />
           </>
         )}
       </section>
@@ -757,16 +847,16 @@ function CreateCampaignDrawer({
           {csvPreview && (
             <div className="csv-preview">
               <h4>Amostra (até 5 linhas)</h4>
-              <div className="csv-preview-table-wrap">
-                <table className="csv-preview-table">
-                  <thead><tr>{csvPreview.headers.map((h) => <th key={h}>{h}{h === phoneColumn && <span className="phone-col-badge">telefone</span>}</th>)}</tr></thead>
-                  <tbody>
-                    {csvPreview.rows.map((row, i) => (
-                      <tr key={i}>{csvPreview.headers.map((h) => <td key={h}>{row[h] ?? '—'}</td>)}</tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <DataTable<CsvPreviewRow>
+                className="datatable--preserve-table"
+                columns={csvPreviewColumns(csvPreview.headers)}
+                rows={csvPreview.rows}
+                getRowId={(row) => Object.values(row).join('|')}
+                caption="Amostra do CSV"
+                ariaLabel="Pré-visualização dos dados do CSV"
+                variant="compact"
+                density="compact"
+              />
             </div>
           )}
         </div>
@@ -783,21 +873,18 @@ function CreateCampaignDrawer({
           {contacts.length > 0 && (
             <>
               <p className="selection-hint">{selectedContactIds.length} de {contacts.length} selecionados</p>
-              <div className="contacts-selection-table-wrap">
-                <table className="contacts-selection-table">
-                  <thead><tr><th><input type="checkbox" checked={selectedContactIds.length === contacts.length && contacts.length > 0} onChange={(e) => setCreateState((s) => ({ ...s, selectedContactIds: e.target.checked ? contacts.map((c) => c.id) : [] }))} /></th><th>Contato</th><th>Telefone</th><th>Empresa</th></tr></thead>
-                  <tbody>
-                    {contacts.map((contact) => (
-                      <tr key={contact.id}>
-                        <td><input type="checkbox" checked={selectedContactIds.includes(contact.id)} onChange={(e) => setCreateState((s) => ({ ...s, selectedContactIds: e.target.checked ? [...s.selectedContactIds, contact.id] : s.selectedContactIds.filter((id) => id !== contact.id) }))} /></td>
-                        <td>{contact.name}</td>
-                        <td>{contact.phone}</td>
-                        <td>{contact.company.razao}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <DataTable<ContactDto>
+                columns={contactsSelectionColumns}
+                rows={contacts}
+                getRowId={(c) => c.id}
+                caption="Contatos disponíveis"
+                ariaLabel="Seleção de contatos para a campanha"
+                variant="selector"
+                density="compact"
+                selectedRowIds={new Set(selectedContactIds)}
+                onSelectionChange={(ids) => setCreateState((s) => ({ ...s, selectedContactIds: Array.from(ids) }))}
+                showPagination={false}
+              />
             </>
           )}
         </div>

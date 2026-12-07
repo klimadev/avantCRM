@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { CompanyDto, ContactDto, CreateContactInput, DealDto, FunnelDto, ProductDto } from '@avantcrm/contracts';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/auth-context';
 import { CompanyFormModal } from '../components/base/CompanyFormModal';
 import { ContactProfileDrawer } from '../components/base/ContactProfileDrawer';
+import { DataTable, type DataTableColumn, type DataTableRowAction, type SortDirection } from '../components/DataTable';
 import { ProductFormModal } from '../components/base/ProductFormModal';
 import { Icon } from '../components/Icon';
 import { EmptyState, ErrorState, LoadingSkeleton, Modal } from '../components/Ui';
@@ -33,9 +34,18 @@ const tabs: Array<{ id: BaseTab; label: string }> = [
 
 const dealStatusLabels = { OPEN: 'Em andamento', WON: 'Ganho', LOST: 'Perdido', ARCHIVED: 'Arquivado' } as const;
 
+function sortRows<T>(rows: T[], sort: { column: string; direction: SortDirection } | null, value: (row: T) => string): T[] {
+  if (!sort) return rows;
+  return [...rows].sort((a, b) => {
+    const cmp = String(value(a)).localeCompare(String(value(b)), 'pt-BR');
+    return sort.direction === 'asc' ? cmp : -cmp;
+  });
+}
+
 export function BasePage() {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
   const [data, setData] = useState<BaseData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -51,6 +61,10 @@ export function BasePage() {
   const [exportError, setExportError] = useState<string | null>(null);
   const [mutationError, setMutationError] = useState<string | null>(null);
   const [productBusy, setProductBusy] = useState<string | null>(null);
+  const [contactSort, setContactSort] = useState<{ column: string; direction: SortDirection } | null>(null);
+  const [companySort, setCompanySort] = useState<{ column: string; direction: SortDirection } | null>(null);
+  const [productSort, setProductSort] = useState<{ column: string; direction: SortDirection } | null>(null);
+  const [dealSort, setDealSort] = useState<{ column: string; direction: SortDirection } | null>(null);
   const requestedContactId = searchParams.get('contato');
   const requestedCreate = searchParams.get('create');
   const canCreate = user?.role.permissions.includes('vendas.create') === true;
@@ -135,6 +149,185 @@ export function BasePage() {
   const ownerNames = useMemo(() => new Map((data?.deals ?? []).map((deal) => [deal.ownerId, deal.ownerName])), [data]);
   const selectedContact = data?.contacts.find((contact) => contact.id === selectedContactId) ?? null;
 
+  const sortedContacts = useMemo(() => sortRows(filteredContacts, contactSort, (contact) => contact.name), [filteredContacts, contactSort]);
+  const sortedCompanies = useMemo(() => sortRows(data?.companies ?? [], companySort, (company) => company.razao), [data, companySort]);
+  const sortedProducts = useMemo(() => sortRows(data?.products ?? [], productSort, (product) => product.name), [data, productSort]);
+  const sortedDeals = useMemo(() => {
+    const rows = data?.deals ?? [];
+    if (!dealSort) return rows;
+    return [...rows].sort((a, b) => {
+      if (dealSort.column === 'value') {
+        const cmp = a.valueCents - b.valueCents;
+        return dealSort.direction === 'asc' ? cmp : -cmp;
+      }
+      const cmp = a.title.localeCompare(b.title, 'pt-BR');
+      return dealSort.direction === 'asc' ? cmp : -cmp;
+    });
+  }, [data, dealSort]);
+
+  const onContactSort = useCallback((column: string, direction: SortDirection) => setContactSort(direction ? { column, direction } : null), []);
+  const onCompanySort = useCallback((column: string, direction: SortDirection) => setCompanySort(direction ? { column, direction } : null), []);
+  const onProductSort = useCallback((column: string, direction: SortDirection) => setProductSort(direction ? { column, direction } : null), []);
+  const onDealSort = useCallback((column: string, direction: SortDirection) => setDealSort(direction ? { column, direction } : null), []);
+
+  const contactColumns = useMemo<DataTableColumn<ContactDto>[]>(() => [
+    {
+      key: 'person',
+      header: 'Pessoa (contato)',
+      sortable: true,
+      sticky: true,
+      render: (_, contact) => (
+        <button className="base-person-button" type="button" onClick={(event) => { event.stopPropagation(); openContact(contact.id); }} aria-label={`Abrir perfil de ${contact.name}`}>
+          <span className="base-avatar">{initials(contact.name)}</span>
+          <span className="base-person-copy"><strong>{contact.name}</strong><span>{contact.roleTitle}</span><span>{contact.email} · {contact.phone}</span></span>
+        </button>
+      ),
+    },
+    {
+      key: 'company',
+      header: 'Empresa PJ',
+      render: (_, contact) => <div className="base-company-cell"><strong>{contact.company.razao}</strong><span>{contact.company.segment}</span></div>,
+    },
+    {
+      key: 'owner',
+      header: 'Responsável',
+      render: (_, contact) => <span className="base-owner" title={`ID do responsável: ${contact.ownerId}`}>{ownerNames.get(contact.ownerId) ?? contact.ownerId}</span>,
+    },
+    {
+      key: 'type',
+      header: 'Tipo',
+      render: (_, contact) => <span className={`base-badge ${contact.type === 'Cliente' ? 'base-badge-client' : 'base-badge-lead'}`}>{contact.type}</span>,
+    },
+    {
+      key: 'deals',
+      header: 'Negócios',
+      align: 'numeric',
+      render: (_, contact) => {
+        const contactDeals = (data?.deals ?? []).filter((deal) => deal.contactId === contact.id);
+        const n = contactDeals.length;
+        return <span>{n} {n === 1 ? 'negócio' : 'negócios'}</span>;
+      },
+    },
+    {
+      key: 'volume',
+      header: 'Volume total',
+      align: 'numeric',
+      render: (_, contact) => {
+        const contactDeals = (data?.deals ?? []).filter((deal) => deal.contactId === contact.id);
+        return <span className="base-value">{formatCurrency(contactDeals.reduce((sum, deal) => sum + deal.valueCents, 0))}</span>;
+      },
+    },
+  ], [data, openContact, ownerNames]);
+
+  const contactRowActions: DataTableRowAction<ContactDto>[] = [
+    { key: 'view', label: 'Ver perfil', icon: 'user', onClick: (contact) => openContact(contact.id) },
+  ];
+
+  const companyColumns = useMemo<DataTableColumn<CompanyDto>[]>(() => [
+    {
+      key: 'razao',
+      header: 'Razão social',
+      sortable: true,
+      sticky: true,
+      render: (_, company) => <strong>{company.razao}</strong>,
+    },
+    {
+      key: 'cnpj',
+      header: 'CNPJ',
+      render: (_, company) => <span className="base-cnpj">{company.cnpj}</span>,
+    },
+    {
+      key: 'segment',
+      header: 'Segmento',
+      render: (_, company) => company.segment,
+    },
+    {
+      key: 'linked',
+      header: 'Contatos vinculados',
+      align: 'numeric',
+      render: (_, company) => {
+        const linked = (data?.contacts ?? []).filter((contact) => contact.companyPjId === company.id);
+        return (
+          <div className="base-linked-contacts">
+            <strong>{linked.length} {linked.length === 1 ? 'contato' : 'contatos'}</strong>
+            <span>{linked.length ? linked.map((contact) => contact.name).join(', ') : 'Nenhum contato no seu escopo'}</span>
+          </div>
+        );
+      },
+    },
+  ], [data]);
+
+  const productColumns = useMemo<DataTableColumn<ProductDto>[]>(() => [
+    {
+      key: 'name',
+      header: 'Produto / serviço',
+      sortable: true,
+      sticky: true,
+      render: (_, product) => <strong>{product.name}</strong>,
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      render: (_, product) => <span className={`base-badge ${product.active ? 'base-badge-active' : 'base-badge-inactive'}`}>{product.active ? 'Ativo' : 'Inativo'}</span>,
+    },
+    {
+      key: 'price',
+      header: 'Preço base',
+      align: 'numeric',
+      render: (_, product) => <span className="base-value">{formatCurrency(product.priceCents, true)}</span>,
+    },
+  ], []);
+
+  const productRowActions: DataTableRowAction<ProductDto>[] = [
+    {
+      key: 'toggle',
+      label: 'Alterar status',
+      disabled: () => productBusy !== null,
+      onClick: (product) => { void toggleProduct(product); },
+    },
+    { key: 'edit', label: 'Editar', icon: 'edit', hidden: () => !canCreate, onClick: (product) => setProductEditor({ product }) },
+  ];
+
+  const dealColumns = useMemo<DataTableColumn<DealDto>[]>(() => [
+    {
+      key: 'title',
+      header: 'Negócio (contrato)',
+      sortable: true,
+      sticky: true,
+      render: (_, deal) => <div className="base-deal-cell"><strong>{deal.title}</strong><span>{deal.id}</span></div>,
+    },
+    {
+      key: 'contact',
+      header: 'Contraparte',
+      render: (_, deal) => <div className="base-company-cell"><strong>{deal.contact.name}</strong><span>{deal.contact.company.razao}</span></div>,
+    },
+    {
+      key: 'stage',
+      header: 'Etapa',
+      render: (_, deal) => stageNames.get(deal.stageId) ?? 'Etapa não encontrada',
+    },
+    {
+      key: 'owner',
+      header: 'Responsável',
+      render: (_, deal) => deal.ownerName,
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      render: (_, deal) => <span className={`base-badge base-status-${deal.status.toLowerCase()}`}>{dealStatusLabels[deal.status]}</span>,
+    },
+    {
+      key: 'value',
+      header: 'Valor',
+      align: 'numeric',
+      render: (_, deal) => <span className="base-value">{formatCurrency(deal.valueCents)}</span>,
+    },
+  ], [stageNames]);
+
+  const dealRowActions: DataTableRowAction<DealDto>[] = [
+    { key: 'funnel', label: 'Funil', icon: 'external', onClick: (deal) => { void navigate(`/funnel?deal=${encodeURIComponent(deal.id)}`); } },
+  ];
+
   async function exportCsv(entity: ExportEntity) {
     setExporting(entity);
     setExportError(null);
@@ -213,25 +406,72 @@ export function BasePage() {
 
         <section id="base-tab-panel" className="base-table-panel" role="tabpanel" aria-labelledby={`base-tab-${activeTab}`}>
           {activeTab === 'CONTATOS' && (
-            !data.contacts.length ? <EmptyState title="Nenhum contato cadastrado" description={data.companies.length ? 'Cadastre o primeiro contato para vincular negócios.' : 'Cadastre uma empresa PJ antes de criar o primeiro contato.'} action={data.companies.length ? <button className="button button-primary" type="button" disabled={!canCreate} title={!canCreate ? 'Seu perfil não tem permissão para criar.' : undefined} onClick={() => setContactOpen(true)}><Icon name="plus" size={15} />Novo contato</button> : <button className="button button-primary" type="button" disabled={!canCreate} title={!canCreate ? 'Seu perfil não tem permissão para criar.' : undefined} onClick={() => setCompanyOpen(true)}><Icon name="plus" size={15} />Nova empresa PJ</button>} /> : !filteredContacts.length ? <EmptyState title="Nenhum contato encontrado" description="Ajuste a busca ou o filtro de tipo para ver outros contatos." action={<button className="button button-secondary" type="button" onClick={() => { setQuery(''); setContactFilter('ALL'); }}>Limpar filtros</button>} /> : <div className="base-table-scroll"><table className="base-table"><thead><tr><th>Pessoa (contato)</th><th>Empresa PJ</th><th>Responsável</th><th>Tipo</th><th>Negócios</th><th className="base-number">Volume total</th></tr></thead><tbody>{filteredContacts.map((contact) => {
-              const contactDeals = data.deals.filter((deal) => deal.contactId === contact.id);
-              return <tr key={contact.id} className="base-clickable-row" onClick={() => openContact(contact.id)}><td><button className="base-person-button" type="button" onClick={(event) => { event.stopPropagation(); openContact(contact.id); }} aria-label={`Abrir perfil de ${contact.name}`}><span className="base-avatar">{initials(contact.name)}</span><span className="base-person-copy"><strong>{contact.name}</strong><span>{contact.roleTitle}</span><span>{contact.email} · {contact.phone}</span></span></button></td><td><div className="base-company-cell"><strong>{contact.company.razao}</strong><span>{contact.company.segment}</span></div></td><td><span className="base-owner" title={`ID do responsável: ${contact.ownerId}`}>{ownerNames.get(contact.ownerId) ?? contact.ownerId}</span></td><td><span className={`base-badge ${contact.type === 'Cliente' ? 'base-badge-client' : 'base-badge-lead'}`}>{contact.type}</span></td><td>{contactDeals.length} {contactDeals.length === 1 ? 'negócio' : 'negócios'}</td><td className="base-number base-value">{formatCurrency(contactDeals.reduce((sum, deal) => sum + deal.valueCents, 0))}</td></tr>;
-            })}</tbody></table></div>
+            !data.contacts.length ? <EmptyState title="Nenhum contato cadastrado" description={data.companies.length ? 'Cadastre o primeiro contato para vincular negócios.' : 'Cadastre uma empresa PJ antes de criar o primeiro contato.'} action={data.companies.length ? <button className="button button-primary" type="button" disabled={!canCreate} title={!canCreate ? 'Seu perfil não tem permissão para criar.' : undefined} onClick={() => setContactOpen(true)}><Icon name="plus" size={15} />Novo contato</button> : <button className="button button-primary" type="button" disabled={!canCreate} title={!canCreate ? 'Seu perfil não tem permissão para criar.' : undefined} onClick={() => setCompanyOpen(true)}><Icon name="plus" size={15} />Nova empresa PJ</button>} /> : !filteredContacts.length ? <EmptyState title="Nenhum contato encontrado" description="Ajuste a busca ou o filtro de tipo para ver outros contatos." action={<button className="button button-secondary" type="button" onClick={() => { setQuery(''); setContactFilter('ALL'); }}>Limpar filtros</button>} /> : (
+              <DataTable<ContactDto>
+                columns={contactColumns}
+                rows={sortedContacts}
+                getRowId={(contact) => contact.id}
+                caption="Contatos da sua base comercial"
+                ariaLabel="Contatos"
+                stickyHeader
+                stickyFirstColumn
+                {...(contactSort ? { sortColumn: contactSort.column, sortDirection: contactSort.direction } : {})}
+                onSort={onContactSort}
+                rowActions={contactRowActions}
+              />
+            )
           )}
 
           {activeTab === 'PJ' && (
-            !data.companies.length ? <EmptyState title="Nenhuma empresa cadastrada" description="Cadastre a primeira empresa para vincular contatos e negócios." action={<button className="button button-primary" type="button" disabled={!canCreate} title={!canCreate ? 'Seu perfil não tem permissão para criar.' : undefined} onClick={() => setCompanyOpen(true)}><Icon name="plus" size={15} />Nova empresa PJ</button>} /> : <div className="base-table-scroll"><table className="base-table"><thead><tr><th>Razão social</th><th>CNPJ</th><th>Segmento</th><th>Contatos vinculados</th></tr></thead><tbody>{data.companies.map((company) => {
-              const linked = data.contacts.filter((contact) => contact.companyPjId === company.id);
-              return <tr key={company.id}><td><strong>{company.razao}</strong></td><td><span className="base-cnpj">{company.cnpj}</span></td><td>{company.segment}</td><td><div className="base-linked-contacts"><strong>{linked.length} {linked.length === 1 ? 'contato' : 'contatos'}</strong><span>{linked.length ? linked.map((contact) => contact.name).join(', ') : 'Nenhum contato no seu escopo'}</span></div></td></tr>;
-            })}</tbody></table></div>
+            !data.companies.length ? <EmptyState title="Nenhuma empresa cadastrada" description="Cadastre a primeira empresa para vincular contatos e negócios." action={<button className="button button-primary" type="button" disabled={!canCreate} title={!canCreate ? 'Seu perfil não tem permissão para criar.' : undefined} onClick={() => setCompanyOpen(true)}><Icon name="plus" size={15} />Nova empresa PJ</button>} /> : (
+              <DataTable<CompanyDto>
+                columns={companyColumns}
+                rows={sortedCompanies}
+                getRowId={(company) => company.id}
+                caption="Empresas (PJ) cadastradas"
+                ariaLabel="Empresas"
+                stickyHeader
+                stickyFirstColumn
+                {...(companySort ? { sortColumn: companySort.column, sortDirection: companySort.direction } : {})}
+                onSort={onCompanySort}
+              />
+            )
           )}
 
           {activeTab === 'PRODUTOS' && (
-            !data.products.length ? <EmptyState title="Nenhum produto cadastrado" description="Cadastre produtos e serviços para formar o catálogo comercial." action={<button className="button button-primary" type="button" disabled={!canCreate} title={!canCreate ? 'Seu perfil não tem permissão para criar.' : undefined} onClick={() => setProductEditor({ product: null })}><Icon name="plus" size={15} />Novo produto</button>} /> : <div className="base-table-scroll"><table className="base-table"><thead><tr><th>Produto / serviço</th><th>Status</th><th className="base-number">Preço base</th>{canCreate && <th><span className="sr-only">Ações</span></th>}</tr></thead><tbody>{data.products.map((product) => <tr key={product.id}><td><strong>{product.name}</strong></td><td>{canCreate ? <button className={`base-badge base-product-status ${product.active ? 'base-badge-active' : 'base-badge-inactive'}`} type="button" disabled={productBusy !== null} onClick={() => { void toggleProduct(product); }} aria-label={`${product.active ? 'Inativar' : 'Ativar'} ${product.name}`}>{productBusy === product.id ? <span className="button-spinner dark" /> : null}{product.active ? 'Ativo' : 'Inativo'}</button> : <span className={`base-badge ${product.active ? 'base-badge-active' : 'base-badge-inactive'}`}>{product.active ? 'Ativo' : 'Inativo'}</span>}</td><td className="base-number base-value">{formatCurrency(product.priceCents, true)}</td>{canCreate && <td className="base-row-actions"><button className="icon-button" type="button" onClick={() => setProductEditor({ product })} aria-label={`Editar ${product.name}`}><Icon name="edit" size={15} /></button></td>}</tr>)}</tbody></table></div>
+            !data.products.length ? <EmptyState title="Nenhum produto cadastrado" description="Cadastre produtos e serviços para formar o catálogo comercial." action={<button className="button button-primary" type="button" disabled={!canCreate} title={!canCreate ? 'Seu perfil não tem permissão para criar.' : undefined} onClick={() => setProductEditor({ product: null })}><Icon name="plus" size={15} />Novo produto</button>} /> : (
+              <DataTable<ProductDto>
+                columns={productColumns}
+                rows={sortedProducts}
+                getRowId={(product) => product.id}
+                caption="Catálogo de produtos e serviços"
+                ariaLabel="Produtos"
+                stickyHeader
+                stickyFirstColumn
+                {...(productSort ? { sortColumn: productSort.column, sortDirection: productSort.direction } : {})}
+                onSort={onProductSort}
+                rowActions={productRowActions}
+                rowActionLabel="Ações"
+              />
+            )
           )}
 
           {activeTab === 'NEGOCIOS' && (
-            !data.deals.length ? <EmptyState title="Nenhum negócio cadastrado" description="Os negócios do seu escopo aparecerão aqui." action={<Link className="button button-primary" to="/funnel"><Icon name="funnel" size={15} />Abrir funil</Link>} /> : <div className="base-table-scroll"><table className="base-table"><thead><tr><th>Negócio (contrato)</th><th>Contraparte</th><th>Etapa</th><th>Responsável</th><th>Status</th><th className="base-number">Valor</th><th><span className="sr-only">Ações</span></th></tr></thead><tbody>{data.deals.map((deal) => <tr key={deal.id}><td><div className="base-deal-cell"><strong>{deal.title}</strong><span>{deal.id}</span></div></td><td><div className="base-company-cell"><strong>{deal.contact.name}</strong><span>{deal.contact.company.razao}</span></div></td><td>{stageNames.get(deal.stageId) ?? 'Etapa não encontrada'}</td><td>{deal.ownerName}</td><td><span className={`base-badge base-status-${deal.status.toLowerCase()}`}>{dealStatusLabels[deal.status]}</span></td><td className="base-number base-value">{formatCurrency(deal.valueCents)}</td><td className="base-row-actions"><Link className="button button-secondary button-compact" to={`/funnel?deal=${encodeURIComponent(deal.id)}`} aria-label={`Abrir ${deal.title} no funil`}><Icon name="external" size={13} />Funil</Link></td></tr>)}</tbody></table></div>
+            !data.deals.length ? <EmptyState title="Nenhum negócio cadastrado" description="Os negócios do seu escopo aparecerão aqui." action={<Link className="button button-primary" to="/funnel"><Icon name="funnel" size={15} />Abrir funil</Link>} /> : (
+              <DataTable<DealDto>
+                columns={dealColumns}
+                rows={sortedDeals}
+                getRowId={(deal) => deal.id}
+                caption="Negócios (contratos) do seu escopo"
+                ariaLabel="Negócios"
+                stickyHeader
+                stickyFirstColumn
+                {...(dealSort ? { sortColumn: dealSort.column, sortDirection: dealSort.direction } : {})}
+                onSort={onDealSort}
+                rowActions={dealRowActions}
+                rowActionLabel="Ações"
+              />
+            )
           )}
         </section>
         <footer className="base-footer">Dados limitados pelo seu escopo de acesso.</footer>

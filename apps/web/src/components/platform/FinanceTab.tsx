@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import type { PlatformFinanceDto, PlatformInvoiceDto } from '@avantcrm/contracts';
 import { Icon } from '../Icon';
 import type { IconName } from '../Icon';
 import { EmptyState, ErrorState, LoadingSkeleton } from '../Ui';
+import { DataTable, type DataTableColumn, type SortDirection } from '../DataTable';
 import { apiRequest, errorMessage } from '../../lib/api';
 import { formatCurrency, formatNumber, formatPercent } from '../../lib/format';
 
@@ -15,6 +16,8 @@ export function FinanceTab() {
   const [invoices, setInvoices] = useState<PlatformInvoiceDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [sortColumn, setSortColumn] = useState<string | null>(null);
+  const [sortDirection, setSortDirection] = useState<SortDirection>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -40,6 +43,30 @@ export function FinanceTab() {
     setError(null);
     setAttempt((value) => value + 1);
   }, []);
+  const sortedInvoices = useMemo(() => {
+    if (!sortDirection || !sortColumn) return invoices;
+    return [...invoices].sort((a, b) => {
+      let cmp = 0;
+      if (sortColumn === 'issuedAt') cmp = a.issuedAt.localeCompare(b.issuedAt);
+      else if (sortColumn === 'dueAt') cmp = a.dueAt.localeCompare(b.dueAt);
+      else if (sortColumn === 'amountCents') cmp = a.amountCents - b.amountCents;
+      return sortDirection === 'asc' ? cmp : -cmp;
+    });
+  }, [invoices, sortColumn, sortDirection]);
+
+  const handleSort = (column: string, direction: SortDirection) => {
+    setSortColumn(column);
+    setSortDirection(direction);
+  };
+
+  const financeColumns: DataTableColumn<PlatformInvoiceDto>[] = [
+    { key: 'tenantName', header: 'Empresa', sticky: true, render: (_, invoice) => <span className="platform-primary-cell">{invoice.tenantName}</span> },
+    { key: 'issuedAt', header: 'Emissão', sortable: true, render: (_, invoice) => formatEmission(invoice.issuedAt) },
+    { key: 'amountCents', header: 'Valor', align: 'numeric', sortable: true, render: (_, invoice) => <span className="platform-money">{formatCurrency(invoice.amountCents)}</span> },
+    { key: 'dueAt', header: 'Vencimento', sortable: true, render: (_, invoice) => formatDay(invoice.dueAt) },
+    { key: 'status', header: 'Status', align: 'center', render: (_, invoice) => <span className={`platform-status status-${invoice.status.toLowerCase()}`}><i />{invoice.status}</span> },
+    { key: 'paidAt', header: 'Pago em', render: (_, invoice) => (invoice.paidAt ? formatDay(invoice.paidAt) : '—') },
+  ];
 
   if (loading && !data) return <LoadingSkeleton />;
   if (error && !data) return <ErrorState message={error} onRetry={reload} />;
@@ -76,21 +103,19 @@ export function FinanceTab() {
       <section className="platform-card platform-table-card" aria-labelledby="platform-invoices-title">
         <header className="platform-card-header"><div><h2 id="platform-invoices-title">Faturas por empresa</h2><p>Emissão, vencimento e situação dos recebimentos</p></div><span className="platform-count">{formatNumber(invoices.length)} faturas</span></header>
         {invoices.length === 0 ? <EmptyState title="Nenhuma fatura emitida" description="As faturas das empresas clientes aparecerão aqui." action={<button className="button button-secondary" type="button" onClick={reload}>Recarregar</button>} /> : (
-          <div className="platform-table-wrap">
-            <table className="platform-table">
-              <thead><tr><th>Empresa</th><th>Emissão</th><th className="is-numeric">Valor</th><th>Vencimento</th><th>Status</th><th>Pago em</th></tr></thead>
-              <tbody>{invoices.map((invoice) => (
-                <tr key={invoice.id}>
-                  <td className="platform-primary-cell">{invoice.tenantName}</td>
-                  <td>{formatEmission(invoice.issuedAt)}</td>
-                  <td className="is-numeric platform-money">{formatCurrency(invoice.amountCents)}</td>
-                  <td>{formatDay(invoice.dueAt)}</td>
-                  <td><span className={`platform-status status-${invoice.status.toLowerCase()}`}><i />{invoice.status}</span></td>
-                  <td>{invoice.paidAt ? formatDay(invoice.paidAt) : '—'}</td>
-                </tr>
-              ))}</tbody>
-            </table>
-          </div>
+          <DataTable<PlatformInvoiceDto>
+            columns={financeColumns}
+            rows={sortedInvoices}
+            getRowId={(invoice) => invoice.id}
+            caption="Faturas por empresa: emissão, vencimento e situação dos recebimentos"
+            ariaLabel="Faturas por empresa"
+            variant="operational"
+            stickyHeader
+            stickyFirstColumn
+            {...(sortColumn ? { sortColumn } : {})}
+            sortDirection={sortDirection}
+            onSort={handleSort}
+          />
         )}
       </section>
     </div>

@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { PlatformTenantDto, PlatformTenantStatus, UpdatePlatformTenantInput } from '@avantcrm/contracts';
 import { Icon } from '../Icon';
 import { EmptyState, ErrorState, LoadingSkeleton, Modal } from '../Ui';
+import { DataTable, type DataTableColumn, type DataTableRowAction, type SortDirection } from '../DataTable';
 import { apiRequest, errorMessage } from '../../lib/api';
 import { formatCurrency, formatNumber, parseCurrencyToCents } from '../../lib/format';
 
@@ -19,6 +20,8 @@ export function TenantsTab({ onImpersonate, impersonationTarget, activeTenantId,
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [sortColumn, setSortColumn] = useState<string | null>(null);
+  const [sortDirection, setSortDirection] = useState<SortDirection>(null);
   const [editing, setEditing] = useState<PlatformTenantDto | null>(null);
 
   useEffect(() => {
@@ -39,6 +42,21 @@ export function TenantsTab({ onImpersonate, impersonationTarget, activeTenantId,
     setAttempt((value) => value + 1);
   }, []);
 
+  const sortedTenants = useMemo(() => {
+    if (!sortDirection || !sortColumn) return tenants;
+    return [...tenants].sort((a, b) => {
+      let cmp = 0;
+      if (sortColumn === 'name') cmp = a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' });
+      else if (sortColumn === 'mrrCents') cmp = a.mrrCents - b.mrrCents;
+      return sortDirection === 'asc' ? cmp : -cmp;
+    });
+  }, [tenants, sortColumn, sortDirection]);
+
+  const handleSort = (column: string, direction: SortDirection) => {
+    setSortColumn(column);
+    setSortDirection(direction);
+  };
+
   async function saveTenant(tenantId: string, input: UpdatePlatformTenantInput) {
     const updated = await apiRequest<PlatformTenantDto>(`/api/platform/tenants/${tenantId}`, { method: 'PATCH', body: input });
     setTenants((items) => items.map((item) => item.id === tenantId ? updated : item));
@@ -48,6 +66,29 @@ export function TenantsTab({ onImpersonate, impersonationTarget, activeTenantId,
   if (loading && tenants.length === 0) return <LoadingSkeleton variant="table" />;
   if (error && tenants.length === 0) return <ErrorState message={error} onRetry={reload} />;
 
+  const tenantRowActions: DataTableRowAction<PlatformTenantDto>[] = [
+    { key: 'edit', label: 'Editar', icon: 'edit', variant: 'secondary' },
+    {
+      key: 'impersonate',
+      label: 'Acessar como',
+      icon: 'external',
+      variant: 'primary',
+      disabled: (tenant) => impersonationTarget !== null || activeTenantId === tenant.id,
+    },
+  ];
+
+  const tenantsColumns: DataTableColumn<PlatformTenantDto>[] = [
+    { key: 'name', header: 'Empresa', sortable: true, sticky: true, render: (_, tenant) => (<div className="platform-tenant-name"><strong>{tenant.name}</strong><span>{tenant.cnpj} · {tenant.ownerName}</span></div>) },
+    { key: 'plan', header: 'Plano', render: (_, tenant) => tenant.plan },
+    { key: 'status', header: 'Status', align: 'center', render: (_, tenant) => (<><span className={`platform-status tenant-${tenant.status.toLowerCase().replace(' ', '-')}`}><i />{tenant.status}</span>{activeTenantId === tenant.id && <small className="platform-active-label">Acesso ativo</small>}</>) },
+    { key: 'mrrCents', header: 'MRR', align: 'numeric', sortable: true, render: (_, tenant) => <span className="platform-money">{formatCurrency(tenant.mrrCents)}</span> },
+    { key: 'users', header: 'Usuários', render: (_, tenant) => <Quota used={tenant.usersUsed} max={tenant.maxUsers} label="Usuários" /> },
+    { key: 'deals', header: 'Negócios', render: (_, tenant) => <Quota used={tenant.dealsUsed} max={tenant.maxDeals} label="Negócios" dark /> },
+    { key: 'funnels', header: 'Funis', render: (_, tenant) => <Quota used={tenant.funnelsUsed} max={tenant.maxFunnels} label="Funis" /> },
+    { key: 'apiCalls', header: 'Chamadas de API hoje', render: (_, tenant) => <Quota used={tenant.apiCallsToday} max={tenant.maxApiCalls} label="Chamadas de API" dark /> },
+    { key: 'trialRemaining', header: 'Trial restante', render: (_, tenant) => (tenant.status === 'TRIAL' ? `${formatNumber(tenant.trialDays)} dias` : '—') },
+  ];
+
   return (
     <div className="platform-stack">
       <div className="platform-toolbar"><p>Planos, situação financeira e limites de uso por empresa.</p><button className="button button-secondary button-compact" type="button" onClick={reload} disabled={loading}><Icon name="refresh" size={14} />{loading ? 'Atualizando…' : 'Atualizar'}</button></div>
@@ -55,25 +96,25 @@ export function TenantsTab({ onImpersonate, impersonationTarget, activeTenantId,
       <section className="platform-card platform-table-card" aria-labelledby="platform-tenants-title">
         <header className="platform-card-header"><div><h2 id="platform-tenants-title">Empresas clientes</h2><p>Uso de cotas e ações administrativas</p></div><span className="platform-count">{formatNumber(tenants.length)} empresas</span></header>
         {tenants.length === 0 ? <EmptyState title="Nenhuma empresa cliente" description="Crie um convite na aba Convites & Planos para ativar o primeiro workspace." action={<button className="button button-primary" type="button" onClick={onOpenInvites}><Icon name="mail" size={15} />Criar primeiro convite</button>} /> : (
-          <div className="platform-table-wrap">
-            <table className="platform-table platform-tenants-table">
-              <thead><tr><th>Empresa</th><th>Plano</th><th>Status</th><th className="is-numeric">MRR</th><th>Usuários</th><th>Negócios</th><th>Funis</th><th>Chamadas de API hoje</th><th>Trial restante</th><th className="is-numeric">Ações</th></tr></thead>
-              <tbody>{tenants.map((tenant) => (
-                <tr key={tenant.id}>
-                  <td><div className="platform-tenant-name"><strong>{tenant.name}</strong><span>{tenant.cnpj} · {tenant.ownerName}</span></div></td>
-                  <td>{tenant.plan}</td>
-                  <td><span className={`platform-status tenant-${tenant.status.toLowerCase().replace(' ', '-')}`}><i />{tenant.status}</span>{activeTenantId === tenant.id && <small className="platform-active-label">Acesso ativo</small>}</td>
-                  <td className="is-numeric platform-money">{formatCurrency(tenant.mrrCents)}</td>
-                  <td><Quota used={tenant.usersUsed} max={tenant.maxUsers} label="Usuários" /></td>
-                  <td><Quota used={tenant.dealsUsed} max={tenant.maxDeals} label="Negócios" dark /></td>
-                  <td><Quota used={tenant.funnelsUsed} max={tenant.maxFunnels} label="Funis" /></td>
-                  <td><Quota used={tenant.apiCallsToday} max={tenant.maxApiCalls} label="Chamadas de API" dark /></td>
-                  <td>{tenant.status === 'TRIAL' ? `${formatNumber(tenant.trialDays)} dias` : '—'}</td>
-                  <td><div className="platform-row-actions"><button className="button button-secondary button-compact" type="button" onClick={() => setEditing(tenant)}><Icon name="edit" size={13} />Editar</button><button className="button button-primary button-compact" type="button" onClick={() => { void onImpersonate(tenant.id); }} disabled={impersonationTarget !== null || activeTenantId === tenant.id}>{impersonationTarget === tenant.id ? <span className="button-spinner" /> : <Icon name="external" size={13} />}{impersonationTarget === tenant.id ? 'Acessando…' : 'Acessar como'}</button></div></td>
-                </tr>
-              ))}</tbody>
-            </table>
-          </div>
+          <DataTable<PlatformTenantDto>
+            className="datatable--preserve-table"
+            columns={tenantsColumns}
+            rows={sortedTenants}
+            getRowId={(tenant) => tenant.id}
+            caption="Empresas clientes: uso de cotas e ações administrativas"
+            ariaLabel="Empresas clientes"
+            variant="operational"
+            stickyHeader
+            stickyFirstColumn
+            showColumnVisibility
+            {...(sortColumn ? { sortColumn } : {})}
+            sortDirection={sortDirection}
+            onSort={handleSort}
+            rowActions={tenantRowActions}
+            onRowAction={(key, tenant) => {
+              if (key === 'edit') { setEditing(tenant); } else { void onImpersonate(tenant.id); }
+            }}
+          />
         )}
       </section>
       {editing && <TenantEditModal key={editing.id} tenant={editing} onClose={() => setEditing(null)} onSave={(input) => saveTenant(editing.id, input)} />}
