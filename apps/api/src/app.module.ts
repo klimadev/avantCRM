@@ -17,6 +17,7 @@ import { ReleasesModule } from './releases/releases.module.js';
 import { SearchModule } from './search/search.module.js';
 import { TasksModule } from './tasks/tasks.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
+import { InboxModule } from './inbox/inbox.module.js';
 import { IntegrationsModule } from './integrations/integrations.module.js';
 
 @Module({
@@ -36,6 +37,7 @@ import { IntegrationsModule } from './integrations/integrations.module.js';
     TasksModule,
     NotificationsModule,
     IntegrationsModule,
+    InboxModule,
     ReleasesModule,
   ],
   providers: [

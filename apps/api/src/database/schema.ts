@@ -12,7 +12,9 @@ import {
 export const tenants = sqliteTable('tenants', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
-  cnpj: text('cnpj').notNull().default(''),
+  documentType: text('document_type').$type<'CNPJ' | 'CPF'>().notNull().default('CNPJ'),
+  cnpj: text('cnpj'),
+  cpf: text('cpf'),
   ownerName: text('owner_name').notNull().default(''),
   plan: text('plan').notNull().default('Enterprise'),
   mrrCents: integer('mrr_cents').notNull().default(0),
@@ -68,20 +70,27 @@ export const companies = sqliteTable('companies', {
   id: text('id').primaryKey(),
   tenantId: text('tenant_id').notNull().references(() => tenants.id),
   razao: text('razao').notNull(),
-  cnpj: text('cnpj').notNull(),
+  documentType: text('document_type').$type<'CNPJ' | 'CPF'>().notNull().default('CNPJ'),
+  cnpj: text('cnpj'),
+  cpf: text('cpf'),
   segment: text('segment').notNull(),
-});
+}, (table) => [
+  uniqueIndex('companies_tenant_document_unique').on(table.tenantId, table.documentType, table.cnpj, table.cpf),
+]);
 
 export const contacts = sqliteTable('contacts', {
   id: text('id').primaryKey(),
   tenantId: text('tenant_id').notNull().references(() => tenants.id),
-  companyPjId: text('company_pj_id').notNull().references(() => companies.id),
+  companyPjId: text('company_pj_id').references(() => companies.id),
   ownerId: text('owner_id').notNull().references(() => users.id),
   name: text('name').notNull(),
   roleTitle: text('role_title').notNull(),
   email: text('email').notNull(),
   phone: text('phone').notNull(),
   type: text('type').$type<'Lead' | 'Cliente'>().notNull(),
+  documentType: text('document_type').$type<'CNPJ' | 'CPF'>(),
+  cnpj: text('cnpj'),
+  cpf: text('cpf'),
 }, (table) => [
   index('contacts_tenant_owner_idx').on(table.tenantId, table.ownerId),
 ]);
@@ -249,7 +258,7 @@ export const invites = sqliteTable('invites', {
   tenantId: text('tenant_id').notNull().references(() => tenants.id),
   kind: text('kind').$type<'INTERNAL' | 'COMPANY'>().notNull(),
   token: text('token').notNull(),
-  email: text('email').notNull(),
+  email: text('email'),
   roleId: text('role_id'),
   teamId: text('team_id'),
   plan: text('plan'),
@@ -258,7 +267,9 @@ export const invites = sqliteTable('invites', {
   maxFunnels: integer('max_funnels'),
   trialDays: integer('trial_days'),
   companyName: text('company_name'),
+  documentType: text('document_type').$type<'CNPJ' | 'CPF'>(),
   cnpj: text('cnpj'),
+  cpf: text('cpf'),
   expiresAt: text('expires_at').notNull(),
   acceptedAt: text('accepted_at'),
   createdById: text('created_by_id').notNull().references(() => users.id),
@@ -339,6 +350,8 @@ export const channelConnections = sqliteTable('channel_connections', {
 export const campaigns = sqliteTable('campaigns', {
   id: text('id').primaryKey(),
   tenantId: text('tenant_id').notNull().references(() => tenants.id),
+  teamId: text('team_id').notNull().references(() => teams.id),
+  ownerId: text('owner_id').notNull().references(() => users.id),
   connectionId: text('connection_id').notNull().references(() => channelConnections.id),
   name: text('name').notNull(),
   status: text('status', { enum: ['running', 'paused', 'finished'] }).notNull().default('running'),
@@ -353,6 +366,8 @@ export const campaigns = sqliteTable('campaigns', {
   index('campaigns_tenant_idx').on(table.tenantId),
   index('campaigns_connection_idx').on(table.connectionId),
   index('campaigns_status_idx').on(table.status),
+  index('campaigns_owner_idx').on(table.ownerId),
+  index('campaigns_team_idx').on(table.teamId),
 ]);
 
 export const campaignRecipients = sqliteTable('campaign_recipients', {

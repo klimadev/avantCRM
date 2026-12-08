@@ -120,7 +120,7 @@ export function FunnelPage() {
       if (statusFilter === 'OPEN' && deal.status !== 'OPEN') return false;
       if (statusFilter === 'CLOSED' && deal.status === 'OPEN') return false;
       if (!normalized) return true;
-      return [deal.title, deal.id, deal.ownerName, deal.contact.name, deal.contact.company.razao]
+      return [deal.title, deal.id, deal.ownerName, deal.contact.name, deal.contact.company?.razao ?? '']
         .some((value) => value.toLocaleLowerCase('pt-BR').includes(normalized));
     });
   }, [deals, selectedFunnelId, statusFilter, query]);
@@ -295,7 +295,7 @@ export function FunnelPage() {
                     onKeyDown={(event) => handleCardKeyDown(event, deal.id)}
                     onDragStart={(event) => handleDragStart(event, deal)}
                     onDragEnd={() => { setDraggedDealId(null); setDropStageId(null); }}
-                  ><div className="deal-card-top"><span className={`finance-badge finance-${deal.finStatus.toLowerCase().replace(/\s/g, '-').replace('á', 'a')}`}>{deal.finStatus}</span>{deal.status !== 'OPEN' && <span className={`status-badge status-${deal.status.toLowerCase()}`}>{deal.status === 'WON' ? 'Ganho' : deal.status === 'LOST' ? 'Perdido' : 'Arquivado'}</span>}<span className="deal-card-id">{deal.id}</span></div><h3>{deal.title}</h3><p className="deal-company"><Icon name="building" size={13} />{deal.contact.company.razao}</p><strong className="deal-value">{formatCurrency(deal.valueCents)}</strong><div className="deal-card-meta"><span className={deal.stalledDays > 0 ? 'stalled' : 'on-track'}><Icon name="calendar" size={12} />{deal.stalledDays === 0 ? 'Em dia' : `${deal.stalledDays} d parado`}</span><span>{deal.ownerName}</span></div></article>)}
+                  ><div className="deal-card-top"><span className={`finance-badge finance-${deal.finStatus.toLowerCase().replace(/\s/g, '-').replace('á', 'a')}`}>{deal.finStatus}</span>{deal.status !== 'OPEN' && <span className={`status-badge status-${deal.status.toLowerCase()}`}>{deal.status === 'WON' ? 'Ganho' : deal.status === 'LOST' ? 'Perdido' : 'Arquivado'}</span>}<span className="deal-card-id">{deal.id}</span></div><h3>{deal.title}</h3><p className="deal-company"><Icon name="building" size={13} />{deal.contact.company?.razao ?? 'Contato PF'}</p><strong className="deal-value">{formatCurrency(deal.valueCents)}</strong><div className="deal-card-meta"><span className={deal.stalledDays > 0 ? 'stalled' : 'on-track'}><Icon name="calendar" size={12} />{deal.stalledDays === 0 ? 'Em dia' : `${deal.stalledDays} d parado`}</span><span>{deal.ownerName}</span></div></article>)}
                     {!stageDeals.length && <div className="stage-empty"><Icon name="deal" size={18} /><span>{draggedDealId ? 'Solte para mover para esta etapa' : 'Nenhum negócio nesta etapa'}</span></div>}
                   </div>
                 </div>;

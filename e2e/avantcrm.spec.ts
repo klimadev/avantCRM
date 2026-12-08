@@ -424,7 +424,7 @@ test('onboarding tem indicador único, estado real, controles acessíveis e dism
 
   await page.getByTestId('onboarding-item:empresa').getByText('Cadastre a primeira empresa (PJ)', { exact: true }).click();
   await expect(page).toHaveURL(/\/base\?create=company$/);
-  await expect(page.getByRole('dialog', { name: 'Nova empresa PJ', exact: true })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Nova empresa', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Fechar janela', exact: true }).click();
   await page.goto('/dashboard');
   await expect(page.getByTestId('onboarding-checklist')).toBeVisible();

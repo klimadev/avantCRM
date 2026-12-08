@@ -7,6 +7,18 @@ import { formatCurrency, formatDate } from '../lib/format';
 import { Drawer } from './Ui';
 import { Icon } from './Icon';
 
+function formatCompanyDocument(company: { documentType: string | null; cnpj: string | null; cpf: string | null; segment?: string }): string {
+  if (company.documentType === 'CNPJ' && company.cnpj) {
+    const digits = company.cnpj.replace(/\D/g, '');
+    return `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5, 8)}/${digits.slice(8, 12)}-${digits.slice(12, 14)}`;
+  }
+  if (company.documentType === 'CPF' && company.cpf) {
+    const digits = company.cpf.replace(/\D/g, '');
+    return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9, 11)}`;
+  }
+  return '';
+}
+
 export interface GuardFailure {
   dealId: string;
   targetStageId: string | null;
@@ -150,7 +162,11 @@ export function DealDrawer({ deal, funnel, busy, guard, mutationError, canArchiv
       <section className="drawer-section" aria-labelledby="deal-contact-title">
         <div className="section-heading"><h3 id="deal-contact-title">Contato e empresa</h3><span className={`type-badge ${deal.contact.type === 'Cliente' ? 'client' : 'lead'}`}><i />{deal.contact.type}</span></div>
         <div className="drawer-contact"><span className="contact-initials">{deal.contact.name.split(/\s+/).slice(0, 2).map((part) => part.charAt(0)).join('')}</span><div><strong>{deal.contact.name}</strong><span>{deal.contact.roleTitle}</span></div></div>
-        <div className="drawer-company"><Icon name="building" size={16} /><div><strong>{deal.contact.company.razao}</strong><span>{deal.contact.company.segment} · {deal.contact.company.cnpj}</span></div></div>
+        {deal.contact.company ? (
+          <div className="drawer-company"><Icon name="building" size={16} /><div><strong>{deal.contact.company.razao}</strong><span>{deal.contact.company.segment} · {formatCompanyDocument(deal.contact.company)}</span></div></div>
+        ) : (
+          <div className="drawer-company"><Icon name="building" size={16} /><div><strong>Contato PF (sem empresa vinculada)</strong></div></div>
+        )}
         <div className="drawer-contact-links"><a href={`mailto:${deal.contact.email}`}><Icon name="mail" size={14} />{deal.contact.email}</a><a href={`tel:${deal.contact.phone.replace(/\D/g, '')}`}><Icon name="phone" size={14} />{deal.contact.phone}</a></div>
         {deal.contactId && <Link className="contact-profile-link" to={`/base?contato=${encodeURIComponent(deal.contactId)}`}>Ver perfil do contato<Icon name="external" size={13} /></Link>}
       </section>

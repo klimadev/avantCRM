@@ -16,21 +16,25 @@ import {
   type UserDto,
 } from '@avantcrm/contracts';
 import { AuthGuard } from '../auth/auth.guard.js';
+import { RequirePermission } from '../common/require-permission.decorator.js';
+import { RequirePermissionGuard } from '../common/require-permission.guard.js';
 import { CurrentUser } from '../auth/current-user.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { CampaignsService } from './campaigns.service.js';
 
 @Controller('channel-connections')
-@UseGuards(AuthGuard)
+@UseGuards(AuthGuard, RequirePermissionGuard)
 export class ChannelConnectionsController {
   constructor(private readonly campaigns: CampaignsService) {}
 
   @Get()
+  @RequirePermission('campaigns.view')
   list(@CurrentUser() actor: UserDto): Promise<ChannelConnectionDto[]> {
     return this.campaigns.listConnections(actor);
   }
 
   @Post()
+  @RequirePermission('campaigns.manage')
   create(
     @CurrentUser() actor: UserDto,
     @Body(new ZodValidationPipe(createChannelConnectionSchema)) input: CreateChannelConnectionInput,
@@ -40,7 +44,7 @@ export class ChannelConnectionsController {
 }
 
 @Controller('campaigns')
-@UseGuards(AuthGuard)
+@UseGuards(AuthGuard, RequirePermissionGuard)
 export class CampaignsController {
   constructor(private readonly campaigns: CampaignsService) {}
 
@@ -53,6 +57,7 @@ export class CampaignsController {
   }
 
   @Post()
+  @RequirePermission('campaigns.manage')
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024 } }))
   create(
     @CurrentUser() actor: UserDto,
@@ -68,16 +73,19 @@ export class CampaignsController {
   }
 
   @Get()
+  @RequirePermission('campaigns.view')
   list(@CurrentUser() actor: UserDto): Promise<CampaignDto[]> {
     return this.campaigns.listCampaigns(actor);
   }
 
   @Get(':id')
+  @RequirePermission('campaigns.view')
   get(@CurrentUser() actor: UserDto, @Param('id') id: string): Promise<CampaignDto> {
     return this.campaigns.getCampaign(actor, id);
   }
 
   @Patch(':id')
+  @RequirePermission('campaigns.manage')
   update(
     @CurrentUser() actor: UserDto,
     @Param('id') id: string,
@@ -87,16 +95,19 @@ export class CampaignsController {
   }
 
   @Post(':id/pause')
+  @RequirePermission('campaigns.manage')
   pause(@CurrentUser() actor: UserDto, @Param('id') id: string): Promise<CampaignDto> {
     return this.campaigns.pauseCampaign(actor, id);
   }
 
   @Post(':id/resume')
+  @RequirePermission('campaigns.manage')
   resume(@CurrentUser() actor: UserDto, @Param('id') id: string): Promise<CampaignDto> {
     return this.campaigns.resumeCampaign(actor, id);
   }
 
   @Get(':id/recipients')
+  @RequirePermission('campaigns.view')
   getRecipients(
     @CurrentUser() actor: UserDto,
     @Param('id') id: string,

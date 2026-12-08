@@ -13,11 +13,16 @@ export function toContactDto(contact: ContactRow, company: CompanyRow): ContactD
     phone: contact.phone,
     type: contact.type,
     ownerId: contact.ownerId,
+    documentType: contact.documentType,
+    cnpj: contact.cnpj,
+    cpf: contact.cpf,
     companyPjId: contact.companyPjId,
     company: {
       id: company.id,
       razao: company.razao,
+      documentType: company.documentType,
       cnpj: company.cnpj,
+      cpf: company.cpf,
       segment: company.segment,
     },
   };

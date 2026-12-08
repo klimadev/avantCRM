@@ -2,7 +2,7 @@ import type { SVGProps } from 'react';
 
 export type IconName =
   | 'analytics' | 'archive' | 'arrow-right' | 'base' | 'bell' | 'briefcase'
-  | 'building' | 'calendar' | 'check' | 'chevron-down' | 'clients' | 'close'
+  | 'building' | 'calendar' | 'chat' | 'check' | 'check-check' | 'chevron-down' | 'clients' | 'close'
   | 'clock' | 'contacts' | 'copy' | 'dashboard' | 'deal' | 'download'
   | 'edit' | 'export' | 'external' | 'eye' | 'eye-off' | 'filter' | 'finance' | 'flag'
   | 'funnel' | 'gear' | 'grid' | 'home' | 'kanban' | 'layers' | 'list'
@@ -58,8 +58,12 @@ function iconPath(name: IconName) {
       return <><path d="M4 21V5l8-3v19M12 8h8v13M2 21h20" /><path d="M7 7h2M7 11h2M7 15h2M15 12h2M15 16h2" /></>;
     case 'calendar':
       return <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M8 3v4M16 3v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01" /></>;
+    case 'chat':
+      return <path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.5 0-3-.4-4.2-1.1L3 20l1.2-4.6A8.5 8.5 0 1 1 21 11.5Z" />;
     case 'check':
       return <path d="m5 12 4 4L19 6" />;
+    case 'check-check':
+      return <path d="m2.5 13 4 4L14 9M11 15l2 2 6.5-6.5" />;
     case 'chevron-down':
       return <path d="m6 9 6 6 6-6" />;
     case 'close':

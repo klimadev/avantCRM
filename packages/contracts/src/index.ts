@@ -141,11 +141,12 @@ export interface UserDto {
   isSuperAdmin: boolean;
   role: RoleDto;
 }
-
 export interface CompanyDto {
   id: string;
   razao: string;
-  cnpj: string;
+  documentType: DocumentType;
+  cnpj: string | null;
+  cpf: string | null;
   segment: string;
 }
 
@@ -165,8 +166,11 @@ export interface ContactDto {
   phone: string;
   type: 'Lead' | 'Cliente';
   ownerId: string;
-  companyPjId: string;
-  company: CompanyDto;
+  documentType: DocumentType | null;
+  cnpj: string | null;
+  cpf: string | null;
+  companyPjId: string | null;
+  company: CompanyDto | null;
 }
 
 export interface ChecklistItemDto {
@@ -311,7 +315,7 @@ export interface InviteDto {
   id: string;
   kind: InviteKind;
   token: string;
-  email: string;
+  email: string | null;
   roleName: string | null;
   teamName: string | null;
   plan: string | null;
@@ -327,7 +331,7 @@ export interface InviteDto {
 
 export interface InvitePreviewDto {
   kind: InviteKind;
-  email: string;
+  email: string | null;
   companyName: string | null;
   tenantName: string | null;
   roleName: string | null;
@@ -342,10 +346,11 @@ export interface InvitePreviewDto {
 
 export interface InviteValidationDto {
   /** E-mail mascarado; o endereço completo permanece associado ao token no servidor. */
-  email: string;
+  email: string | null;
   organizationName: string;
   roleName: string;
 }
+
 
 export interface ProductDto {
   id: string;
@@ -391,7 +396,9 @@ export interface FinanceSummaryDto {
 export interface PlatformTenantDto {
   id: string;
   name: string;
-  cnpj: string;
+  documentType: DocumentType;
+  cnpj: string | null;
+  cpf: string | null;
   ownerName: string;
   plan: string;
   mrrCents: number;
@@ -564,12 +571,64 @@ export interface ApiErrorDto {
   targetStageId?: string;
 }
 
+export type DocumentType = 'CNPJ' | 'CPF';
+
 export const cnpjSchema = z.string()
   .trim()
   .min(11)
   .max(18)
   .transform((value) => value.replace(/\D/g, ''))
   .pipe(z.string().regex(/^\d{14}$/));
+
+export const cpfSchema = z.string()
+  .trim()
+  .min(11)
+  .max(14)
+  .transform((value) => value.replace(/\D/g, ''))
+  .pipe(z.string().regex(/^\d{11}$/))
+  .refine((cpf: string) => {
+    // Reject repeated digits (111.111.111-11, etc.)
+    if (!cpf || cpf.length !== 11) return false;
+    if (/^(\d)\1{10}$/.test(cpf)) return false;
+    // Mod 11 validation for CPF
+    let sum = 0;
+    for (let i = 0; i < 9; i++) sum += parseInt(cpf[i]!, 10) * (10 - i);
+    let d1 = 11 - (sum % 11);
+    if (d1 >= 10) d1 = 0;
+    sum = 0;
+    for (let i = 0; i < 10; i++) sum += parseInt(cpf[i]!, 10) * (11 - i);
+    let d2 = 11 - (sum % 11);
+    if (d2 >= 10) d2 = 0;
+    return d1 === parseInt(cpf[9]!, 10) && d2 === parseInt(cpf[10]!, 10);
+  }, 'CPF inválido');
+
+export const documentInputSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('CNPJ'), value: cnpjSchema }),
+  z.object({ type: z.literal('CPF'), value: cpfSchema }),
+]);
+
+export type DocumentInput = z.infer<typeof documentInputSchema>;
+
+/** Format a CNPJ or CPF for display. */
+export function formatDocument(type: DocumentType, value: string): string {
+  const digits = value.replace(/\D/g, '');
+  if (type === 'CNPJ' && digits.length === 14) {
+    return `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5, 8)}/${digits.slice(8, 12)}-${digits.slice(12, 14)}`;
+  }
+  if (type === 'CPF' && digits.length === 11) {
+    return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9, 11)}`;
+  }
+  return value; // fallback: return as-is if malformed
+}
+
+/** Normalize a document string to { type, digits }. */
+export function normalizeDocument(value: string): { type: DocumentType; digits: string } {
+  const digits = value.replace(/\D/g, '');
+  if (digits.length === 14) return { type: 'CNPJ', digits };
+  if (digits.length === 11) return { type: 'CPF', digits };
+  throw new Error('Documento deve ter 11 (CPF) ou 14 (CNPJ) dígitos');
+}
+
 export const campaignStatuses = ['running', 'paused', 'finished'] as const;
 export const campaignSourceTypes = ['csv', 'contacts'] as const;
 export const recipientStatuses = ['pending', 'sending', 'sent', 'failed'] as const;
@@ -615,6 +674,8 @@ export interface CampaignDto {
   blockedUntil: string | null;
   createdAt: string;
   updatedAt: string;
+  ownerId: string;
+  teamId: string;
   stats: CampaignStatsDto;
   today: CampaignTodayDto;
 }
@@ -735,10 +796,20 @@ export const createDealSchema = z.object({
 export const createContactSchema = z.object({
   name: z.string().trim().min(2).max(160),
   roleTitle: z.string().trim().min(2).max(120),
-  email: z.string().trim().email().max(254).transform((value) => value.toLowerCase()),
+  email: z.string().trim().max(254).transform((value) => value.toLowerCase()).refine((value) => value === '' || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value), { message: 'E-mail inválido' }).optional().default(''),
   phone: z.string().trim().min(8).max(32),
   type: z.enum(['Lead', 'Cliente']),
-  companyPjId: z.string().min(1),
+  document: documentInputSchema.optional(),
+  companyPjId: z.string().min(1).optional(),
+}).refine((data) => {
+  // If document is CNPJ, companyPjId is required
+  if (data.document?.type === 'CNPJ' && !data.companyPjId) {
+    return false;
+  }
+  return true;
+}, {
+  message: 'companyPjId é obrigatório para contato PJ (CNPJ)',
+  path: ['companyPjId'],
 });
 
 export const moveDealSchema = z.object({ targetStageId: z.string().min(1) });
@@ -804,9 +875,19 @@ export const createRoleSchema = z.object({
   permissions: z.array(z.enum(permissions)).min(1),
 });
 
-export const createInviteSchema = z.object({
+const legacyDocumentPreprocess = (data: unknown): unknown => {
+  if (data !== null && typeof data === 'object' && !Array.isArray(data)) {
+    const record = data as Record<string, unknown>;
+    if (record.document === undefined && typeof record.cnpj === 'string' && record.cnpj.trim() !== '') {
+      return { ...record, document: { type: 'CNPJ', value: record.cnpj } };
+    }
+  }
+  return data;
+};
+
+export const createInviteSchema = z.preprocess(legacyDocumentPreprocess, z.object({
   kind: z.enum(inviteKinds),
-  email: z.string().trim().email().max(254).transform((value) => value.toLowerCase()),
+  email: z.string().trim().email().max(254).transform((value) => value.toLowerCase()).optional(),
   roleId: z.string().min(1).optional(),
   teamId: z.string().min(1).optional(),
   plan: z.string().trim().min(2).max(40).optional(),
@@ -815,16 +896,27 @@ export const createInviteSchema = z.object({
   maxFunnels: z.number().int().min(1).max(1_000).optional(),
   trialDays: z.number().int().min(0).max(365).optional(),
   companyName: z.string().trim().min(2).max(160).optional(),
-  cnpj: cnpjSchema.optional(),
-});
+  document: documentInputSchema.optional(),
+  cnpj: z.string().optional(),
+}).refine((data) => {
+  if (data.kind === 'INTERNAL') {
+    return typeof data.email === 'string' && data.email.length > 0;
+  }
+  return true;
+}, {
+  message: 'E-mail é obrigatório para convites internos',
+  path: ['email'],
+}));
 
 /** Contrato legado de POST /api/registration/:token. */
-export const acceptInviteSchema = z.object({
+export const acceptInviteSchema = z.preprocess(legacyDocumentPreprocess, z.object({
   name: z.string().trim().min(2).max(120),
   password: z.string().min(8).max(128),
   companyName: z.string().trim().min(2).max(160).optional(),
-  cnpj: cnpjSchema.optional(),
-});
+  document: documentInputSchema.optional(),
+  cnpj: z.string().optional(),
+  email: z.string().trim().email().max(254).transform((value) => value.toLowerCase()).optional(),
+}));
 
 const inviteTokenSchema = z.string().trim().min(1).max(512);
 
@@ -842,23 +934,24 @@ export const acceptInviteRequestSchema = z.object({
   path: ['confirmPassword'],
 });
 
-export const createCompanySchema = z.object({
+export const createCompanySchema = z.preprocess(legacyDocumentPreprocess, z.object({
   razao: z.string().trim().min(2).max(160),
-  cnpj: cnpjSchema,
+  document: documentInputSchema,
+  cnpj: z.string().optional(),
   segment: z.string().trim().min(2).max(80),
-});
+}));
 
 /** A resposta do PATCH permanece CompanyDto; apenas a entrada usa razaoSocial/segmento. */
 export const updateCompanySchema = z.object({
   razaoSocial: z.string().trim().min(2).max(160).optional(),
-  cnpj: cnpjSchema.optional(),
+  document: documentInputSchema.optional(),
   segmento: z.string().trim().min(2).max(80).optional(),
 }).strict().refine(
-  (input) => input.razaoSocial !== undefined || input.cnpj !== undefined || input.segmento !== undefined,
+  (input) => input.razaoSocial !== undefined || input.document !== undefined || input.segmento !== undefined,
   { message: 'Informe ao menos um campo para atualização' },
 ).transform((input) => ({
   ...(input.razaoSocial === undefined ? {} : { razao: input.razaoSocial }),
-  ...(input.cnpj === undefined ? {} : { cnpj: input.cnpj }),
+  ...(input.document === undefined ? {} : { document: input.document }),
   ...(input.segmento === undefined ? {} : { segment: input.segmento }),
 }));
 
@@ -937,8 +1030,83 @@ export type UpdateCompanyDto = z.input<typeof updateCompanySchema>;
 export type UpdateCompanyInput = z.infer<typeof updateCompanySchema>;
 export type CnpjLookupParams = z.infer<typeof cnpjLookupParamsSchema>;
 export type CreateProductInput = z.infer<typeof createProductSchema>;
+export type UpdateProductInput = z.infer<typeof updateProductSchema>;
 export type CreateFunnelInput = z.infer<typeof createFunnelSchema>;
 export type CreateStageInput = z.infer<typeof createStageSchema>;
 export type UpdateStageInput = z.infer<typeof updateStageSchema>;
 export type UpdatePlatformTenantInput = z.infer<typeof updatePlatformTenantSchema>;
 export type ToggleSuperAdminInput = z.infer<typeof toggleSuperAdminSchema>;
+// Inbox (WhatsApp via Baileygate)
+export type InboxMessageType = 'text' | 'media' | 'poll' | 'reaction' | 'contact' | 'system' | 'unknown';
+export type InboxMediaKind = 'image' | 'video' | 'audio' | 'sticker' | 'document';
+export type InboxMessageStatus = 'pending' | 'sent' | 'delivered' | 'read' | 'failed';
+
+export interface InboxMessageDto {
+  id: string;
+  instance: string;
+  chatId: string;
+  sender: { id: string; name?: string };
+  fromMe: boolean;
+  type: InboxMessageType;
+  text?: string;
+  media?: {
+    kind: InboxMediaKind;
+    mime: string;
+    size?: number;
+    path?: string;
+  };
+  replyTo?: { id: string; text?: string };
+  mentions?: string[];
+  timestamp: number;
+  status?: InboxMessageStatus;
+  revoked?: boolean;
+  needsResolution?: boolean;
+}
+
+export interface InboxContactMatchDto {
+  id: string;
+  name: string;
+}
+
+export interface InboxChatSummaryDto {
+  chatId: string;
+  lastMessage: InboxMessageDto;
+  totalMessages: number;
+  /** CRM contact matched by phone (1:1 chats only), when the tenant has one. */
+  contact: InboxContactMatchDto | null;
+  /** Resolved display name (contact > group subject > pushname > phone). */
+  displayName: string;
+  isGroup: boolean;
+}
+
+export interface InboxChatsPageDto {
+  chats: InboxChatSummaryDto[];
+  pagination: { limit: number; offset: number; total: number };
+}
+
+export interface InboxMessagesPageDto {
+  messages: InboxMessageDto[];
+}
+
+export interface InboxGroupDto {
+  jid: string;
+  subject: string;
+}
+
+export const sendInboxMessageSchema = z.object({
+  text: z.string().trim().min(1, 'Mensagem vazia').max(4096),
+  replyToId: z.string().trim().min(1).max(256).optional(),
+});
+
+export const sendInboxMediaSchema = z.object({
+  caption: z.string().trim().max(4096).optional(),
+  replyToId: z.string().trim().min(1).max(256).optional(),
+});
+
+export const inboxReadSchema = z.object({
+  ids: z.array(z.string().min(1).max(256)).min(1).max(100),
+});
+
+export type SendInboxMessageInput = z.infer<typeof sendInboxMessageSchema>;
+export type SendInboxMediaInput = z.infer<typeof sendInboxMediaSchema>;
+export type InboxReadInput = z.infer<typeof inboxReadSchema>;

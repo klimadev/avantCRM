@@ -60,12 +60,12 @@ describe('RegistrationService — aceite de convite', () => {
 
     const result = await registration.accept(invite.token, { name: 'Responsável Empresa', password });
 
-    expect(result).toEqual({ ok: true, email: invite.email, tenantId: expect.any(String) as string });
+    expect(result).toEqual({ ok: true, email: invite.email ?? '', tenantId: expect.any(String) as string });
     const createdRoles = dbFixture.select().from(roles).where(eq(roles.tenantId, result.tenantId!)).all();
     expect(createdRoles.map((role) => role.name).sort()).toEqual(['Dono', 'Gerente Comercial', 'Vendedor / SDR'].sort());
 
-    const session = await auth.login({ email: invite.email, password });
-    expect(session.user).toMatchObject({ email: invite.email, name: 'Responsável Empresa', tenantId: result.tenantId });
+    const session = await auth.login({ email: invite.email ?? '', password });
+    expect(session.user).toMatchObject({ email: invite.email ?? '', name: 'Responsável Empresa', tenantId: result.tenantId });
     expect(auth.authenticate(session.token).id).toBe(session.user.id);
   });
 
@@ -84,7 +84,7 @@ describe('RegistrationService — aceite de convite', () => {
     await registration.accept(expired.token, { name: 'Novo Usuário', password });
     await expect(registration.accept(expired.token, { name: 'Outro Usuário', password }))
       .rejects.toMatchObject({ status: 410, response: { code: 'TOKEN_EXPIRED' } });
-    expect(dbFixture.select({ id: users.id }).from(users).where(eq(users.email, expired.email)).all()).toHaveLength(1);
+    expect(dbFixture.select({ id: users.id }).from(users).where(eq(users.email, expired.email ?? '')).all()).toHaveLength(1);
   });
 
   it('permite apenas um vencedor em dois aceites concorrentes', async () => {
@@ -99,7 +99,7 @@ describe('RegistrationService — aceite de convite', () => {
     const rejected = results.filter((result) => result.status === 'rejected');
     expect(rejected).toHaveLength(1);
     expect((rejected[0] as PromiseRejectedResult).reason).toMatchObject({ status: 410, response: { code: 'TOKEN_EXPIRED' } });
-    expect(dbFixture.select({ id: users.id }).from(users).where(eq(users.email, invite.email)).all()).toHaveLength(1);
+    expect(dbFixture.select({ id: users.id }).from(users).where(eq(users.email, invite.email ?? '')).all()).toHaveLength(1);
   });
 });
 
@@ -186,9 +186,9 @@ describe('HTTP — validação e aceite de convites', () => {
 
     const cookieToken = decodeURIComponent(cookie.split(';', 1)[0]!.slice('avant_session='.length));
     expect(cookieToken).toBe(body.token);
-    expect(authHttp.authenticate(cookieToken)).toMatchObject({ id: body.user.id, email: invite.email });
+    expect(authHttp.authenticate(cookieToken)).toMatchObject({ id: body.user.id, email: invite.email ?? '' });
 
-    const created = dbFixture.select().from(users).where(eq(users.email, invite.email)).get()!;
+    const created = dbFixture.select().from(users).where(eq(users.email, invite.email ?? '')).get()!;
     expect(created.id).toBe(body.user.id);
     expect(await verifyPassword(created.passwordHash, password)).toBe(true);
   });
@@ -217,7 +217,7 @@ describe('HTTP — validação e aceite de convites', () => {
       .expect(400);
 
     expect(seedInvite(invite.token).acceptedAt).toBeNull();
-    expect(dbFixture.select({ id: users.id }).from(users).where(eq(users.email, invite.email)).get()).toBeUndefined();
+    expect(dbFixture.select({ id: users.id }).from(users).where(eq(users.email, invite.email ?? '')).get()).toBeUndefined();
     expect(dbFixture.select({ id: users.id }).from(users).where(eq(users.email, 'atacante@example.com')).get()).toBeUndefined();
   });
 
@@ -229,7 +229,7 @@ describe('HTTP — validação e aceite de convites', () => {
       .expect(200);
     expect(preview.body as InvitePreviewDto).toMatchObject({
       kind: 'INTERNAL',
-      email: invite.email,
+      email: invite.email ?? '',
       tenantName: 'Avant Operação',
       roleName: 'Colaborador',
       teamName: 'Comercial Sul',
@@ -239,7 +239,7 @@ describe('HTTP — validação e aceite de convites', () => {
       .post(`/api/registration/${invite.token}`)
       .send({ name: 'Usuário Legado', password })
       .expect(201);
-    expect(accepted.body as RegistrationResultDto).toEqual({ ok: true, email: invite.email, tenantId: invite.tenantId });
+    expect(accepted.body as RegistrationResultDto).toEqual({ ok: true, email: invite.email ?? '', tenantId: invite.tenantId });
     const acceptedHeaders = accepted.headers as Record<string, string | string[] | undefined>;
     expect(acceptedHeaders['set-cookie']).toBeUndefined();
   });

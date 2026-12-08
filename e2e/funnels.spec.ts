@@ -258,7 +258,7 @@ test('wizard cria empresa e contato uma vez, preserva estado e impede negócio d
 
   await drawer.getByLabel('Nome', { exact: true }).fill('Contato Wizard QA');
   await drawer.getByLabel('Cargo', { exact: true }).fill('Diretor de QA');
-  await drawer.getByLabel('E-mail', { exact: true }).fill('contato.wizard.qa@example.com');
+  await drawer.getByLabel('E-mail (opcional)', { exact: true }).fill('contato.wizard.qa@example.com');
   await drawer.getByLabel('Telefone', { exact: true }).fill('(11) 90000-2026');
   await drawer.getByRole('combobox', { name: 'Tipo', exact: true }).selectOption('Lead');
   await drawer.getByRole('button', { name: '← Voltar', exact: true }).click();
@@ -269,7 +269,7 @@ test('wizard cria empresa e contato uma vez, preserva estado e impede negócio d
   await drawer.getByRole('button', { name: 'Avançar para Contato →', exact: true }).click();
   await expectCurrentStep(drawer, 'Contato');
   await expect(drawer.getByLabel('Nome', { exact: true })).toHaveValue('Contato Wizard QA');
-  await expect(drawer.getByLabel('E-mail', { exact: true })).toHaveValue('contato.wizard.qa@example.com');
+  await expect(drawer.getByLabel('E-mail (opcional)', { exact: true })).toHaveValue('contato.wizard.qa@example.com');
   expect(requests.companies).toBe(1);
   expect(requests.contacts).toBe(0);
 
@@ -550,7 +550,7 @@ test('deep links da base abrem o diálogo e a tab corretos sem apagar contato ex
   await login(page, 'carla@avant.com.br');
 
   await page.goto('/base?create=company');
-  await expect(page.getByRole('dialog', { name: 'Nova empresa PJ', exact: true })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Nova empresa', exact: true })).toBeVisible();
   await expect(page.getByRole('tab', { name: 'Empresas (PJ)', exact: true })).toHaveAttribute('aria-selected', 'true');
   await expect(page).toHaveURL(/\/base$/);
   await page.getByRole('button', { name: 'Fechar janela', exact: true }).click();

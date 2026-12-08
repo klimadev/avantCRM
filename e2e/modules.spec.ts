@@ -234,12 +234,12 @@ test('módulos completos operam com dados reais, onboarding e console SaaS', asy
   const internalInvite = (await internalInviteResponse.json()) as InviteDto;
   await page.context().clearCookies();
   await page.goto(`/entrar/${internalInvite.token}`);
-  await expect(page.getByRole('heading', { name: 'Entre em Avant Operação', exact: true })).toBeVisible();
-  await page.getByLabel('Seu nome completo', { exact: true }).fill('Membro E2E');
+  await expect(page.getByRole('heading', { name: /Você foi convidado para integrar a equipe Avant Operação/ })).toBeVisible();
+  await page.getByLabel('Seu nome completo (opcional)', { exact: true }).fill('Membro E2E');
   await page.getByLabel('Crie uma senha', { exact: true }).fill('SenhaE2E2026!');
   await page.getByLabel('Confirme a senha', { exact: true }).fill('SenhaE2E2026!');
   await page.getByRole('button', { name: 'Aceitar convite e criar acesso', exact: true }).click();
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(/\/dashboard$/);
   const internalLogin = await page.request.post('/api/auth/login', {
     data: { email: internalInvite.email, password: 'SenhaE2E2026!' },
   });

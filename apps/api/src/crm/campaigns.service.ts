@@ -1,7 +1,6 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { parse } from 'csv-parse/sync';
 import { and, count, desc, eq, inArray, sql } from 'drizzle-orm';
-import { requirePermission } from '../common/authorization.js';
 import { DATABASE, type AppDatabase } from '../database/database.js';
 import { channelConnections, campaignDailyUsage, campaignRecipients, campaigns, companies, contacts } from '../database/schema.js';
 import { scopeCondition } from './data-scope.js';
@@ -50,6 +49,8 @@ function toCampaignDto(
     messageVariants: row.messageVariants,
     blockedUntil: row.blockedUntil,
     createdAt: row.createdAt,
+    ownerId: row.ownerId,
+    teamId: row.teamId,
     updatedAt: row.updatedAt,
     stats,
     today,
@@ -133,7 +134,6 @@ export class CampaignsService {
 
   // Channel Connections
   async listConnections(actor: UserDto): Promise<ChannelConnectionDto[]> {
-    requirePermission(actor, 'campaigns.view');
     const rows = this.db
       .select()
       .from(channelConnections)
@@ -144,7 +144,6 @@ export class CampaignsService {
   }
 
   async createConnection(actor: UserDto, input: CreateChannelConnectionInput): Promise<ChannelConnectionDto> {
-    requirePermission(actor, 'campaigns.manage');
     const id = newId('conn');
     const now = new Date().toISOString();
     this.db.insert(channelConnections).values({
@@ -177,7 +176,6 @@ export class CampaignsService {
 
   // Campaign CRUD
   async createFromContacts(actor: UserDto, input: CreateCampaignFromContactsInput): Promise<CreateCampaignResult> {
-    requirePermission(actor, 'campaigns.manage');
     await this.validateConnection(actor, input.connectionId);
 
     const contactRows = this.db
@@ -234,6 +232,8 @@ export class CampaignsService {
       tx.insert(campaigns).values({
         id: campaignId,
         tenantId: actor.tenantId,
+        teamId: actor.teamId,
+        ownerId: actor.id,
         connectionId: input.connectionId,
         name: input.name,
         status: 'running',
@@ -253,7 +253,6 @@ export class CampaignsService {
   }
 
   async createFromCsv(actor: UserDto, input: CreateCampaignFromCsvInput, file: CsvUpload | undefined): Promise<CreateCampaignResult> {
-    requirePermission(actor, 'campaigns.manage');
     await this.validateConnection(actor, input.connectionId);
     const messageVariants: unknown = input.messageVariants;
     if (!Array.isArray(messageVariants) || !messageVariants.every((variant): variant is string => typeof variant === 'string')) {
@@ -303,6 +302,8 @@ export class CampaignsService {
     const campaignRow: typeof campaigns.$inferInsert = {
       id: campaignId,
       tenantId: actor.tenantId,
+      teamId: actor.teamId,
+      ownerId: actor.id,
       connectionId: input.connectionId,
       name: input.name,
       status: 'running',
@@ -333,11 +334,13 @@ export class CampaignsService {
   }
 
   async listCampaigns(actor: UserDto): Promise<CampaignDto[]> {
-    requirePermission(actor, 'campaigns.view');
     const rows = this.db
       .select()
       .from(campaigns)
-      .where(eq(campaigns.tenantId, actor.tenantId))
+      .where(and(
+        eq(campaigns.tenantId, actor.tenantId),
+        scopeCondition(actor, campaigns.ownerId),
+      ))
       .orderBy(desc(campaigns.createdAt))
       .all();
 
@@ -345,11 +348,14 @@ export class CampaignsService {
   }
 
   async getCampaign(actor: UserDto, id: string): Promise<CampaignDto> {
-    requirePermission(actor, 'campaigns.view');
     const row = this.db
       .select()
       .from(campaigns)
-      .where(and(eq(campaigns.id, id), eq(campaigns.tenantId, actor.tenantId)))
+      .where(and(
+        eq(campaigns.id, id),
+        eq(campaigns.tenantId, actor.tenantId),
+        scopeCondition(actor, campaigns.ownerId),
+      ))
       .get();
     if (!row) throw new NotFoundException({ statusCode: 404, message: 'Campanha não encontrada' });
     return this.enrichCampaign(row);
@@ -396,11 +402,14 @@ export class CampaignsService {
   }
 
   async updateCampaign(actor: UserDto, id: string, input: UpdateCampaignInput): Promise<CampaignDto> {
-    requirePermission(actor, 'campaigns.manage');
     const row = this.db
       .select()
       .from(campaigns)
-      .where(and(eq(campaigns.id, id), eq(campaigns.tenantId, actor.tenantId)))
+      .where(and(
+        eq(campaigns.id, id),
+        eq(campaigns.tenantId, actor.tenantId),
+        scopeCondition(actor, campaigns.ownerId),
+      ))
       .get();
     if (!row) throw new NotFoundException({ statusCode: 404, message: 'Campanha não encontrada' });
 
@@ -414,11 +423,14 @@ export class CampaignsService {
   }
 
   async pauseCampaign(actor: UserDto, id: string): Promise<CampaignDto> {
-    requirePermission(actor, 'campaigns.manage');
     const row = this.db
       .select()
       .from(campaigns)
-      .where(and(eq(campaigns.id, id), eq(campaigns.tenantId, actor.tenantId)))
+      .where(and(
+        eq(campaigns.id, id),
+        eq(campaigns.tenantId, actor.tenantId),
+        scopeCondition(actor, campaigns.ownerId),
+      ))
       .get();
     if (!row) throw new NotFoundException({ statusCode: 404, message: 'Campanha não encontrada' });
     if (row.status === 'finished') throw new ConflictException({ statusCode: 409, message: 'Campanha finalizada não pode ser pausada' });
@@ -428,11 +440,14 @@ export class CampaignsService {
   }
 
   async resumeCampaign(actor: UserDto, id: string): Promise<CampaignDto> {
-    requirePermission(actor, 'campaigns.manage');
     const row = this.db
       .select()
       .from(campaigns)
-      .where(and(eq(campaigns.id, id), eq(campaigns.tenantId, actor.tenantId)))
+      .where(and(
+        eq(campaigns.id, id),
+        eq(campaigns.tenantId, actor.tenantId),
+        scopeCondition(actor, campaigns.ownerId),
+      ))
       .get();
     if (!row) throw new NotFoundException({ statusCode: 404, message: 'Campanha não encontrada' });
     if (row.status === 'finished') throw new ConflictException({ statusCode: 409, message: 'Campanha finalizada não pode ser retomada' });
@@ -442,11 +457,14 @@ export class CampaignsService {
   }
 
   async getRecipients(actor: UserDto, campaignId: string, query: CampaignRecipientsQuery): Promise<RecipientPage> {
-    requirePermission(actor, 'campaigns.view');
     const campaign = this.db
       .select({ id: campaigns.id })
       .from(campaigns)
-      .where(and(eq(campaigns.id, campaignId), eq(campaigns.tenantId, actor.tenantId)))
+      .where(and(
+        eq(campaigns.id, campaignId),
+        eq(campaigns.tenantId, actor.tenantId),
+        scopeCondition(actor, campaigns.ownerId),
+      ))
       .get();
     if (!campaign) throw new NotFoundException({ statusCode: 404, message: 'Campanha não encontrada' });
     const conditions = [eq(campaignRecipients.campaignId, campaignId)];

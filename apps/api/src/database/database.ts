@@ -44,13 +44,13 @@ CREATE TABLE IF NOT EXISTS companies (
   id TEXT PRIMARY KEY,
   tenant_id TEXT NOT NULL REFERENCES tenants(id),
   razao TEXT NOT NULL,
-  cnpj TEXT NOT NULL,
+  cnpj TEXT,
   segment TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS contacts (
   id TEXT PRIMARY KEY,
   tenant_id TEXT NOT NULL REFERENCES tenants(id),
-  company_pj_id TEXT NOT NULL REFERENCES companies(id),
+  company_pj_id TEXT REFERENCES companies(id),
   owner_id TEXT NOT NULL REFERENCES users(id),
   name TEXT NOT NULL,
   role_title TEXT NOT NULL,
@@ -278,6 +278,8 @@ CREATE INDEX IF NOT EXISTS channel_connections_tenant_idx ON channel_connections
 CREATE TABLE IF NOT EXISTS campaigns (
   id TEXT PRIMARY KEY,
   tenant_id TEXT NOT NULL REFERENCES tenants(id),
+  team_id TEXT NOT NULL REFERENCES teams(id),
+  owner_id TEXT NOT NULL REFERENCES users(id),
   connection_id TEXT NOT NULL REFERENCES channel_connections(id),
   name TEXT NOT NULL,
   status TEXT NOT NULL CHECK(status IN ('running', 'paused', 'finished')) DEFAULT 'running',
@@ -292,6 +294,8 @@ CREATE TABLE IF NOT EXISTS campaigns (
 CREATE INDEX IF NOT EXISTS campaigns_tenant_idx ON campaigns(tenant_id);
 CREATE INDEX IF NOT EXISTS campaigns_connection_idx ON campaigns(connection_id);
 CREATE INDEX IF NOT EXISTS campaigns_status_idx ON campaigns(status);
+CREATE INDEX IF NOT EXISTS campaigns_owner_idx ON campaigns(owner_id);
+CREATE INDEX IF NOT EXISTS campaigns_team_idx ON campaigns(team_id);
 CREATE TABLE IF NOT EXISTS campaign_recipients (
   id TEXT PRIMARY KEY,
   campaign_id TEXT NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
@@ -322,33 +326,60 @@ UPDATE roles SET permissions = json_insert(permissions, '$[#]', 'campaigns.view'
 WHERE level = 4 AND NOT EXISTS (SELECT 1 FROM json_each(roles.permissions) WHERE json_each.value = 'campaigns.view');
 UPDATE roles SET permissions = json_insert(permissions, '$[#]', 'campaigns.manage')
 WHERE level = 4 AND NOT EXISTS (SELECT 1 FROM json_each(roles.permissions) WHERE json_each.value = 'campaigns.manage');
-PRAGMA user_version = 4;
+PRAGMA user_version = 5;
 `;
 
 const columnMigrations = [
-  ['tenants', 'cnpj', "ALTER TABLE tenants ADD COLUMN cnpj TEXT NOT NULL DEFAULT ''"],
+  ['tenants', 'cnpj', "ALTER TABLE tenants ADD COLUMN cnpj TEXT"],
   ['tenants', 'owner_name', "ALTER TABLE tenants ADD COLUMN owner_name TEXT NOT NULL DEFAULT ''"],
   ['tenants', 'plan', "ALTER TABLE tenants ADD COLUMN plan TEXT NOT NULL DEFAULT 'Enterprise'"],
-  ['tenants', 'mrr_cents', 'ALTER TABLE tenants ADD COLUMN mrr_cents INTEGER NOT NULL DEFAULT 0'],
+  ['tenants', 'mrr_cents', "ALTER TABLE tenants ADD COLUMN mrr_cents INTEGER NOT NULL DEFAULT 0"],
   ['tenants', 'status', "ALTER TABLE tenants ADD COLUMN status TEXT NOT NULL DEFAULT 'EM DIA'"],
-  ['tenants', 'trial_days', 'ALTER TABLE tenants ADD COLUMN trial_days INTEGER NOT NULL DEFAULT 0'],
-  ['tenants', 'trial_ends_at', 'ALTER TABLE tenants ADD COLUMN trial_ends_at TEXT'],
-  ['tenants', 'max_users', 'ALTER TABLE tenants ADD COLUMN max_users INTEGER NOT NULL DEFAULT 25'],
-  ['tenants', 'max_deals', 'ALTER TABLE tenants ADD COLUMN max_deals INTEGER NOT NULL DEFAULT 500'],
-  ['tenants', 'max_funnels', 'ALTER TABLE tenants ADD COLUMN max_funnels INTEGER NOT NULL DEFAULT 5'],
-  ['tenants', 'max_api_calls', 'ALTER TABLE tenants ADD COLUMN max_api_calls INTEGER NOT NULL DEFAULT 50000'],
+  ['tenants', 'trial_days', "ALTER TABLE tenants ADD COLUMN trial_days INTEGER NOT NULL DEFAULT 0"],
+  ['tenants', 'trial_ends_at', "ALTER TABLE tenants ADD COLUMN trial_ends_at TEXT"],
+  ['tenants', 'max_users', "ALTER TABLE tenants ADD COLUMN max_users INTEGER NOT NULL DEFAULT 25"],
+  ['tenants', 'max_deals', "ALTER TABLE tenants ADD COLUMN max_deals INTEGER NOT NULL DEFAULT 500"],
+  ['tenants', 'max_funnels', "ALTER TABLE tenants ADD COLUMN max_funnels INTEGER NOT NULL DEFAULT 5"],
+  ['tenants', 'max_api_calls', "ALTER TABLE tenants ADD COLUMN max_api_calls INTEGER NOT NULL DEFAULT 50000"],
   ['tenants', 'modules', "ALTER TABLE tenants ADD COLUMN modules TEXT NOT NULL DEFAULT '{\"financeiro\":true,\"equipe\":true,\"exportCsv\":true}'"],
+  ['tenants', 'document_type', "ALTER TABLE tenants ADD COLUMN document_type TEXT NOT NULL DEFAULT 'CNPJ'"],
+  ['tenants', 'cpf', "ALTER TABLE tenants ADD COLUMN cpf TEXT"],
+  ['companies', 'document_type', "ALTER TABLE companies ADD COLUMN document_type TEXT NOT NULL DEFAULT 'CNPJ'"],
+  ['companies', 'cpf', "ALTER TABLE companies ADD COLUMN cpf TEXT"],
+  ['contacts', 'company_pj_id', "ALTER TABLE contacts ADD COLUMN company_pj_id TEXT"],
+  ['contacts', 'document_type', "ALTER TABLE contacts ADD COLUMN document_type TEXT"],
+  ['contacts', 'cnpj', "ALTER TABLE contacts ADD COLUMN cnpj TEXT"],
+  ['contacts', 'cpf', "ALTER TABLE contacts ADD COLUMN cpf TEXT"],
+  ['invites', 'document_type', "ALTER TABLE invites ADD COLUMN document_type TEXT"],
+  ['invites', 'cnpj', "ALTER TABLE invites ADD COLUMN cnpj TEXT"],
+  ['invites', 'cpf', "ALTER TABLE invites ADD COLUMN cpf TEXT"],
   ['teams', 'desc', "ALTER TABLE teams ADD COLUMN desc TEXT NOT NULL DEFAULT ''"],
   ['teams', 'color', "ALTER TABLE teams ADD COLUMN color TEXT NOT NULL DEFAULT '#FA541C'"],
-  ['teams', 'manager_id', 'ALTER TABLE teams ADD COLUMN manager_id TEXT'],
-  ['users', 'manager_id', 'ALTER TABLE users ADD COLUMN manager_id TEXT'],
-  ['users', 'last_login_at', 'ALTER TABLE users ADD COLUMN last_login_at TEXT'],
-  ['users', 'last_seen_at', 'ALTER TABLE users ADD COLUMN last_seen_at TEXT'],
-  ['sessions', 'impersonate_tenant_id', 'ALTER TABLE sessions ADD COLUMN impersonate_tenant_id TEXT'],
-  ['deal_products', 'quantity', 'ALTER TABLE deal_products ADD COLUMN quantity INTEGER NOT NULL DEFAULT 1'],
+  ['teams', 'manager_id', "ALTER TABLE teams ADD COLUMN manager_id TEXT"],
+  ['users', 'manager_id', "ALTER TABLE users ADD COLUMN manager_id TEXT"],
+  ['users', 'last_login_at', "ALTER TABLE users ADD COLUMN last_login_at TEXT"],
+  ['users', 'last_seen_at', "ALTER TABLE users ADD COLUMN last_seen_at TEXT"],
+  ['sessions', 'impersonate_tenant_id', "ALTER TABLE sessions ADD COLUMN impersonate_tenant_id TEXT"],
+  ['deal_products', 'quantity', "ALTER TABLE deal_products ADD COLUMN quantity INTEGER NOT NULL DEFAULT 1"],
 ] as const;
 
+function columnIsNotNull(db: AppDatabase, table: string, column: string): boolean {
+  const info = db.$client.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string; notnull: number }>;
+  return info.some((row) => row.name === column && row.notnull === 1);
+}
+
+// SQLite cannot drop NOT NULL via ALTER; recreate the table preserving rows.
+function relaxNotNull(db: AppDatabase, table: string, createSql: string, columns: string[]): void {
+  db.$client.exec(`DROP TABLE IF EXISTS ${table}_new`);
+  db.$client.exec(createSql);
+  db.$client.exec(`INSERT INTO ${table}_new (${columns.join(', ')}) SELECT ${columns.join(', ')} FROM ${table}`);
+  db.$client.exec(`DROP TABLE ${table}`);
+  db.$client.exec(`ALTER TABLE ${table}_new RENAME TO ${table}`);
+}
+
 export function migrateDatabase(db: AppDatabase): void {
+  // foreign_keys pragma is a no-op inside a transaction; toggle it outside.
+  db.$client.pragma('foreign_keys = OFF');
   db.$client.exec('BEGIN IMMEDIATE');
   try {
     db.$client.exec(migration);
@@ -356,11 +387,42 @@ export function migrateDatabase(db: AppDatabase): void {
       const columns = db.$client.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>;
       if (!columns.some((row) => row.name === column)) db.$client.exec(ddl);
     }
+    if (columnIsNotNull(db, 'contacts', 'company_pj_id')) {
+      relaxNotNull(db, 'contacts', `CREATE TABLE contacts_new (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL REFERENCES tenants(id),
+        company_pj_id TEXT REFERENCES companies(id),
+        owner_id TEXT NOT NULL REFERENCES users(id),
+        name TEXT NOT NULL,
+        role_title TEXT NOT NULL,
+        email TEXT NOT NULL,
+        phone TEXT NOT NULL,
+        type TEXT NOT NULL CHECK(type IN ('Lead', 'Cliente')),
+        document_type TEXT,
+        cnpj TEXT,
+        cpf TEXT
+      )`, ['id', 'tenant_id', 'company_pj_id', 'owner_id', 'name', 'role_title', 'email', 'phone', 'type', 'document_type', 'cnpj', 'cpf']);
+      db.$client.exec('CREATE INDEX IF NOT EXISTS contacts_tenant_owner_idx ON contacts(tenant_id, owner_id)');
+    }
+    if (columnIsNotNull(db, 'companies', 'cnpj')) {
+      relaxNotNull(db, 'companies', `CREATE TABLE companies_new (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL REFERENCES tenants(id),
+        razao TEXT NOT NULL,
+        document_type TEXT NOT NULL DEFAULT 'CNPJ',
+        cnpj TEXT,
+        cpf TEXT,
+        segment TEXT NOT NULL
+      )`, ['id', 'tenant_id', 'razao', 'document_type', 'cnpj', 'cpf', 'segment']);
+      db.$client.exec('CREATE UNIQUE INDEX IF NOT EXISTS companies_tenant_document_unique ON companies(tenant_id, document_type, cnpj, cpf)');
+    }
     db.$client.exec('COMMIT');
   } catch (error) {
     db.$client.exec('ROLLBACK');
+    db.$client.pragma('foreign_keys = ON');
     throw error;
   }
+  db.$client.pragma('foreign_keys = ON');
 }
 
 export function createDatabase(filename = process.env.DATABASE_PATH ?? './data/avantcrm.db'): AppDatabase {

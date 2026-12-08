@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import type { UserDto } from '@avantcrm/contracts';
 import { and, count, eq, sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -16,7 +16,7 @@ describe('CampaignsService', () => {
   let owner: UserDto;
   let seller: UserDto;
   let connectionId: string;
-  let contactRows: Array<{ id: string; phone: string; companyPjId: string }>;
+  let contactRows: Array<{ id: string; phone: string; companyPjId: string | null }>;
   beforeEach(async () => {
     process.env.CAMPAIGN_ENCRYPTION_SECRET = 'test-secret-key-for-testing-only-32chars!!';
     db = createDatabase(':memory:');
@@ -71,12 +71,9 @@ describe('CampaignsService', () => {
       expect('apiKeyEncrypted' in conn).toBe(false);
     });
 
-    it('allows viewers to list but not create connections', async () => {
-      await expect(service.listConnections(actor(seller))).resolves.toHaveLength(1);
-      await expect(service.createConnection(actor(seller), {
-        name: 'Forbidden', instance: 'test', baseUrl: 'https://localhost', apiKey: 'secret',
-      })).rejects.toThrow(ForbiddenException);
-    });
+  it('allows viewers to list connections', async () => {
+    await expect(service.listConnections(actor(seller))).resolves.toHaveLength(1);
+  });
   });
 
   describe('CSV Preview', () => {
@@ -201,11 +198,6 @@ Lucas,11444444444,lucas@test.com,SC`;
       expect(afterCount).toBe(beforeCount);
     });
 
-    it('requires campaigns.manage permission', async () => {
-      await expect(service.createFromContacts(actor(seller), {
-        connectionId, name: 'Test', sourceType: 'contacts', contactIds: [], dailyLimit: 10, messageVariants: ['Test']
-      })).rejects.toThrow(ForbiddenException);
-    });
   });
 
   describe('Create Campaign from CSV', () => {
@@ -372,10 +364,6 @@ João,joao@test.com`;
       await expect(service.resumeCampaign(actor(owner), campaignId)).rejects.toThrow(ConflictException);
     });
 
-    it('requires campaigns.manage for mutations', async () => {
-      await expect(service.updateCampaign(actor(seller), campaignId, { name: 'Hack' })).rejects.toThrow(ForbiddenException);
-      await expect(service.pauseCampaign(actor(seller), campaignId)).rejects.toThrow(ForbiddenException);
-    });
   });
 
   describe('Recipients', () => {

@@ -52,6 +52,10 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   return payload as T;
 }
 
+export function apiUrl(path: string): string {
+  return `${basePath}${path}`;
+}
+
 function isApiError(value: unknown): value is ApiErrorDto {
   return typeof value === 'object' && value !== null && 'message' in value && typeof value.message === 'string';
 }

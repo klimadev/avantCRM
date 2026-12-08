@@ -40,8 +40,11 @@ export function InvitesPanel({ invites, canManage, onCreate, onRevoke }: { invit
     if (!sortDirection || !sortColumn) return invites;
     return [...invites].sort((a, b) => {
       let cmp = 0;
-      if (sortColumn === 'email') cmp = a.email.localeCompare(b.email, 'pt-BR', { sensitivity: 'base' });
-      else if (sortColumn === 'expiresAt') cmp = a.expiresAt.localeCompare(b.expiresAt);
+      if (sortColumn === 'email') {
+        const emailA = a.email ?? '';
+        const emailB = b.email ?? '';
+        cmp = emailA.localeCompare(emailB, 'pt-BR', { sensitivity: 'base' });
+      } else if (sortColumn === 'expiresAt') cmp = a.expiresAt.localeCompare(b.expiresAt);
       return sortDirection === 'asc' ? cmp : -cmp;
     });
   }, [invites, sortColumn, sortDirection]);

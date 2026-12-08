@@ -28,7 +28,6 @@ import {
   tenants,
   users,
 } from '../database/schema.js';
-
 @Injectable()
 export class RegistrationService {
   constructor(
@@ -50,9 +49,9 @@ export class RegistrationService {
       ? this.db.select({ name: teams.name }).from(teams).where(eq(teams.id, invite.teamId)).get()
       : undefined;
 
-    return {
+    const preview: InvitePreviewDto = {
       kind: invite.kind,
-      email: invite.email,
+      email: invite.email ?? null,
       companyName: invite.companyName,
       tenantName: invite.kind === 'INTERNAL' ? tenant?.name ?? null : null,
       roleName: role?.name ?? null,
@@ -64,6 +63,7 @@ export class RegistrationService {
       trialDays: invite.trialDays,
       expiresAt: invite.expiresAt,
     };
+    return preview;
   }
 
   validate(token: string): InviteValidationDto {
@@ -77,24 +77,39 @@ export class RegistrationService {
         code: 'CONFLICT',
       });
     }
-    const [local = '', domain = ''] = preview.email.split('@');
-    return {
-      email: `${local.slice(0, 1)}***@${domain}`,
+    let maskedEmail: string | null = null;
+    if (preview.email) {
+      const [local = '', domain = ''] = preview.email.split('@');
+      maskedEmail = `${local.slice(0, 1)}***@${domain}`;
+    }
+    const validation: InviteValidationDto = {
+      email: maskedEmail,
       organizationName,
       roleName,
     };
+    return validation;
   }
 
   async accept(
     token: string,
-    input: Omit<AcceptInviteInput, 'name'> & { name?: string },
+    input: Omit<AcceptInviteInput, 'name'> & { name?: string; email?: string },
   ): Promise<RegistrationResultDto> {
     const invite = this.db.select().from(invites).where(eq(invites.token, token)).get();
     if (!invite) throw this.invalidToken();
     this.ensureUsable(invite);
 
-    const name = input.name ?? (invite.email.split('@', 1)[0]?.slice(0, 120) || 'Usuário');
-    const acceptInput: AcceptInviteInput = { ...input, name };
+    // Se o convite não tem email pré-definido, exige email no input
+    const email = invite.email ?? input.email;
+    if (!email) {
+      throw new ConflictException({
+        statusCode: 409,
+        message: 'E-mail é obrigatório para completar o cadastro',
+        code: 'EMAIL_REQUIRED',
+      });
+    }
+
+    const name = input.name ?? (email.split('@', 1)[0]?.slice(0, 120) || 'Usuário');
+    const acceptInput: AcceptInviteInput & { email: string } = { ...input, name, email };
     const passwordHash = await hashPassword(input.password);
     if (invite.kind === 'COMPANY') {
       return this.registerCompany(invite, acceptInput, passwordHash);
@@ -104,16 +119,34 @@ export class RegistrationService {
 
   private registerCompany(
     invite: typeof invites.$inferSelect,
-    input: AcceptInviteInput,
+    input: AcceptInviteInput & { email: string },
     passwordHash: string,
   ): RegistrationResultDto {
-    if (!invite.companyName || !invite.cnpj) {
+    if (!invite.companyName || (!invite.cnpj && !invite.cpf)) {
       throw new ConflictException({
         statusCode: 409,
         message: 'Convite sem dados completos da empresa',
         code: 'CONFLICT',
       });
     }
+
+    let documentType: 'CNPJ' | 'CPF' = 'CNPJ';
+    let cnpj: string | null = null;
+    let cpf: string | null = null;
+
+    if (invite.documentType) {
+      documentType = invite.documentType;
+      if (documentType === 'CNPJ') cnpj = invite.cnpj ?? null;
+      else cpf = invite.cpf ?? null;
+    } else if (invite.cnpj) {
+      // Backward compatibility: if no documentType but has cnpj
+      documentType = 'CNPJ';
+      cnpj = invite.cnpj;
+    } else if (invite.cpf) {
+      documentType = 'CPF';
+      cpf = invite.cpf;
+    }
+
     const tenantId = newId('tenant');
     const teamId = newId('team');
     const roleIds = {
@@ -124,6 +157,7 @@ export class RegistrationService {
     const userId = newId('user');
     const now = new Date().toISOString();
     const trialDays = invite.trialDays ?? 14;
+    const email = input.email;
 
     this.db.transaction((tx) => {
       const accepted = tx.update(invites).set({ acceptedAt: now })
@@ -136,7 +170,7 @@ export class RegistrationService {
         ))
         .run();
       if (!accepted.changes) throw this.expiredInvite();
-      if (tx.select({ id: users.id }).from(users).where(eq(users.email, invite.email)).get()) {
+      if (tx.select({ id: users.id }).from(users).where(eq(users.email, email)).get()) {
         throw new ConflictException({
           statusCode: 409,
           message: 'Já existe uma conta com este e-mail',
@@ -147,7 +181,9 @@ export class RegistrationService {
       tx.insert(tenants).values({
         id: tenantId,
         name: invite.companyName!,
-        cnpj: invite.cnpj!,
+        documentType,
+        cnpj,
+        cpf,
         ownerName: input.name,
         plan: invite.plan ?? 'Starter',
         mrrCents: 0,
@@ -185,7 +221,7 @@ export class RegistrationService {
         tenantId,
         teamId,
         roleId: roleIds.OWNER,
-        email: invite.email,
+        email,
         name: input.name,
         initials: this.initials(input.name),
         color: '#16181B',
@@ -216,12 +252,12 @@ export class RegistrationService {
       }).run();
     });
 
-    return { ok: true, email: invite.email, tenantId };
+    return { ok: true, email, tenantId };
   }
 
   private registerInternal(
     invite: typeof invites.$inferSelect,
-    input: AcceptInviteInput,
+    input: AcceptInviteInput & { email: string },
     passwordHash: string,
   ): RegistrationResultDto {
     if (!invite.roleId || !invite.teamId) {
@@ -248,6 +284,7 @@ export class RegistrationService {
     }
     const userId = newId('user');
     const now = new Date().toISOString();
+    const email = input.email;
     this.db.transaction((tx) => {
       const accepted = tx.update(invites).set({ acceptedAt: now })
         .where(and(
@@ -260,7 +297,7 @@ export class RegistrationService {
         .run();
       if (!accepted.changes) throw this.expiredInvite();
       this.quota.assert('users', invite.tenantId);
-      if (tx.select({ id: users.id }).from(users).where(eq(users.email, invite.email)).get()) {
+      if (tx.select({ id: users.id }).from(users).where(eq(users.email, email)).get()) {
         throw new ConflictException({
           statusCode: 409,
           message: 'Já existe uma conta com este e-mail',
@@ -273,7 +310,7 @@ export class RegistrationService {
         tenantId: invite.tenantId,
         teamId: team.id,
         roleId: role.id,
-        email: invite.email,
+        email,
         name: input.name,
         initials: this.initials(input.name),
         color: '#2563EB',
@@ -293,7 +330,7 @@ export class RegistrationService {
       }).run();
     });
 
-    return { ok: true, email: invite.email, tenantId: invite.tenantId };
+    return { ok: true, email, tenantId: invite.tenantId };
   }
 
   private ensureUsable(invite: typeof invites.$inferSelect): void {

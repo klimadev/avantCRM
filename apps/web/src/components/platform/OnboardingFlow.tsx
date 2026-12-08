@@ -83,6 +83,7 @@ function OnboardingForm({ preview, token, mode }: { preview: OnboardingPreview; 
   const navigate = useNavigate();
   const { retry } = useAuth();
   const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -96,10 +97,14 @@ function OnboardingForm({ preview, token, mode }: { preview: OnboardingPreview; 
   const isCompany = mode === 'company';
   const organizationName = 'kind' in preview ? preview.tenantName : preview.organizationName;
   const trimmedName = name.trim();
+  const trimmedEmail = email.trim().toLowerCase();
+  const hasPredefinedEmail = !!preview.email;
   const nameInvalid = !isCompany && trimmedName.length > 0 && trimmedName.length < 2;
+  const emailInvalid = isCompany && !hasPredefinedEmail && (trimmedEmail.length === 0 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail));
   const passwordInvalid = !isCompany && (password.length < 8 || password.length > 128);
   const confirmationInvalid = !isCompany && (confirmation.length < 8 || confirmation.length > 128 || confirmation !== password);
   const showNameError = nameInvalid && (attemptedSubmit || name.length > 0);
+  const showEmailError = emailInvalid && (attemptedSubmit || email.length > 0);
   const showPasswordError = passwordInvalid && (attemptedSubmit || password.length > 0);
   const showConfirmationError = confirmationInvalid && (attemptedSubmit || confirmation.length > 0);
 
@@ -111,9 +116,13 @@ function OnboardingForm({ preview, token, mode }: { preview: OnboardingPreview; 
     if (!isCompany) {
       setAttemptedSubmit(true);
       if (nameInvalid || passwordInvalid || confirmationInvalid) return;
-    } else if (password !== confirmation) {
-      setError('A confirmação não coincide com a senha informada.');
-      return;
+    } else {
+      setAttemptedSubmit(true);
+      if (emailInvalid || password !== confirmation) {
+        if (emailInvalid) return;
+        setError('A confirmação não coincide com a senha informada.');
+        return;
+      }
     }
     submittingRef.current = true;
     setSubmitting(true);
@@ -123,6 +132,9 @@ function OnboardingForm({ preview, token, mode }: { preview: OnboardingPreview; 
     try {
       if (isCompany) {
         const body: AcceptInviteInput = { name: trimmedName, password };
+        if (!hasPredefinedEmail) {
+          body.email = trimmedEmail;
+        }
         await apiRequest<RegistrationResultDto>(`/api/registration/${encodeURIComponent(token)}`, { method: 'POST', body, signal: controller.signal });
         void navigate('/login', { replace: true, state: { successMessage: 'Empresa ativada com sucesso. Entre com seu e-mail e a senha criada.' } });
       } else {
@@ -150,6 +162,22 @@ function OnboardingForm({ preview, token, mode }: { preview: OnboardingPreview; 
     }
   }
 
+  let emailField: React.ReactNode;
+  if (isCompany && !hasPredefinedEmail) {
+    emailField = (
+      <label className="field">
+        <span>E-mail de acesso <em>(obrigatório)</em></span>
+        <input className="text-input" type="email" required minLength={5} maxLength={254} autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} disabled={submitting} aria-invalid={showEmailError} aria-describedby={showEmailError ? 'onboarding-email-error' : 'onboarding-email-hint'} />
+        {showEmailError && <small className="onboarding-field-error" id="onboarding-email-error" role="alert">Informe um e-mail válido.</small>}
+        <small className="field-hint" id="onboarding-email-hint">Este convite não tem e-mail pré-definido.</small>
+      </label>
+    );
+  } else {
+    emailField = (
+      <label className="field"><span>E-mail de acesso</span><input className="text-input" type="email" readOnly disabled={submitting} value={preview.email ?? ''} autoComplete="email" aria-describedby="onboarding-email-hint" /><small className="field-hint" id="onboarding-email-hint">{hasPredefinedEmail ? 'Este é o e-mail vinculado ao convite.' : 'E-mail não vinculado ao convite.'}</small></label>
+    );
+  }
+
   return (
     <div className="onboarding-content">
       <div className="onboarding-heading"><span className="onboarding-symbol"><Icon name={isCompany ? 'building' : 'users'} size={23} /></span><div><p>{isCompany ? 'Ativação da empresa' : 'Convite para entrar na equipe'}</p><h1>{isCompany ? 'Crie seu acesso ao avantCRM' : `Você foi convidado para integrar a equipe ${organizationName ?? 'sua empresa'} como ${preview.roleName ?? 'membro'}. Defina sua senha de acesso para começar.`}</h1></div></div>
@@ -172,7 +200,7 @@ function OnboardingForm({ preview, token, mode }: { preview: OnboardingPreview; 
       <form className="onboarding-form" noValidate={!isCompany} onSubmit={(event) => { void submit(event); }}>
         {error && <div className="form-error" role="alert"><Icon name="warning" size={17} /><span>{error}</span></div>}
         <label className="field"><span>Seu nome completo{!isCompany && ' (opcional)'}</span><input className="text-input" required={isCompany} minLength={2} maxLength={120} autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} disabled={submitting} aria-invalid={showNameError} aria-describedby={showNameError ? 'onboarding-name-error' : undefined} />{showNameError && <small className="onboarding-field-error" id="onboarding-name-error" role="alert">Informe pelo menos 2 caracteres ou deixe o nome em branco.</small>}</label>
-        <label className="field"><span>E-mail de acesso</span><input className="text-input" type="email" readOnly disabled={submitting} value={preview.email} autoComplete="email" aria-describedby="onboarding-email-hint" /><small className="field-hint" id="onboarding-email-hint">Este é o e-mail vinculado ao convite.</small></label>
+        {emailField}
         <label className="field"><span>Crie uma senha</span><div className="input-with-icon password-input"><Icon name="lock" size={17} /><input type={showPassword ? 'text' : 'password'} required minLength={8} maxLength={128} autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} disabled={submitting} aria-invalid={showPasswordError} aria-describedby={`password-strength${showPasswordError ? ' onboarding-password-error' : ''}`} /><button className="password-toggle" type="button" onClick={() => setShowPassword((value) => !value)} disabled={submitting} aria-pressed={showPassword} aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}><Icon name={showPassword ? 'eye-off' : 'eye'} size={17} /></button></div>{showPasswordError && <small className="onboarding-field-error" id="onboarding-password-error" role="alert">A senha deve ter entre 8 e 128 caracteres.</small>}</label>
         <div className="password-strength" id="password-strength" aria-live="polite"><div><span>Força da senha</span><strong>{strength.label}</strong></div><div className="password-strength-track" role="progressbar" aria-label="Força da senha" aria-valuemin={0} aria-valuemax={4} aria-valuenow={strength.score} aria-valuetext={strength.label}>{[1, 2, 3, 4].map((step) => <span key={step} className={strength.score >= step ? `is-filled strength-${strength.score}` : ''} />)}</div><small>Use pelo menos 8 caracteres. Combine maiúsculas, minúsculas, números e símbolos.</small></div>
         {isCompany ? <label className="field"><span>Confirme a senha</span><input className="text-input" type={showPassword ? 'text' : 'password'} required minLength={8} maxLength={128} autoComplete="new-password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} disabled={submitting} />{confirmation && confirmation !== password && <small className="onboarding-field-error">As senhas ainda não coincidem.</small>}</label> : <label className="field"><span>Confirme a senha</span><div className="input-with-icon password-input"><Icon name="lock" size={17} /><input type={showConfirmation ? 'text' : 'password'} required minLength={8} maxLength={128} autoComplete="new-password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} disabled={submitting} aria-invalid={showConfirmationError} aria-describedby={showConfirmationError ? 'onboarding-confirmation-error' : undefined} /><button className="password-toggle" type="button" onClick={() => setShowConfirmation((value) => !value)} disabled={submitting} aria-pressed={showConfirmation} aria-label={showConfirmation ? 'Ocultar confirmação da senha' : 'Mostrar confirmação da senha'}><Icon name={showConfirmation ? 'eye-off' : 'eye'} size={17} /></button></div>{showConfirmationError && <small className="onboarding-field-error" id="onboarding-confirmation-error" role="alert">A confirmação deve ter entre 8 e 128 caracteres e coincidir com a senha.</small>}</label>}

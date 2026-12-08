@@ -46,6 +46,18 @@ export function ContactProfileDrawer({ contact, funnels, onClose }: ContactProfi
     return 'Etapa não encontrada';
   };
 
+  function formatDocument(type: string | null, cnpj: string | null, cpf: string | null): string {
+    if (type === 'CNPJ' && cnpj) {
+      const digits = cnpj.replace(/\D/g, '');
+      return `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5, 8)}/${digits.slice(8, 12)}-${digits.slice(12, 14)}`;
+    }
+    if (type === 'CPF' && cpf) {
+      const digits = cpf.replace(/\D/g, '');
+      return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9, 11)}`;
+    }
+    return '';
+  }
+
   return (
     <Drawer title={contact.name} eyebrow="Perfil do contato" onClose={onClose} testId="contact-profile-drawer">
       {loading && <div className="base-profile-loading" role="status"><span className="button-spinner dark" /><span>Carregando perfil…</span></div>}
@@ -57,8 +69,18 @@ export function ContactProfileDrawer({ contact, funnels, onClose }: ContactProfi
           <span className="base-profile-owner"><Icon name="user" size={14} /> Responsável: {profile.contact.ownerId}</span>
         </section>
         <section className="drawer-section" aria-labelledby="base-profile-company">
-          <div className="section-heading"><h3 id="base-profile-company">Empresa PJ</h3><Icon name="building" size={17} /></div>
-          <div className="base-company-card"><strong>{profile.contact.company.razao}</strong><span>{profile.contact.company.segment}</span><span className="base-cnpj">{profile.contact.company.cnpj}</span></div>
+          <div className="section-heading"><h3 id="base-profile-company">Empresa</h3><Icon name="building" size={17} /></div>
+          {profile.contact.company ? (
+            <div className="base-company-card">
+              <strong>{profile.contact.company.razao}</strong>
+              <span>{profile.contact.company.segment}</span>
+              <span className="base-cnpj">
+                {formatDocument(profile.contact.company.documentType, profile.contact.company.cnpj, profile.contact.company.cpf)}
+              </span>
+            </div>
+          ) : (
+            <p className="section-empty">Contato PF (sem empresa vinculada)</p>
+          )}
         </section>
         <section className="drawer-section" aria-labelledby="base-profile-deals">
           <div className="section-heading"><div><h3 id="base-profile-deals">Negócios relacionados</h3><p>{profile.deals.length} {profile.deals.length === 1 ? 'negócio vinculado' : 'negócios vinculados'}</p></div><strong className="base-profile-total">{formatCurrency(profile.totalCents, true)}</strong></div>

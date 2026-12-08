@@ -52,7 +52,7 @@ describe('Platform administration regressions', () => {
       kind: 'COMPANY',
       email: 'cobranca.imediata@example.com',
       companyName: 'Cobrança Imediata Ltda',
-      cnpj: '12.345.678/0001-90',
+      document: { type: 'CNPJ', value: '12.345.678/0001-90' },
       trialDays: 0,
     });
 
@@ -92,7 +92,7 @@ describe('Platform administration regressions', () => {
 
     await expect(accepting).rejects.toMatchObject({ response: { code: 'TOKEN_EXPIRED' } });
     expect(db.select().from(invites).where(eq(invites.id, invite.id)).get()!.acceptedAt).toBeNull();
-    expect(db.select().from(users).where(eq(users.email, invite.email)).get()).toBeUndefined();
+    expect(db.select().from(users).where(eq(users.email, invite.email ?? '')).get()).toBeUndefined();
   });
 
   it('atualiza o fim do trial e deriva os dias restantes com o passar do tempo', () => {

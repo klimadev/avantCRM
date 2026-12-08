@@ -65,7 +65,9 @@ export class PlatformService {
     return rows.map((tenant) => ({
       id: tenant.id,
       name: tenant.name,
+      documentType: tenant.documentType,
       cnpj: tenant.cnpj,
+      cpf: tenant.cpf,
       ownerName: tenant.ownerName,
       plan: tenant.plan,
       mrrCents: tenant.mrrCents,
@@ -200,19 +202,33 @@ export class PlatformService {
     if (input.kind !== 'COMPANY') {
       throw new BadRequestException({ statusCode: 400, message: 'Convite de plataforma deve ser do tipo COMPANY' });
     }
-    if (!input.companyName || !input.cnpj) {
-      throw new BadRequestException({ statusCode: 400, message: 'Nome da empresa e CNPJ são obrigatórios' });
+    if (!input.companyName || !input.document) {
+      throw new BadRequestException({ statusCode: 400, message: 'Nome da empresa e documento são obrigatórios' });
     }
 
     const trialDays = input.trialDays ?? 14;
     const createdAt = new Date();
     const id = newId('inv');
+    const email = input.email?.toLowerCase() ?? null;
+
+    let documentType: 'CNPJ' | 'CPF';
+    let cnpj: string | null = null;
+    let cpf: string | null = null;
+
+    if (input.document) {
+      documentType = input.document.type;
+      if (documentType === 'CNPJ') cnpj = input.document.value;
+      else cpf = input.document.value;
+    } else {
+      throw new BadRequestException({ statusCode: 400, message: 'Documento é obrigatório' });
+    }
+
     this.db.insert(invites).values({
       id,
       tenantId: actor.homeTenantId,
       kind: 'COMPANY',
       token: newToken(),
-      email: input.email.toLowerCase(),
+      email,
       roleId: null,
       teamId: null,
       plan: input.plan ?? 'Starter',
@@ -221,7 +237,9 @@ export class PlatformService {
       maxFunnels: input.maxFunnels ?? 2,
       trialDays,
       companyName: input.companyName,
-      cnpj: input.cnpj,
+      documentType,
+      cnpj,
+      cpf,
       expiresAt: new Date(createdAt.getTime() + 7 * 86_400_000).toISOString(),
       acceptedAt: null,
       createdById: actor.id,
@@ -312,11 +330,11 @@ export class PlatformService {
       ? this.db.select({ name: teams.name }).from(teams).where(eq(teams.id, row.teamId)).get()
       : undefined;
     const expired = Date.parse(row.expiresAt) <= Date.now();
-    return {
+    const dto: InviteDto = {
       id: row.id,
       kind: row.kind,
       token: row.token,
-      email: row.email,
+      email: row.email ?? null,
       roleName: role?.name ?? null,
       teamName: team?.name ?? null,
       plan: row.plan,
@@ -329,6 +347,7 @@ export class PlatformService {
       createdAt: row.createdAt,
       status: row.acceptedAt ? 'ACEITO' : expired ? 'EXPIRADO' : 'ATIVO',
     };
+    return dto;
   }
 
   private countMap(rows: Array<{ tenantId: string; value: number }>): Map<string, number> {

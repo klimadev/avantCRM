@@ -1,31 +1,22 @@
-import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import {
   type CompanyDto,
   type CreateCompanyInput,
   type CreateProductInput,
   type ProductDto,
   type UpdateCompanyInput,
-  type updateProductSchema,
+  type UpdateProductInput,
   type UserDto,
 } from '@avantcrm/contracts';
 import { and, asc, desc, eq } from 'drizzle-orm';
-import type { z } from 'zod';
 import { requirePermission } from '../common/authorization.js';
+import { assertUniqueDocument, normalizeDocument } from '../common/document.utils.js';
 import { newId } from '../common/ids.js';
 import { DATABASE, type AppDatabase } from '../database/database.js';
 import { companies, contacts, deals, products, stages, users } from '../database/schema.js';
 import { scopeCondition } from '../crm/data-scope.js';
 
 export type ExportEntity = 'contacts' | 'deals';
-export type UpdateProductInput = z.infer<typeof updateProductSchema>;
-
-function normalizeCompanyCnpj(value: string): string {
-  const cnpj = value.replace(/\D/g, '');
-  if (!/^\d{14}$/.test(cnpj)) {
-    throw new BadRequestException({ statusCode: 400, message: 'CNPJ deve conter 14 dígitos' });
-  }
-  return cnpj;
-}
 
 @Injectable()
 export class BaseService {
@@ -40,36 +31,48 @@ export class BaseService {
       .map((company) => ({
         id: company.id,
         razao: company.razao,
+        documentType: company.documentType,
         cnpj: company.cnpj,
+        cpf: company.cpf,
         segment: company.segment,
       }));
   }
 
-  createCompany(actor: UserDto, input: CreateCompanyInput): CompanyDto {
+  async createCompany(actor: UserDto, input: CreateCompanyInput): Promise<CompanyDto> {
     requirePermission(actor, 'vendas.create');
-    const cnpj = normalizeCompanyCnpj(input.cnpj);
+    const { type, digits } = normalizeDocument(input.document.value);
     return this.db.transaction((tx) => {
-      this.assertUniqueCnpj(tx, actor.tenantId, cnpj);
+      assertUniqueDocument(tx, actor.tenantId, type, digits);
       const company = {
         id: newId('company'),
         tenantId: actor.tenantId,
         razao: input.razao,
-        cnpj,
+        documentType: type,
+        cnpj: type === 'CNPJ' ? digits : null,
+        cpf: type === 'CPF' ? digits : null,
         segment: input.segment,
       };
       tx.insert(companies).values(company).run();
       return {
         id: company.id,
         razao: company.razao,
+        documentType: company.documentType,
         cnpj: company.cnpj,
+        cpf: company.cpf,
         segment: company.segment,
       };
     });
   }
 
-  updateCompany(actor: UserDto, id: string, input: UpdateCompanyInput): CompanyDto {
+  async updateCompany(actor: UserDto, id: string, input: UpdateCompanyInput): Promise<CompanyDto> {
     requirePermission(actor, 'vendas.create');
-    const cnpj = input.cnpj === undefined ? undefined : normalizeCompanyCnpj(input.cnpj);
+    let docType: 'CNPJ' | 'CPF' | undefined;
+    let docDigits: string | undefined;
+    if (input.document !== undefined) {
+      const normalized = normalizeDocument(input.document.value);
+      docType = normalized.type;
+      docDigits = normalized.digits;
+    }
     return this.db.transaction((tx) => {
       const existing = tx.select()
         .from(companies)
@@ -78,18 +81,24 @@ export class BaseService {
       if (!existing) {
         throw new NotFoundException({ statusCode: 404, message: 'Empresa não encontrada' });
       }
-      if (cnpj !== undefined) this.assertUniqueCnpj(tx, actor.tenantId, cnpj, id);
+      if (docType !== undefined && docDigits !== undefined) {
+        assertUniqueDocument(tx, actor.tenantId, docType, docDigits, id);
+      }
 
-      const updated = {
+      const newDocumentType = docType ?? existing.documentType;
+      const updated: CompanyDto = {
+        id: existing.id,
         razao: input.razao ?? existing.razao,
-        cnpj: cnpj ?? existing.cnpj,
+        documentType: newDocumentType,
+        cnpj: newDocumentType === 'CNPJ' ? (docDigits ?? existing.cnpj) : (newDocumentType === 'CPF' ? null : existing.cnpj),
+        cpf: newDocumentType === 'CPF' ? (docDigits ?? existing.cpf) : (newDocumentType === 'CNPJ' ? null : existing.cpf),
         segment: input.segment ?? existing.segment,
       };
       tx.update(companies)
         .set(updated)
         .where(and(eq(companies.id, id), eq(companies.tenantId, actor.tenantId)))
         .run();
-      return { id: existing.id, ...updated };
+      return updated;
     });
   }
 
@@ -114,42 +123,25 @@ export class BaseService {
       tenantId: actor.tenantId,
       name: input.name,
       priceCents: input.priceCents,
-      active: input.active,
+      active: input.active ?? true,
     };
     this.db.insert(products).values(product).run();
-    return {
-      id: product.id,
-      name: product.name,
-      priceCents: product.priceCents,
-      active: product.active,
-    };
+    return product;
   }
 
   updateProduct(actor: UserDto, id: string, input: UpdateProductInput): ProductDto {
     requirePermission(actor, 'vendas.create');
-    const existing = this.db.select()
-      .from(products)
-      .where(and(eq(products.id, id), eq(products.tenantId, actor.tenantId)))
-      .get();
+    const existing = this.db.select().from(products).where(and(eq(products.id, id), eq(products.tenantId, actor.tenantId))).get();
     if (!existing) {
       throw new NotFoundException({ statusCode: 404, message: 'Produto não encontrado' });
     }
-
-    this.db.update(products)
-      .set({
-        ...(input.name !== undefined ? { name: input.name } : {}),
-        ...(input.priceCents !== undefined ? { priceCents: input.priceCents } : {}),
-        ...(input.active !== undefined ? { active: input.active } : {}),
-      })
-      .where(and(eq(products.id, id), eq(products.tenantId, actor.tenantId)))
-      .run();
-
-    return {
-      id: existing.id,
+    const updated = {
       name: input.name ?? existing.name,
       priceCents: input.priceCents ?? existing.priceCents,
       active: input.active ?? existing.active,
     };
+    this.db.update(products).set(updated).where(and(eq(products.id, id), eq(products.tenantId, actor.tenantId))).run();
+    return { id: existing.id, ...updated };
   }
 
   exportCsv(actor: UserDto, entity: ExportEntity): { content: string; filename: string } {
@@ -157,7 +149,7 @@ export class BaseService {
     if (entity === 'contacts') {
       const rows = this.db.select({ contact: contacts, company: companies, ownerName: users.name })
         .from(contacts)
-        .innerJoin(companies, and(
+        .leftJoin(companies, and(
           eq(contacts.companyPjId, companies.id),
           eq(contacts.tenantId, companies.tenantId),
         ))
@@ -172,27 +164,20 @@ export class BaseService {
           row.contact.email,
           row.contact.phone,
           row.contact.type,
-          row.company.razao,
+          row.company?.razao ?? '',
           row.ownerName,
         ]),
       ];
       return { content: this.toCsv(lines), filename: 'contatos.csv' };
     }
-
-    const rows = this.db.select({
-      deal: deals,
-      stageName: stages.name,
-      contactName: contacts.name,
-      companyName: companies.razao,
-      ownerName: users.name,
-    })
+    const rows = this.db.select({ deal: deals, stageName: stages.name, companyName: companies.razao, contactName: contacts.name, ownerName: users.name })
       .from(deals)
       .innerJoin(stages, and(eq(deals.stageId, stages.id), eq(deals.tenantId, stages.tenantId)))
-      .innerJoin(contacts, and(eq(deals.contactId, contacts.id), eq(deals.tenantId, contacts.tenantId)))
-      .innerJoin(companies, and(
+      .leftJoin(companies, and(
         eq(contacts.companyPjId, companies.id),
         eq(contacts.tenantId, companies.tenantId),
       ))
+      .innerJoin(contacts, and(eq(deals.contactId, contacts.id), eq(deals.tenantId, contacts.tenantId)))
       .innerJoin(users, and(eq(deals.ownerId, users.id), eq(deals.tenantId, users.tenantId)))
       .where(and(eq(deals.tenantId, actor.tenantId), scopeCondition(actor, deals.ownerId)))
       .orderBy(desc(deals.createdAt))
@@ -205,32 +190,13 @@ export class BaseService {
         row.stageName,
         row.deal.status,
         String(row.deal.valueCents),
-        row.companyName,
+        row.companyName ?? '',
         row.contactName,
         row.ownerName,
         row.deal.createdAt,
       ]),
     ];
     return { content: this.toCsv(lines), filename: 'negocios.csv' };
-  }
-
-  private assertUniqueCnpj(
-    db: Pick<AppDatabase, 'select'>,
-    tenantId: string,
-    cnpj: string,
-    excludeId?: string,
-  ): void {
-    const rows = db.select({ id: companies.id, cnpj: companies.cnpj })
-      .from(companies)
-      .where(eq(companies.tenantId, tenantId))
-      .all();
-    if (rows.some((row) => row.id !== excludeId && row.cnpj.replace(/\D/g, '') === cnpj)) {
-      throw new ConflictException({
-        statusCode: 409,
-        message: 'CNPJ já cadastrado neste tenant',
-        code: 'CNPJ_CONFLICT',
-      });
-    }
   }
 
   private toCsv(rows: string[][]): string {

@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import type { UserDto } from '@avantcrm/contracts';
 import { useAuth } from '../auth/auth-context';
 import { apiRequest, errorMessage } from '../lib/api';
+import { devOnlyRoutes } from '../lib/dev-routes';
 import { BrandMark, Icon } from './Icon';
 import type { IconName } from './Icon';
 import { CommandPalette } from './shell/CommandPalette';
@@ -17,6 +18,7 @@ interface NavigationItem {
   label: string;
   icon: IconName;
   testId: string;
+  badge?: string;
   show?: (user: UserDto) => boolean;
 }
 
@@ -28,9 +30,11 @@ const navigation: NavigationItem[] = [
   { to: '/team', label: 'Minha Equipe', icon: 'team', testId: 'team-link', show: (user) => user.role.permissions.includes('equipe.view') || user.role.permissions.includes('tenant.roles') },
   { to: '/contacts', label: 'Contatos', icon: 'contacts', testId: 'contacts-link' },
   { to: '/base', label: 'Contatos, PJ & Base', icon: 'base', testId: 'base-link' },
-  { to: '/campanhas', label: 'Campanhas', icon: 'target', testId: 'campaigns-link' },
+  { to: '/campanhas', label: 'Campanhas', icon: 'target', testId: 'campaigns-link', badge: 'DEV' },
+  { to: '/inbox', label: 'Caixa de entrada', icon: 'chat', testId: 'inbox-link', badge: 'DEV' },
   { to: '/novidades', label: 'Novidades', icon: 'spark', testId: 'releases-link' },
 ];
+
 
 const pageTitles: Record<string, { title: string; subtitle: string }> = {
   '/dashboard': { title: 'Dashboard', subtitle: 'Visão geral da operação comercial' },
@@ -41,6 +45,7 @@ const pageTitles: Record<string, { title: string; subtitle: string }> = {
   '/contacts': { title: 'Contatos', subtitle: 'Pessoas e empresas dentro do seu escopo' },
   '/base': { title: 'Contatos, PJ & Base', subtitle: 'Cadastro comercial, produtos e exportação' },
   '/campanhas': { title: 'Campanhas', subtitle: 'Disparos em massa via Baileygate' },
+  '/inbox': { title: 'Caixa de entrada', subtitle: 'Atendimento e histórico de conversas WhatsApp' },
   '/novidades': { title: 'Novidades', subtitle: 'O que evoluiu no seu Avant CRM, versão por versão' },
   '/platform': { title: 'Console SaaS', subtitle: 'Empresas, receita, convites e auditoria global' },
 };
@@ -111,12 +116,25 @@ export function AppLayout() {
           <button className="shell-search-button" type="button" data-testid="command-button" onClick={() => setCommandOpen(true)}><Icon name="search" size={15} /><span>Buscar...</span><kbd>⌘K</kbd></button>
           <div className="nav-section-label">Workspace</div>
           <nav className="main-nav">
-            {navigation.filter((item) => !item.show || item.show(user)).map((item) => (
-              <NavLink key={item.to} to={item.to} data-testid={item.testId} aria-label={item.to === '/novidades' ? 'Novidades' : undefined} onClick={() => setMenuOpen(false)} className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}>
-                <span className="nav-rail" /><Icon name={item.icon} size={17} /><span>{item.label}</span>
-                {item.to === '/novidades' && releaseFeed && releaseFeed.unreadCount > 0 && <span className="shell-notification-count nav-release-count" aria-label={`${releaseFeed.unreadCount} não lidas`}>{releaseFeed.unreadCount}</span>}
-              </NavLink>
-            ))}
+            {navigation.filter((item) => !item.show || item.show(user)).map((item) => {
+              const allowedRoutes = devOnlyRoutes[item.to];
+              const allowed = !allowedRoutes || allowedRoutes.includes(user.email);
+              const content = (
+                <>
+                  <span className="nav-rail" /><Icon name={item.icon} size={17} /><span>{item.label}</span>
+                  {item.badge && <span className="nav-dev-badge" aria-label="Funcionalidade em desenvolvimento">{item.badge}</span>}
+                  {item.to === '/novidades' && releaseFeed && releaseFeed.unreadCount > 0 && <span className="shell-notification-count nav-release-count" aria-label={`${releaseFeed.unreadCount} não lidas`}>{releaseFeed.unreadCount}</span>}
+                </>
+              );
+              if (!allowed) {
+                return <button key={item.to} type="button" className="nav-item nav-item-dev nav-item-dev-locked" data-testid={item.testId} disabled aria-disabled="true" title="Disponível em breve para esta conta">{content}</button>;
+              }
+              return (
+                <NavLink key={item.to} to={item.to} data-testid={item.testId} aria-label={item.to === '/novidades' ? 'Novidades' : undefined} onClick={() => setMenuOpen(false)} className={({ isActive }) => `nav-item${isActive ? ' active' : ''}${item.badge ? ' nav-item-dev' : ''}`}>
+                  {content}
+                </NavLink>
+              );
+            })}
           </nav>
           <div className="sidebar-spacer" />
           <div className="scope-card"><span className="scope-card-icon"><Icon name="user" size={16} /></span><div><span>Escopo de acesso</span><strong>{scopeLabels[user.role.dataScope]}</strong></div></div>

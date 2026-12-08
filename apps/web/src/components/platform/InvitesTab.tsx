@@ -134,7 +134,8 @@ function nullableNumber(value: number | null) {
 
 interface InviteForm {
   companyName: string;
-  cnpj: string;
+  documentType: 'CNPJ' | 'CPF';
+  document: string;
   email: string;
   plan: string;
   maxUsers: string;
@@ -143,7 +144,7 @@ interface InviteForm {
   trialDays: string;
 }
 
-const initialInviteForm: InviteForm = { companyName: '', cnpj: '', email: '', plan: '', maxUsers: '', maxDeals: '', maxFunnels: '', trialDays: '14' };
+const initialInviteForm: InviteForm = { companyName: '', documentType: 'CNPJ', document: '', email: '', plan: '', maxUsers: '', maxDeals: '', maxFunnels: '', trialDays: '14' };
 
 function InviteModal({ onClose, onCreate }: { onClose: () => void; onCreate: (input: CreateInviteInput) => Promise<void> }) {
   const [form, setForm] = useState<InviteForm>(initialInviteForm);
@@ -159,7 +160,20 @@ function InviteModal({ onClose, onCreate }: { onClose: () => void; onCreate: (in
     setSaving(true);
     setError(null);
     try {
-      await onCreate({ kind: 'COMPANY', companyName: form.companyName.trim(), cnpj: form.cnpj.trim(), email: form.email.trim(), plan: form.plan.trim(), maxUsers: Number(form.maxUsers), maxDeals: Number(form.maxDeals), maxFunnels: Number(form.maxFunnels), trialDays: Number(form.trialDays) });
+      const payload: CreateInviteInput = {
+        kind: 'COMPANY',
+        companyName: form.companyName.trim(),
+        document: { type: form.documentType, value: form.document.trim() },
+        plan: form.plan.trim(),
+        maxUsers: Number(form.maxUsers),
+        maxDeals: Number(form.maxDeals),
+        maxFunnels: Number(form.maxFunnels),
+        trialDays: Number(form.trialDays),
+      };
+      if (form.email.trim()) {
+        payload.email = form.email.trim();
+      }
+      await onCreate(payload);
     } catch (reason) {
       setError(errorMessage(reason));
       setSaving(false);
@@ -173,8 +187,28 @@ function InviteModal({ onClose, onCreate }: { onClose: () => void; onCreate: (in
         {error && <div className="form-error" role="alert"><Icon name="warning" size={16} /><span>{error}</span></div>}
         <label className="field"><span>Empresa</span><input className="text-input" required minLength={2} maxLength={160} autoComplete="organization" value={form.companyName} onChange={(event) => update('companyName', event.target.value)} disabled={saving} /></label>
         <div className="platform-form-grid">
-          <label className="field"><span>CNPJ</span><input className="text-input" required minLength={11} maxLength={18} inputMode="numeric" value={form.cnpj} onChange={(event) => update('cnpj', event.target.value)} disabled={saving} /></label>
-          <label className="field"><span>E-mail do responsável</span><input className="text-input" type="email" required maxLength={254} autoComplete="email" value={form.email} onChange={(event) => update('email', event.target.value)} disabled={saving} /></label>
+          <div className="field-row">
+            <label className="field field-half"><span>Tipo de documento</span>
+              <select className="text-input" value={form.documentType} onChange={(event) => update('documentType', event.target.value)} disabled={saving}>
+                <option value="CNPJ">CNPJ</option>
+                <option value="CPF">CPF</option>
+              </select>
+            </label>
+            <label className="field field-half"><span>{form.documentType}</span>
+              <input
+                className="text-input"
+                required
+                minLength={form.documentType === 'CNPJ' ? 14 : 11}
+                maxLength={form.documentType === 'CNPJ' ? 18 : 14}
+                inputMode="numeric"
+                placeholder={form.documentType === 'CNPJ' ? '00.000.000/0000-00' : '000.000.000-00'}
+                value={form.document}
+                onChange={(event) => update('document', event.target.value.replace(/\D/g, ''))}
+                disabled={saving}
+              />
+            </label>
+          </div>
+          <label className="field"><span>E-mail do responsável <span className="optional-badge">(opcional)</span></span><input className="text-input" type="email" maxLength={254} autoComplete="email" value={form.email} onChange={(event) => update('email', event.target.value)} disabled={saving} placeholder="Deixe em branco para link genérico" /></label>
           <label className="field"><span>Plano</span><input className="text-input" required minLength={2} maxLength={40} value={form.plan} onChange={(event) => update('plan', event.target.value)} disabled={saving} /></label>
           <InviteNumber label="Dias de trial" value={form.trialDays} min={0} max={365} onChange={(value) => update('trialDays', value)} disabled={saving} />
           <InviteNumber label="Máximo de usuários" value={form.maxUsers} min={1} max={10000} onChange={(value) => update('maxUsers', value)} disabled={saving} />

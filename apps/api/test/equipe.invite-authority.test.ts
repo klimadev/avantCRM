@@ -47,7 +47,7 @@ describe('Autoridade para convidar Dono', () => {
       teamName: 'Comercial Sul',
       status: 'ATIVO',
     });
-    expect(db.select({ id: invites.id }).from(invites).where(eq(invites.email, invite.email)).get()).toBeDefined();
+    expect(db.select({ id: invites.id }).from(invites).where(eq(invites.email, invite.email ?? '')).get()).toBeDefined();
   });
 
   it.each([

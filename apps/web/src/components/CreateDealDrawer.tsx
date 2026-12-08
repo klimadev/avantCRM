@@ -16,10 +16,21 @@ import { formatCurrency, parseCurrencyToCents } from '../lib/format';
 import '../styles/create-deal.css';
 import { Icon } from './Icon';
 import { Drawer } from './Ui';
-
 type Step = 'company' | 'contact' | 'deal';
 type Mode = 'existing' | 'create';
 type DealChannel = NonNullable<CreateDealInput['channel']>;
+
+function formatCompanyDocument(company: CompanyDto): string {
+  if (company.documentType === 'CNPJ' && company.cnpj) {
+    const digits = company.cnpj.replace(/\D/g, '');
+    return `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5, 8)}/${digits.slice(8, 12)}-${digits.slice(12, 14)}`;
+  }
+  if (company.documentType === 'CPF' && company.cpf) {
+    const digits = company.cpf.replace(/\D/g, '');
+    return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9, 11)}`;
+  }
+  return '';
+}
 
 const steps: { id: Step; label: string }[] = [
   { id: 'company', label: 'Empresa' },
@@ -65,11 +76,11 @@ export function CreateDealDrawer({
   const [contactId, setContactId] = useState('');
   const [companyQuery, setCompanyQuery] = useState('');
   const [contactQuery, setContactQuery] = useState('');
-  const [companyForm, setCompanyForm] = useState({ razao: '', cnpj: '', segment: '' });
-  const [contactForm, setContactForm] = useState<{ name: string; roleTitle: string; email: string; phone: string; type: CreateContactInput['type'] }>({
-    name: '', roleTitle: '', email: '', phone: '', type: 'Lead',
+  const [funnelId, setFunnelId] = useState('');
+  const [companyForm, setCompanyForm] = useState({ razao: '', documentType: 'CNPJ' as 'CNPJ' | 'CPF', document: '', segment: '' });
+  const [contactForm, setContactForm] = useState<{ name: string; roleTitle: string; email: string; phone: string; type: CreateContactInput['type']; documentType: 'CNPJ' | 'CPF' | null; document: string; companyPjId: string | null }>({
+    name: '', roleTitle: '', email: '', phone: '', type: 'Lead', documentType: null, document: '', companyPjId: null,
   });
-  const [funnelId, setFunnelId] = useState(availableFunnels[0]?.id ?? '');
   const [stageId, setStageId] = useState(() => availableFunnels[0] ? sortedStages(availableFunnels[0])[0]?.id ?? '' : '');
   const [title, setTitle] = useState('');
   const [value, setValue] = useState('');
@@ -78,7 +89,6 @@ export function CreateDealDrawer({
   const [creatingDefaultFunnel, setCreatingDefaultFunnel] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const requestInFlight = useRef(false);
-
   const selectedCompany = companyList.find((company) => company.id === companyId) ?? null;
   const selectedContact = contactList.find((contact) => contact.id === contactId) ?? null;
   const companyContacts = useMemo(
@@ -88,7 +98,7 @@ export function CreateDealDrawer({
   const filteredCompanies = useMemo(() => {
     const query = companyQuery.trim().toLocaleLowerCase('pt-BR');
     if (!query) return companyList;
-    return companyList.filter((company) => [company.razao, company.cnpj, company.segment]
+    return companyList.filter((company) => [company.razao, formatCompanyDocument(company), company.segment]
       .some((text) => text.toLocaleLowerCase('pt-BR').includes(query)));
   }, [companyList, companyQuery]);
   const filteredContacts = useMemo(() => {
@@ -161,7 +171,7 @@ export function CreateDealDrawer({
       }
       const input: CreateCompanyInput = {
         razao: companyForm.razao.trim(),
-        cnpj: companyForm.cnpj.trim(),
+        document: { type: companyForm.documentType, value: companyForm.document.trim() },
         segment: companyForm.segment.trim(),
       };
       if (!beginRequest()) return;
@@ -198,7 +208,8 @@ export function CreateDealDrawer({
         email: contactForm.email.trim(),
         phone: contactForm.phone.trim(),
         type: contactForm.type,
-        companyPjId: companyId,
+        companyPjId: contactForm.companyPjId ?? companyId ?? undefined,
+        ...(contactForm.documentType && contactForm.document ? { document: { type: contactForm.documentType, value: contactForm.document.trim() } } : {}),
       };
       if (!beginRequest()) return;
       try {
@@ -316,7 +327,7 @@ export function CreateDealDrawer({
                     <label className="create-deal-search"><span className="sr-only">Buscar empresa</span><Icon name="search" size={16} /><input className="text-input" type="search" value={companyQuery} onChange={(event) => setCompanyQuery(event.target.value)} placeholder="Buscar por razão social, CNPJ ou segmento" /></label>
                     <ul className="create-deal-choices" aria-label="Empresas encontradas">
                       {filteredCompanies.map((company) => (
-                        <li key={company.id}><button type="button" className={company.id === companyId ? 'selected' : ''} aria-pressed={company.id === companyId} onClick={() => selectCompany(company.id)}><span><strong>{company.razao}</strong><small>{company.segment} · {company.cnpj}</small></span>{company.id === companyId && <Icon name="check" size={17} />}</button></li>
+                        <li key={company.id}><button type="button" className={company.id === companyId ? 'selected' : ''} aria-pressed={company.id === companyId} onClick={() => selectCompany(company.id)}><span><strong>{company.razao}</strong><small>{company.segment} · {formatCompanyDocument(company)}</small></span>{company.id === companyId && <Icon name="check" size={17} />}</button></li>
                       ))}
                       {!filteredCompanies.length && <li className="create-deal-empty">Nenhuma empresa encontrada. Ajuste a busca ou cadastre uma nova.</li>}
                     </ul>
@@ -325,7 +336,26 @@ export function CreateDealDrawer({
                   <div className="create-deal-fields-grid">
                     <p className="field-hint">Os dados fiscais identificam a empresa em contatos e negócios.</p>
                     <label className="field"><span>Razão social</span><input className="text-input" required minLength={2} maxLength={160} value={companyForm.razao} onChange={(event) => setCompanyForm((current) => ({ ...current, razao: event.target.value }))} /></label>
-                    <label className="field"><span>CNPJ</span><input className="text-input" required minLength={11} maxLength={18} inputMode="numeric" placeholder="00.000.000/0000-00" value={companyForm.cnpj} onChange={(event) => setCompanyForm((current) => ({ ...current, cnpj: event.target.value }))} /></label>
+                    <div className="field-row">
+                      <label className="field field-half"><span>Tipo de documento</span>
+                        <select className="text-input" value={companyForm.documentType} onChange={(event) => setCompanyForm((current) => ({ ...current, documentType: event.target.value as 'CNPJ' | 'CPF' }))}>
+                          <option value="CNPJ">CNPJ</option>
+                          <option value="CPF">CPF</option>
+                        </select>
+                      </label>
+                      <label className="field field-half"><span>{companyForm.documentType}</span>
+                        <input
+                          className="text-input"
+                          required
+                          minLength={companyForm.documentType === 'CNPJ' ? 14 : 11}
+                          maxLength={companyForm.documentType === 'CNPJ' ? 18 : 14}
+                          inputMode="numeric"
+                          placeholder={companyForm.documentType === 'CNPJ' ? '00.000.000/0000-00' : '000.000.000-00'}
+                          value={companyForm.document}
+                          onChange={(event) => setCompanyForm((current) => ({ ...current, document: event.target.value.replace(/\D/g, '') }))}
+                        />
+                      </label>
+                    </div>
                     <label className="field"><span>Segmento</span><input className="text-input" required minLength={2} maxLength={80} value={companyForm.segment} onChange={(event) => setCompanyForm((current) => ({ ...current, segment: event.target.value }))} /></label>
                   </div>
                 )}
@@ -354,9 +384,39 @@ export function CreateDealDrawer({
                     <p className="field-hint">O contato será vinculado automaticamente a {selectedCompany?.razao}.</p>
                     <label className="field"><span>Nome</span><input className="text-input" required minLength={2} maxLength={160} value={contactForm.name} onChange={(event) => setContactForm((current) => ({ ...current, name: event.target.value }))} /></label>
                     <label className="field"><span>Cargo</span><input className="text-input" required minLength={2} maxLength={120} value={contactForm.roleTitle} onChange={(event) => setContactForm((current) => ({ ...current, roleTitle: event.target.value }))} /></label>
-                    <label className="field"><span>E-mail</span><input className="text-input" type="email" required maxLength={254} value={contactForm.email} onChange={(event) => setContactForm((current) => ({ ...current, email: event.target.value }))} /></label>
+                    <label className="field"><span>E-mail (opcional)</span><input className="text-input" type="email" maxLength={254} value={contactForm.email} onChange={(event) => setContactForm((current) => ({ ...current, email: event.target.value }))} /></label>
                     <label className="field"><span>Telefone</span><input className="text-input" required minLength={8} maxLength={32} value={contactForm.phone} onChange={(event) => setContactForm((current) => ({ ...current, phone: event.target.value }))} /></label>
                     <label className="field"><span>Tipo</span><select className="text-input" required value={contactForm.type} onChange={(event) => setContactForm((current) => ({ ...current, type: event.target.value as CreateContactInput['type'] }))}><option value="Lead">Lead</option><option value="Cliente">Cliente</option></select></label>
+                    <div className="field-row">
+                      <label className="field field-half"><span>Tipo de documento</span>
+                        <select className="text-input" value={contactForm.documentType ?? ''} onChange={(event) => setContactForm((current) => ({ ...current, documentType: event.target.value as 'CNPJ' | 'CPF' | null }))}>
+                          <option value="">Nenhum</option>
+                          <option value="CNPJ">CNPJ</option>
+                          <option value="CPF">CPF</option>
+                        </select>
+                      </label>
+                      <label className="field field-half"><span>{contactForm.documentType ?? 'Documento'}</span>
+                        <input
+                          className="text-input"
+                          minLength={contactForm.documentType === 'CNPJ' ? 14 : contactForm.documentType === 'CPF' ? 11 : 0}
+                          maxLength={contactForm.documentType === 'CNPJ' ? 18 : contactForm.documentType === 'CPF' ? 14 : 0}
+                          inputMode="numeric"
+                          placeholder={contactForm.documentType === 'CNPJ' ? '00.000.000/0000-00' : contactForm.documentType === 'CPF' ? '000.000.000-00' : 'Opcional'}
+                          value={contactForm.document}
+                          onChange={(event) => setContactForm((current) => ({ ...current, document: event.target.value.replace(/\D/g, '') }))}
+                        />
+                      </label>
+                    </div>
+                    {contactForm.documentType === 'CNPJ' ? (
+                      <label className="field"><span>Empresa PJ (obrigatório para CNPJ)</span>
+                        <select className="text-input" required value={contactForm.companyPjId ?? ''} onChange={(event) => setContactForm((current) => ({ ...current, companyPjId: event.target.value }))}>
+                          <option value="">Selecione a empresa PJ</option>
+                          {companyList.filter((c) => c.documentType === 'CNPJ').map((c) => <option key={c.id} value={c.id}>{c.razao}</option>)}
+                        </select>
+                      </label>
+                    ) : (
+                      <input type="hidden" value={contactForm.companyPjId ?? ''} onChange={(event) => setContactForm((current) => ({ ...current, companyPjId: event.target.value }))} />
+                    )}
                   </div>
                 )}
               </>

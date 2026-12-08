@@ -6,6 +6,8 @@ import { ErrorState } from './components/Ui';
 import { AppLayout } from './components/Layout';
 import { BasePage } from './pages/BasePage';
 import { CampaignsPage } from './pages/CampaignsPage';
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+import { InboxPage } from './pages/InboxPage';
 import { ContactsPage } from './pages/ContactsPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { FinancePage } from './pages/FinancePage';
@@ -19,6 +21,7 @@ import { SetupPage } from './pages/SetupPage';
 import { TasksPage } from './pages/TasksPage';
 import { TeamPage } from './pages/TeamPage';
 import { ReleasesProvider } from './releases/ReleasesContext';
+import { canAccessDevRoute } from './lib/dev-routes';
 
 export default function App() {
   return <AuthProvider><AppRoutes /></AuthProvider>;
@@ -62,7 +65,8 @@ function AppRoutes() {
           <Route path="/team" element={<TeamPage />} />
           <Route path="/base" element={<BasePage />} />
           <Route path="/finance" element={<FinancePage />} />
-          <Route path="/campanhas" element={<CampaignsPage />} />
+          <Route path="/campanhas" element={<RequireDevRoute path="/campanhas"><CampaignsPage /></RequireDevRoute>} />
+          <Route path="/inbox" element={<RequireDevRoute path="/inbox"><InboxPage /></RequireDevRoute>} />
           <Route path="/novidades" element={<ReleasesPage />} />
           <Route path="/platform" element={<PlatformConsolePage />} />
         </Route>
@@ -78,4 +82,10 @@ function RequireAuth() {
   const location = useLocation();
   if (!user) return <Navigate to="/login" replace state={{ from: `${location.pathname}${location.search}` }} />;
   return <Outlet />;
+}
+
+function RequireDevRoute({ path, children }: { path: string; children: React.ReactNode }) {
+  const { user } = useAuth();
+  if (!canAccessDevRoute(path, user?.email)) return <Navigate to="/dashboard" replace />;
+  return <>{children}</>;
 }

@@ -119,6 +119,8 @@ describe('cargos padrão', () => {
           'vendas.create',
           'vendas.archive',
           'vendas.funnels',
+          'campaigns.view',
+          'campaigns.manage',
           'tarefas.self',
           'tarefas.manage',
           'financeiro.view',
@@ -130,7 +132,7 @@ describe('cargos padrão', () => {
         name: 'Vendedor / SDR',
         level: 1,
         dataScope: 'OWN',
-        permissions: ['vendas.create', 'tarefas.self'],
+        permissions: ['vendas.create', 'tarefas.self', 'campaigns.view'],
       }),
     ]));
     expect(result.user.role.id).toBe(tenantRoles.find((role) => role.name === 'Dono')?.id);

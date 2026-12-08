@@ -74,7 +74,7 @@ function interpolatePreview(template: string, csvRow?: Record<string, string>, c
     nome: contact.name,
     telefone: contact.phone,
     email: contact.email,
-    empresa: contact.company.razao,
+    empresa: contact.company?.razao ?? '—',
   } : {});
   const result = template.replace(/\{\{\s*([^{}]+?)\s*\}\}/g, (placeholder, key: string) => context[key.trim()] ?? placeholder);
   return result || '(vazio)';
@@ -159,7 +159,7 @@ const contactsSelectionColumns: DataTableColumn<ContactDto>[] = [
   {
     key: 'company',
     header: 'Empresa',
-    render: (_, contact) => contact.company.razao,
+    render: (_, contact) => contact.company?.razao ?? '—',
   },
 ];
 

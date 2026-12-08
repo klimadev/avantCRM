@@ -14,6 +14,7 @@
 .platform-card-header h2, .platform-invite-intro h2 { font-size: 14px; font-weight: 750; letter-spacing: -0.015em; }
 .platform-card-header p, .platform-invite-intro p { margin-top: 3px; color: var(--ink-500); font-size: 10px; line-height: 1.5; }
 .platform-count { flex: 0 0 auto; padding: 4px 8px; color: var(--ink-500); background: var(--bg-subtle); border-radius: 999px; font-size: 9px; font-weight: 650; }
+.optional-badge { color: var(--ink-400); font-size: 9px; font-weight: 500; margin-left: 4px; }
 .platform-muted { color: var(--ink-500); font-size: 11px; }
 
 .impersonation-banner { display: flex; align-items: center; gap: 11px; padding: 12px 14px; color: #7b350e; background: var(--orange-100); border: 1px solid var(--orange-200); border-radius: 12px; }

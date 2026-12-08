@@ -27,26 +27,26 @@ export class BaseController {
   constructor(private readonly base: BaseService) {}
 
   @Get('companies')
-  listCompanies(@CurrentUser() actor: UserDto): CompanyDto[] {
+  async listCompanies(@CurrentUser() actor: UserDto): Promise<CompanyDto[]> {
     return this.base.listCompanies(actor);
   }
 
   @Post('companies')
   @UseGuards(OriginGuard)
-  createCompany(
+  async createCompany(
     @CurrentUser() actor: UserDto,
     @Body(new ZodValidationPipe(createCompanySchema)) input: CreateCompanyInput,
-  ): CompanyDto {
+  ): Promise<CompanyDto> {
     return this.base.createCompany(actor, input);
   }
 
   @Patch('companies/:id')
   @UseGuards(OriginGuard)
-  updateCompany(
+  async updateCompany(
     @CurrentUser() actor: UserDto,
     @Param('id') id: string,
     @Body(new ZodValidationPipe(updateCompanySchema)) input: UpdateCompanyInput,
-  ): CompanyDto {
+  ): Promise<CompanyDto> {
     return this.base.updateCompany(actor, id, input);
   }
 

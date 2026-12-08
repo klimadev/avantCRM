@@ -13,6 +13,18 @@ import { apiRequest, errorMessage } from '../lib/api';
 import { formatCurrency } from '../lib/format';
 import '../styles/base.css';
 
+function formatCompanyDocument(company: { documentType: string | null; cnpj: string | null; cpf: string | null }): string {
+  if (company.documentType === 'CNPJ' && company.cnpj) {
+    const digits = company.cnpj.replace(/\D/g, '');
+    return `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5, 8)}/${digits.slice(8, 12)}-${digits.slice(12, 14)}`;
+  }
+  if (company.documentType === 'CPF' && company.cpf) {
+    const digits = company.cpf.replace(/\D/g, '');
+    return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9, 11)}`;
+  }
+  return '';
+}
+
 type BaseTab = 'CONTATOS' | 'PJ' | 'PRODUTOS' | 'NEGOCIOS';
 type ContactFilter = 'ALL' | ContactDto['type'];
 type ExportEntity = 'contacts' | 'deals';
@@ -138,7 +150,8 @@ export function BasePage() {
     return (data?.contacts ?? []).filter((contact) => {
       if (contactFilter !== 'ALL' && contact.type !== contactFilter) return false;
       if (!normalized) return true;
-      return [contact.name, contact.email, contact.phone, contact.roleTitle, contact.company.razao, contact.ownerId]
+      const companyDoc = contact.company ? formatCompanyDocument(contact.company) : '';
+      return [contact.name, contact.email, contact.phone, contact.roleTitle, companyDoc, contact.ownerId]
         .some((value) => value.toLocaleLowerCase('pt-BR').includes(normalized));
     });
   }, [contactFilter, data, query]);
@@ -186,7 +199,7 @@ export function BasePage() {
     {
       key: 'company',
       header: 'Empresa PJ',
-      render: (_, contact) => <div className="base-company-cell"><strong>{contact.company.razao}</strong><span>{contact.company.segment}</span></div>,
+      render: (_, contact) => contact.company ? <div className="base-company-cell"><strong>{contact.company.razao}</strong><span>{contact.company.segment} · {formatCompanyDocument(contact.company)}</span></div> : <span className="text-muted">Contato PF</span>,
     },
     {
       key: 'owner',
@@ -299,7 +312,7 @@ export function BasePage() {
     {
       key: 'contact',
       header: 'Contraparte',
-      render: (_, deal) => <div className="base-company-cell"><strong>{deal.contact.name}</strong><span>{deal.contact.company.razao}</span></div>,
+      render: (_, deal) => deal.contact.company ? <div className="base-company-cell"><strong>{deal.contact.name}</strong><span>{deal.contact.company.razao} · {formatCompanyDocument(deal.contact.company)}</span></div> : <span className="text-muted">{deal.contact.name} (PF)</span>,
     },
     {
       key: 'stage',
@@ -523,7 +536,7 @@ function ContactFormModal({ companies, onClose, onSaved }: { companies: CompanyD
         {error && <div className="form-error" role="alert"><Icon name="warning" size={17} /><span>{error}</span></div>}
         <label className="field"><span>Nome completo</span><input className="text-input" required minLength={2} maxLength={160} value={name} onChange={(event) => setName(event.target.value)} disabled={submitting} /></label>
         <label className="field"><span>Cargo</span><input className="text-input" required minLength={2} maxLength={120} value={roleTitle} onChange={(event) => setRoleTitle(event.target.value)} disabled={submitting} /></label>
-        <label className="field"><span>E-mail</span><input className="text-input" required type="email" maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} disabled={submitting} /></label>
+        <label className="field"><span>E-mail (opcional)</span><input className="text-input" type="email" maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} disabled={submitting} /></label>
         <label className="field"><span>Telefone</span><input className="text-input" required type="tel" minLength={8} maxLength={32} value={phone} onChange={(event) => setPhone(event.target.value)} disabled={submitting} /></label>
         <label className="field"><span>Empresa PJ</span><select className="text-input" required value={companyPjId} onChange={(event) => setCompanyPjId(event.target.value)} disabled={submitting || !companies.length}>{companies.map((company) => <option key={company.id} value={company.id}>{company.razao}</option>)}</select></label>
         <label className="field"><span>Tipo</span><select className="text-input" required value={type} onChange={(event) => setType(event.target.value as ContactDto['type'])} disabled={submitting}><option value="Lead">Lead</option><option value="Cliente">Cliente</option></select></label>

@@ -12,21 +12,21 @@ export class ContactsController {
   constructor(private readonly contacts: ContactsService) {}
 
   @Get()
-  list(@CurrentUser() actor: UserDto): ContactDto[] {
+  async list(@CurrentUser() actor: UserDto): Promise<ContactDto[]> {
     return this.contacts.list(actor);
   }
 
   @Post()
   @UseGuards(OriginGuard)
-  create(
+  async create(
     @CurrentUser() actor: UserDto,
     @Body(new ZodValidationPipe(createContactSchema)) input: CreateContactInput,
-  ): ContactDto {
+  ): Promise<ContactDto> {
     return this.contacts.create(actor, input);
   }
 
   @Get(':id')
-  profile(@CurrentUser() actor: UserDto, @Param('id') id: string): ContactProfileDto {
+  async profile(@CurrentUser() actor: UserDto, @Param('id') id: string): Promise<ContactProfileDto> {
     return this.contacts.profile(actor, id);
   }
 }

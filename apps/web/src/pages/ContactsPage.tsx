@@ -5,6 +5,17 @@ import { DataTable, type DataTableColumn } from '../components/DataTable';
 import { Icon } from '../components/Icon';
 import { EmptyState, ErrorState, LoadingSkeleton, Tooltip } from '../components/Ui';
 import { apiRequest, errorMessage } from '../lib/api';
+function formatCompanyDocument(company: { documentType: string | null; cnpj: string | null; cpf: string | null }): string {
+  if (company.documentType === 'CNPJ' && company.cnpj) {
+    const digits = company.cnpj.replace(/\D/g, '');
+    return `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5, 8)}/${digits.slice(8, 12)}-${digits.slice(12, 14)}`;
+  }
+  if (company.documentType === 'CPF' && company.cpf) {
+    const digits = company.cpf.replace(/\D/g, '');
+    return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9, 11)}`;
+  }
+  return '';
+}
 
 export function ContactsPage() {
   const [contacts, setContacts] = useState<ContactDto[] | null>(null);
@@ -32,7 +43,7 @@ export function ContactsPage() {
     return (contacts ?? []).filter((contact) => {
       if (type !== 'Todos' && contact.type !== type) return false;
       if (!normalized) return true;
-      return [contact.name, contact.email, contact.phone, contact.roleTitle, contact.company.razao, contact.company.segment]
+      return [contact.name, contact.email, contact.phone, contact.roleTitle, contact.company?.razao ?? '', contact.company?.segment ?? '']
         .some((value) => value.toLocaleLowerCase('pt-BR').includes(normalized));
     });
   }, [contacts, query, type]);
@@ -64,9 +75,9 @@ export function ContactsPage() {
       key: 'company',
       header: 'Empresa',
       sortable: true,
-      render: (_, contact) => (
-        <div className="company-cell"><strong>{contact.company.razao}</strong><span>{contact.company.segment} · {contact.company.cnpj}</span></div>
-      ),
+      render: (_, contact) => contact.company ? (
+        <div className="company-cell"><strong>{contact.company.razao}</strong><span>{contact.company.segment} · {formatCompanyDocument(contact.company)}</span></div>
+      ) : <span className="text-muted">Contato PF</span>,
     },
     {
       key: 'direct',
@@ -130,7 +141,7 @@ function sortContacts(rows: ContactDto[], sort: { column: string; direction: 'as
   if (!sort) return rows;
   return [...rows].sort((a, b) => {
     const cmp = sort.column === 'company'
-      ? a.company.razao.localeCompare(b.company.razao, 'pt-BR')
+      ? (a.company?.razao ?? '').localeCompare(b.company?.razao ?? '', 'pt-BR')
       : a.name.localeCompare(b.name, 'pt-BR');
     return sort.direction === 'asc' ? cmp : -cmp;
   });

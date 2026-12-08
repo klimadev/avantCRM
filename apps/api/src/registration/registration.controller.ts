@@ -25,6 +25,6 @@ export class RegistrationController {
     @Param('token') token: string,
     @Body(new ZodValidationPipe(acceptInviteSchema)) input: AcceptInviteInput,
   ): Promise<RegistrationResultDto> {
-    return this.registration.accept(token, input);
+    return this.registration.accept(token, input as Omit<AcceptInviteInput, 'name'> & { name?: string; email?: string });
   }
 }

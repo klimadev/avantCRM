@@ -165,7 +165,7 @@ export class EquipeService {
       actor.role.dataScope === 'ALL' ? undefined : eq(teams.id, actor.teamId),
     )).get()) throw new BadRequestException({ statusCode: 400, message: 'Equipe inválida' });
 
-    const email = input.email.trim().toLowerCase();
+    const email = input.email!.trim().toLowerCase();
     if (this.db.select({ id: users.id }).from(users).where(eq(users.email, email)).get()) {
       throw new ConflictException({ statusCode: 409, message: 'Já existe uma conta com este e-mail', code: 'CONFLICT' });
     }
@@ -266,7 +266,8 @@ export class EquipeService {
     const role = row.roleId ? this.db.select().from(roles).where(eq(roles.id, row.roleId)).get() : undefined;
     const team = row.teamId ? this.db.select().from(teams).where(eq(teams.id, row.teamId)).get() : undefined;
     const expired = Date.parse(row.expiresAt) < Date.now();
-    return { id: row.id, kind: row.kind, token: row.token, email: row.email, roleName: role?.name ?? null, teamName: team?.name ?? null, plan: row.plan, maxUsers: row.maxUsers, maxDeals: row.maxDeals, maxFunnels: row.maxFunnels, trialDays: row.trialDays, expiresAt: row.expiresAt, acceptedAt: row.acceptedAt, createdAt: row.createdAt, status: row.acceptedAt ? 'ACEITO' : expired ? 'EXPIRADO' : 'ATIVO' };
+    const dto: InviteDto = { id: row.id, kind: row.kind, token: row.token, email: row.email ?? null, roleName: role?.name ?? null, teamName: team?.name ?? null, plan: row.plan, maxUsers: row.maxUsers, maxDeals: row.maxDeals, maxFunnels: row.maxFunnels, trialDays: row.trialDays, expiresAt: row.expiresAt, acceptedAt: row.acceptedAt, createdAt: row.createdAt, status: row.acceptedAt ? 'ACEITO' : expired ? 'EXPIRADO' : 'ATIVO' };
+    return dto;
   }
 
   private assertRoleDelegation(actor: UserDto, role: RoleRow): void {
