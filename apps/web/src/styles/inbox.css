@@ -246,7 +246,18 @@
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
+
+.inbox-channel-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px 2px 4px;
+  border-radius: 9999px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
 }
+
+.inbox-chip {
 
 .inbox-chip {
   display: inline-flex;
@@ -332,7 +343,6 @@
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
-
 .inbox-bubble.outgoing {
   background: var(--orange-100);
   color: var(--ink-900);
@@ -343,6 +353,19 @@
   background: var(--bg-subtle);
   color: var(--ink-900);
   border-bottom-left-radius: 4px;
+}
+
+/* Connection-specific bubble colors (overridden via inline style on .inbox-bubble.outgoing) */
+.inbox-bubble.outgoing[style*="background-color"] {
+  background: var(--bubble-bg, var(--orange-100)) !important;
+  color: var(--bubble-color, var(--ink-900)) !important;
+}
+
+@media (prefers-color-scheme: dark) {
+  .inbox-bubble.outgoing[style*="background-color"] {
+    background: var(--bubble-bg-dark, var(--orange-900/30)) !important;
+    color: var(--bubble-color-dark, var(--ink-100)) !important;
+  }
 }
 
 .inbox-message-time {

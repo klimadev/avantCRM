@@ -6,12 +6,12 @@ import { ErrorState } from './components/Ui';
 import { AppLayout } from './components/Layout';
 import { BasePage } from './pages/BasePage';
 import { CampaignsPage } from './pages/CampaignsPage';
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-import { InboxPage } from './pages/InboxPage';
+import { ConexoesPage } from './pages/ConexoesPage';
 import { ContactsPage } from './pages/ContactsPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { FinancePage } from './pages/FinancePage';
 import { FunnelPage } from './pages/FunnelPage';
+import { InboxPage } from './pages/InboxPage';
 import { JoinPage } from './pages/JoinPage';
 import { LoginPage } from './pages/LoginPage';
 import { PlatformConsolePage } from './pages/PlatformConsolePage';
@@ -66,6 +66,7 @@ function AppRoutes() {
           <Route path="/base" element={<BasePage />} />
           <Route path="/finance" element={<FinancePage />} />
           <Route path="/campanhas" element={<RequireDevRoute path="/campanhas"><CampaignsPage /></RequireDevRoute>} />
+          <Route path="/conexoes" element={<RequireDevRoute path="/conexoes"><ConexoesPage /></RequireDevRoute>} />
           <Route path="/inbox" element={<RequireDevRoute path="/inbox"><InboxPage /></RequireDevRoute>} />
           <Route path="/novidades" element={<ReleasesPage />} />
           <Route path="/platform" element={<PlatformConsolePage />} />

@@ -642,7 +642,10 @@ export interface ChannelConnectionDto {
   name: string;
   instance: string;
   baseUrl: string;
-  status: 'connected' | 'disconnected' | 'error';
+  ownerId: string;
+  phone: string | null;
+  color: string;
+  status: 'connected' | 'disconnected' | 'error' | 'connecting';
   createdAt: string;
 }
 
@@ -713,9 +716,9 @@ export interface CreateCampaignResult {
 
 export const createChannelConnectionSchema = z.object({
   name: z.string().trim().min(1).max(120),
-  instance: z.string().trim().min(1).max(80),
-  baseUrl: z.string().url().max(512),
-  apiKey: z.string().trim().min(1).max(512),
+  instance: z.string().trim().min(1).max(80).regex(/^[a-zA-Z0-9_-]+$/, 'Instância deve conter apenas letras, números, _ e -'),
+  baseUrl: z.string().url().max(512).optional(),
+  apiKey: z.string().trim().min(1).max(512).optional(),
 });
 
 export const campaignCsvPreviewSchema = z.object({
@@ -1091,6 +1094,25 @@ export interface InboxMessagesPageDto {
 export interface InboxGroupDto {
   jid: string;
   subject: string;
+}
+
+export interface UnifiedConversationDto {
+  chatId: string;
+  connectionId: string;
+  instanceColor: string;
+  instancePhone: string | null;
+  instanceName: string;
+  icon: 'whatsapp';
+  lastMessage: InboxMessageDto;
+  totalMessages: number;
+  contact: InboxContactMatchDto | null;
+  displayName: string;
+  isGroup: boolean;
+}
+
+export interface UnifiedConversationsPageDto {
+  conversations: UnifiedConversationDto[];
+  pagination: { limit: number; offset: number; total: number };
 }
 
 export const sendInboxMessageSchema = z.object({

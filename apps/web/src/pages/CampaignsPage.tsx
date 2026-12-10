@@ -10,7 +10,7 @@ import type {
 } from '@avantcrm/contracts';
 import { useAuth } from '../auth/auth-context';
 import { Icon } from '../components/Icon';
-import { Drawer, EmptyState, ErrorState, LoadingSkeleton, Modal } from '../components/Ui';
+import { Drawer, EmptyState, ErrorState, LoadingSkeleton } from '../components/Ui';
 import { apiRequest, errorMessage } from '../lib/api';
 import { formatDate } from '../lib/format';
 import { DataTable } from '../components/DataTable';
@@ -623,7 +623,6 @@ export function CampaignsPage() {
           handleCsvPreview={handleCsvPreview}
           loadContactsForSelection={loadContactsForSelection}
           submitCampaign={submitCampaign}
-          onConnectionCreated={(connection) => setConnections((current) => [...(current ?? []), connection])}
           canManage={canManage}
         />
       )}
@@ -665,7 +664,6 @@ interface CreateCampaignDrawerProps {
   handleCsvPreview: () => Promise<void>;
   loadContactsForSelection: () => Promise<void>;
   submitCampaign: () => Promise<void>;
-  onConnectionCreated: (connection: ChannelConnectionDto) => void;
   canManage: boolean;
 }
 
@@ -680,30 +678,11 @@ function CreateCampaignDrawer({
   handleCsvPreview,
   loadContactsForSelection,
   submitCampaign,
-  onConnectionCreated,
   canManage,
 }: CreateCampaignDrawerProps) {
   const { step, connectionId, name, sourceType, dailyLimit, timezone, messageVariants, csvFile, csvPreview, phoneColumn, selectedContactIds, contacts, error, busy } = createState;
 
   const connection = connections.find((c) => c.id === connectionId);
-
-  const [showNewConnection, setShowNewConnection] = useState(false);
-
-  const handleCreateConnection = useCallback(async (data: { name: string; instance: string; baseUrl: string; apiKey: string }) => {
-    setCreateState((s) => ({ ...s, busy: true, error: null }));
-    try {
-      const newConnection = await apiRequest<ChannelConnectionDto>('/api/channel-connections', {
-        method: 'POST',
-        body: data,
-      });
-      onConnectionCreated(newConnection);
-      setCreateState((s) => ({ ...s, connectionId: newConnection.id, busy: false }));
-      setShowNewConnection(false);
-    } catch (e) {
-      setCreateState((s) => ({ ...s, error: errorMessage(e), busy: false }));
-      throw e;
-    }
-  }, [onConnectionCreated, setCreateState]);
 
   const renderStepIndicator = () => (
     <div className="step-indicator" role="progressbar" aria-valuenow={['connection', 'source', 'message', 'review'].indexOf(step) + 1} aria-valuemin={1} aria-valuemax={4}>
@@ -721,14 +700,14 @@ function CreateCampaignDrawer({
       <div className="section-heading">
         <div><h3>Conexão Baileygate</h3><p>Selecione a instância que fará os envios</p></div>
         {canManage && connections.length === 0 && (
-          <button className="button button-quiet" type="button" onClick={() => setShowNewConnection(true)}>
+          <a href="/conexoes" className="button button-quiet" type="button">
             <Icon name="plus" size={14} />Criar primeira conexão
-          </button>
+          </a>
         )}
         {canManage && connections.length > 0 && (
-          <button className="button button-quiet" type="button" onClick={() => setShowNewConnection(true)}>
+          <a href="/conexoes" className="button button-quiet" type="button">
             <Icon name="plus" size={14} />Nova conexão
-          </button>
+          </a>
         )}
       </div>
       {error && <div className="inline-error" role="alert">{error}</div>}
@@ -761,14 +740,6 @@ function CreateCampaignDrawer({
           disabled={busy}
         />
       </div>
-
-      {showNewConnection && (
-        <NewConnectionModal
-          onClose={() => setShowNewConnection(false)}
-          onCreate={handleCreateConnection}
-          busy={busy}
-        />
-      )}
     </div>
   );
 
@@ -1010,71 +981,6 @@ function CreateCampaignDrawer({
         )}
       </div>
     </Drawer>
-  );
-}
-function NewConnectionModal({
-  onClose,
-  onCreate,
-  busy,
-}: { onClose: () => void; onCreate: (data: { name: string; instance: string; baseUrl: string; apiKey: string }) => Promise<void>; busy: boolean }) {
-  const [form, setForm] = useState({ name: '', instance: '', baseUrl: '', apiKey: '' });
-  const [errors, setErrors] = useState<Partial<typeof form>>({});
-  const [submitError, setSubmitError] = useState<string | null>(null);
-
-  const handleSubmit = async (event: React.FormEvent) => {
-    event.preventDefault();
-    const nextErrors: Partial<typeof form> = {};
-    if (!form.name.trim()) nextErrors.name = 'Nome é obrigatório';
-    if (!form.instance.trim()) nextErrors.instance = 'Instância é obrigatória';
-    if (!form.baseUrl.trim()) nextErrors.baseUrl = 'URL base é obrigatória';
-    else if (!/^https?:\/\//.test(form.baseUrl)) nextErrors.baseUrl = 'URL deve começar com http:// ou https://';
-    if (!form.apiKey.trim()) nextErrors.apiKey = 'API Key é obrigatória';
-    setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) return;
-
-    setSubmitError(null);
-    try {
-      await onCreate(form);
-    } catch (error) {
-      setSubmitError(errorMessage(error));
-    }
-  };
-
-  return (
-    <Modal title="Nova conexão Baileygate" onClose={onClose} dismissDisabled={busy}>
-      <form onSubmit={(event) => { void handleSubmit(event); }}>
-          <div className="modal-body">
-            {submitError && <div className="inline-error" role="alert">{submitError}</div>}
-            <div className="field">
-              <label htmlFor="conn-name">Nome</label>
-              <input id="conn-name" className="text-input" type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Ex: Produção Principal" disabled={busy} autoFocus />
-              {errors.name && <span className="field-error">{errors.name}</span>}
-            </div>
-            <div className="field">
-              <label htmlFor="conn-instance">Instância</label>
-              <input id="conn-instance" className="text-input" type="text" value={form.instance} onChange={(e) => setForm({ ...form, instance: e.target.value })} placeholder="Ex: main" disabled={busy} />
-              {errors.instance && <span className="field-error">{errors.instance}</span>}
-            </div>
-            <div className="field">
-              <label htmlFor="conn-baseUrl">URL base</label>
-              <input id="conn-baseUrl" className="text-input" type="url" value={form.baseUrl} onChange={(e) => setForm({ ...form, baseUrl: e.target.value })} placeholder="https://baileygate.exemplo.com" disabled={busy} />
-              {errors.baseUrl && <span className="field-error">{errors.baseUrl}</span>}
-            </div>
-            <div className="field">
-              <label htmlFor="conn-apiKey">API Key</label>
-              <input id="conn-apiKey" className="text-input" type="password" value={form.apiKey} onChange={(e) => setForm({ ...form, apiKey: e.target.value })} placeholder="••••••••" disabled={busy} autoComplete="new-password" />
-              {errors.apiKey && <span className="field-error">{errors.apiKey}</span>}
-              <span className="field-hint">A chave não será exibida novamente após salvar</span>
-            </div>
-          </div>
-          <div className="modal-footer">
-            <button className="button button-secondary" type="button" onClick={onClose} disabled={busy}>Cancelar</button>
-            <button className="button button-primary" type="submit" disabled={busy}>
-              {busy ? <><span className="button-spinner" />Salvando...</> : 'Salvar'}
-            </button>
-          </div>
-      </form>
-    </Modal>
   );
 }
 

@@ -337,14 +337,18 @@ export const tenantUsage = sqliteTable('tenant_usage', {
 export const channelConnections = sqliteTable('channel_connections', {
   id: text('id').primaryKey(),
   tenantId: text('tenant_id').notNull().references(() => tenants.id),
+  ownerId: text('owner_id').notNull().references(() => users.id),
   name: text('name').notNull(),
   instance: text('instance').notNull(),
   baseUrl: text('base_url').notNull(),
-  apiKeyEncrypted: text('api_key_encrypted').notNull(),
-  status: text('status', { enum: ['connected', 'disconnected', 'error'] }).notNull().default('disconnected'),
+  apiKeyEncrypted: text('api_key_encrypted'),
+  phone: text('phone'),
+  color: text('color').notNull().default('#2563EB'),
+  status: text('status', { enum: ['connected', 'disconnected', 'error', 'connecting'] }).notNull().default('connecting'),
   createdAt: text('created_at').notNull(),
 }, (table) => [
   index('channel_connections_tenant_idx').on(table.tenantId),
+  index('channel_connections_owner_idx').on(table.ownerId),
 ]);
 
 export const campaigns = sqliteTable('campaigns', {

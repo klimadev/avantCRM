@@ -23,6 +23,7 @@ import {
   type InboxGroupDto,
   type InboxMessageDto,
   type InboxMessagesPageDto,
+  type UnifiedConversationsPageDto,
   type UserDto,
 } from '@avantcrm/contracts';
 import { AuthGuard } from '../auth/auth.guard.js';
@@ -56,6 +57,14 @@ export class InboxController {
   @RequirePermission('campaigns.view')
   listConnections(@CurrentUser() actor: UserDto): ChannelConnectionDto[] {
     return this.inbox.listConnections(actor);
+  }
+  @Get('conversations')
+  @RequirePermission('campaigns.view')
+  listAllConversations(
+    @CurrentUser() actor: UserDto,
+    @Query(new ZodValidationPipe(chatsQuerySchema)) query: z.infer<typeof chatsQuerySchema>,
+  ): Promise<UnifiedConversationsPageDto> {
+    return this.inbox.listAllConversations(actor, query);
   }
 
   @Get('connections/:connectionId/chats')

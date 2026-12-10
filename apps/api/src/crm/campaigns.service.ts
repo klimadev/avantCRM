@@ -28,6 +28,9 @@ function toConnectionDto(row: typeof channelConnections.$inferSelect): ChannelCo
     name: row.name,
     instance: row.instance,
     baseUrl: row.baseUrl,
+    ownerId: row.ownerId,
+    phone: row.phone ?? null,
+    color: row.color,
     status: row.status,
     createdAt: row.createdAt,
   };
@@ -137,7 +140,10 @@ export class CampaignsService {
     const rows = this.db
       .select()
       .from(channelConnections)
-      .where(eq(channelConnections.tenantId, actor.tenantId))
+      .where(and(
+        eq(channelConnections.tenantId, actor.tenantId),
+        scopeCondition(actor, channelConnections.ownerId),
+      ))
       .orderBy(desc(channelConnections.createdAt))
       .all();
     return rows.map(toConnectionDto);
@@ -146,27 +152,151 @@ export class CampaignsService {
   async createConnection(actor: UserDto, input: CreateChannelConnectionInput): Promise<ChannelConnectionDto> {
     const id = newId('conn');
     const now = new Date().toISOString();
+    const baseUrl = input.baseUrl ?? (process.env.BAILEYGATE_BASE_URL ?? 'https://api.baileygate.com');
+    const defaultApiKey = process.env.BAILEYGATE_DEFAULT_API_KEY;
+    const apiKeyEncrypted = defaultApiKey ? encryptApiKey(defaultApiKey) : null;
+    const color = this.corPorNome(input.name);
+    const initialStatus = defaultApiKey ? 'connecting' : 'disconnected';
+
     this.db.insert(channelConnections).values({
       id,
       tenantId: actor.tenantId,
+      ownerId: actor.id,
       name: input.name,
       instance: input.instance,
-      baseUrl: input.baseUrl,
-      apiKeyEncrypted: encryptApiKey(input.apiKey),
-      status: 'connected',
+      baseUrl,
+      apiKeyEncrypted,
+      phone: null,
+      color,
+      status: initialStatus,
       createdAt: now,
     }).run();
+
+    // Try to fetch phone from Baileygate if we have an API key
+    if (defaultApiKey) {
+      try {
+        const response = await fetch(`${baseUrl.replace(/\/+$/, '')}/v1/instances/${encodeURIComponent(input.instance)}/`, {
+          method: 'GET',
+          headers: { 'x-api-key': defaultApiKey },
+          signal: AbortSignal.timeout(20000),
+        });
+        if (response.ok) {
+          const data = await response.json().catch(() => ({})) as { phone?: string; number?: string };
+          const phone = data.phone ?? data.number ?? null;
+          if (phone) {
+            this.db.update(channelConnections)
+              .set({ phone, status: 'connected' })
+              .where(eq(channelConnections.id, id))
+              .run();
+          } else {
+            this.db.update(channelConnections)
+              .set({ status: 'disconnected' })
+              .where(eq(channelConnections.id, id))
+              .run();
+          }
+        } else {
+          this.db.update(channelConnections)
+            .set({ status: 'disconnected' })
+            .where(eq(channelConnections.id, id))
+            .run();
+        }
+      } catch {
+        this.db.update(channelConnections)
+          .set({ status: 'disconnected' })
+          .where(eq(channelConnections.id, id))
+          .run();
+      }
+    }
+
     return this.getConnection(actor, id);
   }
 
-  private async getConnection(actor: UserDto, id: string): Promise<ChannelConnectionDto> {
+  private corPorNome(name: string): string {
+    const palette = ['#2563EB', '#EF4444', '#10B981', '#3B82F6', '#8B5CF6', '#F59E0B'] as const;
+    return palette[name.length % palette.length] ?? palette[0];
+  }
+
+  async syncPhone(actor: UserDto, id: string): Promise<{ phone: string; status: string }> {
+    const conn = this.db
+      .select()
+      .from(channelConnections)
+      .where(and(
+        eq(channelConnections.id, id),
+        eq(channelConnections.tenantId, actor.tenantId),
+        scopeCondition(actor, channelConnections.ownerId),
+      ))
+      .get();
+    if (!conn) throw new NotFoundException({ statusCode: 404, message: 'Conexão não encontrada' });
+
+    const defaultApiKey = process.env.BAILEYGATE_DEFAULT_API_KEY;
+    if (!defaultApiKey) {
+      this.db.update(channelConnections)
+        .set({ status: 'disconnected' })
+        .where(eq(channelConnections.id, id))
+        .run();
+      return { phone: '', status: 'disconnected' };
+    }
+
+    try {
+      const response = await fetch(`${conn.baseUrl.replace(/\/+$/, '')}/v1/instances/${encodeURIComponent(conn.instance)}/`, {
+        method: 'GET',
+        headers: { 'x-api-key': defaultApiKey },
+        signal: AbortSignal.timeout(20000),
+      });
+      if (response.ok) {
+        const data = await response.json().catch(() => ({})) as { phone?: string; number?: string };
+        const phone = data.phone ?? data.number ?? null;
+        const status = phone ? 'connected' : 'disconnected';
+        this.db.update(channelConnections)
+          .set({ phone, status })
+          .where(eq(channelConnections.id, id))
+          .run();
+        return { phone: phone ?? '', status };
+      } else {
+        this.db.update(channelConnections)
+          .set({ status: 'disconnected' })
+          .where(eq(channelConnections.id, id))
+          .run();
+        return { phone: '', status: 'disconnected' };
+      }
+    } catch {
+      this.db.update(channelConnections)
+        .set({ status: 'disconnected' })
+        .where(eq(channelConnections.id, id))
+        .run();
+      return { phone: '', status: 'disconnected' };
+    }
+  }
+
+  async getConnection(actor: UserDto, id: string): Promise<ChannelConnectionDto> {
     const row = this.db
       .select()
       .from(channelConnections)
-      .where(and(eq(channelConnections.id, id), eq(channelConnections.tenantId, actor.tenantId)))
+      .where(and(
+        eq(channelConnections.id, id),
+        eq(channelConnections.tenantId, actor.tenantId),
+        scopeCondition(actor, channelConnections.ownerId),
+      ))
       .get();
     if (!row) throw new NotFoundException({ statusCode: 404, message: 'Conexão não encontrada' });
     return toConnectionDto(row);
+  }
+
+  async updateConnection(actor: UserDto, id: string, input: { name?: string; instance?: string; color?: string }): Promise<ChannelConnectionDto> {
+    await this.getConnection(actor, id);
+    const updates: Record<string, unknown> = {};
+    if (input.name !== undefined) updates.name = input.name;
+    if (input.instance !== undefined) updates.instance = input.instance;
+    if (input.color !== undefined) updates.color = input.color;
+    if (Object.keys(updates).length > 0) {
+      this.db.update(channelConnections).set(updates).where(eq(channelConnections.id, id)).run();
+    }
+    return this.getConnection(actor, id);
+  }
+
+  async deleteConnection(actor: UserDto, id: string): Promise<void> {
+    await this.getConnection(actor, id);
+    this.db.delete(channelConnections).where(eq(channelConnections.id, id)).run();
   }
 
   async previewCsv(file: CsvUpload | undefined): Promise<ParsedCsv> {
@@ -328,7 +458,11 @@ export class CampaignsService {
     const conn = this.db
       .select({ id: channelConnections.id })
       .from(channelConnections)
-      .where(and(eq(channelConnections.id, connectionId), eq(channelConnections.tenantId, actor.tenantId)))
+      .where(and(
+        eq(channelConnections.id, connectionId),
+        eq(channelConnections.tenantId, actor.tenantId),
+        scopeCondition(actor, channelConnections.ownerId),
+      ))
       .get();
     if (!conn) throw new BadRequestException({ statusCode: 400, message: 'Conexão não encontrada' });
   }
@@ -611,7 +745,7 @@ export class CampaignsService {
       .from(channelConnections)
       .where(eq(channelConnections.id, connectionId))
       .get();
-    if (!row) throw new Error('Connection not found');
+    if (!row || !row.apiKeyEncrypted) throw new Error('Connection not found or API key not configured');
     return decryptApiKey(row.apiKeyEncrypted);
   }
 

@@ -7,6 +7,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
+import { scopeCondition } from '../crm/data-scope.js';
 import type {
   ChannelConnectionDto,
   InboxChatSummaryDto,
@@ -14,6 +15,8 @@ import type {
   InboxContactMatchDto,
   InboxMessageDto,
   InboxMessagesPageDto,
+  UnifiedConversationDto,
+  UnifiedConversationsPageDto,
   UserDto,
 } from '@avantcrm/contracts';
 import { DATABASE, type AppDatabase } from '../database/database.js';
@@ -31,6 +34,9 @@ function toConnectionDto(row: ConnectionRow): ChannelConnectionDto {
     name: row.name,
     instance: row.instance,
     baseUrl: row.baseUrl,
+    ownerId: row.ownerId,
+    phone: row.phone ?? null,
+    color: row.color,
     status: row.status,
     createdAt: row.createdAt,
   };
@@ -76,7 +82,10 @@ export class InboxService {
     return this.db
       .select()
       .from(channelConnections)
-      .where(eq(channelConnections.tenantId, actor.tenantId))
+      .where(and(
+        eq(channelConnections.tenantId, actor.tenantId),
+        scopeCondition(actor, channelConnections.ownerId),
+      ))
       .orderBy(channelConnections.createdAt)
       .all()
       .map(toConnectionDto);
@@ -86,7 +95,11 @@ export class InboxService {
     const row = this.db
       .select()
       .from(channelConnections)
-      .where(and(eq(channelConnections.id, connectionId), eq(channelConnections.tenantId, actor.tenantId)))
+      .where(and(
+        eq(channelConnections.id, connectionId),
+        eq(channelConnections.tenantId, actor.tenantId),
+        scopeCondition(actor, channelConnections.ownerId),
+      ))
       .get();
     if (!row) throw new NotFoundException({ statusCode: 404, message: 'Conexão não encontrada' });
     return row;
@@ -97,6 +110,9 @@ export class InboxService {
     path: string,
     init?: { method?: string; body?: unknown; idempotencyKey?: string },
   ): Promise<T> {
+    if (!conn.apiKeyEncrypted) {
+      throw new BadGatewayException({ statusCode: 502, message: 'Credenciais da instância não configuradas.' });
+    }
     const baseUrl = conn.baseUrl.replace(/\/+$/, '');
     const headers: Record<string, string> = { 'x-api-key': decryptApiKey(conn.apiKeyEncrypted) };
     if (init?.body !== undefined) headers['Content-Type'] = 'application/json';
@@ -117,7 +133,7 @@ export class InboxService {
       const body = (await response.json().catch(() => null)) as BaileygateErrorBody | null;
       const upstream = body?.error ?? `Baileygate respondeu ${response.status}`;
       if (response.status === 401) {
-        throw new BadGatewayException({ statusCode: 502, message: 'Credenciais da instância inválidas. Verifique a conexão em Campanhas.' });
+        throw new BadGatewayException({ statusCode: 502, message: 'Credenciais da instância inválidas. Verifique a conexão em Conexões.' });
       }
       if (response.status === 404) throw new NotFoundException({ statusCode: 404, message: upstream });
       if (response.status === 429) {
@@ -151,6 +167,85 @@ export class InboxService {
       return { ...chat, isGroup, contact, displayName };
     });
     return { chats, pagination: page.pagination };
+  }
+
+  async listAllConversations(actor: UserDto, query: ChatsQuery): Promise<UnifiedConversationsPageDto> {
+    const connections = this.db
+      .select()
+      .from(channelConnections)
+      .where(and(
+        eq(channelConnections.tenantId, actor.tenantId),
+        scopeCondition(actor, channelConnections.ownerId),
+      ))
+      .all();
+
+    const allConversations: UnifiedConversationDto[] = [];
+    let totalSum = 0;
+
+    for (const conn of connections) {
+      if (!conn.apiKeyEncrypted) continue;
+
+      try {
+        // Fetch enough items to cover the final offset + limit, then we'll merge and slice once
+        const fetchLimit = query.offset + query.limit;
+        const params = new URLSearchParams({ limit: String(fetchLimit), offset: '0' });
+        if (query.q) params.set('q', query.q);
+
+        const [page, groupNames] = await Promise.all([
+          this.baileygate<{ chats: Array<Omit<InboxChatSummaryDto, 'contact' | 'displayName' | 'isGroup'>>; pagination: InboxChatsPageDto['pagination'] }>(
+            conn,
+            `/v1/instances/${encodeURIComponent(conn.instance)}/chats?${params.toString()}`,
+          ),
+          this.groupSubjects(conn),
+        ]);
+
+        totalSum += page.pagination.total;
+
+        const contactsByPhone = this.contactMatcher(actor.tenantId, page.chats.map((chat) => chat.chatId));
+
+        for (const chat of page.chats) {
+          const isGroup = chat.chatId.endsWith('@g.us');
+          const contact = isGroup ? null : contactsByPhone(chat.chatId);
+          const displayName =
+            (isGroup ? groupNames.get(chat.chatId) : undefined) ??
+            contact?.name ??
+            chat.lastMessage.sender?.name ??
+            (isGroup ? 'Grupo' : formatPhone(chat.chatId.split('@')[0] ?? chat.chatId));
+
+          allConversations.push({
+            chatId: chat.chatId,
+            connectionId: conn.id,
+            instanceColor: conn.color,
+            instancePhone: conn.phone,
+            instanceName: conn.name,
+            icon: 'whatsapp',
+            lastMessage: chat.lastMessage,
+            totalMessages: chat.totalMessages,
+            contact,
+            displayName,
+            isGroup,
+          });
+        }
+      } catch {
+        // Skip connections that fail - don't break the whole aggregation
+        continue;
+      }
+    }
+
+    // Sort by last message timestamp descending
+    allConversations.sort((a, b) => {
+      const timeA = a.lastMessage.timestamp;
+      const timeB = b.lastMessage.timestamp;
+      return timeB - timeA;
+    });
+
+    // Apply pagination once after merging and sorting
+    const paginated = allConversations.slice(query.offset, query.offset + query.limit);
+
+    return {
+      conversations: paginated,
+      pagination: { limit: query.limit, offset: query.offset, total: totalSum },
+    };
   }
 
   async listMessages(actor: UserDto, connectionId: string, chatId: string, query: MessagesQuery): Promise<InboxMessagesPageDto> {
@@ -219,6 +314,9 @@ export class InboxService {
       throw new BadRequestException({ statusCode: 400, message: 'Caminho de mídia inválido' });
     }
     const conn = this.connectionOrThrow(actor, connectionId);
+    if (!conn.apiKeyEncrypted) {
+      throw new BadGatewayException({ statusCode: 502, message: 'Credenciais da instância não configuradas.' });
+    }
     const baseUrl = conn.baseUrl.replace(/\/+$/, '');
     let response: Response;
     try {

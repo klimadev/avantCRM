@@ -99,8 +99,8 @@ const mockCampaigns: CampaignDto[] = [
 const primaryCampaign = mockCampaigns[0]!;
 
 const mockConnections: ChannelConnectionDto[] = [
-  { id: 'conn-1', name: 'Principal', instance: 'main', baseUrl: 'https://baileygate.local', status: 'connected', createdAt: '2024-01-01T00:00:00Z' },
-  { id: 'conn-2', name: 'Backup', instance: 'backup', baseUrl: 'https://baileygate2.local', status: 'connected', createdAt: '2024-01-01T00:00:00Z' },
+  { id: 'conn-1', name: 'Principal', instance: 'main', baseUrl: 'https://baileygate.local', status: 'connected', createdAt: '2024-01-01T00:00:00Z', ownerId: 'user-1', phone: null, color: '#2563EB' },
+  { id: 'conn-2', name: 'Backup', instance: 'backup', baseUrl: 'https://baileygate2.local', status: 'connected', createdAt: '2024-01-01T00:00:00Z', ownerId: 'user-1', phone: null, color: '#EF4444' },
 ];
 
 const apiRequestMock = vi.mocked(apiRequest);

@@ -267,11 +267,14 @@ CREATE TABLE IF NOT EXISTS tenant_usage (
 CREATE TABLE IF NOT EXISTS channel_connections (
   id TEXT PRIMARY KEY,
   tenant_id TEXT NOT NULL REFERENCES tenants(id),
+  owner_id TEXT NOT NULL REFERENCES users(id),
   name TEXT NOT NULL,
   instance TEXT NOT NULL,
   base_url TEXT NOT NULL,
-  api_key_encrypted TEXT NOT NULL,
-  status TEXT NOT NULL CHECK(status IN ('connected', 'disconnected', 'error')) DEFAULT 'disconnected',
+  api_key_encrypted TEXT,
+  phone TEXT,
+  color TEXT NOT NULL DEFAULT '#2563EB',
+  status TEXT NOT NULL CHECK(status IN ('connected', 'disconnected', 'error', 'connecting')) DEFAULT 'connecting',
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS channel_connections_tenant_idx ON channel_connections(tenant_id);
@@ -387,6 +390,54 @@ export function migrateDatabase(db: AppDatabase): void {
       const columns = db.$client.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>;
       if (!columns.some((row) => row.name === column)) db.$client.exec(ddl);
     }
+
+    // Upgrade channel_connections if needed (old schema: no owner_id, api_key_encrypted NOT NULL, no phone/color)
+    const ccColumns = db.$client.prepare(`PRAGMA table_info(channel_connections)`).all() as Array<{ name: string; notnull: number; dflt_value: string | null }>;
+    const hasOwnerId = ccColumns.some((c) => c.name === 'owner_id');
+    const apiKeyNotNull = ccColumns.some((c) => c.name === 'api_key_encrypted' && c.notnull === 1);
+    const hasPhone = ccColumns.some((c) => c.name === 'phone');
+    const hasColor = ccColumns.some((c) => c.name === 'color');
+
+    if (!hasOwnerId || apiKeyNotNull || !hasPhone || !hasColor) {
+      const ownerLookup = `(
+        SELECT u.id FROM users u
+        INNER JOIN roles r ON r.id = u.role_id
+        WHERE u.tenant_id = cc.tenant_id
+        ORDER BY CASE WHEN r.data_scope = 'ALL' THEN 1 ELSE 0 END DESC, r.level DESC, u.id
+        LIMIT 1
+      )`;
+      const ownerExpression = hasOwnerId ? `COALESCE(NULLIF(cc.owner_id, ''), ${ownerLookup})` : ownerLookup;
+      const phoneExpression = hasPhone ? 'cc.phone' : 'NULL';
+      const colorExpression = hasColor ? 'cc.color' : `'#2563EB'`;
+
+      db.$client.exec(`
+        CREATE TABLE channel_connections_new (
+          id TEXT PRIMARY KEY NOT NULL,
+          tenant_id TEXT NOT NULL REFERENCES tenants(id),
+          owner_id TEXT NOT NULL REFERENCES users(id),
+          name TEXT NOT NULL,
+          instance TEXT NOT NULL,
+          base_url TEXT NOT NULL,
+          api_key_encrypted TEXT,
+          phone TEXT,
+          color TEXT NOT NULL DEFAULT '#2563EB',
+          status TEXT NOT NULL DEFAULT 'connecting' CHECK (status IN ('connected', 'disconnected', 'error', 'connecting')),
+          created_at TEXT NOT NULL
+        )
+      `);
+
+      db.$client.exec(`
+        INSERT INTO channel_connections_new (id, tenant_id, owner_id, name, instance, base_url, api_key_encrypted, phone, color, status, created_at)
+        SELECT cc.id, cc.tenant_id, ${ownerExpression}, cc.name, cc.instance, cc.base_url,
+          cc.api_key_encrypted, ${phoneExpression}, ${colorExpression}, cc.status, cc.created_at
+        FROM channel_connections cc
+      `);
+
+      db.$client.exec(`DROP TABLE channel_connections`);
+      db.$client.exec(`ALTER TABLE channel_connections_new RENAME TO channel_connections`);
+      db.$client.exec(`CREATE INDEX IF NOT EXISTS channel_connections_tenant_idx ON channel_connections(tenant_id)`);
+    }
+    db.$client.exec(`CREATE INDEX IF NOT EXISTS channel_connections_owner_idx ON channel_connections(owner_id)`);
     if (columnIsNotNull(db, 'contacts', 'company_pj_id')) {
       relaxNotNull(db, 'contacts', `CREATE TABLE contacts_new (
         id TEXT PRIMARY KEY,

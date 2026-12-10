@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { toUserDto } from '../src/auth/user-dto.js';
 import { newId } from '../src/common/ids.js';
 import { createDatabase, type AppDatabase } from '../src/database/database.js';
-import { campaignDailyUsage, campaignRecipients, campaigns, contacts, roles, users } from '../src/database/schema.js';
+import { campaignDailyUsage, campaignRecipients, campaigns, channelConnections, contacts, roles, users } from '../src/database/schema.js';
 import { seedDatabase } from '../src/database/seed.js';
 import { CampaignsService } from '../src/crm/campaigns.service.js';
 import { CampaignsWorker } from '../src/crm/campaigns.worker.js';
@@ -19,6 +19,7 @@ describe('CampaignsService', () => {
   let contactRows: Array<{ id: string; phone: string; companyPjId: string | null }>;
   beforeEach(async () => {
     process.env.CAMPAIGN_ENCRYPTION_SECRET = 'test-secret-key-for-testing-only-32chars!!';
+    process.env.BAILEYGATE_DEFAULT_API_KEY = 'test-baileygate-key';
     db = createDatabase(':memory:');
     await seedDatabase(db);
     service = new CampaignsService(db);
@@ -72,8 +73,37 @@ describe('CampaignsService', () => {
     });
 
   it('allows viewers to list connections', async () => {
-    await expect(service.listConnections(actor(seller))).resolves.toHaveLength(1);
+    // Seller has OWN data scope, so they only see their own connections
+    await expect(service.listConnections(actor(seller))).resolves.toHaveLength(0);
   });
+
+    it('creates as connecting, then stores the Baileygate phone and enforces OWN scope', async () => {
+      let resolveResponse!: (value: Response) => void;
+      const response = new Promise<Response>((resolve) => { resolveResponse = resolve; });
+      vi.stubGlobal('fetch', vi.fn(() => response));
+
+      const creating = service.createConnection(seller, { name: 'Comercial', instance: 'main' });
+      const pending = db.select().from(channelConnections).where(eq(channelConnections.instance, 'main')).get()!;
+      expect(pending).toMatchObject({ ownerId: seller.id, phone: null, color: '#3B82F6', status: 'connecting' });
+
+      resolveResponse(new Response(JSON.stringify({ phone: '5511999999999' }), { status: 200 }));
+      const created = await creating;
+      expect(created).toMatchObject({ ownerId: seller.id, phone: '5511999999999', status: 'connected' });
+      await expect(service.listConnections(seller)).resolves.toEqual([created]);
+      expect((await service.listConnections(owner)).map((connection) => connection.id)).toContain(created.id);
+    });
+
+    it('creates disconnected with a null encrypted key when the default key is absent', async () => {
+      delete process.env.BAILEYGATE_DEFAULT_API_KEY;
+      const fetchMock = vi.fn();
+      vi.stubGlobal('fetch', fetchMock);
+
+      const created = await service.createConnection(seller, { name: 'Sem chave', instance: 'no-key' });
+      const row = db.select().from(channelConnections).where(eq(channelConnections.id, created.id)).get()!;
+      expect(created.status).toBe('disconnected');
+      expect(row.apiKeyEncrypted).toBeNull();
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
   });
 
   describe('CSV Preview', () => {

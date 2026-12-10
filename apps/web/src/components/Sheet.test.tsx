@@ -1,0 +1,52 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Sheet } from './Sheet';
+
+describe('Sheet', () => {
+  beforeEach(() => {
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      callback(0);
+      return 1;
+    });
+    vi.stubGlobal('cancelAnimationFrame', () => undefined);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('shows the handle on desktop', () => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1280 });
+    render(<Sheet open onClose={() => undefined} title="Conexão"><div>Conteúdo</div></Sheet>);
+    expect(screen.getByTestId('sheet-handle')).toBeTruthy();
+    expect(screen.getByRole('dialog').style.height).toBe('100vh');
+  });
+
+  it('expands upward and collapses downward through mobile snap points', () => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 800 });
+    render(<Sheet open onClose={() => undefined} title="Conexão"><div>Conteúdo</div></Sheet>);
+    const dialog = screen.getByRole('dialog');
+    const handle = screen.getByTestId('sheet-handle');
+    expect(dialog.style.height).toBe('70vh');
+
+    fireEvent.touchStart(handle, { touches: [{ clientY: 500 }] });
+    fireEvent.touchMove(handle, { touches: [{ clientY: 400 }] });
+    expect(dialog.style.height).toBe('100vh');
+
+    fireEvent.touchStart(handle, { touches: [{ clientY: 400 }] });
+    fireEvent.touchMove(handle, { touches: [{ clientY: 500 }] });
+    expect(dialog.style.height).toBe('70vh');
+
+    fireEvent.touchStart(handle, { touches: [{ clientY: 500 }] });
+    fireEvent.touchMove(handle, { touches: [{ clientY: 600 }] });
+    expect(dialog.style.height).toBe('40vh');
+  });
+
+  it('animates out before unmounting', async () => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 800 });
+    const { rerender } = render(<Sheet open onClose={() => undefined} title="Conexão"><div>Conteúdo</div></Sheet>);
+    rerender(<Sheet open={false} onClose={() => undefined} title="Conexão"><div>Conteúdo</div></Sheet>);
+    expect(screen.getByRole('dialog').style.transform).toBe('translateY(100%)');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), { timeout: 500 });
+  });
+});
