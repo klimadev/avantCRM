@@ -144,6 +144,9 @@ export function UnifiedConversationList({
     [connections]
   );
 
+  // Atendimento individual: grupos não aparecem na fila principal
+  const individualChats = useMemo(() => chats.filter((chat) => !chat.isGroup), [chats]);
+
   const showChannelPhone = activeConnectionId === null;
 
   const connectionForChats = useMemo(() => {
@@ -151,15 +154,16 @@ export function UnifiedConversationList({
     return undefined;
   }, [activeConnectionId, connectionMap]);
 
-  if (loading && chats.length === 0) {
+  if (loading && individualChats.length === 0) {
     return (
-      <div className="state-panel" style={{ padding: '24px 12px' }}>
-        <p style={{ fontSize: '11px', color: 'var(--ink-500)' }}>Carregando conversas…</p>
+      <div className="state-panel" role="status" style={{ padding: '32px 12px' }}>
+        <span className="button-spinner dark" aria-hidden="true" />
+        <p>Carregando conversas…</p>
       </div>
     );
   }
 
-  if (!loading && chats.length === 0) {
+  if (!loading && individualChats.length === 0) {
     if (connections.length === 0) {
       return (
         <div className="inbox-empty state-panel empty-state" style={{ padding: '24px 12px' }}>
@@ -192,7 +196,7 @@ export function UnifiedConversationList({
 
   return (
     <div className="inbox-chats" aria-label="Lista de conversas">
-      {chats.map((chat) => {
+      {individualChats.map((chat) => {
         const connection = chat.connectionId ? connectionMap.get(chat.connectionId) : connectionForChats;
         const active = selectedChat?.chatId === chat.chatId;
         return (
@@ -206,7 +210,7 @@ export function UnifiedConversationList({
           />
         );
       })}
-      {hasMore && chats.length > 0 && (
+      {hasMore && individualChats.length > 0 && (
         <div className="inbox-load-more">
           <button
             className="button button-secondary button-compact"

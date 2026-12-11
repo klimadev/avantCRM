@@ -6,6 +6,7 @@ import { Icon } from '../components/Icon';
 import { apiRequest, errorMessage, apiUrl } from '../lib/api';
 import { formatPhone } from '../lib/format';
 import { useAuth } from '../auth/auth-context';
+import '../styles/inbox.css';
 import type { ChannelConnectionDto, InboxChatSummaryDto, InboxMessageDto, UnifiedConversationDto, UnifiedConversationsPageDto } from '@avantcrm/contracts';
 
 const CHAT_LIMIT = 25;
@@ -15,6 +16,20 @@ const CHATS_POLL_MS = 5000;
 const MESSAGES_POLL_MS = 4000;
 const SCROLL_NEAR_BOTTOM_PX = 100;
 const CONNECTIONS_KEY = 'avantcrm.inbox.connectionId';
+
+// Resolve o campo media.path do Baileygate para uma URL tocável pelo navegador.
+// Aceita URLs absolutas, caminhos que já apontam para a API (/api/...) e chaves
+// brutas do Baileygate (ex: "instancia/arquivo.ogg" ou "/v1/media/<key>"),
+// que são proxied por /api/inbox/connections/:id/media.
+function mediaUrl(connectionId: string | undefined, path?: string): string {
+  if (!path) return '';
+  if (/^https?:\/\//.test(path)) return path;
+  const cleaned = path.replace(/^\/+/, '');
+  if (cleaned.startsWith('api/')) return apiUrl(`/${cleaned}`);
+  const key = cleaned.replace(/^v1\/media\//, '');
+  if (!connectionId) return '#';
+  return apiUrl(`/api/inbox/connections/${encodeURIComponent(connectionId)}/media?path=${encodeURIComponent(key)}`);
+}
 
 function initials(name: string): string {
   return name
@@ -502,24 +517,26 @@ export function InboxPage() {
 
       {!loadingConnections && connections.length > 0 && (
         <>
-          <div className="inbox-search search-field">
-            <Icon name="search" size={14} />
-            <input
-              className="text-input"
-              aria-label="Buscar conversas"
-              placeholder="Buscar conversas"
-              value={searchQuery}
-              onChange={handleSearchChange}
+          <div className="inbox-topbar">
+            <div className="inbox-search search-field">
+              <Icon name="search" size={14} />
+              <input
+                className="text-input"
+                aria-label="Buscar conversas"
+                placeholder="Buscar conversas"
+                value={searchQuery}
+                onChange={handleSearchChange}
+              />
+            </div>
+
+            <ChannelSwitcher
+              connections={connections}
+              activeConnectionId={activeConnectionId}
+              user={user!}
+              onChange={handleConnectionChange}
+              chats={chats}
             />
           </div>
-
-          <ChannelSwitcher
-            connections={connections}
-            activeConnectionId={activeConnectionId}
-            user={user!}
-            onChange={handleConnectionChange}
-            chats={chats}
-          />
 
           <aside className="inbox-sidebar" aria-label="Conexões e conversas">
             {!loadingConnections && connections.length > 0 && (
@@ -629,8 +646,9 @@ export function InboxPage() {
 
                 <div className="inbox-messages" ref={messagesContainerRef} role="log" aria-label="Mensagens da conversa" onScroll={handleMessagesScroll}>
                   {loadingMessages && messages.length === 0 && (
-                    <div className="state-panel" style={{ padding: '24px 0', textAlign: 'center' }}>
-                      <p style={{ fontSize: '11px', color: 'var(--ink-500)' }}>Carregando mensagens…</p>
+                    <div className="state-panel" role="status" style={{ padding: '32px 12px' }}>
+                      <span className="button-spinner dark" aria-hidden="true" />
+                      <p>Carregando mensagens…</p>
                     </div>
                   )}
                   {!loadingMessages && messages.length === 0 && (
@@ -679,17 +697,17 @@ export function InboxPage() {
                               ) : message.type === 'media' && message.media ? (
                                 <div className="inbox-media">
                                   {message.media.kind === 'image' && (
-                                    <img src={apiUrl(message.media.path ?? '')} alt={message.text ?? 'Imagem'} style={{ maxWidth: '100%', borderRadius: '8px' }} />
+                                    <img src={mediaUrl(selectedChat?.connectionId, message.media.path)} alt={message.text ?? 'Imagem'} style={{ maxWidth: '100%', borderRadius: '8px' }} />
                                   )}
                                   {message.media.kind === 'video' && (
-                                    <video src={apiUrl(message.media.path ?? '')} controls style={{ maxWidth: '100%', borderRadius: '8px' }} />
+                                    <video src={mediaUrl(selectedChat?.connectionId, message.media.path)} controls preload="metadata" style={{ maxWidth: '100%', borderRadius: '8px' }} />
                                   )}
                                   {message.media.kind === 'audio' && (
-                                    <audio src={apiUrl(message.media.path ?? '')} controls />
+                                    <audio src={mediaUrl(selectedChat?.connectionId, message.media.path)} controls preload="metadata" style={{ width: '260px', maxWidth: '100%' }} />
                                   )}
                                   {(message.media.kind === 'document' || message.media.kind === 'sticker') && (
                                     <a
-                                      href={apiUrl(message.media.path ?? '')}
+                                      href={mediaUrl(selectedChat?.connectionId, message.media.path)}
                                       target="_blank"
                                       rel="noopener noreferrer"
                                       className="inbox-document"

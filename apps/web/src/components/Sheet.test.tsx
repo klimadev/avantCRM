@@ -15,11 +15,15 @@ describe('Sheet', () => {
     vi.unstubAllGlobals();
   });
 
-  it('shows the handle on desktop', () => {
+  it('hides the drag handle on desktop and shows it on mobile', () => {
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1280 });
+    const { unmount } = render(<Sheet open onClose={() => undefined} title="Conexão"><div>Conteúdo</div></Sheet>);
+    expect(screen.queryByTestId('sheet-handle')).toBeNull();
+    expect(screen.getByRole('dialog').style.height).toBe('100vh');
+    unmount();
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 800 });
     render(<Sheet open onClose={() => undefined} title="Conexão"><div>Conteúdo</div></Sheet>);
     expect(screen.getByTestId('sheet-handle')).toBeTruthy();
-    expect(screen.getByRole('dialog').style.height).toBe('100vh');
   });
 
   it('expands upward and collapses downward through mobile snap points', () => {

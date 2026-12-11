@@ -37,13 +37,9 @@ export function NovaConexaoSheet({ open, onClose, onSuccess, triggerId }: NovaCo
         method: 'POST',
         body: { name: name.trim(), instance: instance.trim() },
       });
-      if (response.status === 'connected' && response.phone) {
-        onSuccess(response);
-        onClose();
-      } else {
-        setSubmitError(`Conexão "${response.name}" criada. Número não disponível ainda.`);
-        setBusy(false);
-      }
+      // Sempre propaga a conexão criada (mesmo sem telefone ainda) para que ela apareça na lista
+      onSuccess(response);
+      onClose();
     } catch (error) {
       setSubmitError('Não foi possível criar a conexão. Tente novamente.');
     }

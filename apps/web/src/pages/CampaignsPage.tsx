@@ -11,6 +11,7 @@ import type {
 import { useAuth } from '../auth/auth-context';
 import { Icon } from '../components/Icon';
 import { Drawer, EmptyState, ErrorState, LoadingSkeleton } from '../components/Ui';
+import { NovaConexaoSheet } from '../components/NovaConexaoSheet';
 import { apiRequest, errorMessage } from '../lib/api';
 import { formatDate } from '../lib/format';
 import { DataTable } from '../components/DataTable';
@@ -215,6 +216,10 @@ export function CampaignsPage() {
     setLoading(true);
     setError(null);
     setAttempt((v) => v + 1);
+  }, []);
+
+  const handleConnectionCreated = useCallback((connection: ChannelConnectionDto) => {
+    setConnections((prev) => (prev ? [connection, ...prev.filter((c) => c.id !== connection.id)] : [connection]));
   }, []);
 
   const loadDetail = useCallback(async (id: string) => {
@@ -624,6 +629,7 @@ export function CampaignsPage() {
           loadContactsForSelection={loadContactsForSelection}
           submitCampaign={submitCampaign}
           canManage={canManage}
+          onConnectionCreated={handleConnectionCreated}
         />
       )}
 
@@ -665,6 +671,7 @@ interface CreateCampaignDrawerProps {
   loadContactsForSelection: () => Promise<void>;
   submitCampaign: () => Promise<void>;
   canManage: boolean;
+  onConnectionCreated: (connection: ChannelConnectionDto) => void;
 }
 
 function CreateCampaignDrawer({
@@ -679,7 +686,10 @@ function CreateCampaignDrawer({
   loadContactsForSelection,
   submitCampaign,
   canManage,
+  onConnectionCreated,
 }: CreateCampaignDrawerProps) {
+  const [novaConexaoOpen, setNovaConexaoOpen] = useState(false);
+  const [contactsTried, setContactsTried] = useState(false);
   const { step, connectionId, name, sourceType, dailyLimit, timezone, messageVariants, csvFile, csvPreview, phoneColumn, selectedContactIds, contacts, error, busy } = createState;
 
   const connection = connections.find((c) => c.id === connectionId);
@@ -699,15 +709,10 @@ function CreateCampaignDrawer({
     <div className="drawer-section">
       <div className="section-heading">
         <div><h3>Conexão Baileygate</h3><p>Selecione a instância que fará os envios</p></div>
-        {canManage && connections.length === 0 && (
-          <a href="/conexoes" className="button button-quiet" type="button">
-            <Icon name="plus" size={14} />Criar primeira conexão
-          </a>
-        )}
-        {canManage && connections.length > 0 && (
-          <a href="/conexoes" className="button button-quiet" type="button">
-            <Icon name="plus" size={14} />Nova conexão
-          </a>
+        {canManage && (
+          <button type="button" className="button button-quiet" onClick={() => setNovaConexaoOpen(true)}>
+            <Icon name="plus" size={14} />{connections.length === 0 ? 'Criar primeira conexão' : 'Nova conexão'}
+          </button>
         )}
       </div>
       {error && <div className="inline-error" role="alert">{error}</div>}
@@ -768,7 +773,7 @@ function CreateCampaignDrawer({
             name="sourceType"
             value="contacts"
             checked={sourceType === 'contacts'}
-            onChange={() => { setCreateState((s) => ({ ...s, sourceType: 'contacts' })); void loadContactsForSelection(); }}
+            onChange={() => { setContactsTried(true); setCreateState((s) => ({ ...s, sourceType: 'contacts' })); void loadContactsForSelection(); }}
             disabled={busy}
           />
           <span className="radio-content">
@@ -836,9 +841,14 @@ function CreateCampaignDrawer({
       {sourceType === 'contacts' && (
         <div className="contacts-selection-section">
           {contacts.length === 0 && !busy && (
-            <button className="button button-secondary" type="button" onClick={() => { void loadContactsForSelection(); }}>
-              <Icon name="refresh" size={14} />Carregar contatos
-            </button>
+            <>
+              <button className="button button-secondary" type="button" onClick={() => { setContactsTried(true); void loadContactsForSelection(); }}>
+                <Icon name="refresh" size={14} />Carregar contatos
+              </button>
+              {contactsTried && !busy && (
+                <p className="field-hint" role="status">Nenhum contato encontrado no seu escopo. Cadastre contatos ou peça a um administrador.</p>
+              )}
+            </>
           )}
           {busy && <div className="skeleton-layout skeleton-table" role="status" />}
           {contacts.length > 0 && (
@@ -958,21 +968,19 @@ function CreateCampaignDrawer({
       testId="create-campaign-drawer"
     >
       {renderStepIndicator()}
-      <div className="drawer-body">
-        {step === 'connection' && renderConnectionStep()}
-        {step === 'source' && renderSourceStep()}
-        {step === 'message' && renderMessageStep()}
-        {step === 'review' && renderReviewStep()}
-      </div>
+      {step === 'connection' && renderConnectionStep()}
+      {step === 'source' && renderSourceStep()}
+      {step === 'message' && renderMessageStep()}
+      {step === 'review' && renderReviewStep()}
       <div className="drawer-footer">
         {step !== 'connection' && (
-          <button className="button button-secondary" type="button" onClick={prevStep} disabled={busy}>
-            <Icon name="chevron-down" size={14} />Voltar
+          <button className="button button-secondary button-back" type="button" onClick={prevStep} disabled={busy}>
+            <Icon name="chevron-down" size={14} className="chevron-left" />Voltar
           </button>
         )}
         {step !== 'review' ? (
           <button className="button button-primary" type="button" onClick={nextStep} disabled={busy || !canProceed(step, createState)}>
-            Próximo<Icon name="chevron-down" size={14} />
+            Próximo<Icon name="chevron-down" size={14} className="chevron-right" />
           </button>
         ) : (
           <button className="button button-primary" type="button" onClick={() => { void submitCampaign(); }} disabled={busy}>
@@ -980,6 +988,16 @@ function CreateCampaignDrawer({
           </button>
         )}
       </div>
+      <NovaConexaoSheet
+        open={novaConexaoOpen}
+        onClose={() => setNovaConexaoOpen(false)}
+        onSuccess={(connection) => {
+          onConnectionCreated(connection);
+          setCreateState((s) => ({ ...s, connectionId: connection.id, error: null }));
+          setNovaConexaoOpen(false);
+        }}
+        triggerId="nova-conexao-button"
+      />
     </Drawer>
   );
 }

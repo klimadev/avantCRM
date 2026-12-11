@@ -228,43 +228,49 @@ export class CampaignsService {
       .get();
     if (!conn) throw new NotFoundException({ statusCode: 404, message: 'Conexão não encontrada' });
 
-    const defaultApiKey = process.env.BAILEYGATE_DEFAULT_API_KEY;
-    if (!defaultApiKey) {
-      this.db.update(channelConnections)
-        .set({ status: 'disconnected' })
-        .where(eq(channelConnections.id, id))
-        .run();
-      return { phone: '', status: 'disconnected' };
+
+    // Usa a chave por conexão (mesma do restante do app); a env global é só fallback
+    // para conexões antigas sem chave armazenada.
+    const apiKey = conn.apiKeyEncrypted
+      ? (() => { try { return decryptApiKey(conn.apiKeyEncrypted); } catch { return process.env.BAILEYGATE_DEFAULT_API_KEY; } })()
+      : process.env.BAILEYGATE_DEFAULT_API_KEY;
+    const keepStatus = () => ({ phone: conn.phone ?? '', status: conn.status });
+
+    if (!apiKey) {
+      return keepStatus();
     }
 
     try {
       const response = await fetch(`${conn.baseUrl.replace(/\/+$/, '')}/v1/instances/${encodeURIComponent(conn.instance)}/`, {
         method: 'GET',
-        headers: { 'x-api-key': defaultApiKey },
+        headers: { 'x-api-key': apiKey },
         signal: AbortSignal.timeout(20000),
       });
-      if (response.ok) {
-        const data = await response.json().catch(() => ({})) as { phone?: string; number?: string };
-        const phone = data.phone ?? data.number ?? null;
-        const status = phone ? 'connected' : 'disconnected';
-        this.db.update(channelConnections)
-          .set({ phone, status })
-          .where(eq(channelConnections.id, id))
-          .run();
-        return { phone: phone ?? '', status };
-      } else {
-        this.db.update(channelConnections)
-          .set({ status: 'disconnected' })
-          .where(eq(channelConnections.id, id))
-          .run();
-        return { phone: '', status: 'disconnected' };
+      if (!response.ok) {
+        // Falha na consulta NÃO deve derrubar a conexão para "desconectado"
+        return keepStatus();
       }
-    } catch {
+      const data = await response.json().catch(() => ({})) as Record<string, unknown>;
+      // Baileygate pode responder { phone }, { number } ou aninhado em { instance: {...} } / { data: {...} }
+      const nested = [data, data.instance, data.data, data.instance_info]
+        .filter((v): v is Record<string, unknown> => typeof v === 'object' && v !== null);
+      let phone: string | null = null;
+      for (const src of nested) {
+        const candidate = src.phone ?? src.number ?? src.phoneNumber ?? src.phone_number ?? src.wid;
+        if (typeof candidate === 'string' && candidate.trim()) { phone = candidate; break; }
+        if (typeof candidate === 'number') { phone = String(candidate); break; }
+      }
+      if (!phone) {
+        // Instância respondeu mas sem número — mantém status atual (não marca como desconectada)
+        return keepStatus();
+      }
       this.db.update(channelConnections)
-        .set({ status: 'disconnected' })
+        .set({ phone, status: 'connected' })
         .where(eq(channelConnections.id, id))
         .run();
-      return { phone: '', status: 'disconnected' };
+      return { phone, status: 'connected' };
+    } catch {
+      return keepStatus();
     }
   }
 

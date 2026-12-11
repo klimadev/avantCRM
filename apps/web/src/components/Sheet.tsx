@@ -177,19 +177,21 @@ export function Sheet({ open, onClose, title, children, width = 'md', triggerId 
             <Icon name="close" size={20} />
           </button>
         </div>
-        <div
-          className="w-12 h-1.5 bg-slate-300 dark:bg-slate-600 rounded-full mx-auto mt-2 mb-4 cursor-grab active:cursor-grabbing touch-none"
-          data-testid="sheet-handle"
-          aria-hidden="true"
-          style={{ touchAction: 'none' }}
-          onTouchStart={handleDragStart}
-          onTouchMove={handleDragMove}
-          onTouchEnd={() => setDragStart(null)}
-          onMouseDown={handleDragStart}
-          onMouseMove={handleDragMove}
-          onMouseUp={() => setDragStart(null)}
-          onMouseLeave={() => setDragStart(null)}
-        />
+        {isMobile && (
+          <div
+            className="w-12 h-1.5 bg-slate-300 dark:bg-slate-600 rounded-full mx-auto mt-2 mb-4 cursor-grab active:cursor-grabbing touch-none"
+            data-testid="sheet-handle"
+            aria-hidden="true"
+            style={{ touchAction: 'none' }}
+            onTouchStart={handleDragStart}
+            onTouchMove={handleDragMove}
+            onTouchEnd={() => setDragStart(null)}
+            onMouseDown={handleDragStart}
+            onMouseMove={handleDragMove}
+            onMouseUp={() => setDragStart(null)}
+            onMouseLeave={() => setDragStart(null)}
+          />
+        )}
         <div className="flex-1 overflow-y-auto p-4">{children}</div>
       </div>
     </>

@@ -48,6 +48,22 @@ const messagesQuerySchema = z.object({
 const chatIdSchema = z.string().trim().min(1).max(160);
 const MAX_MEDIA_BYTES = 15 * 1024 * 1024;
 
+
+const MEDIA_MIME_BY_EXT: Record<string, string> = {
+  ogg: 'audio/ogg', oga: 'audio/ogg', opus: 'audio/ogg', mp3: 'audio/mpeg', m4a: 'audio/mp4',
+  wav: 'audio/wav', mp4: 'video/mp4', webm: 'video/webm', jpg: 'image/jpeg', jpeg: 'image/jpeg',
+  png: 'image/png', gif: 'image/gif', webp: 'image/webp', pdf: 'application/pdf',
+};
+
+function resolveMediaMime(mime: string, path: string): string {
+  const normalized = (mime || '').split(';')[0]?.trim().toLowerCase() ?? '';
+  if (normalized && normalized !== 'application/octet-stream' && normalized !== 'binary/octet-stream') {
+    return mime;
+  }
+  const ext = path.split('?')[0]?.split('.').pop()?.toLowerCase() ?? '';
+  return MEDIA_MIME_BY_EXT[ext] ?? mime;
+}
+
 @Controller('inbox')
 @UseGuards(AuthGuard, RequirePermissionGuard)
 export class InboxController {
@@ -159,7 +175,7 @@ export class InboxController {
     @Res({ passthrough: true }) response: Response,
   ): Promise<StreamableFile> {
     const { buffer, mime } = await this.inbox.fetchMedia(actor, connectionId, path ?? '');
-    response.setHeader('Content-Type', mime);
+    response.setHeader('Content-Type', resolveMediaMime(mime, path ?? ''));
     response.setHeader('Content-Length', String(buffer.byteLength));
     response.setHeader('Cache-Control', 'private, max-age=86400, immutable');
     return new StreamableFile(buffer);

@@ -70,7 +70,12 @@
 .review-summary dt { color: var(--ink-500); font-weight: 600; }
 .review-summary dd { color: var(--ink-950); overflow-wrap: anywhere; }
 
-.drawer-footer { display: flex; justify-content: flex-end; gap: 8px; padding-top: 16px; border-top: 1px solid var(--border); margin-top: 8px; }
+.drawer-footer { display: flex; justify-content: space-between; gap: 8px; position: sticky; bottom: 0; z-index: 2; background: #fff; padding: 12px 0 4px; border-top: 1px solid var(--border); margin-top: 8px; }
+.drawer-footer > :only-child { margin-left: auto; }
+.field > .select-field { width: 100%; }
+.field > .select-field > select { width: 100%; }
+.chevron-left { transform: rotate(90deg); }
+.chevron-right { transform: rotate(-90deg); }
 
 .detail-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 16px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
 .stat-card { display: grid; gap: 4px; padding: 12px; background: #fafbfc; border: 1px solid var(--border); border-radius: 10px; }

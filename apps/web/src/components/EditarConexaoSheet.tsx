@@ -84,8 +84,12 @@ export function EditarConexaoSheet({ open, onClose, connection, onSuccess, trigg
       const response = await apiRequest<{ phone: string; status: string }>(`/api/conexoes/${connection.id}/sincronizar-telefone`, {
         method: 'POST',
       });
-      setSyncResult({ success: true, message: 'Número atualizado com sucesso.' });
-      onSuccess({ ...connection, phone: response.phone, status: response.status as ChannelConnectionDto['status'] });
+      if (response.phone) {
+        setSyncResult({ success: true, message: 'Número atualizado com sucesso.' });
+      } else {
+        setSyncResult({ success: false, message: 'O WhatsApp não retornou o número ainda. Nenhuma alteração foi feita na conexão.' });
+      }
+      onSuccess({ ...connection, phone: response.phone || connection.phone, status: response.status as ChannelConnectionDto['status'] });
     } catch (error) {
       setSyncResult({ success: false, message: 'Não foi possível obter o número. Tente novamente mais tarde.' });
     } finally {
@@ -174,10 +178,10 @@ export function EditarConexaoSheet({ open, onClose, connection, onSuccess, trigg
           <label htmlFor="edit-phone" className="field-label">
             Telefone do WhatsApp
           </label>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3">
             <input
               id="edit-phone"
-              className="text-input font-mono flex-1"
+              className="text-input font-mono flex-1 min-w-0 w-full"
               type="text"
               value={connection.phone ? formatPhone(connection.phone) : 'Não disponível'}
               readOnly
@@ -186,7 +190,7 @@ export function EditarConexaoSheet({ open, onClose, connection, onSuccess, trigg
             />
             <button
               type="button"
-              className="button button-secondary button-compact"
+              className="button button-secondary button-compact whitespace-nowrap"
               onClick={handleSyncPhone}
               disabled={busy || syncingPhone}
             >

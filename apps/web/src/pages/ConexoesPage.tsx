@@ -109,6 +109,11 @@ export function ConexoesPage() {
       const response = await apiRequest<{ phone: string; status: string }>(`/api/conexoes/${connection.id}/sincronizar-telefone`, {
         method: 'POST',
       });
+      if (!response.phone) {
+        setError('Não foi possível obter o número do WhatsApp. Tente novamente em instantes.');
+        return;
+      }
+      setError(null);
       setConnections((prev) =>
         prev.map((c) => (c.id === connection.id ? { ...c, phone: response.phone, status: response.status as ChannelConnectionDto['status'] } : c))
       );
@@ -123,8 +128,8 @@ export function ConexoesPage() {
       header: 'Nome',
       render: (_, connection) => (
         <div>
-          <div className="font-semibold text-slate-900 dark:text-slate-100">{connection.name}</div>
-          <div className="text-xs text-slate-500 dark:text-slate-400">Dono: {getOwnerLabel(user, connection)}</div>
+          <div className="font-semibold" style={{ color: 'var(--ink-950)' }}>{connection.name}</div>
+          <div className="text-xs" style={{ color: 'var(--ink-500)' }}>Dono: {getOwnerLabel(user, connection)}</div>
         </div>
       ),
     },
@@ -132,14 +137,14 @@ export function ConexoesPage() {
       key: 'instance',
       header: 'Instância',
       render: (_, connection) => (
-        <code className="text-xs text-slate-400 font-mono">{connection.instance}</code>
+        <code className="text-xs font-mono" style={{ color: 'var(--ink-700)' }}>{connection.instance}</code>
       ),
     },
     {
       key: 'type',
       header: 'Tipo',
       render: () => (
-        <div className="flex items-center gap-2 text-xs text-slate-500">
+        <div className="flex items-center gap-2 text-xs" style={{ color: 'var(--ink-700)' }}>
           <svg className="w-4 h-4 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.5 0-3-.4-4.2-1.1L3 20l1.2-4.6A8.5 8.5 0 1 1 21 11.5Z" />
           </svg>
@@ -151,7 +156,7 @@ export function ConexoesPage() {
       key: 'phone',
       header: 'Telefone',
       render: (_, connection) => (
-        <span className="text-xs text-slate-400 font-mono">{formatPhone(connection.phone)}</span>
+        <span className="text-xs font-mono" style={{ color: 'var(--ink-700)' }}>{formatPhone(connection.phone)}</span>
       ),
     },
     {
@@ -160,14 +165,9 @@ export function ConexoesPage() {
       render: (_, connection) => (
         <div className="flex items-center gap-2">
           <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: getStatusColor(connection.status) }} aria-hidden="true" />
-          <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{getStatusLabel(connection.status)}</span>
+          <span className="text-xs font-medium" style={{ color: 'var(--ink-700)' }}>{getStatusLabel(connection.status)}</span>
         </div>
       ),
-    },
-    {
-      key: 'actions',
-      header: 'Ações',
-      render: () => null,
     },
   ];
 
@@ -175,6 +175,7 @@ export function ConexoesPage() {
     {
       key: 'edit',
       label: 'Editar conexão',
+      icon: 'edit',
       onClick: (connection) => {
         setEditingConnection(connection);
         setEditarConexaoOpen(true);
@@ -183,11 +184,13 @@ export function ConexoesPage() {
     {
       key: 'sync',
       label: 'Sincronizar número do WhatsApp',
+      icon: 'refresh',
       onClick: (connection) => handleSyncPhone(connection),
     },
     {
       key: 'delete',
       label: 'Remover conexão',
+      icon: 'trash',
       variant: 'danger',
       onClick: (connection) => handleDeleteConnection(connection),
     },
