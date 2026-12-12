@@ -90,7 +90,7 @@ export function InvitesPanel({ invites, canManage, onCreate, onRevoke }: { invit
   ];
 
   return <section className="team-card team-invites-card" aria-labelledby="team-invites-heading">
-    <header className="team-card-header"><div><h2 id="team-invites-heading">Convites internos</h2><p>Acompanhe acessos pendentes e links de entrada da equipe.</p></div><button className="button button-primary button-compact" type="button" disabled={!canManage} title={!canManage ? createTitle : undefined} onClick={onCreate}><Icon name="plus" size={14} />Criar convite</button></header>
+    <header className="team-card-header"><div><h2 id="team-invites-heading">Convites internos</h2><p>Acompanhe acessos pendentes e links de entrada.</p></div>{invites.length > 0 && <button className="button button-primary button-compact" type="button" disabled={!canManage} title={!canManage ? createTitle : undefined} onClick={onCreate}><Icon name="plus" size={14} />Criar convite</button>}</header>
     {error && <div className="form-error" role="alert"><Icon name="warning" size={16} />{error}</div>}
     {invites.length === 0 ? <EmptyState title="Nenhum convite encontrado" description="Os convites internos criados para sua equipe aparecerão aqui." action={<button className="button button-primary" type="button" disabled={!canManage} title={!canManage ? createTitle : undefined} onClick={onCreate}><Icon name="mail" size={15} />Criar primeiro convite</button>} /> : (
       <DataTable<InviteDto>

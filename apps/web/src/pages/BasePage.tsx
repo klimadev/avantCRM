@@ -412,7 +412,7 @@ export function BasePage() {
       </div>
 
       <div className="base-content">
-        <div className="base-architecture-note"><strong>Arquitetura clara:</strong><span><b>Lead / Cliente</b> é a pessoa ou contraparte. Um <b>negócio</b> é um contrato específico para ela — um mesmo cliente pode possuir múltiplos negócios.</span></div>
+        {/* Nota removida na varredura 12/12: explicação permanente sem ação; o empty de Contatos já orienta (empresa PJ antes do contato). */}
         {error && <div className="inline-error" role="alert">{error}<button type="button" onClick={reload}>Tentar novamente</button></div>}
         {exportError && <div className="inline-error" role="alert">{exportError}<button type="button" onClick={() => setExportError(null)}>Fechar</button></div>}
         {mutationError && <div className="inline-error" role="alert">{mutationError}<button type="button" onClick={() => setMutationError(null)}>Fechar</button></div>}
@@ -487,7 +487,7 @@ export function BasePage() {
             )
           )}
         </section>
-        <footer className="base-footer">Dados limitados pelo seu escopo de acesso.</footer>
+        <footer className="base-footer">Mostrando apenas os registros do seu escopo de acesso.</footer>
       </div>
 
       {selectedContact && <ContactProfileDrawer contact={selectedContact} funnels={data.funnels} onClose={closeContact} />}

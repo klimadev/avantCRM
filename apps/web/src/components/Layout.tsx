@@ -73,7 +73,7 @@ export function AppLayout() {
         event.preventDefault();
         setCommandOpen((open) => !open);
       }
-      if (event.key === 'Escape') { setUserOpen(false); setMenuOpen(false); }
+      if (event.key === 'Escape') { setUserOpen(false); setMenuOpen(false); } // Esc fecha menu da conta; sino/dock fecham o seu via listener próprio
     }
     document.addEventListener('keydown', handleShortcut);
     return () => document.removeEventListener('keydown', handleShortcut);
@@ -114,8 +114,8 @@ export function AppLayout() {
         <aside className={`sidebar${menuOpen ? ' is-open' : ''}`} aria-label="Navegação principal">
           <div className="brand"><BrandMark /><div><strong>avantCRM</strong><span>{location.pathname === '/platform' ? 'Console SaaS' : 'Operação comercial'}</span></div></div>
           {user.isSuperAdmin && !user.impersonatedTenantId && <div className="shell-plane-switch" aria-label="Alternar plano de trabalho"><button type="button" className={location.pathname !== '/platform' ? 'is-active' : ''} onClick={() => { void navigate('/dashboard'); }}>Operação</button><button type="button" className={location.pathname === '/platform' ? 'is-active' : ''} onClick={() => { void navigate('/platform'); }}>Console SaaS</button></div>}
-          <button className="shell-search-button" type="button" data-testid="command-button" onClick={() => setCommandOpen(true)}><Icon name="search" size={15} /><span>Buscar...</span><kbd>⌘K</kbd></button>
-          <div className="nav-section-label">Workspace</div>
+          <button className="shell-search-button" type="button" data-testid="command-button" aria-label="Buscar" aria-keyshortcuts="Control+k Meta+k" onClick={() => setCommandOpen(true)}><Icon name="search" size={15} /><span>Buscar…</span><kbd aria-hidden="true">Ctrl+K</kbd></button>
+          <div className="nav-section-label">Área de trabalho</div>
           <nav className="main-nav">
             {navigation.filter((item) => !item.show || item.show(user)).map((item) => {
               const allowedRoutes = devOnlyRoutes[item.to];
@@ -147,8 +147,8 @@ export function AppLayout() {
             <div className="shell-topbar-actions">
               {(user.role.permissions.includes('tarefas.self') || user.role.permissions.includes('tarefas.manage')) && <TaskDock />}
               <NotificationsBell />
-              <span className="scope-pill">{user.role.dataScope}</span>
-              <div className="shell-popover-anchor"><button className="shell-user-trigger" type="button" aria-expanded={userOpen} onClick={() => setUserOpen((open) => !open)}><span className="avatar avatar-small" style={{ backgroundColor: user.color }}>{user.initials}</span><span>{user.name.split(' ')[0]}</span><Icon name="chevron-down" size={12} /></button>{userOpen && <><button className="shell-popover-scrim" type="button" aria-label="Fechar menu da conta" onClick={() => setUserOpen(false)} /><section className="shell-popover shell-user-menu"><div><strong>{user.name}</strong><span>{user.email}</span><small>{user.role.name} · {user.role.dataScope}</small><small className="shell-user-version">{releasesLoading ? 'Verificando versão…' : releaseFeed ? `Versão ${releaseFeed.currentVersion}` : 'Versão indisponível'}</small></div><button type="button" disabled={loggingOut} onClick={() => { void handleLogout(); }}><Icon name="logout" size={15} />{loggingOut ? 'Saindo…' : 'Sair da conta'}</button></section></>}</div>
+              <span className="scope-pill">{scopeLabels[user.role.dataScope]}</span>
+              <div className="shell-popover-anchor"><button className="shell-user-trigger" type="button" aria-expanded={userOpen} onClick={() => setUserOpen((open) => !open)}><span className="avatar avatar-small" style={{ backgroundColor: user.color }}>{user.initials}</span><span>{user.name.split(' ')[0]}</span><Icon name="chevron-down" size={12} /></button>{userOpen && <><button className="shell-popover-scrim" type="button" aria-label="Fechar menu da conta" onClick={() => setUserOpen(false)} /><section className="shell-popover shell-user-menu"><div><strong>{user.name}</strong><span>{user.email}</span><small>{user.role.name} · {scopeLabels[user.role.dataScope]}</small><small className="shell-user-version">{releasesLoading ? 'Verificando versão…' : releaseFeed ? `Versão ${releaseFeed.currentVersion}` : 'Versão indisponível'}</small></div><button type="button" disabled={loggingOut} onClick={() => { void handleLogout(); }}><Icon name="logout" size={15} />{loggingOut ? 'Saindo…' : 'Sair da conta'}</button></section></>}</div>
             </div>
           </header>
           {logoutError && <p className="shell-error-banner" role="alert">{logoutError}</p>}

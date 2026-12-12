@@ -39,7 +39,10 @@ button.nav-item-dev-locked:hover { color: var(--ink-500); background: var(--bg-s
 .shell-plane-switch button:first-child.is-active { color: var(--ink-950); background: #fff; }
 .shell-search-button { display: flex; align-items: center; gap: 7px; width: 100%; margin-bottom: 7px; padding: 7px 9px; color: var(--ink-400); background: #fff; border: 1px solid var(--border); border-radius: 8px; font-size: 10px; text-align: left; }
 .shell-search-button:hover { border-color: var(--border-strong); }
-.shell-search-button span { flex: 1; }
+.shell-search-button span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Foco visível nas triggers do topo: outline global existe, mas o pill arredondado cortava o anel — offset garante anel completo (12/12). */
+.shell-search-button:focus-visible, .shell-user-trigger:focus-visible, .shell-task-toggle:focus-visible { outline: 3px solid var(--focus-ring-color); outline-offset: 2px; }
+.shell-task-trigger > button:first-child:focus-visible { outline: 3px solid var(--focus-ring-color); outline-offset: 2px; border-radius: 999px; }
 .shell-search-button kbd, .shell-command kbd { padding: 2px 5px; color: var(--ink-500); background: var(--bg-subtle); border: 0; border-radius: 4px; font-family: inherit; font-size: 9px; }
 .shell-topbar-actions { display: flex; align-items: center; gap: 8px; }
 .shell-user-trigger { display: flex; align-items: center; gap: 6px; padding: 3px 7px 3px 4px; color: var(--ink-950); background: #fff; border: 1px solid var(--border); border-radius: 999px; font-size: 10px; font-weight: 600; }
@@ -61,7 +64,7 @@ button.nav-item-dev-locked:hover { color: var(--ink-500); background: var(--bg-s
 .shell-notification.is-unread { background: var(--orange-100); border-color: var(--orange-200); }
 .shell-notification > div { display: flex; justify-content: space-between; gap: 8px; }
 .shell-notification strong { min-width: 0; flex: 1; overflow-wrap: anywhere; font-size: 11px; }
-.shell-notification time { flex: 0 0 auto; color: var(--ink-400); font-size: 8px; }
+.shell-notification time { flex: 0 0 auto; color: var(--ink-500); font-size: 11px; font-variant-numeric: tabular-nums; }
 .shell-notification p { margin-top: 4px; overflow-wrap: anywhere; color: var(--ink-700); font-size: 10px; line-height: 1.45; }
 .shell-user-menu { width: 240px; padding: 8px; }
 .shell-user-menu > div { display: grid; gap: 2px; padding: 8px; }
@@ -77,6 +80,8 @@ button.nav-item-dev-locked:hover { color: var(--ink-500); background: var(--bg-s
 .shell-task-trigger > button:first-child { display: flex; align-items: center; gap: 6px; max-width: 250px; padding: 0; color: inherit; background: transparent; border: 0; }
 .shell-task-trigger strong { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 10px; }
 .shell-task-trigger > button:first-child > span:not(.shell-task-dot) { overflow: hidden; max-width: 120px; color: var(--ink-700); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+/* Sem tarefa ativa: só o timer (00:00:00) — chevron some para não prometer título que não existe (12/12). */
+.shell-task-trigger:not(.is-running):has(> button:first-child > strong:only-of-type) > button:first-child > svg { display: none; }
 .shell-task-dot { width: 6px; height: 6px; background: var(--ink-400); border-radius: 50%; }
 .shell-task-trigger.is-running .shell-task-dot { background: var(--orange-500); }
 .shell-task-toggle { display: grid; width: 23px; height: 23px; place-items: center; padding: 0; color: var(--ink-950); background: #fff; border: 1px solid var(--border); border-radius: 50%; }
@@ -105,6 +110,8 @@ button.nav-item-dev-locked:hover { color: var(--ink-500); background: var(--bg-s
 .shell-command { width: min(560px, 100%); overflow: hidden; background: #fff; border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 24px 64px -24px rgba(17, 19, 21, 0.4); }
 .shell-command-input { display: flex; align-items: center; gap: 10px; padding: 13px 15px; color: var(--ink-500); border-bottom: 1px solid var(--border); }
 .shell-command-input input { min-width: 0; flex: 1; color: var(--ink-950); background: transparent; border: 0; outline: 0; font-size: 13px; }
+/* Foco da busca global: o painel inteiro recebe o anel (input sem outline próprio). */
+.shell-command-input:focus-within { box-shadow: inset 0 0 0 2px var(--orange-500); }
 .shell-command-results { max-height: 340px; overflow-y: auto; padding: 7px; }
 .shell-command-message { padding: 24px 12px; color: var(--ink-400); font-size: 11px; text-align: center; }
 .shell-command-result { display: grid; grid-template-columns: 30px minmax(0, 1fr) 16px; align-items: center; gap: 9px; width: 100%; padding: 8px 9px; color: var(--ink-700); background: transparent; border: 0; border-radius: 9px; text-align: left; }
@@ -155,10 +162,10 @@ button.nav-item-dev-locked:hover { color: var(--ink-500); background: var(--bg-s
 .shell-release:focus-visible { outline: 3px solid rgba(250, 84, 28, 0.35); outline-offset: 2px; }
 .shell-release:active:not(.is-unread) { background: var(--bg-subtle); }
 .shell-release-icon { grid-column: 1; grid-row: 1; display: grid; place-items: center; }
-.shell-release-kind { grid-column: 1 / -1; color: var(--ink-500); font-size: 8px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }
+.shell-release-kind { grid-column: 1 / -1; color: var(--ink-500); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }
 .shell-release > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 3px 8px; min-width: 0; }
 .shell-release > div > strong { display: block; overflow-wrap: anywhere; font-size: 11px; font-weight: 800; letter-spacing: -0.01em; }
-.shell-release time { color: var(--ink-400); font-size: 8px; white-space: nowrap; }
+.shell-release time { color: var(--ink-500); font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .shell-release p { grid-column: 2; margin: 0; overflow-wrap: anywhere; color: var(--ink-700); font-size: 10px; line-height: 1.45; }
 .shell-release-remaining { padding: 6px 12px; color: var(--ink-500); font-size: 9px; text-align: center; }
 .shell-release-remaining a { color: var(--ink-950); text-decoration: underline; font-weight: 700; }

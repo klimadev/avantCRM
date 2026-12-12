@@ -1317,7 +1317,7 @@ export function InboxPage() {
           <strong>Nenhuma conexão WhatsApp</strong>
           <p>Crie uma conexão em Conexões para começar a usar a caixa de entrada.</p>
           <Link to="/conexoes" className="button button-primary button-compact">
-            Ir para Conexões
+            Criar conexão
           </Link>
         </div>
       )}

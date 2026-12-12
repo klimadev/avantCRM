@@ -90,3 +90,77 @@ Cada elemento visível tem 1 motivo declarado: o que o usuário decide/faz graç
 
 ### Corte (12/12) — removido por duplicado/decorativo
 Subtítulos que repetiam a topbar (Conexões/Campanhas), subtítulos de passo que repetiam o título do passo (Conexão/Origem/Revisão), helper de variantes duplicado do placeholder, placeholder de busca repetindo o label, botão "Limpar busca" duplicando o × nativo, coluna Tipo constante, ícone `target` do summary, ícone `deal` genérico do EmptyState, ícone `warning` no vazio sem-conexão, paleta âmbar do badge DEV/itens DEV (→ neutro), e todo `dark:` do Tailwind nos Sheets das 3 telas (app é light-only por tokens; o `dark:` resolvia por SO e escurecia o painel). Nada com motivo real foi cortado — nesses casos a intenção foi declarada no código.
+
+## Intenção por componente — varredura total 12/12 (todas as telas)
+
+Cada tela abaixo foi visitada logado (limawebvision@gmail.com) em 2026-12-12, com screenshot antes/depois em `sweep-2026-12-12/`. Motivo declarado = elemento fica exatamente assim por esta razão; `removido:` = sem motivo claro; `DECIDIR:` exige decisão de produto (não removido).
+
+### Topo global (todas as telas) — `Layout.tsx`, `shell.css`, `TaskDock.tsx`, `NotificationsBell.tsx`, `CommandPalette.tsx`
+- Título/subtítulo da página (topbar): nomear a tela + função em 11px; subtítulo some <620px porque o título já nomeia e o espaço é do polegar.
+- Pill do cronômetro (`shell-task-trigger`): tempo da tarefa atual em mono tabular; sem tarefa, `00:00:00` + ponto (estado parado legível; chevron removido quando não há título — não prometer acordeão vazio). Toggle reprodução/pausa 23px à direita = parar sem abrir o popover.
+- Popover do cronômetro: tarefa atual + progresso 4h + Pausar/Retomar (primário) · Concluir · Detalhes (quiet) — 1 primário; trocar tarefa abaixo. Esc fecha (corrigido: antes só o scrim fechava).
+- Sino + badge laranja: não-lidas (notificações + releases) num contador único; popover separa Sistema (notificações) de Novidades do sistema (releases) porque as ações diferem (ler vs. abrir histórico). Esc fecha (corrigido).
+- Pill de escopo: `Todos os dados/Sua equipe/Seus registros` (nunca o código ALL/TEAM/OWN) — declara o alcance sem exigir tradução.
+- Avatar/menu da conta: identidade + papel/escopo/versão + Sair (destrutivo só no menu, nunca na barra). Esc fecha (já existia).
+- Busca `Buscar… Ctrl+K` (sidebar): atalho global; foco com anel laranja completo no controle (corrigido). Paleta: input com anel inset no foco, ↑↓/Enter/Esc no rodapé.
+- Sidebar: marca + Operação/Console (super-admin troca de plano) + navegação 1 linha (nowrap/ellipsis) + escopo + usuário/logout. `Área de trabalho` (removido: `Workspace`, inglês sem função). DEV = neutro (já declarado).
+
+### /login — `LoginPage.tsx`
+- Split: esquerda institucional sem ação (contexto/marca), direita = única porta (formulário). Sem scroll em desktop.
+- Removido: ícone-seta decorativo do heading (sem função/decisão) e copy `workspace` → `Use seu e-mail e senha para entrar.`
+- Erro 401: `E-mail ou senha incorretos…` em alerta com ícone warning (erro real nomeado + próximo passo). Foco laranja nos inputs; olho mostra/oculta a senha (aria-label dinâmico).
+- `Sessão protegida por cookie seguro.` 11px (contraste AA): confiança sem competir com o primário Entrar.
+
+### /dashboard — `DashboardPage.tsx` (estado vazio sem negócios, usuário dev sem dados)
+- Ferramenta `Resumo consolidado do seu escopo` + `Atualizar` (secundário): período é fixo (sem seletor) — texto declara o escopo em vez de simular filtro inexistente.
+- `Primeiros passos`: checklist acionável; hint da ação sempre visível (removido: hint só no hover/foco — item clicável sem affordance). `Não mostrar novamente` + recolher = sair do onboarding sem perder o caminho.
+- Empty `Você ainda não tem negócios` + primário `Criar primeiro negócio` (corrigido: classe `button` nua rendia cinza sem variante). Com dados (código): KPIs (vendas/receita/produtos/conversão) + score gauge + vendas/mês + heatmap + canais — cada painel 1 pergunta; secundários silenciosos para não disputar com o score.
+
+### /funnel — `FunnelPage.tsx`
+- Toolbar: seletor de funil + busca + situação (Em andamento/Encerrados/Todos) à esquerda; Configurar (secundário) + Novo negócio (primário, desabilitado com motivo `Crie um funil antes…` quando não há funil — corrigido: antes clicável para um beco).
+- Empty sem funil + primário `Criar primeiro funil` (corrigido: mesmo rótulo duplicado da toolbar).
+- Drawer Configurar funis (480→1240px via `:has`): lista de funis à esquerda (escolher) + etapas/guardas à direita (editar o escolhido); intro 58ch legível; vazio compacto centrado (sem altura morta).
+
+### /tasks — `TasksPage.tsx`
+- Header local só com o subtítulo (removido: H2 `Minhas Tarefas` duplicado do título da topbar) + primário `Nova tarefa`.
+- Toolbar: Ontem/Hoje/Amanhã (segmentado escuro no ativo) + date picker + Cronograma/Lista — data e forma de ver são as 2 decisões da tela.
+- `Dia selecionado: sábado, 12 de dezembro` 11px tabular (removido: capitalize forçava `De` maiúsculo em pt-BR).
+- KPIs do dia (total/concluídas/em andamento/tempo) + empty compacto `Nenhuma tarefa neste dia` + `Agendar tarefa`. Modal Nova tarefa alargado para 560px (6 campos sem espremer).
+
+### /finance — `FinancePage.tsx`, `FinanceGauge.tsx`
+- KPIs: Pipeline aberto/Faturado/Ticket médio/Conversão, cada um com detalhe + selo (`Abertos/Ganhos/Média ativa/Taxa de conversão` — removidos: selos-eco `Em andamento/Fechados/Ativo/Taxa` que repetiam o detalhe).
+- Gauge `Saúde do pipeline`: prontidão 0–100 (`0–100` substitui `Score real`; removido: `guards`/`prontidão média dos guards` — jargão sem tradução).
+- Distribuição por etapa (`Valores atuais` substitui `Valores reais`) + saúde (acima da média / parados ≥3d com alerta laranja só quando há risco).
+
+### /team — `TeamPage.tsx` e painéis
+- Abas Visão geral/Equipes/Cargos & Permissões/Convites (tablist com teclado) + ações Novo convite (secundário) / Nova equipe (primário): 1 primário.
+- Convites: sem itens, só o CTA do empty (removido: botão do header duplicado competindo); com itens, header ganha Criar convite.
+- Escopo sempre legível (`Todos os dados · Nível 4`, nunca `ALL · Nível 4`) em membros/equipes/seletores de cargo.
+- Modal Convidar membro (Modal 430px): e-mail + cargo + equipe; primário Gerar convite. Cargos: escopo por rádio com consequência escrita; Dono protegido/lock.
+
+### /contacts — `ContactsPage.tsx`
+- Resumo (total + Leads/Clientes) + busca + filtro por tipo + atualizar (ícone com tooltip): filtrar sem sair da lista.
+- Coluna Responsável legível (removido: UUID `ownerId` cru com title — nenhum usuário sabe quem é; DTO não traz nome, ver DECIDIR-4).
+- Empty `Nenhum contato por aqui` + primário para a Base (única saída: o cadastro vive em /base).
+
+### /base — `BasePage.tsx`
+- Abas Contatos/Empresas (PJ)/Produtos/Negócios + busca/filtro/exportar CSV (primário só em Contatos/Negócios, onde exporta) + atualizar ícone.
+- Removido: nota permanente `Arquitetura clara:` em todas as abas (explicação sem ação; a regra empresa→contato já está no empty de Contatos e nos placeholders dos formulários).
+- Rodapé `Mostrando apenas os registros do seu escopo de acesso.` (mesma frase dos stubs de tabela).
+
+### /conexoes, /campanhas, /inbox — ver seções acima (3 telas-objeto)
+- Nada novo além do já declarado; inbox: CTA do vazio = `Criar conexão` (corrigido: `Ir para Conexões` repetia o texto e não dizia a ação).
+
+### /novidades — `ReleasesPage.tsx`
+- Cabeçalho versão atual + filtros Todas/Novidades/Melhorias/Correções/Segurança + linha do tempo (spark = em uso, flag = anterior). Cada release: categorias com contagem. Sem defeito objetivo; datas/horas 11px tabular já corrigidas no sino.
+
+### /platform (Console SaaS) — abas Financeiro/Empresas/Convites/Auditoria
+- Cada aba: título + descrição da decisão da aba + Atualizar; tabelas com cotas (barra + `x/y %` tabular 11px). Plano exibido é texto livre do tenant (ver DECIDIR-3 — dado `90` é cadastro, não defeito de UI).
+
+### DECIDIR (produto — não removido, só defeito objetivo corrigido)
+1. Sidebar: logout só-ícone duplicado com Sair do menu da conta — opções: (a) manter ambos (atalho + menu), (b) remover o ícone da sidebar. Manter por ora: atalho de sessão é motivo real.
+2. Topbar: pill de escopo duplica o card `Escopo de acesso` da sidebar — opções: (a) remover a pill, (b) remover o card. Manter ambos por ora.
+3. Platform: valor de plano `90` em Empresas/Convites — corrigir o dado no backend/cadastro (plano livre `minLength 2` aceita número); UI não inventa rótulo.
+4. Contacts/Bases: `ownerId` sem nome no DTO — expor `ownerName` no contrato (backend) para a coluna Responsável mostrar pessoa, não cargo genérico.
+5. Login/OAuth: nenhum botão social existe — se entrar no roadmap, primário social ao lado de Entrar (hoje: sem motivo).
+

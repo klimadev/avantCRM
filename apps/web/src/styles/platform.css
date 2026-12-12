@@ -77,7 +77,7 @@
 .platform-tenant-name span { color: var(--ink-500); font-size: 8px; white-space: nowrap; }
 .platform-quota { display: grid; min-width: 98px; gap: 5px; }
 .platform-quota > div:first-child { display: flex; justify-content: space-between; gap: 6px; font-size: 9px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.platform-quota small { color: var(--ink-400); font-size: 8px; }
+.platform-quota small { color: var(--ink-500); font-size: 11px; font-variant-numeric: tabular-nums; }
 .platform-quota-track { height: 5px; overflow: hidden; background: var(--bg-subtle); border-radius: 999px; }
 .platform-quota-track > span { display: block; height: 100%; background: var(--orange-500); border-radius: inherit; }
 .platform-quota-track > span.is-dark { background: var(--ink-900); }

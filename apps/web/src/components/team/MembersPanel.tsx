@@ -3,7 +3,7 @@ import type { EquipeOverviewDto, MemberDto } from '@avantcrm/contracts';
 import { DataTable, type DataTableColumn, type DataTableRowAction, type SortDirection } from '../DataTable';
 import { Icon } from '../Icon';
 import { EmptyState } from '../Ui';
-import { formatCurrency } from '../../lib/format';
+import { formatCurrency, formatDataScope } from '../../lib/format';
 
 interface MembersPanelProps {
   data: EquipeOverviewDto;
@@ -69,7 +69,7 @@ export function MembersPanel({ data, canManage, highlightedMemberId, onEditMembe
       render: (_, member) => (
         <div className="team-role-cell">
           <strong>{member.roleName}</strong>
-          <span>{member.dataScope} · Nível {member.level}</span>
+          <span>{formatDataScope(member.dataScope)} · Nível {member.level}</span>
         </div>
       ),
     },

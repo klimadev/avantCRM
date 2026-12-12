@@ -115,7 +115,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="shell-command-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <section ref={panelRef} className="shell-command" role="dialog" aria-modal="true" aria-label="Busca global">
+      <section ref={panelRef} className="shell-command" role="dialog" aria-modal="true" aria-label="Buscar">
         <div className="shell-command-input"><Icon name="search" size={18} /><input
           ref={inputRef}
           value={query}
@@ -128,7 +128,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
           }}
           onKeyDown={handleKeyDown}
           placeholder="Buscar negócios, contatos, tarefas, membros ou funis…"
-          aria-label="Buscar no workspace"
+          aria-label="Buscar"
           role="combobox"
           aria-autocomplete="list"
           aria-expanded="true"

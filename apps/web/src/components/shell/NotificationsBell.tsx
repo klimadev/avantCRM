@@ -38,6 +38,13 @@ export function NotificationsBell() {
   useEffect(() => { queueMicrotask(load); }, [load]);
 
   useEffect(() => {
+    if (!open) return;
+    function onKey(event: KeyboardEvent) { if (event.key === 'Escape') setOpen(false); }
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open]);
+
+  useEffect(() => {
     const ids = notifications.filter((notification) => notification.readAt === null).map((notification) => notification.id);
     if (!open || marking.current || !ids.length) return;
     marking.current = true;

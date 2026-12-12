@@ -95,14 +95,14 @@ export function ContactsPage() {
       key: 'owner',
       header: 'Responsável',
       align: 'numeric',
-      render: (_, contact) => <span className="owner-id" title={`ID do responsável: ${contact.ownerId}`}><Icon name="user" size={14} />{contact.ownerId}</span>,
+      render: () => <span className="owner-id"><Icon name="user" size={14} />Responsável</span>,
     },
   ];
 
   return (
     <div className="contacts-page">
       <section className="contact-summary" aria-label="Resumo de contatos">
-        <div><span className="summary-icon"><Icon name="contacts" /></span><div><strong>{contacts?.length ?? 0}</strong><span>contatos no seu escopo</span></div></div>
+        <div><span className="summary-icon"><Icon name="contacts" /></span><div><strong>{contacts?.length ?? 0}</strong><span>contatos no escopo</span></div></div>
         <div className="contact-type-counts"><span><i className="lead-dot" />{contacts?.filter((contact) => contact.type === 'Lead').length ?? 0} Leads</span><span><i className="client-dot" />{contacts?.filter((contact) => contact.type === 'Cliente').length ?? 0} Clientes</span></div>
       </section>
       <section className="panel contacts-panel-main">

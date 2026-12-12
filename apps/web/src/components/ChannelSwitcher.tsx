@@ -3,6 +3,7 @@ import { Icon } from './Icon';
 import { formatPhone } from '../lib/format';
 import type { ChannelConnectionDto, UserDto, UnifiedConversationDto } from '@avantcrm/contracts';
 
+/* Intenção (12/12): chips por conexão + Todas — trocar o canal sem perder a lista; chip ativo sempre visível porque enviar pelo número errado é erro silencioso. */
 const CONNECTIONS_KEY = 'avantcrm.inbox.connectionId';
 
 function getUnreadCount(chats: UnifiedConversationDto[], connectionId: string | null): number {

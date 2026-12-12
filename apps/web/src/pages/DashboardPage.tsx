@@ -111,7 +111,7 @@ export function DashboardPage() {
 
   return (
     <div className="dashboard-page">
-      <div className="page-toolbar"><div className="period-label"><Icon name="calendar" size={15} /><span>Resultados consolidados</span></div><button className="button button-secondary button-compact" type="button" onClick={reload} disabled={loading}><Icon name="refresh" size={14} />{loading ? 'Atualizando…' : 'Atualizar'}</button></div>
+      <div className="page-toolbar"><div className="period-label"><Icon name="calendar" size={15} /><span>Resumo consolidado do seu escopo</span></div><button className="button button-secondary button-compact" type="button" onClick={reload} disabled={loading}><Icon name="refresh" size={14} />{loading ? 'Atualizando…' : 'Atualizar'}</button></div>
       {data.totalDeals === 0 ? (
         <>
           {checklist}
@@ -119,7 +119,7 @@ export function DashboardPage() {
             title="Você ainda não tem negócios"
             description="Cadastre a primeira empresa e o primeiro contato, depois crie um negócio para começar a acompanhar o pipeline."
             action={
-              <button className="button" type="button" onClick={() => { void navigate('/funnel?create=true'); }}>
+              <button className="button button-primary" type="button" onClick={() => { void navigate('/funnel?create=true'); }}>
                 Criar primeiro negócio
               </button>
             }

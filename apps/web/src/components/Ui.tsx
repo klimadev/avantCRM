@@ -28,11 +28,11 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
   );
 }
 
-export function EmptyState({ title, description, action }: { title: string; description: string; action: ReactNode }) {
+export function EmptyState({ title, description, action, className }: { title: string; description: string; action: ReactNode; className?: string }) {
   /* Intenção: dizer o que falta + a única ação de saída. Sem ícone decorativo fixo:
      um "deal" genérico em todo vazio do app não informava nada (cortado, limpeza 12/12). */
   return (
-    <div className="state-panel empty-state">
+    <div className={`state-panel empty-state${className ? ` ${className}` : ''}`}>
       <h2>{title}</h2><p>{description}</p>{action}
     </div>
   );

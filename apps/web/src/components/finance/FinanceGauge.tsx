@@ -46,7 +46,7 @@ export function FinanceGauge({ value }: { value: number }) {
       </svg>
       <div className="finance-gauge-center" aria-hidden="true">
         <div><strong>{formatPercent(percentage)}</strong><span>/100</span></div>
-        <p>prontidão média dos guards</p>
+        <p>prontidão média</p>{/* guards removido: jargão sem tradução (12/12) */}
       </div>
     </div>
   );

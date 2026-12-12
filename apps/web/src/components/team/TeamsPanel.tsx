@@ -1,6 +1,7 @@
 import type { TeamDto } from '@avantcrm/contracts';
 import { Icon } from '../Icon';
 import { EmptyState } from '../Ui';
+import { formatDataScope } from '../../lib/format';
 
 export function TeamsPanel({ teams, canManage, onCreateTeam }: { teams: TeamDto[]; canManage: boolean; onCreateTeam: () => void }) {
   if (teams.length === 0) {
@@ -20,7 +21,7 @@ export function TeamsPanel({ teams, canManage, onCreateTeam }: { teams: TeamDto[
       <div className="team-team-members">
         {team.members.length === 0 ? <p className="team-team-empty">Nenhum membro nesta equipe. Envie um convite interno para começar.</p> : team.members.map((member) => <div className="team-team-member" key={member.id}>
           <span className="avatar" style={{ backgroundColor: member.color }}>{member.initials}</span>
-          <div className="team-team-member-copy"><strong>{member.name}</strong><span>{member.roleName} · {member.dataScope}</span></div>
+          <div className="team-team-member-copy"><strong>{member.name}</strong><span>{member.roleName} · {formatDataScope(member.dataScope)}</span></div>
           <div className="team-team-member-stats"><span><strong>{member.openDeals}</strong> negócios</span><span><strong>{member.openTasks}</strong> tarefas</span></div>
         </div>)}
       </div>

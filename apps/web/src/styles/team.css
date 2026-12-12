@@ -14,13 +14,13 @@
 .team-card-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 13px 14px; border-bottom: 1px solid var(--border); }
 .team-card-header > div { min-width: 0; overflow-wrap: anywhere; }
 .team-card-header h2 { color: var(--ink-950); font-size: 12px; font-weight: 750; letter-spacing: -0.01em; }
-.team-card-header p { margin-top: 3px; color: var(--ink-500); font-size: 9px; line-height: 1.5; }
+.team-card-header p { margin-top: 3px; color: var(--ink-500); font-size: 11px; line-height: 1.5; }
 .team-count-badge, .team-role-level { flex: 0 0 auto; max-width: 100%; padding: 4px 7px; color: var(--ink-700); background: var(--bg-subtle); border-radius: 999px; font-size: 9px; font-weight: 700; }
 .team-member-cell { display: flex; align-items: center; gap: 8px; min-width: 170px; }
 .team-member-cell .avatar { width: 30px; height: 30px; font-size: 9px; }
 .team-member-cell > div, .team-role-cell, .team-invite-email { display: grid; gap: 2px; min-width: 0; }
 .team-member-cell strong, .team-role-cell strong, .team-invite-email strong { overflow: hidden; color: var(--ink-950); font-size: 10px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
-.team-member-cell span:not(.avatar), .team-role-cell span, .team-invite-email span { color: var(--ink-500); font-size: 8px; }
+.team-member-cell span:not(.avatar), .team-role-cell span, .team-invite-email span { color: var(--ink-500); font-size: 11px; }
 .team-member-cell span:not(.avatar), .team-invite-email strong { overflow-wrap: anywhere; }
 .team-invite-email strong { overflow: visible; text-overflow: clip; white-space: normal; }
 .team-role-cell { min-width: 105px; }
@@ -56,8 +56,8 @@
 .team-team-member .avatar { width: 28px; height: 28px; font-size: 9px; }
 .team-team-member-copy { display: grid; flex: 1; gap: 2px; min-width: 0; }
 .team-team-member-copy strong { overflow: hidden; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
-.team-team-member-copy span { color: var(--ink-500); font-size: 8px; }
-.team-team-member-stats { display: flex; flex: 0 0 auto; gap: 10px; color: var(--ink-500); font-size: 8px; text-align: right; }
+.team-team-member-copy span { color: var(--ink-500); font-size: 11px; }
+.team-team-member-stats { display: flex; flex: 0 0 auto; gap: 10px; color: var(--ink-500); font-size: 11px; text-align: right; font-variant-numeric: tabular-nums; }
 .team-team-member-stats span { display: grid; }
 .team-team-member-stats strong { color: var(--ink-950); font-size: 11px; }
 .team-team-empty { padding: 14px; color: var(--ink-400); border: 1px dashed var(--border-strong); border-radius: 8px; font-size: 9px; text-align: center; }

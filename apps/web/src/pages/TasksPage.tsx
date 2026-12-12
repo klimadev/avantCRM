@@ -224,7 +224,7 @@ export function TasksPage() {
   return (
     <div className="tasks-page">
       <header className="tasks-page-header">
-        <div><h2>Minhas Tarefas</h2><p>Planeje o dia, execute subtarefas e registre o tempo real de cada atividade.</p></div>
+        <p>Planeje o dia, execute subtarefas e registre o tempo real de cada atividade.</p>
         {canCreate && <button className="button button-primary" type="button" onClick={() => setCreateOpen(true)}><Icon name="plus" size={15} />Nova tarefa</button>}
       </header>
 
@@ -243,7 +243,7 @@ export function TasksPage() {
         </div>
       </div>
 
-      <p className="tasks-selected-day"><Icon name="clock" size={13} />{selectedDayFormatter.format(new Date(`${selectedDate}T12:00:00`))}</p>
+      <p className="tasks-selected-day"><Icon name="clock" size={13} />Dia selecionado: {selectedDayFormatter.format(new Date(`${selectedDate}T12:00:00`))}</p>
 
       <section className="metrics-grid tasks-kpis" aria-label="Resumo das tarefas do dia">
         <TaskMetric label="Tarefas do dia" value={String(tasks.length)} icon="task" detail="Atividades agendadas" />

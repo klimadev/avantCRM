@@ -5,6 +5,7 @@ import { useAuth } from '../../auth/auth-context';
 import { errorMessage } from '../../lib/api';
 import { Icon } from '../Icon';
 import { Drawer, Modal } from '../Ui';
+import { formatDataScope } from '../../lib/format';
 
 export function CreateTeamModal({ members, onClose, onSubmit }: { members: MemberDto[]; onClose: () => void; onSubmit: (input: CreateTeamInput) => Promise<void> }) {
   const [name, setName] = useState('');
@@ -75,7 +76,7 @@ export function EditMemberDrawer({ member, roles, teams, canManageRoles, canMana
     <div className="team-edit-member-summary"><span className="avatar" style={{ backgroundColor: member.color }}>{member.initials}</span><div><strong>{member.name}</strong><span>{member.email}</span></div></div>
     {error && <div className="form-error" role="alert"><Icon name="warning" size={16} />{error}</div>}
     <label className="field"><span>Equipe</span><select className="text-input" required value={teamId} onChange={(event) => setTeamId(event.target.value)} disabled={submitting || !teams.length}>{teams.map((team) => <option value={team.id} key={team.id}>{team.name}</option>)}</select></label>
-    <label className="field"><span>Cargo</span><select className="text-input" required value={roleId} onChange={(event) => setRoleId(event.target.value)} disabled={submitting || !canManageRoles || !delegableRoles.length}>{delegableRoles.map((role) => <option value={role.id} key={role.id}>{role.name} · {role.dataScope}</option>)}</select></label>
+    <label className="field"><span>Cargo</span><select className="text-input" required value={roleId} onChange={(event) => setRoleId(event.target.value)} disabled={submitting || !canManageRoles || !delegableRoles.length}>{delegableRoles.map((role) => <option value={role.id} key={role.id}>{role.name} · {formatDataScope(role.dataScope)}</option>)}</select></label>
     {canManageSuperAdmin && (
       <>
         <label className="field"><span>Superadmin da plataforma</span><input type="checkbox" checked={isSuperAdmin} onChange={(event) => setIsSuperAdmin(event.target.checked)} disabled={submitting} /></label>
@@ -133,7 +134,7 @@ export function InviteMemberModal({ roles, teams, onClose, onSubmit }: { roles: 
       <p className="modal-intro">O convite gera um link individual para entrada na equipe.</p>
       {error && <div className="form-error" role="alert"><Icon name="warning" size={16} />{error}</div>}
       <label className="field"><span>E-mail do colaborador</span><input className="text-input" type="email" required maxLength={254} autoComplete="off" value={email} onChange={(event) => setEmail(event.target.value)} disabled={submitting} placeholder="nome@empresa.com.br" /></label>
-      <label className="field"><span>Cargo</span><select className="text-input" required value={roleId} onChange={(event) => setRoleId(event.target.value)} disabled={submitting || !delegableRoles.length}>{delegableRoles.map((role) => <option value={role.id} key={role.id}>{role.name} · {role.dataScope}</option>)}</select></label>
+      <label className="field"><span>Cargo</span><select className="text-input" required value={roleId} onChange={(event) => setRoleId(event.target.value)} disabled={submitting || !delegableRoles.length}>{delegableRoles.map((role) => <option value={role.id} key={role.id}>{role.name} · {formatDataScope(role.dataScope)}</option>)}</select></label>
       <label className="field"><span>Equipe</span><select className="text-input" required value={teamId} onChange={(event) => setTeamId(event.target.value)} disabled={submitting || !teams.length}>{teams.map((team) => <option value={team.id} key={team.id}>{team.name}</option>)}</select></label>
       {(!delegableRoles.length || !teams.length) && <p className="field-hint">Cadastre ao menos uma equipe e um cargo antes de criar um convite.</p>}
       <div className="modal-actions"><button className="button button-secondary" type="button" onClick={onClose} disabled={submitting}>Cancelar</button><button className="button button-primary" type="submit" disabled={submitting || !roleId || !teamId}>{submitting ? <><span className="button-spinner" />Criando…</> : <><Icon name="mail" size={15} />Gerar convite</>}</button></div>

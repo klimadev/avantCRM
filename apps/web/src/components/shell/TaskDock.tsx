@@ -56,6 +56,13 @@ export function TaskDock() {
     return () => window.clearInterval(interval);
   }, [running]);
 
+  useEffect(() => {
+    if (!open) return;
+    function onKey(event: KeyboardEvent) { if (event.key === 'Escape') setOpen(false); }
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open]);
+
   async function startTask(task: TaskDto) {
     if (busy || task.done) return;
     setBusy(true);
@@ -123,25 +130,25 @@ export function TaskDock() {
   return (
     <div className="shell-popover-anchor shell-task-dock">
       <div className={`shell-task-trigger${running ? ' is-running' : ''}`}>
-        <button type="button" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+        <button type="button" aria-expanded={open} aria-label={active ? `Cronômetro: ${active.title}` : 'Cronômetro parado'} onClick={() => setOpen((value) => !value)}>
           <span className="shell-task-dot" />
-          <strong>{active ? formatHms(seconds) : 'Sem foco'}</strong>
+          <strong>{active ? formatHms(seconds) : '00:00:00'}</strong>
           {active && <span>{active.title}</span>}
           <Icon name="chevron-down" size={12} />
         </button>
         {active && <button className="shell-task-toggle" type="button" aria-label={running ? 'Pausar cronômetro' : 'Iniciar cronômetro'} disabled={busy} onClick={() => { void toggleTimer(); }}><Icon name={running ? 'pause' : 'play'} size={12} /></button>}
       </div>
       {open && <>
-        <button className="shell-popover-scrim" type="button" aria-label="Fechar foco da tarefa" onClick={() => setOpen(false)} />
-        <section className="shell-popover shell-task-popover" aria-label="Foco da tarefa">
+        <button className="shell-popover-scrim" type="button" aria-label="Fechar cronômetro" onClick={() => setOpen(false)} />
+        <section className="shell-popover shell-task-popover" aria-label="Cronômetro da tarefa">
           {error && <p className="shell-popover-message shell-error" role="alert">{error}</p>}
           {active ? <>
-            <header className="shell-task-current"><div><span>Tarefa em foco</span><strong>{active.title}</strong></div><b>{formatHms(seconds)}</b></header>
+            <header className="shell-task-current"><div><span>Tarefa atual</span><strong>{active.title}</strong></div><b>{formatHms(seconds)}</b></header>
             <div className="shell-task-progress"><div><span>Limite diário de 4h</span><span>{progress}%</span></div><div><i style={{ width: `${progress}%` }} /></div></div>
             <div className="shell-task-actions"><button className="button button-primary button-compact" type="button" disabled={busy || active.done} onClick={() => { void toggleTimer(); }}><Icon name={running ? 'pause' : 'play'} size={13} />{running ? 'Pausar' : active.elapsedSeconds ? 'Retomar' : 'Iniciar'}</button><button className="button button-secondary button-compact" type="button" disabled={busy || active.done} onClick={() => { void completeActive(); }}><Icon name="check" size={13} />Concluir</button><button className="button button-quiet button-compact" type="button" onClick={() => { void navigate(`/tasks?task=${encodeURIComponent(active.id)}&date=${encodeURIComponent(active.scheduledDate)}`); setOpen(false); }}>Detalhes</button></div>
             {active.subtasks.length > 0 && <div className="shell-task-subtasks"><span>Subtarefas</span>{active.subtasks.map((subtask) => <label key={subtask.id}><input type="checkbox" checked={subtask.done} disabled={busy} onChange={() => { void toggleSubtask(subtask.id, !subtask.done); }} /><span className={subtask.done ? 'is-done' : ''}>{subtask.text}</span></label>)}</div>}
-          </> : <p className="shell-popover-message">Nenhuma tarefa pendente hoje.</p>}
-          <div className="shell-task-switcher"><span>Trocar foco</span>{tasks.filter((task) => !task.done && task.id !== active?.id).slice(0, 4).map((task) => <button type="button" key={task.id} disabled={busy} onClick={() => { void startTask(task); }}><span>{task.title}</span><Icon name="play" size={12} /></button>)}</div>
+          </> : <p className="shell-popover-message">Nenhuma tarefa pendente hoje. Agende uma tarefa para iniciar o cronômetro.</p>}
+          {tasks.some((task) => !task.done && task.id !== active?.id) && <div className="shell-task-switcher"><span>Trocar tarefa</span>{tasks.filter((task) => !task.done && task.id !== active?.id).slice(0, 4).map((task) => <button type="button" key={task.id} disabled={busy} onClick={() => { void startTask(task); }}><span>{task.title}</span><Icon name="play" size={12} /></button>)}</div>}
         </section>
       </>}
     </div>

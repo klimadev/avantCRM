@@ -17,6 +17,11 @@ export function formatCurrency(cents: number, precise = false): string {
   return (precise ? preciseCurrencyFormatter : currencyFormatter).format(cents / 100);
 }
 
+/* Rótulo legível do escopo: nunca exibir o código ALL/TEAM/OWN ao usuário. */
+export function formatDataScope(scope: string): string {
+  return scope === 'ALL' ? 'Todos os dados' : scope === 'TEAM' ? 'Sua equipe' : 'Seus registros';
+}
+
 export function formatNumber(value: number): string {
   return numberFormatter.format(value);
 }

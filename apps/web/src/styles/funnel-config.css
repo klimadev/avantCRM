@@ -2,7 +2,7 @@
 .drawer:has(.funnel-config) { --orange-700: #c2410c; width: min(1240px, 100vw); }
 .funnel-config { display: grid; min-width: 0; gap: 16px; }
 .funnel-config * { min-width: 0; }
-.funnel-config-intro { max-width: 72ch; margin: 0; color: var(--ink-500); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; text-wrap: pretty; }
+.funnel-config-intro { max-width: 58ch; margin: 0; color: var(--ink-500); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; text-wrap: pretty; }
 .funnel-config-layout { display: grid; grid-template-columns: minmax(216px, 0.64fr) minmax(0, 2.36fr); gap: 16px; align-items: start; }
 .funnel-config-funnels { padding: 16px; background: #f8f9fb; border: 1px solid var(--border); border-radius: 16px; }
 .funnel-config-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
@@ -139,3 +139,7 @@
 @media (prefers-reduced-motion: reduce) {
   .funnel-config-funnel, .funnel-stage-row, .funnel-guard-item, .funnel-config-details-icon { transition: none; }
 }
+
+/* Drawer de funis vazio (sem funil): área principal compacta/centrada — sem altura morta (12/12). */
+.funnel-config-empty-main { display: grid; justify-items: center; align-content: center; gap: 9px; padding: 24px 20px; text-align: center; }
+.funnel-config-empty-main p { color: var(--ink-500); font-size: 11px; }

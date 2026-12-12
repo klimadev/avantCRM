@@ -35,6 +35,7 @@ export function LoginPage() {
     }
   }
 
+  /* Intenção (varredura 12/12): split — esquerda apresenta o produto (sem ação), direita é a única porta (formulário). Ícone/seta decorativos do heading removidos: sem função. */
   return (
     <main className="login-page">
       <section className="login-story" aria-label="Sobre o avantCRM">
@@ -50,7 +51,7 @@ export function LoginPage() {
       <section className="login-form-section">
         <div className="login-mobile-brand"><BrandMark /><strong>avantCRM</strong></div>
         <form className="login-form" onSubmit={(event) => { void handleSubmit(event); }}>
-          <div className="login-form-heading"><span className="login-icon"><Icon name="arrow-right" size={20} /></span><h2>Entre na sua conta</h2><p>Use suas credenciais para acessar o workspace.</p></div>
+          <div className="login-form-heading"><h2>Entre na sua conta</h2><p>Use seu e-mail e senha para entrar.</p></div>
           {typeof successMessage === 'string' && <div className="form-success" role="status"><Icon name="check" size={17} /><span>{successMessage}</span></div>}
           {error && <div className="form-error" role="alert"><Icon name="warning" size={17} /><span>{error}</span></div>}
           <label className="field"><span>E-mail</span><div className="input-with-icon"><Icon name="mail" size={17} /><input type="email" name="email" autoComplete="email" inputMode="email" required maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} placeholder="voce@empresa.com.br" disabled={submitting} /></div></label>

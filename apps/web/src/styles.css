@@ -84,7 +84,7 @@ table.sr-only { display: block; max-width: 1px; max-height: 1px; overflow: hidde
 .brand { display: flex; align-items: center; gap: 9px; padding: 2px 4px 14px; }
 .brand > div { display: grid; min-width: 0; }
 .brand strong { font-size: 13px; font-weight: 800; letter-spacing: -0.02em; }
-.brand span { overflow: hidden; color: var(--ink-500); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.brand span { overflow: hidden; color: var(--ink-500); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .nav-section-label { padding: 8px 10px 6px; color: var(--ink-400); font-size: 9px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; }
 .main-nav { display: grid; gap: 2px; }
 .nav-item { position: relative; display: flex; align-items: center; gap: 9px; padding: 7px 9px; border-radius: 8px; color: var(--ink-500); font-size: 12px; font-weight: 500; text-decoration: none; transition: color 140ms var(--ease-snappy), background 140ms var(--ease-snappy); }
@@ -106,14 +106,15 @@ table.sr-only { display: block; max-width: 1px; max-height: 1px; overflow: hidde
 .user-copy span { overflow: hidden; color: var(--ink-500); font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
 .workspace { display: flex; min-width: 0; flex: 1; flex-direction: column; }
 .topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 50px; padding: 8px 18px; border-bottom: 1px solid var(--border); }
-.topbar-title { display: flex; align-items: center; gap: 10px; }
+.topbar-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.topbar-title > div { min-width: 0; }
 .topbar-title h1 { font-size: 17px; font-weight: 800; letter-spacing: -0.025em; }
 .topbar-title p { color: var(--ink-500); font-size: 10px; }
 .topbar-user { display: flex; align-items: center; gap: 8px; }
 .topbar-user > div { display: grid; }
 .topbar-user strong { font-size: 10px; }
 .topbar-user span { color: var(--ink-500); font-size: 9px; }
-.scope-pill { padding: 3px 7px; background: var(--bg-subtle); border-radius: 999px; color: var(--ink-700) !important; font-size: 9px !important; font-weight: 700; }
+.scope-pill { padding: 3px 8px; background: var(--bg-subtle); border-radius: 999px; color: var(--ink-700) !important; font-size: 11px !important; font-weight: 700; white-space: nowrap; }
 .page-content { min-height: 0; flex: 1; overflow: auto; overscroll-behavior: contain; padding: 14px 18px 18px; }
 .icon-button.mobile-menu, .nav-scrim { display: none; }
 
@@ -425,16 +426,16 @@ table.sr-only { display: block; max-width: 1px; max-height: 1px; overflow: hidde
 .login-mobile-brand { display: none; }
 .login-form { display: grid; gap: 14px; width: min(340px, 100%); }
 .login-form-heading { display: grid; gap: 6px; }
-.login-icon { display: grid; width: 36px; height: 36px; place-items: center; color: var(--orange-600); background: var(--orange-100); border-radius: 9px; }
 .login-form-heading h2 { font-size: 22px; font-weight: 800; letter-spacing: -0.03em; }
-.login-form-heading p { color: var(--ink-500); font-size: 11px; }
+.login-form-heading p { color: var(--ink-500); font-size: 12px; }
+.input-with-icon input::placeholder { color: var(--ink-500); opacity: 1; }
 .input-with-icon { position: relative; display: flex; align-items: center; }
 .input-with-icon > svg { position: absolute; left: 10px; color: var(--ink-400); }
 .input-with-icon input { width: 100%; min-height: 38px; padding: 9px 36px 9px 34px; color: var(--ink-950); background: #fafbfc; border: 1px solid var(--border); border-radius: 9px; }
 .input-with-icon input:focus { outline: 0; background: #fff; border-color: var(--orange-500); box-shadow: 0 0 0 3px rgba(250, 84, 28, 0.14); }
 .password-toggle { position: absolute; right: 5px; display: grid; width: 28px; height: 28px; place-items: center; color: var(--ink-500); background: transparent; border: 0; border-radius: 6px; }
 .login-submit { width: 100%; min-height: 38px; }
-.login-security { display: flex; align-items: center; justify-content: center; gap: 5px; color: var(--ink-500); font-size: 9px; }
+.login-security { display: flex; align-items: center; justify-content: center; gap: 5px; color: var(--ink-500); font-size: 11px; }
 .login-security svg { color: var(--success); }
 
 /* States */
@@ -451,7 +452,7 @@ table.sr-only { display: block; max-width: 1px; max-height: 1px; overflow: hidde
 .skeleton-panel { height: 140px; border-radius: 9px; }
 .skeleton-board .skeleton-panels { grid-template-columns: repeat(4, 1fr); }
 .skeleton-table .skeleton-panels { grid-template-columns: repeat(2, 1fr); }
-.state-panel { display: grid; justify-items: center; gap: 9px; padding: 32px 20px; color: var(--ink-500); text-align: center; }
+.state-panel { display: grid; justify-items: center; gap: 9px; padding: 24px 20px; color: var(--ink-500); text-align: center; }
 .state-panel h2 { color: var(--ink-950); font-size: 14px; }
 .state-panel p { max-width: 46ch; font-size: 11px; }
 .state-icon { display: grid; width: 38px; height: 38px; place-items: center; color: var(--orange-600); background: var(--orange-100); border-radius: 10px; }
@@ -475,11 +476,9 @@ table.sr-only { display: block; max-width: 1px; max-height: 1px; overflow: hidde
 .onboarding-checklist-check { display: grid; width: 18px; height: 18px; place-items: center; color: #fff; background: #fff; border: 1px solid var(--border-strong); border-radius: 5px; pointer-events: none; }
 .onboarding-checklist-item.is-done .onboarding-checklist-check { background: var(--success); border-color: var(--success); }
 .onboarding-checklist-label { min-width: 0; }
-.onboarding-checklist-hint { display: flex; align-items: center; gap: 2px; color: var(--orange-600); font-size: 9px; white-space: nowrap; opacity: 0; transform: translateX(-3px); transition: opacity 140ms var(--ease-snappy), transform 140ms var(--ease-snappy); }
-.onboarding-checklist-action:focus-visible .onboarding-checklist-hint { opacity: 1; transform: none; }
+.onboarding-checklist-hint { display: flex; align-items: center; gap: 2px; color: var(--orange-600); font-size: 11px; font-weight: 700; white-space: nowrap; } /* ação sempre visível: item clicável sem affordance não se descobre (12/12) */
 @media (hover: hover) and (pointer: fine) {
   .onboarding-checklist-action:hover { color: var(--ink-950); background: var(--bg-subtle); border-color: var(--border); }
-  .onboarding-checklist-action:hover .onboarding-checklist-hint { opacity: 1; transform: none; }
 }
 
 /* Contextual spotlight */

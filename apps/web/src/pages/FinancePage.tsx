@@ -42,7 +42,7 @@ export function FinancePage() {
   return (
     <div className="finance-page">
       <div className="page-toolbar">
-        <div className="period-label"><Icon name="receipt" size={15} /><span>Resumo financeiro do seu escopo</span></div>
+        <div className="period-label"><Icon name="receipt" size={15} /><span>Resumo financeiro</span></div>
         <button className="button button-secondary button-compact" type="button" onClick={reload} disabled={loading}>
           <Icon name="refresh" size={14} />{loading ? 'Atualizando…' : 'Atualizar'}
         </button>
@@ -50,15 +50,15 @@ export function FinancePage() {
       {error && <div className="inline-error" role="alert">{error}</div>}
 
       <section className="finance-kpis" aria-label="Indicadores financeiros">
-        <FinanceKpi label="Pipeline aberto" value={formatCurrency(data.pipelineCents)} detail={`${formatNumber(data.openDeals)} ${data.openDeals === 1 ? 'negócio aberto' : 'negócios abertos'}`} icon="funnel" badge="Em andamento" />
-        <FinanceKpi label="Faturado" value={formatCurrency(data.billedCents)} detail={`${formatNumber(data.wonDeals)} ${data.wonDeals === 1 ? 'negócio ganho' : 'negócios ganhos'}`} icon="receipt" badge="Fechados" />
-        <FinanceKpi label="Ticket médio" value={formatCurrency(data.avgTicketCents)} detail="Média dos negócios abertos" icon="analytics" badge="Ativo" />
-        <FinanceKpi label="Conversão" value={formatPercent(data.conversionPct)} detail="Negócios ganhos no funil" icon="target" badge="Taxa" />
+        <FinanceKpi label="Pipeline aberto" value={formatCurrency(data.pipelineCents)} detail={`${formatNumber(data.openDeals)} ${data.openDeals === 1 ? 'negócio aberto' : 'negócios abertos'}`} icon="funnel" badge="Abertos" />
+        <FinanceKpi label="Faturado" value={formatCurrency(data.billedCents)} detail={`${formatNumber(data.wonDeals)} ${data.wonDeals === 1 ? 'negócio ganho' : 'negócios ganhos'}`} icon="receipt" badge="Ganhos" />
+        <FinanceKpi label="Ticket médio" value={formatCurrency(data.avgTicketCents)} detail="Média dos negócios abertos" icon="analytics" badge="Média ativa" />
+        <FinanceKpi label="Conversão" value={formatPercent(data.conversionPct)} detail="Negócios ganhos no funil" icon="target" badge="Taxa de conversão" />
       </section>
 
       <section className="finance-main-grid" aria-label="Análise do pipeline">
         <article className="finance-card finance-gauge-card">
-          <header className="finance-card-header"><div><h2>Saúde do pipeline</h2><p>Prontidão média dos guards</p></div><span className="finance-card-tag">Score real</span></header>
+          <header className="finance-card-header"><div><h2>Saúde do pipeline</h2><p>Prontidão média dos guards</p></div><span className="finance-card-tag">0–100</span></header>
           <FinanceGauge value={data.readinessPct} />
           <div className="finance-diagnosis">
             <strong>Diagnóstico computado</strong>
@@ -67,7 +67,7 @@ export function FinancePage() {
         </article>
 
         <article className="finance-card finance-distribution-card">
-          <header className="finance-card-header"><div><h2>Distribuição financeira por etapa</h2><p>Valor, quantidade de negócios e participação sobre o total distribuído</p></div><span className="finance-card-tag">Valores reais</span></header>
+          <header className="finance-card-header"><div><h2>Distribuição financeira por etapa</h2><p>Valor, quantidade de negócios e participação sobre o total distribuído</p></div><span className="finance-card-tag">Valores atuais</span></header>
           <StageDistribution stages={data.stageDistribution} onReload={reload} />
         </article>
       </section>
