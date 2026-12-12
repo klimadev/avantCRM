@@ -1,4 +1,4 @@
-import { useMemo, type CSSProperties } from 'react';
+import { useMemo, useRef, type CSSProperties } from 'react';
 import { Icon } from './Icon';
 import { formatPhone } from '../lib/format';
 import type { ChannelConnectionDto, UserDto, UnifiedConversationDto } from '@avantcrm/contracts';
@@ -31,6 +31,7 @@ export function ChannelSwitcher({
 }: ChannelSwitcherProps) {
   const isOmnichannelAllowed = user.role.dataScope === 'ALL' || user.role.dataScope === 'TEAM';
   const visibleConnections = useMemo(() => connections, [connections]);
+  const rootRef = useRef<HTMLDivElement>(null);
 
   const handleChipClick = (connectionId: string | null) => {
     try {
@@ -51,21 +52,60 @@ export function ChannelSwitcher({
 
   const unreadCount = getUnreadCount(chats, activeConnectionId);
 
+  // INBOX-129: setas/Home/End movem seleção e foco (tabindex itinerante).
+  const tabs: Array<string | null> = [
+    ...(showOmnichannelChip ? [null] : []),
+    ...visibleConnections.map((c) => c.id),
+  ];
+
+  function handleKeyDown(event: React.KeyboardEvent) {
+    const keys = ['ArrowRight', 'ArrowLeft', 'Home', 'End'];
+    if (!keys.includes(event.key)) return;
+    const buttons = Array.from(
+      rootRef.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? [],
+    );
+    if (buttons.length === 0) return;
+    const current = buttons.findIndex((b) => b.getAttribute('aria-selected') === 'true');
+    const idx = current === -1 ? 0 : current;
+    let next = idx;
+    if (event.key === 'ArrowRight') next = (idx + 1) % buttons.length;
+    if (event.key === 'ArrowLeft') next = (idx - 1 + buttons.length) % buttons.length;
+    if (event.key === 'Home') next = 0;
+    if (event.key === 'End') next = buttons.length - 1;
+    event.preventDefault();
+    buttons[next]?.focus();
+    handleChipClick(tabs[next] ?? null);
+  }
+
   return (
-    <div className="inbox-channel-switcher flex items-center gap-2 overflow-x-auto scroll-snap-x snap-mandatory snap-always pb-2 px-2" role="tablist" aria-label="Canais de conversa">
+    <div
+      ref={rootRef}
+      className="inbox-channel-switcher flex items-center gap-2 overflow-x-auto scroll-snap-x snap-mandatory snap-always pb-2 px-2"
+      role="tablist"
+      aria-label="Canais de conversa"
+      onKeyDown={handleKeyDown}
+    >
       {showOmnichannelChip && (
         <button
+          type="button"
+          id="inbox-tab-all"
           role="tab"
           aria-selected={activeConnectionId === null}
-          aria-pressed={activeConnectionId === null}
+          aria-controls="inbox-tabpanel"
+          tabIndex={activeConnectionId === null ? 0 : -1}
           onClick={() => handleChipClick(null)}
           className={`inbox-chip inbox-chip-all snap-always transition-colors duration-150 ${activeConnectionId === null ? 'is-active' : ''}`}
           data-testid="channel-chip-all"
+          aria-label={
+            unreadCount > 0
+              ? `Todas as conversas, ${unreadCount === 1 ? '1 não lida no total' : `${unreadCount} não lidas no total`}`
+              : undefined
+          }
         >
           <Icon name="chat" size={16} aria-hidden="true" />
           <span>Todas as conversas</span>
           {unreadCount > 0 && (
-            <span className="inbox-badge">
+            <span className="inbox-badge" aria-hidden="true">
               {unreadCount > 99 ? '99+' : unreadCount}
             </span>
           )}
@@ -74,9 +114,12 @@ export function ChannelSwitcher({
       {visibleConnections.map((conn) => (
         <button
           key={conn.id}
+          type="button"
+          id={`inbox-tab-${conn.id}`}
           role="tab"
           aria-selected={activeConnectionId === conn.id}
-          aria-pressed={activeConnectionId === conn.id}
+          aria-controls="inbox-tabpanel"
+          tabIndex={activeConnectionId === conn.id ? 0 : -1}
           onClick={() => handleChipClick(conn.id)}
           className={`inbox-chip snap-always transition-colors duration-150 ${activeConnectionId === conn.id ? 'is-active' : ''}`}
           style={{ '--conn-color': conn.color } as CSSProperties}

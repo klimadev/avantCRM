@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { Link } from 'react-router-dom';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ChannelSwitcher } from '../components/ChannelSwitcher';
 import { UnifiedConversationList } from '../components/UnifiedConversationList';
 import { Icon } from '../components/Icon';
@@ -56,8 +56,20 @@ function dayLabel(ts: number): string {
   return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
+const timeFormatter = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' });
 function formatTime(timestamp: number): string {
-  return new Date(timestamp).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  return timeFormatter.format(new Date(timestamp));
+}
+
+const dateTimeFormatter = new Intl.DateTimeFormat('pt-BR', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+function formatDateTime(timestamp: number): string {
+  return dateTimeFormatter.format(new Date(timestamp));
 }
 
 function mediaLabel(kind?: string): string {
@@ -65,11 +77,15 @@ function mediaLabel(kind?: string): string {
   return labels[kind ?? 'document'] ?? 'Documento';
 }
 
+const kbFormatter = new Intl.NumberFormat('pt-BR', { style: 'unit', unit: 'kilobyte', maximumFractionDigits: 1 });
+const mbFormatter = new Intl.NumberFormat('pt-BR', { style: 'unit', unit: 'megabyte', maximumFractionDigits: 1 });
+const intFormatter = new Intl.NumberFormat('pt-BR');
+
 function formatFileSize(bytes?: number): string {
   if (!bytes) return '';
   if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes < 1024 * 1024) return kbFormatter.format(bytes / 1024);
+  return mbFormatter.format(bytes / (1024 * 1024));
 }
 
 interface OutboxItem {
@@ -86,9 +102,143 @@ interface QuotedReply {
   mediaKind?: string;
 }
 
+interface MessageBubbleProps {
+  message: InboxMessageDto;
+  isOwn: boolean;
+  bubbleColor: string;
+  connectionId: string | undefined;
+  showAvatar: boolean;
+  isNew: boolean;
+  onRetry: (id: string) => void;
+  retryingId: string | null;
+}
+
+const MessageBubble = memo(
+  function MessageBubble({ message, isOwn, bubbleColor, connectionId, showAvatar, isNew, onRetry, retryingId }: MessageBubbleProps) {
+    return (
+      <div className={`inbox-message${isOwn ? ' outgoing' : ' incoming'}${isNew ? ' new' : ''}`}>
+        {showAvatar && (
+          <div className="inbox-message-avatar">
+            <span className="avatar" style={{ backgroundColor: `hsl(${avatarHue(message.sender?.name ?? 'Unknown')}, 65%, 60%)` }} aria-hidden="true">
+              {initials(message.sender?.name ?? 'Unknown')}
+            </span>
+          </div>
+        )}
+        <div className="inbox-message-bubble-wrap">
+          <div
+            className={`inbox-bubble${isOwn ? ' outgoing' : ' incoming'}`}
+            style={isOwn ? ({ '--bubble': bubbleColor } as CSSProperties) : {}}
+            title={formatDateTime(message.timestamp)}
+          >
+            {message.revoked ? (
+              <p style={{ margin: 0, fontStyle: 'italic', color: 'var(--ink-500)' }}>Mensagem removida</p>
+            ) : message.type === 'media' && message.media ? (
+              <div className="inbox-media">
+                {message.media.kind === 'image' && (
+                  <img
+                    src={mediaUrl(connectionId, message.media.path)}
+                    alt={message.text ?? (message.sender?.name ? `Imagem enviada por ${message.sender.name}` : 'Imagem')}
+                    loading="lazy"
+                    decoding="async"
+                    width={640}
+                    height={480}
+                    style={{ aspectRatio: '4 / 3' }}
+                  />
+                )}
+                {message.media.kind === 'video' && (
+                  <video src={mediaUrl(connectionId, message.media.path)} controls preload="metadata" width={640} height={360} />
+                )}
+                {message.media.kind === 'audio' && (
+                  <audio src={mediaUrl(connectionId, message.media.path)} controls preload="metadata" />
+                )}
+                {(message.media.kind === 'document' || message.media.kind === 'sticker') && (
+                  <a
+                    href={mediaUrl(connectionId, message.media.path)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inbox-document"
+                    aria-label={`Abrir ${mediaLabel(message.media.kind)}${message.media.kind === 'document' ? ` (${formatFileSize(message.media.size)})` : ''}`}
+                  >
+                    <Icon name="download" size={14} />
+                    <div>
+                      <strong>{message.text ?? mediaLabel(message.media.kind)}</strong>
+                      <span>{formatFileSize(message.media.size)}</span>
+                    </div>
+                  </a>
+                )}
+                {message.text && <p style={{ margin: '8px 0 0' }}>{message.text}</p>}
+              </div>
+            ) : (
+              <p style={{ margin: 0 }}>{message.text}</p>
+            )}
+            <span className="inbox-message-time">{formatTime(message.timestamp)}</span>
+          </div>
+          {isOwn && (
+            <div className="inbox-message-status">
+              {message.status === 'pending' && (
+                <span className="status-pending" title="Enviando…" aria-label="Enviando">
+                  <Icon name="clock" size={12} />
+                </span>
+              )}
+              {message.status === 'sent' && (
+                <span className="status-sent" title="Enviado" aria-label="Enviado">
+                  <Icon name="check" size={12} />
+                </span>
+              )}
+              {message.status === 'delivered' && (
+                <span className="status-delivered" title="Entregue" aria-label="Entregue">
+                  <Icon name="check-check" size={12} />
+                </span>
+              )}
+              {message.status === 'read' && (
+                <span className="status-read" title="Lido" aria-label="Lido">
+                  <Icon name="check-check" size={12} />
+                </span>
+              )}
+              {message.status === 'failed' && (
+                <>
+                  <span className="status-failed" title="Falha ao enviar" aria-label="Falha ao enviar">
+                    <Icon name="warning" size={12} />
+                  </span>
+                  <button
+                    className="inbox-retry"
+                    type="button"
+                    onClick={() => onRetry(message.id)}
+                    disabled={retryingId === message.id}
+                    aria-label={`Tentar enviar novamente: ${message.text ?? mediaLabel(message.media?.kind)}`}
+                  >
+                    Tentar novamente
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  },
+  (prev, next) =>
+    prev.message.id === next.message.id &&
+    prev.message.text === next.message.text &&
+    prev.message.status === next.message.status &&
+    prev.message.type === next.message.type &&
+    prev.message.revoked === next.message.revoked &&
+    prev.message.media?.path === next.message.media?.path &&
+    prev.isOwn === next.isOwn &&
+    prev.bubbleColor === next.bubbleColor &&
+    prev.connectionId === next.connectionId &&
+    prev.showAvatar === next.showAvatar &&
+    prev.isNew === next.isNew &&
+    prev.retryingId === next.retryingId,
+);
+
 export function InboxPage() {
   const { user } = useAuth();
   const canMessage = user?.role.permissions.includes('campaigns.view') ?? false;
+  const [searchParams, setSearchParams] = useSearchParams();
+  const urlChatId = searchParams.get('chat');
+  const urlCanal = searchParams.get('canal');
+  const urlBusca = searchParams.get('busca') ?? searchParams.get('q');
 
   const [connections, setConnections] = useState<ChannelConnectionDto[]>([]);
   const [activeConnectionId, setActiveConnectionId] = useState<string | null>(null);
@@ -96,6 +246,13 @@ export function InboxPage() {
   const [chatsTotal, setChatsTotal] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedChat, setSelectedChat] = useState<UnifiedConversationDto | null>(null);
+  const [retryingId, setRetryingId] = useState<string | null>(null);
+  const [attachWarning, setAttachWarning] = useState<string | null>(null);
+  const [liveAnnouncement, setLiveAnnouncement] = useState('');
+  const [pollSummary, setPollSummary] = useState('');
+  const [isNewIds, setIsNewIds] = useState<Set<string>>(new Set());
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [hasOlder, setHasOlder] = useState(false);
   const [messages, setMessages] = useState<InboxMessageDto[]>([]);
   const [loadingConnections, setLoadingConnections] = useState(false);
   const [loadingChats, setLoadingChats] = useState(false);
@@ -122,6 +279,11 @@ export function InboxPage() {
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const attachInputRef = useRef<HTMLInputElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const prevChatsRef = useRef<Map<string, number>>(new Map());
+  const prevMsgIdsRef = useRef<Set<string>>(new Set());
+  const urlSyncRef = useRef(true);
   const stickToBottomRef = useRef(true);
   const readMarkedRef = useRef<Set<string>>(new Set());
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -145,30 +307,88 @@ export function InboxPage() {
   useEffect(() => {
     if (!connectionsLoaded) return;
     if (restoredRef.current) return;
-    try {
-      const stored = localStorage.getItem(CONNECTIONS_KEY);
-      if (stored && stored !== 'null' && stored !== '' && connections.some((c) => c.id === stored)) {
-        setTimeout(() => setActiveConnectionId(stored), 0);
-      } else if (stored === 'null' || stored === '' || !connections.some((c) => c.id === stored)) {
-        const canOmnichannel = user?.role.dataScope === 'ALL' || user?.role.dataScope === 'TEAM';
-        if (canOmnichannel) {
-          setActiveConnectionId(null);
-        } else if (connections[0]) {
-          setActiveConnectionId(connections[0].id);
-        }
-      }
-    } catch {
-      // ignore
-    }
     restoredRef.current = true;
-  }, [connectionsLoaded, connections, user]);
+    let target: string | null | undefined;
+    // URL vence localStorage (INBOX-185/195)
+    if (urlBusca) setSearchQuery(urlBusca);
+    if (urlCanal === 'all') target = null;
+    else if (urlCanal && connections.some((c) => c.id === urlCanal)) target = urlCanal;
+    if (target === undefined) {
+      try {
+        const stored = localStorage.getItem(CONNECTIONS_KEY);
+        if (stored && stored !== 'null' && stored !== '' && connections.some((c) => c.id === stored)) {
+          target = stored;
+        } else {
+          const canOmnichannel = user?.role.dataScope === 'ALL' || user?.role.dataScope === 'TEAM';
+          target = canOmnichannel ? null : (connections[0]?.id ?? null);
+        }
+      } catch {
+        const canOmnichannel = user?.role.dataScope === 'ALL' || user?.role.dataScope === 'TEAM';
+        target = canOmnichannel ? null : (connections[0]?.id ?? null);
+      }
+    }
+    setActiveConnectionId(target);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [connectionsLoaded, connections]);
 
+  // matchMedia com listener (INBOX-183/196) — breakpoint único 900px
   useEffect(() => {
-    const update = () => setIsMobile(window.innerWidth <= 900);
+    const mq = window.matchMedia('(max-width: 900px)');
+    const update = () => setIsMobile(mq.matches);
     update();
-    window.addEventListener('resize', update);
-    return () => window.removeEventListener('resize', update);
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
   }, []);
+
+  // Sincroniza estado → URL com replace (sem loop): canal, busca, conversa
+  useEffect(() => {
+    if (!connectionsLoaded) return;
+    const next = new URLSearchParams(searchParams);
+    const canalVal = activeConnectionId === null ? 'all' : activeConnectionId;
+    if (next.get('canal') !== canalVal) next.set('canal', canalVal);
+    if (searchQuery) {
+      if (next.get('busca') !== searchQuery) next.set('busca', searchQuery);
+    } else if (next.has('busca')) next.delete('busca');
+    if (next.has('q')) next.delete('q');
+    const chatVal = selectedChat?.chatId ?? null;
+    if (chatVal) {
+      if (next.get('chat') !== chatVal) next.set('chat', chatVal);
+    } else if (next.has('chat') && urlSyncRef.current) {
+      // só limpa quando sincronização permitida (não durante popstate inicial)
+      next.delete('chat');
+    }
+    if (next.toString() !== searchParams.toString()) {
+      setSearchParams(next, { replace: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeConnectionId, searchQuery, selectedChat?.chatId, connectionsLoaded]);
+
+  // Deep-link ?chat= : seleciona quando a conversa está na lista ou por fetch direto
+  useEffect(() => {
+    if (!urlChatId || selectedChat?.chatId === urlChatId) return;
+    const found = chats.find((c) => c.chatId === urlChatId);
+    if (found) {
+      setSelectedChat(found);
+      setMessages([]);
+      setSendError(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [urlChatId, chats]);
+
+  // Back/forward do browser: URL é fonte da verdade
+  useEffect(() => {
+    const onPop = () => {
+      if (!urlChatId && selectedChat) {
+        urlSyncRef.current = false;
+        setSelectedChat(null);
+        setMessages([]);
+        setTimeout(() => { urlSyncRef.current = true; }, 0);
+      }
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [urlChatId, selectedChat?.chatId]);
 
   const fetchConnections = useCallback(async () => {
     setLoadingConnections(true);
@@ -239,10 +459,10 @@ export function InboxPage() {
       const data = await apiRequest<{ chats: InboxChatSummaryDto[]; pagination: { limit: number; offset: number; total: number } }>(
         `/api/inbox/connections/${encodeURIComponent(connectionId)}/chats?${qs}`,
       );
-      const enriched: UnifiedConversationDto[] = data.chats.map((chat) => ({
+        const enriched: UnifiedConversationDto[] = data.chats.map((chat) => ({
         ...chat,
         connectionId,
-        instanceColor: activeConnection?.color ?? '#2563EB',
+        instanceColor: activeConnection?.color ?? 'var(--conn-fallback)',
         instancePhone: activeConnection?.phone ?? null,
         instanceName: activeConnection?.name ?? 'WhatsApp',
         icon: 'whatsapp' as const,
@@ -278,6 +498,18 @@ export function InboxPage() {
       setChatsTotal(0);
       void fetchChatsPage();
     }, SEARCH_DEBOUNCE_MS);
+    if (event.target.value === '') {
+      searchInputRef.current?.focus();
+    }
+  };
+
+  const handleClearSearch = () => {
+    setSearchQuery('');
+    setChats([]);
+    setChatsTotal(0);
+    clearTimeout(searchDebounceRef.current ?? undefined);
+    void fetchChatsPage();
+    searchInputRef.current?.focus();
   };
 
   const handleLoadMoreChats = () => {
@@ -292,7 +524,12 @@ export function InboxPage() {
       const chat = selectedChat;
       const connectionId = chat?.connectionId ?? activeConnectionId;
       if (!connectionId) return;
-      setLoadingMessages(true);
+      const container = messagesContainerRef.current;
+      const prevScrollHeight = container?.scrollHeight ?? 0;
+      const prevScrollTop = container?.scrollTop ?? 0;
+      const isFirstLoad = messages.length === 0 && !older;
+      if (isFirstLoad) setLoadingMessages(true);
+      if (older) setLoadingOlder(true);
       try {
         const qs = new URLSearchParams({ limit: String(MSG_LIMIT) });
         if (before !== undefined) qs.set('before', String(before));
@@ -300,11 +537,40 @@ export function InboxPage() {
         const url = `/api/inbox/connections/${encodeURIComponent(connectionId)}/chats/${encodeURIComponent(selectedChatId)}/messages?${qs}`;
         const data = await apiRequest<{ messages: InboxMessageDto[] }>(url);
         const next = data.messages;
+        setHasOlder(next.length >= MSG_LIMIT);
         if (older) {
           setMessages((prev) => [...next, ...prev]);
+          requestAnimationFrame(() => {
+            const el = messagesContainerRef.current;
+            if (el) el.scrollTop = prevScrollTop + (el.scrollHeight - prevScrollHeight);
+          });
         } else {
-          setMessages(next);
-          stickToBottomRef.current = true;
+          // INBOX-170/124: merge por id preservando otimistas; novas destacadas
+          setMessages((prev) => {
+            if (prev.length === 0) return next;
+            const prevIds = new Set(prev.map((m) => m.id));
+            const newIds = next.filter((m) => !prevIds.has(m.id)).map((m) => m.id);
+            if (newIds.length > 0) {
+              setIsNewIds((s) => {
+                const merged = new Set(s);
+                newIds.forEach((id) => merged.add(id));
+                return merged;
+              });
+              setTimeout(() => setIsNewIds((s) => {
+                const copy = new Set(s);
+                newIds.forEach((id) => copy.delete(id));
+                return copy;
+              }), 650);
+              setPollSummary(`${newIds.length} ${newIds.length === 1 ? 'nova mensagem' : 'novas mensagens'} em ${selectedChat?.displayName ?? 'conversa'}`);
+            }
+            const serverIds = new Set(next.map((m) => m.id));
+            const optimistic = prev.filter((m) => !serverIds.has(m.id) && (m.status === 'pending' || m.status === 'failed'));
+            const merged = new Map<string, InboxMessageDto>();
+            for (const m of next) merged.set(m.id, m);
+            for (const m of optimistic) merged.set(m.id, m);
+            return [...merged.values()].sort((a, b) => a.timestamp - b.timestamp);
+          });
+          if (isFirstLoad) stickToBottomRef.current = true;
         }
         const incoming = next.filter((m) => !m.fromMe && m.status !== 'read');
         const ids = incoming.filter((m) => !readMarkedRef.current.has(m.id)).map((m) => m.id);
@@ -318,19 +584,43 @@ export function InboxPage() {
       } catch (error) {
         if (!older) setPageError(errorMessage(error));
       } finally {
-        setLoadingMessages(false);
+        if (isFirstLoad) setLoadingMessages(false);
+        if (older) setLoadingOlder(false);
       }
     },
-    [activeConnectionId, selectedChat],
+    [activeConnectionId, selectedChat, messages.length],
   );
+
+  const handleLoadOlder = useCallback(() => {
+    const oldest = [...messages].sort((a, b) => a.timestamp - b.timestamp)[0];
+    if (!oldest) return;
+    void fetchMessages(true, oldest.timestamp, oldest.id);
+  }, [fetchMessages, messages]);
 
   const selectChat = useCallback((chat: UnifiedConversationDto) => {
     setSelectedChat(chat);
     setMessages([]);
-
     setSendError(null);
     readMarkedRef.current.clear();
     stickToBottomRef.current = true;
+    prevMsgIdsRef.current = new Set();
+    setIsNewIds(new Set());
+    // INBOX-190: mobile push p/ Back voltar à lista; desktop replace via efeito URL
+    if (window.innerWidth <= 900) {
+      const next = new URLSearchParams(searchParams);
+      next.set('chat', chat.chatId);
+      next.set('canal', activeConnectionId === null ? 'all' : activeConnectionId);
+      if (searchQuery) next.set('busca', searchQuery);
+      setSearchParams(next, { replace: false });
+    }
+    setTimeout(() => textareaRef.current?.focus(), 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeConnectionId, searchQuery]);
+
+  const handleBack = useCallback(() => {
+    setSelectedChat(null);
+    setMessages([]);
+    searchInputRef.current?.focus();
   }, []);
 
   useEffect(() => {
@@ -381,19 +671,21 @@ export function InboxPage() {
 
   const handleRetry = useCallback(async (messageId: string) => {
     const item = outbox.get(messageId);
-    if (!item) return;
-    setSending(true);
+    if (!item || retryingId === messageId) return;
+    setRetryingId(messageId);
     setSendError(null);
     setMessages((prev) => prev.map((message) => message.id === messageId ? { ...message, status: 'pending' } : message));
     try {
       await deliverOutboxItem(item);
+      setLiveAnnouncement('Mensagem enviada');
+      textareaRef.current?.focus();
     } catch (error) {
       setMessages((prev) => prev.map((message) => message.id === messageId ? { ...message, status: 'failed' } : message));
       setSendError(errorMessage(error));
     } finally {
-      setSending(false);
+      setRetryingId(null);
     }
-  }, [outbox, deliverOutboxItem]);
+  }, [outbox, deliverOutboxItem, retryingId]);
 
   const handleSend = useCallback(async () => {
     const text = draft.trim();
@@ -446,6 +738,8 @@ export function InboxPage() {
       }
     }
     setSending(false);
+    if (!allFailed) setLiveAnnouncement('Mensagem enviada');
+    textareaRef.current?.focus();
     if (allFailed && composerEmptyRef.current) {
       setDraft(sendSnapshot.draft);
       setAttachments(sendSnapshot.attachments);
@@ -467,16 +761,46 @@ export function InboxPage() {
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const files = event.target.files;
     if (!files) return;
-    const newFiles = Array.from(files).slice(0, 5 - attachments.length);
-    setAttachments((prev) => [...prev, ...newFiles]);
+    const all = Array.from(files);
+    // INBOX-114/208: valida tipo/tamanho antes da bolha otimista
+    const valid: File[] = [];
+    let warning: string | null = null;
+    const MAX_BYTES = 16 * 1024 * 1024;
+    for (const f of all) {
+      if (f.size > MAX_BYTES) {
+        warning = `Arquivo maior que ${formatFileSize(MAX_BYTES)}: ${f.name}`;
+        continue;
+      }
+      const okType = f.type.startsWith('image/') || f.type.startsWith('video/') || f.type.startsWith('audio/') || f.type === 'application/pdf';
+      if (!okType) {
+        warning = `Tipo não suportado: ${f.name}`;
+        continue;
+      }
+      valid.push(f);
+    }
+    const room = Math.max(0, 5 - attachments.length);
+    if (valid.length > room) {
+      warning = 'Máximo de 5 anexos por mensagem';
+      valid.length = room;
+    }
+    if (warning) setAttachWarning(warning);
+    if (valid.length > 0) {
+      setAttachments((prev) => [...prev, ...valid]);
+      setLiveAnnouncement(valid.map((f) => `Anexo ${f.name} adicionado`).join('. '));
+    }
     event.target.value = '';
   };
 
   const removeAttachment = (index: number) => {
+    const removed = attachments[index];
     setAttachments((prev) => prev.filter((_, i) => i !== index));
+    if (removed) setLiveAnnouncement(`Anexo removido: ${removed.name}`);
   };
 
-  const clearQuotedReply = () => setQuotedReply(null);
+  const clearQuotedReply = () => {
+    setQuotedReply(null);
+    setLiveAnnouncement('Citação removida');
+  };
 
   const handleMessagesScroll = () => {
     const container = messagesContainerRef.current;
@@ -489,18 +813,72 @@ export function InboxPage() {
     [messages],
   );
 
+  // INBOX-177: pré-compute dia/bubbleColor O(n) — sem find por item
+  const chatConnection = useMemo(
+    () => (selectedChat?.connectionId ? connections.find((c) => c.id === selectedChat.connectionId) : activeConnection),
+    [selectedChat, connections, activeConnection],
+  );
+  const bubbleColor = chatConnection?.color ?? selectedChat?.instanceColor ?? 'var(--conn-fallback)';
+
+  const dayLabels = useMemo(() => {
+    const map = new Map<string, string | null>();
+    let prevDay: string | null = null;
+    for (const m of sortedMessages) {
+      const day = dayLabel(m.timestamp);
+      map.set(m.id, day !== prevDay ? day : null);
+      prevDay = day;
+    }
+    return map;
+  }, [sortedMessages]);
+
+  // Resumo de polling da lista (INBOX-134): debounce simples via ref de timer
+  const chatsPollSummaryRef = useRef<number | null>(null);
+  useEffect(() => {
+    const next = new Map(chats.map((c) => [c.chatId, c.lastMessage?.timestamp ?? 0]));
+    let changed = 0;
+    for (const [id, ts] of next) {
+      const prevTs = prevChatsRef.current.get(id);
+      if (prevTs !== undefined && prevTs !== ts) changed++;
+    }
+    if (changed > 0) {
+      clearTimeout(chatsPollSummaryRef.current ?? undefined);
+      chatsPollSummaryRef.current = window.setTimeout(() => {
+        setPollSummary(`${changed} ${changed === 1 ? 'conversa atualizada' : 'conversas atualizadas'}`);
+      }, 600);
+    }
+    prevChatsRef.current = next;
+  }, [chats]);
+
+  // Scroll stick-to-bottom após render (INBOX-125)
+  useEffect(() => {
+    if (stickToBottomRef.current) {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'auto', block: 'end' });
+    }
+  }, [sortedMessages.length]);
+
   const charCount = draft.length;
   const MAX_TEXT_LENGTH = 4096;
   const charCountWarn = charCount > MAX_TEXT_LENGTH * 0.9;
-  const canSend = (draft.trim() !== '' || attachments.length > 0) && !sending && canMessage;
+  const exceedsMax = charCount > MAX_TEXT_LENGTH;
+  const canSend = (draft.trim() !== '' || attachments.length > 0) && !sending && !exceedsMax && canMessage;
+  const sendDisabledReason = !canMessage
+    ? 'Sem permissão para enviar'
+    : sending
+      ? 'Enviando…'
+      : exceedsMax
+        ? 'Mensagem excede 4096 caracteres'
+        : draft.trim() === '' && attachments.length === 0
+          ? 'Escreva uma mensagem ou anexe um arquivo'
+          : '';
 
   if (!canMessage) {
     return (
       <section className="inbox-page" aria-label="Caixa de entrada">
+        <h2 className="sr-only">Caixa de entrada</h2>
         <div className="state-panel empty-state" role="alert">
           <Icon name="warning" size={22} />
-          <h2>Sem permissão</h2>
-          <p>Seu perfil não tem permissão para ler ou enviar mensagens (campanhas.view).</p>
+          <h2>Sem acesso ao WhatsApp</h2>
+          <p>Seu perfil não tem permissão para ler ou enviar mensagens.</p>
         </div>
       </section>
     );
@@ -508,12 +886,19 @@ export function InboxPage() {
 
   return (
     <section className={`inbox-page${isMobile && selectedChat ? ' sidebar-hidden' : ''}`} aria-label="Caixa de entrada">
+      <h1 className="sr-only">Caixa de entrada</h1>
+      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {liveAnnouncement}
+      </div>
+      <div className="sr-only" role="status" aria-live="polite" aria-atomic="false">
+        {pollSummary}
+      </div>
       {pageError && (
         <div className="inbox-error-banner" role="alert">
           <Icon name="warning" size={14} />
           <strong>Não foi possível carregar os dados</strong>
           <span>{pageError}</span>
-          <button className="button-quiet" type="button" onClick={fetchConnections}>
+          <button className="button-quiet" type="button" onClick={() => void fetchConnections()}>
             Tentar novamente
           </button>
         </div>
@@ -526,7 +911,7 @@ export function InboxPage() {
           </span>
           <strong>Nenhuma conexão WhatsApp</strong>
           <p>Crie uma conexão em Conexões para começar a usar a caixa de entrada.</p>
-          <Link to="/conexoes" className="button button-secondary button-compact" type="button">
+          <Link to="/conexoes" className="button button-secondary button-compact">
             Ir para Conexões
           </Link>
         </div>
@@ -537,13 +922,24 @@ export function InboxPage() {
           <div className="inbox-topbar">
             <div className="inbox-search search-field">
               <Icon name="search" size={14} />
+              <label htmlFor="inbox-search" className="sr-only">Buscar conversas</label>
               <input
+                id="inbox-search"
+                ref={searchInputRef}
+                type="search"
+                inputMode="search"
+                autoComplete="off"
                 className="text-input"
                 aria-label="Buscar conversas"
                 placeholder="Buscar conversas"
                 value={searchQuery}
                 onChange={handleSearchChange}
               />
+              {searchQuery && (
+                <button type="button" className="button-quiet" onClick={handleClearSearch} aria-label="Limpar busca">
+                  <Icon name="close" size={14} />
+                </button>
+              )}
             </div>
 
             <ChannelSwitcher
@@ -556,6 +952,7 @@ export function InboxPage() {
           </div>
 
           <aside className="inbox-sidebar" aria-label="Conexões e conversas">
+            <h2 className="sr-only">Conversas</h2>
             {!loadingConnections && connections.length > 0 && (
               <>
                 <UnifiedConversationList
@@ -588,11 +985,7 @@ export function InboxPage() {
                       className="inbox-back"
                       type="button"
                       aria-label="Voltar à lista de conversas"
-                      onClick={() => {
-                        setSelectedChat(null);
-                        setMessages([]);
-
-                      }}
+                      onClick={handleBack}
                     >
                       Voltar
                     </button>
@@ -610,7 +1003,7 @@ export function InboxPage() {
                     </span>
                   </div>
                   <div className="inbox-thread-info">
-                    <div className="inbox-thread-name">{selectedChat.displayName}</div>
+                    <h2 className="inbox-thread-name">{selectedChat.displayName}</h2>
                     <div className="inbox-thread-sub">
                       {selectedChat.isGroup ? 'Grupo' : selectedChat.contact ? 'Contato do CRM' : 'WhatsApp'}
                       {selectedChat.contact && ` · ${selectedChat.contact.name}`}
@@ -666,10 +1059,25 @@ export function InboxPage() {
                   </div>
                 )}
 
-                <div className="inbox-messages" ref={messagesContainerRef} role="log" aria-label="Mensagens da conversa" onScroll={handleMessagesScroll}>
+                <div
+                  className="inbox-messages"
+                  ref={messagesContainerRef}
+                  role="log"
+                  aria-label="Mensagens da conversa"
+                  aria-live="polite"
+                  aria-atomic="false"
+                  tabIndex={0}
+                  onScroll={handleMessagesScroll}
+                >
+                  {hasOlder && messages.length > 0 && (
+                    <button type="button" className="button button-secondary button-compact" onClick={handleLoadOlder} disabled={loadingOlder}>
+                      {loadingOlder ? 'Carregando…' : 'Carregar mensagens mais antigas'}
+                    </button>
+                  )}
                   {loadingMessages && messages.length === 0 && (
                     <div className="state-panel" role="status" style={{ padding: '32px 12px' }}>
-                      <span className="button-spinner dark" aria-hidden="true" />
+                      <div className="inbox-skeleton-row" aria-hidden="true" />
+                      <div className="inbox-skeleton-row" aria-hidden="true" />
                       <p>Carregando mensagens…</p>
                     </div>
                   )}
@@ -681,115 +1089,27 @@ export function InboxPage() {
                     </div>
                   )}
                   {sortedMessages.map((message) => {
-                    const isOwn = message.fromMe;
-                    const chatConnection = selectedChat?.connectionId ? connections.find((c) => c.id === selectedChat.connectionId) : activeConnection;
-                    const bubbleColor = chatConnection?.color ?? selectedChat?.instanceColor ?? 'var(--ink-950)';
-                    const showAvatar = !isOwn && (!message.sender?.name || message.type === 'system');
+                    const dayLabelText = dayLabels.get(message.id) ?? null;
+                    const showAvatar = !message.fromMe && (!message.sender?.name || message.type === 'system');
                     return (
                       <div key={`msg-${message.id}`} className="message-wrapper">
-                        {(() => {
-                          const day = dayLabel(message.timestamp);
-                          const prevMsg = sortedMessages.find((m) => m.timestamp < message.timestamp);
-                          const prevDay = prevMsg ? dayLabel(prevMsg.timestamp) : null;
-                          const showDay = day !== prevDay;
-                          return showDay ? (
-                            <div className="inbox-day" key={`day-${message.id}`}>
-                              <div className="inbox-day-line" />
-                              <span className="inbox-day-label">{day}</span>
-                              <div className="inbox-day-line" />
-                            </div>
-                          ) : null;
-                        })()}
-                        <div className={`inbox-message${isOwn ? ' outgoing' : ' incoming'}`}>
-                          {showAvatar && (
-                            <div className="inbox-message-avatar">
-                              <span
-                                className="avatar"
-                                style={{ backgroundColor: `hsl(${avatarHue(message.sender?.name ?? 'Unknown')}, 65%, 60%)` }}
-                                aria-hidden="true"
-                              >
-                                {initials(message.sender?.name ?? 'Unknown')}
-                              </span>
-                            </div>
-                          )}
-                          <div style={{ flex: '0 0 auto', maxWidth: '72%', position: 'relative' }}>
-                            <div className={`inbox-bubble${isOwn ? ' outgoing' : ' incoming'}`} style={isOwn ? ({ '--bubble': bubbleColor } as CSSProperties) : {}}>
-                              {message.revoked ? (
-                                <p style={{ margin: 0, fontStyle: 'italic', color: 'var(--ink-500)' }}>Mensagem removida</p>
-                              ) : message.type === 'media' && message.media ? (
-                                <div className="inbox-media">
-                                  {message.media.kind === 'image' && (
-                                    <img src={mediaUrl(selectedChat?.connectionId, message.media.path)} alt={message.text ?? 'Imagem'} style={{ maxWidth: '100%', borderRadius: '8px' }} />
-                                  )}
-                                  {message.media.kind === 'video' && (
-                                    <video src={mediaUrl(selectedChat?.connectionId, message.media.path)} controls preload="metadata" style={{ maxWidth: '100%', borderRadius: '8px' }} />
-                                  )}
-                                  {message.media.kind === 'audio' && (
-                                    <audio src={mediaUrl(selectedChat?.connectionId, message.media.path)} controls preload="metadata" style={{ width: '260px', maxWidth: '100%' }} />
-                                  )}
-                                  {(message.media.kind === 'document' || message.media.kind === 'sticker') && (
-                                    <a
-                                      href={mediaUrl(selectedChat?.connectionId, message.media.path)}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="inbox-document"
-                                      aria-label={`Abrir ${mediaLabel(message.media.kind)}${message.media.kind === 'document' ? ` (${formatFileSize(message.media.size)})` : ''}`}
-                                    >
-                                      <Icon name="download" size={14} />
-                                      <div>
-                                        <strong>{message.text ?? mediaLabel(message.media.kind)}</strong>
-                                        <span>{formatFileSize(message.media.size)}</span>
-                                      </div>
-                                    </a>
-                                  )}
-                                  {message.text && <p style={{ margin: '8px 0 0' }}>{message.text}</p>}
-                                </div>
-                              ) : (
-                                <p style={{ margin: 0 }}>{message.text}</p>
-                              )}
-                              <span className="inbox-message-time">{formatTime(message.timestamp)}</span>
-                            </div>
-                            {isOwn && (
-                              <div className="inbox-message-status">
-                                {message.status === 'pending' && (
-                                  <span title="Enviando…" aria-label="Enviando">
-                                    <Icon name="clock" size={12} />
-                                  </span>
-                                )}
-                                {message.status === 'sent' && (
-                                  <span className="status-sent" title="Enviado" aria-label="Enviado">
-                                    <Icon name="check" size={12} />
-                                  </span>
-                                )}
-                                {message.status === 'delivered' && (
-                                  <span className="status-delivered" title="Entregue" aria-label="Entregue">
-                                    <Icon name="check-check" size={12} />
-                                  </span>
-                                )}
-                                {message.status === 'read' && (
-                                  <span className="status-read" title="Lido" aria-label="Lido">
-                                    <Icon name="check-check" size={12} />
-                                  </span>
-                                )}
-                                {message.status === 'failed' && (
-                                  <>
-                                    <span className="status-failed" title="Falha ao enviar" aria-label="Falha ao enviar">
-                                      <Icon name="warning" size={12} />
-                                    </span>
-                                    <button
-                                      className="inbox-retry"
-                                      type="button"
-                                      onClick={() => handleRetry(message.id)}
-                                      aria-label="Tentar enviar novamente"
-                                    >
-                                      Tentar novamente
-                                    </button>
-                                  </>
-                                )}
-                              </div>
-                            )}
+                        {dayLabelText ? (
+                          <div className="inbox-day">
+                            <div className="inbox-day-line" />
+                            <span className="inbox-day-label">{dayLabelText}</span>
+                            <div className="inbox-day-line" />
                           </div>
-                        </div>
+                        ) : null}
+                        <MessageBubble
+                          message={message}
+                          isOwn={message.fromMe}
+                          bubbleColor={bubbleColor}
+                          connectionId={selectedChat?.connectionId}
+                          showAvatar={showAvatar}
+                          isNew={isNewIds.has(message.id)}
+                          onRetry={handleRetry}
+                          retryingId={retryingId}
+                        />
                       </div>
                     );
                   })}
@@ -797,10 +1117,18 @@ export function InboxPage() {
                 </div>
 
                 <div className="inbox-composer">
+                  {attachWarning && (
+                    <p className="inbox-attach-warning" role="alert">
+                      {attachWarning}
+                      <button type="button" className="button-quiet" onClick={() => setAttachWarning(null)} aria-label="Dispensar aviso de anexo">
+                        Dispensar
+                      </button>
+                    </p>
+                  )}
                   {quotedReply && (
                     <div className="inbox-quoted-bar">
                       <strong>{quotedReply.senderName ?? 'Mensagem'}</strong>
-                      <span>{quotedReply.text ?? '[Mídia]'}</span>
+                      <span>{quotedReply.text ?? mediaLabel(quotedReply.mediaKind)}</span>
                       <button className="button-quiet" type="button" onClick={clearQuotedReply} aria-label="Remover citação">
                         <Icon name="close" size={14} />
                       </button>
@@ -811,13 +1139,18 @@ export function InboxPage() {
                       <label htmlFor="inbox-textarea" className="sr-only">Mensagem</label>
                       <textarea
                         id="inbox-textarea"
+                        ref={textareaRef}
+                        name="message"
+                        lang="pt-BR"
+                        spellCheck={true}
+                        autoComplete="off"
                         className="inbox-textarea"
                         placeholder="Digite uma mensagem…"
                         value={draft}
                         onChange={handleTextChange}
                         onKeyDown={handleKeyDown}
                         rows={1}
-                        style={{ height: 'auto', minHeight: '44px' }}
+                        aria-describedby={sendDisabledReason ? 'inbox-send-reason' : undefined}
                       />
                     </div>
                     <div className="inbox-composer-actions">
@@ -845,24 +1178,45 @@ export function InboxPage() {
                       {attachments.map((file, idx) => (
                         <div key={idx} className="inbox-attach-preview">
                           <span>{file.name}</span>
-                          <button type="button" className="button-quiet" onClick={() => removeAttachment(idx)} aria-label="Remover anexo">
+                          <button type="button" className="button-quiet" onClick={() => removeAttachment(idx)} disabled={sending} aria-label={`Remover anexo ${file.name}`}>
                             <Icon name="close" size={14} />
                           </button>
                         </div>
                       ))}
-                      <div className={`inbox-char-count${charCountWarn ? ' warn' : ''}`}>
-                        {charCount} / {MAX_TEXT_LENGTH}
+                      <div
+                        className={`inbox-char-count${charCountWarn ? ' warn' : ''}`}
+                        aria-live="polite"
+                        aria-label={
+                          exceedsMax
+                            ? `Mensagem excede ${intFormatter.format(MAX_TEXT_LENGTH)} caracteres — apague ${intFormatter.format(charCount - MAX_TEXT_LENGTH)}`
+                            : `${intFormatter.format(charCount)} de ${intFormatter.format(MAX_TEXT_LENGTH)} caracteres`
+                        }
+                      >
+                        {charCountWarn || exceedsMax ? (
+                          <>
+                            {intFormatter.format(charCount)} de {intFormatter.format(MAX_TEXT_LENGTH)} caracteres
+                            {exceedsMax ? ` — apague ${intFormatter.format(charCount - MAX_TEXT_LENGTH)}` : ''}
+                          </>
+                        ) : (
+                          <>
+                            {intFormatter.format(charCount)} de {intFormatter.format(MAX_TEXT_LENGTH)} caracteres
+                          </>
+                        )}
                       </div>
                       <button
                         className="button button-primary inbox-send"
                         type="button"
-                        onClick={handleSend}
+                        onClick={() => void handleSend()}
                         disabled={!canSend}
                         aria-label="Enviar mensagem"
+                        aria-describedby={sendDisabledReason ? 'inbox-send-reason' : undefined}
                       >
                         <Icon name="arrow-right" size={16} aria-hidden="true" />
                         <span className="inbox-send-text">Enviar</span>
                       </button>
+                      {sendDisabledReason && (
+                        <span id="inbox-send-reason" className="sr-only">{sendDisabledReason}</span>
+                      )}
                     </div>
                   </div>
                 </div>

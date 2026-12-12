@@ -14,6 +14,7 @@ interface SheetProps {
   testId?: string;
   width?: SheetWidth;
   triggerId?: string | undefined;
+  initialFocusRef?: React.RefObject<HTMLElement | null> | undefined;
 }
 
 const WIDTH_STYLES: Record<SheetWidth, string> = {
@@ -29,7 +30,10 @@ const SNAP_HEIGHT: Record<SnapPoint, number> = {
   full: 100,
 };
 
-export function Sheet({ open, onClose, title, children, footer, testId, width = 'md', triggerId }: SheetProps) {
+const SNAP_ORDER: SnapPoint[] = ['collapsed', 'half', 'full'];
+const SNAP_THRESHOLD_PX = 60;
+
+export function Sheet({ open, onClose, title, children, footer, testId, width = 'md', triggerId, initialFocusRef }: SheetProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const previousActiveElement = useRef<HTMLElement | null>(null);
   const wasOpen = useRef(false);
@@ -37,9 +41,29 @@ export function Sheet({ open, onClose, title, children, footer, testId, width = 
   const [visible, setVisible] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
   const [snap, setSnap] = useState<SnapPoint>('half');
+  const snapRef = useRef<SnapPoint>('half');
   const [dragStart, setDragStart] = useState<{ y: number; snap: SnapPoint } | null>(null);
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const [dragOffset, setDragOffset] = useState<number | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const [snapOffset, setSnapOffset] = useState(0);
+  const snapAnimRef = useRef(0);
+  const [reducedMotion, setReducedMotion] = useState(
+    () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
+  );
+  const reducedMotionRef = useRef(reducedMotion);
   const sheetTitleId = useId();
+
+  useEffect(() => {
+    const media = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    if (!media) return;
+    const update = () => {
+      setReducedMotion(media.matches);
+      reducedMotionRef.current = media.matches;
+    };
+    update();
+    media.addEventListener?.('change', update);
+    return () => media.removeEventListener?.('change', update);
+  }, []);
 
   useEffect(() => {
     const update = () => setIsMobile(window.innerWidth <= 900);
@@ -50,35 +74,41 @@ export function Sheet({ open, onClose, title, children, footer, testId, width = 
 
   useEffect(() => {
     let frame: number | undefined;
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    let timer: number | undefined;
 
     if (open) {
       wasOpen.current = true;
       previousActiveElement.current = document.activeElement as HTMLElement;
       setMounted(true);
+      snapRef.current = 'half';
       setSnap('half');
+      setSnapOffset(0);
+      setDragOffset(null);
+      setDragging(false);
       document.body.style.overflow = 'hidden';
       frame = requestAnimationFrame(() => {
         setVisible(true);
-        panelRef.current?.focus();
+        (initialFocusRef?.current ?? panelRef.current)?.focus();
       });
     } else if (wasOpen.current) {
       wasOpen.current = false;
       setVisible(false);
       setDragStart(null);
-      timer = setTimeout(() => {
+      setDragOffset(null);
+      setDragging(false);
+      timer = window.setTimeout(() => {
         setMounted(false);
         document.body.style.overflow = '';
         const trigger = triggerId ? document.getElementById(triggerId) : null;
         (trigger ?? previousActiveElement.current)?.focus();
-      }, reducedMotion ? 0 : 200);
+      }, reducedMotionRef.current ? 0 : 200);
     }
 
     return () => {
       if (frame !== undefined) cancelAnimationFrame(frame);
       clearTimeout(timer);
     };
-  }, [open, triggerId, reducedMotion]);
+  }, [open, triggerId, initialFocusRef]);
 
   useEffect(() => () => {
     document.body.style.overflow = '';
@@ -112,45 +142,105 @@ export function Sheet({ open, onClose, title, children, footer, testId, width = 
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [open, onClose]);
 
+  // Troca de snap mantendo `height` (contrato do Sheet.test): compensa a altura
+  // nova com um deslocamento em vh e anima só `transform` de volta a 0.
+  const goToSnap = (next: SnapPoint) => {
+    const prev = snapRef.current;
+    snapRef.current = next;
+    setSnap(next);
+    setDragStart(null);
+    setDragOffset(null);
+    setDragging(false);
+    const diff = SNAP_HEIGHT[next] - SNAP_HEIGHT[prev];
+    if (diff !== 0) {
+      setSnapOffset(diff);
+      const token = ++snapAnimRef.current;
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (snapAnimRef.current === token) setSnapOffset(0);
+      }));
+    }
+  };
+
+  const getY = (event: React.TouchEvent | React.MouseEvent): number | undefined =>
+    'touches' in event
+      ? (event.touches[0] ?? event.changedTouches?.[0])?.clientY
+      : event.clientY;
+
   const handleDragStart = (event: React.TouchEvent | React.MouseEvent) => {
     if (!isMobile) return;
-    const y = 'touches' in event ? event.touches[0]?.clientY : event.clientY;
-    if (y !== undefined) setDragStart({ y, snap });
+    const y = getY(event);
+    if (y !== undefined) {
+      setDragStart({ y, snap });
+      setDragOffset(0);
+      setDragging(true);
+    }
   };
 
   const handleDragMove = (event: React.TouchEvent | React.MouseEvent) => {
     if (!isMobile || !dragStart) return;
-    const y = 'touches' in event ? event.touches[0]?.clientY : event.clientY;
+    const y = getY(event);
     if (y === undefined) return;
     const delta = y - dragStart.y;
-    if (delta < -60 && dragStart.snap !== 'full') {
-      setSnap(dragStart.snap === 'collapsed' ? 'half' : 'full');
-      setDragStart(null);
-    } else if (delta > 60 && dragStart.snap !== 'collapsed') {
-      setSnap(dragStart.snap === 'full' ? 'half' : 'collapsed');
-      setDragStart(null);
+    const index = SNAP_ORDER.indexOf(dragStart.snap);
+    if (delta < -SNAP_THRESHOLD_PX && index < SNAP_ORDER.length - 1) {
+      const next = SNAP_ORDER[index + 1];
+      if (next) goToSnap(next);
+      return;
     }
+    if (delta > SNAP_THRESHOLD_PX && index > 0) {
+      const next = SNAP_ORDER[index - 1];
+      if (next) goToSnap(next);
+      return;
+    }
+    // Abaixo do limiar: o painel segue o dedo via transform contínuo.
+    const range = (100 - SNAP_HEIGHT[dragStart.snap]) * (window.innerHeight / 100);
+    setDragOffset(Math.max(-range, Math.min(range, delta)));
+  };
+
+  const handleDragEnd = (event: React.TouchEvent | React.MouseEvent) => {
+    if (!dragStart) return;
+    const y = getY(event);
+    const start = dragStart;
+    setDragStart(null);
+    setDragging(false);
+    if (y === undefined || !window.innerHeight) {
+      setDragOffset(null);
+      return;
+    }
+    // Snap para o ponto mais próximo da altura efetiva ao soltar.
+    const effective = SNAP_HEIGHT[start.snap] - ((y - start.y) * 100) / window.innerHeight;
+    const target = SNAP_ORDER.reduce((best, point) =>
+      Math.abs(SNAP_HEIGHT[point] - effective) < Math.abs(SNAP_HEIGHT[best] - effective) ? point : best,
+    SNAP_ORDER[0]!);
+    if (target !== start.snap) goToSnap(target);
+    else setDragOffset(null);
   };
 
   if (!mounted) return null;
 
-  const transform = visible
-    ? 'translate(0, 0)'
-    : isMobile
+  const transform = !visible
+    ? isMobile
       ? 'translateY(100%)'
-      : 'translateX(100%)';
+      : 'translateX(100%)'
+    : dragging && dragOffset !== null
+      ? `translateY(${dragOffset}px)`
+      : snapOffset !== 0
+        ? `translateY(${snapOffset}vh)`
+        : 'translate(0, 0)';
 
   return (
     <>
       <div
-        className="fixed inset-0 bg-slate-900/25 dark:bg-slate-900/50 backdrop-blur-sm z-40"
+        className="fixed inset-0"
         aria-hidden="true"
         onClick={(event) => {
           if (event.target === event.currentTarget) onClose();
         }}
         style={{
+          zIndex: 'var(--z-overlay)',
+          background: 'rgba(17, 19, 21, 0.32)',
           opacity: visible ? 1 : 0,
-          transition: reducedMotion ? 'none' : 'opacity 200ms ease-out',
+          transition: reducedMotion ? 'none' : 'opacity 200ms var(--ease-out-expo)',
         }}
       />
       <div
@@ -159,22 +249,23 @@ export function Sheet({ open, onClose, title, children, footer, testId, width = 
         role="dialog"
         aria-modal="true"
         aria-labelledby={`sheet-title-${sheetTitleId}`}
-        className={`fixed z-50 flex flex-col w-full ${WIDTH_STYLES[width]} ${
+        className={`fixed flex flex-col w-full ${WIDTH_STYLES[width]} ${
           isMobile ? 'bottom-0 left-0 right-0 rounded-t-2xl' : 'right-0 top-0'
         } bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-700 shadow-xl`}
         data-snap={snap}
         data-testid={testId}
         style={{
+          zIndex: 'var(--z-sheet)',
           height: isMobile ? `${SNAP_HEIGHT[snap]}vh` : '100vh',
           transform,
-          transition: reducedMotion ? 'none' : 'transform 200ms ease-out, height 200ms ease-out',
+          transition: reducedMotion || dragging ? 'none' : 'transform 200ms var(--ease-out-expo)',
         }}
       >
         <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-slate-700">
-          <h2 id={`sheet-title-${sheetTitleId}`} className="text-lg font-semibold text-slate-900 dark:text-slate-100">{title}</h2>
+          <h2 id={`sheet-title-${sheetTitleId}`} className="text-[18px] font-bold leading-[1.3] tracking-[-0.01em] text-slate-900 dark:text-slate-100">{title}</h2>
           <button
             type="button"
-            className="icon-button p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="icon-button min-h-10 min-w-10 p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
             onClick={onClose}
             aria-label="Fechar"
           >
@@ -183,20 +274,22 @@ export function Sheet({ open, onClose, title, children, footer, testId, width = 
         </div>
         {isMobile && (
           <div
-            className="w-12 h-1.5 bg-slate-300 dark:bg-slate-600 rounded-full mx-auto mt-2 mb-4 cursor-grab active:cursor-grabbing touch-none"
+            className="grid h-11 shrink-0 place-items-center cursor-grab active:cursor-grabbing touch-none"
             data-testid="sheet-handle"
             aria-hidden="true"
             style={{ touchAction: 'none' }}
             onTouchStart={handleDragStart}
             onTouchMove={handleDragMove}
-            onTouchEnd={() => setDragStart(null)}
+            onTouchEnd={handleDragEnd}
             onMouseDown={handleDragStart}
             onMouseMove={handleDragMove}
-            onMouseUp={() => setDragStart(null)}
-            onMouseLeave={() => setDragStart(null)}
-          />
+            onMouseUp={handleDragEnd}
+            onMouseLeave={handleDragEnd}
+          >
+            <span className="w-12 h-1.5 bg-slate-300 dark:bg-slate-600 rounded-full" />
+          </div>
         )}
-        <div className="flex-1 overflow-y-auto p-4">{children}</div>
+        <div className="flex-1 overflow-y-auto p-4" style={{ overscrollBehavior: 'contain' }}>{children}</div>
         {footer ? <div className="sheet-footer">{footer}</div> : null}
       </div>
     </>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type {
   CampaignDto,
@@ -14,7 +14,7 @@ import { Sheet } from '../components/Sheet';
 import { EmptyState, ErrorState, LoadingSkeleton } from '../components/Ui';
 import { NovaConexaoSheet } from '../components/NovaConexaoSheet';
 import { apiRequest, errorMessage } from '../lib/api';
-import { formatDate } from '../lib/format';
+import { formatDate, formatNumber } from '../lib/format';
 import { DataTable } from '../components/DataTable';
 import type { DataTableColumn, DataTableRowAction } from '../components/DataTable';
 import '../styles/campaigns.css';
@@ -41,19 +41,134 @@ const RECIPIENT_STATUS_LABELS: Record<RecipientStatus, string> = {
   failed: 'Falhou',
 };
 
-const RECIPIENT_STATUS_COLORS: Record<RecipientStatus, string> = {
-  pending: 'var(--ink-500)',
-  sending: 'var(--orange-500)',
-  sent: 'var(--success)',
-  failed: 'var(--orange-600)',
-};
-
 const createSteps = [
   { key: 'connection', label: 'Conexão' },
   { key: 'source', label: 'Origem' },
   { key: 'message', label: 'Mensagem' },
   { key: 'review', label: 'Revisão' },
 ] as const;
+
+type CreateStepKey = (typeof createSteps)[number]['key'];
+
+const STEP_URL_VALUES: Record<CreateStepKey, string> = {
+  connection: 'conexao',
+  source: 'origem',
+  message: 'mensagem',
+  review: 'revisao',
+};
+
+const STEP_KEY_BY_URL: Record<string, CreateStepKey> = {
+  conexao: 'connection',
+  origem: 'source',
+  mensagem: 'message',
+  revisao: 'review',
+};
+
+const STEP_NEXT_LABEL: Record<CreateStepKey, string> = {
+  connection: 'Continuar para Origem',
+  source: 'Continuar para Mensagem',
+  message: 'Continuar para Revisão',
+  review: '',
+};
+
+const STEP_PREV_LABEL: Record<string, string> = {
+  source: 'Voltar para Conexão',
+  message: 'Voltar para Origem',
+  review: 'Voltar para Mensagem',
+};
+
+/** Linhas "Falta: …" do passo atual — mesma fonte dos erros de submitCampaign. */
+function missingForStep(state: CreateCampaignState): string[] {
+  if (state.step === 'connection') {
+    const missing: string[] = [];
+    if (!state.connectionId) missing.push('Falta: selecionar a conexão');
+    if (!state.name.trim()) missing.push('Falta: informar o nome da campanha');
+    return missing;
+  }
+  if (state.step === 'source') {
+    if (state.sourceType === 'csv') {
+      const missing: string[] = [];
+      if (!state.csvFile) missing.push('Falta: enviar o arquivo CSV');
+      else if (!state.csvPreview) missing.push('Falta: visualizar a amostra');
+      else if (!state.phoneColumn) missing.push('Falta: escolher a coluna de telefone');
+      return missing;
+    }
+    return state.selectedContactIds.length === 0 ? ['Falta: selecionar pelo menos 1 contato'] : [];
+  }
+  if (state.step === 'message') {
+    const idx = state.messageVariants.findIndex((v) => !v.trim());
+    return idx >= 0 ? [`Falta: escrever o texto da variante ${idx + 1}`] : [];
+  }
+  return [];
+}
+
+function firstInvalidFieldId(state: CreateCampaignState): string | null {
+  if (state.step === 'connection') {
+    if (!state.connectionId) return 'campaign-connection';
+    if (!state.name.trim()) return 'campaign-name';
+    return null;
+  }
+  if (state.step === 'source') {
+    if (state.sourceType === 'csv') {
+      if (!state.csvFile || !state.csvPreview) return 'csv-dropzone';
+      if (!state.phoneColumn) return 'phone-column';
+      return null;
+    }
+    return state.selectedContactIds.length === 0 ? 'campaign-error-summary' : null;
+  }
+  if (state.step === 'message') {
+    const idx = state.messageVariants.findIndex((v) => !v.trim());
+    return idx >= 0 ? `variant-${idx + 1}` : null;
+  }
+  return null;
+}
+
+function isCreateDirty(state: CreateCampaignState): boolean {
+  return Boolean(
+    state.name.trim() ||
+    state.connectionId ||
+    state.csvFile ||
+    state.csvPreview ||
+    state.phoneColumn ||
+    state.selectedContactIds.length > 0 ||
+    state.messageVariants.some((v) => v.trim()) ||
+    state.messageVariants.length !== 1
+  );
+}
+
+function FieldErrorRow({ id, message }: { id: string; message: string }) {
+  return (
+    <p className="field-error" id={id}>
+      <Icon name="warning" size={14} aria-hidden="true" />
+      <span>{message}</span>
+    </p>
+  );
+}
+
+const RecipientRow = memo(function RecipientRow({ recipient }: { recipient: CampaignRecipientDto }) {
+  const statusIcon = recipient.status === 'sent' ? 'check' : recipient.status === 'sending' ? 'timer' : recipient.status === 'failed' ? 'warning' : 'clock';
+  return (
+    <article className="recipient-item">
+      <div className="recipient-avatar" aria-hidden="true">{recipient.chatId.match(/[A-Za-z0-9]/)?.[0].toUpperCase() ?? '?'}</div>
+      <div className="recipient-contact">
+        <strong>{recipient.chatId}</strong>
+        <span>{recipient.phone}</span>
+      </div>
+      <span className={`recipient-status ${recipient.status}`}>
+        <Icon name={statusIcon} size={12} aria-hidden="true" />
+        {RECIPIENT_STATUS_LABELS[recipient.status]}
+      </span>
+      <div className="recipient-meta">
+        <span className="tabular-nums">{formatNumber(recipient.attempts)} {recipient.attempts === 1 ? 'tentativa' : 'tentativas'}</span>
+        <span>{recipient.sentAt ? `Enviado em ${formatDate(recipient.sentAt)}` : 'Ainda não enviado'}</span>
+      </div>
+      {(recipient.renderedMessage ?? recipient.chosenVariant) && (
+        <p className="recipient-message">{recipient.renderedMessage ?? recipient.chosenVariant}</p>
+      )}
+      {recipient.lastError && <p className="recipient-error">{recipient.lastError}</p>}
+    </article>
+  );
+});
 
 interface CreateCampaignState {
   step: 'connection' | 'source' | 'message' | 'review';
@@ -221,10 +336,28 @@ export function CampaignsPage() {
   const [, forceDetailUpdate] = useState(0);
   const [sortColumn, setSortColumn] = useState<string | null>(null);
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc' | null>(null);
+  const [confirmDiscardCreate, setConfirmDiscardCreate] = useState(false);
+  const [detailSuccess, setDetailSuccess] = useState<string | null>(null);
+  const [detailSaveError, setDetailSaveError] = useState<string | null>(null);
 
   const handleSort = useCallback((column: string, direction: 'asc' | 'desc' | null) => {
     setSortColumn(column);
-    setSortDirection(direction);
+    const next = new URLSearchParams(searchParams);
+    if (column && direction) next.set('sort', `${column}:${direction}`);
+    else next.delete('sort');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
+
+  useEffect(() => {
+    const sort = searchParams.get('sort');
+    if (!sort) return;
+    const [column, direction] = sort.split(':');
+    if (column && (direction === 'asc' || direction === 'desc') && column !== sortColumn) {
+      setSortColumn(column);
+      setSortDirection(direction);
+    }
+    // lê a URL uma vez na montagem; depois disso handleSort é a fonte.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const reload = useCallback(() => {
@@ -303,18 +436,27 @@ export function CampaignsPage() {
   const openDetail = useCallback((id: string) => {
     const next = new URLSearchParams(searchParams);
     next.set('detail', id);
-    setSearchParams(next, { replace: true });
+    setSearchParams(next, { replace: false });
   }, [searchParams, setSearchParams]);
 
   const closeDetail = useCallback(() => {
     const next = new URLSearchParams(searchParams);
     next.delete('detail');
+    next.delete('step');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
+
+  const goCreateStep = useCallback((nextStep: CreateStepKey) => {
+    setCreateState((s) => ({ ...s, step: nextStep, error: null }));
+    const next = new URLSearchParams(searchParams);
+    next.set('step', STEP_URL_VALUES[nextStep]);
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams]);
 
   const handleCreateOpen = useCallback(() => {
+    const urlStep = STEP_KEY_BY_URL[searchParams.get('step') ?? ''] ?? null;
     setCreateState({
-      step: 'connection',
+      step: urlStep ?? 'connection',
       connectionId: null,
       name: '',
       sourceType: 'csv',
@@ -330,38 +472,54 @@ export function CampaignsPage() {
       busy: false,
     });
     setCreateOpen(true);
-  }, []);
+  }, [searchParams]);
 
   const handleCreateClose = useCallback(() => {
+    if (isCreateDirty(createState) && !confirmDiscardCreate) {
+      setConfirmDiscardCreate(true);
+      return;
+    }
+    setConfirmDiscardCreate(false);
     setCreateOpen(false);
-  }, []);
+    const next = new URLSearchParams(searchParams);
+    next.delete('step');
+    setSearchParams(next, { replace: true });
+  }, [createState, confirmDiscardCreate, searchParams, setSearchParams]);
 
   const nextStep = useCallback(() => {
-    setCreateState((s) => {
-      if (s.step === 'connection') return { ...s, step: 'source', error: null };
-      if (s.step === 'source') return { ...s, step: 'message', error: null };
-      if (s.step === 'message') return { ...s, step: 'review', error: null };
-      return s;
-    });
-  }, []);
+    if (!canProceed(createState.step, createState)) {
+      const targetId = firstInvalidFieldId(createState);
+      if (targetId) {
+        const el = document.getElementById(targetId);
+        el?.focus();
+      }
+      return;
+    }
+    const targets: Partial<Record<CreateStepKey, CreateStepKey>> = { connection: 'source', source: 'message', message: 'review' };
+    const target = targets[createState.step];
+    if (target) goCreateStep(target);
+  }, [createState, goCreateStep]);
 
   const prevStep = useCallback(() => {
-    setCreateState((s) => {
-      if (s.step === 'source') return { ...s, step: 'connection', error: null };
-      if (s.step === 'message') return { ...s, step: 'source', error: null };
-      if (s.step === 'review') return { ...s, step: 'message', error: null };
-      return s;
-    });
-  }, []);
+    const targets: Partial<Record<CreateStepKey, CreateStepKey>> = { source: 'connection', message: 'source', review: 'message' };
+    const target = targets[createState.step];
+    if (target) goCreateStep(target);
+  }, [createState.step, goCreateStep]);
 
   const handleCsvFileChange = useCallback((file: File | null) => {
+    if (file && !(/\.csv$/i.test(file.name) || file.type === 'text/csv' || file.type === 'application/vnd.ms-excel')) {
+      const extMatch = /\.([^.]+)$/.exec(file.name);
+      const ext = extMatch ? `.${extMatch[1]}` : '';
+      setCreateState((s) => ({ ...s, error: `Envie um arquivo .csv — o arquivo selecionado é ${ext || 'inválido'}` }));
+      return;
+    }
     setCreateState((s) => ({ ...s, csvFile: file, csvPreview: null, phoneColumn: null, error: null }));
   }, []);
 
   const handleCsvPreview = useCallback(async () => {
     const { csvFile } = createState;
     if (!csvFile) {
-      setCreateState((s) => ({ ...s, error: 'Selecione o arquivo CSV' }));
+      setCreateState((s) => ({ ...s, error: 'Envie um arquivo CSV ou arraste-o para a área acima' }));
       return;
     }
     setCreateState((s) => ({ ...s, busy: true, error: null }));
@@ -389,21 +547,48 @@ export function CampaignsPage() {
   }, []);
 
   const submitCampaign = useCallback(async () => {
-    const { connectionId, name, sourceType, dailyLimit, timezone, messageVariants, csvFile, phoneColumn, selectedContactIds } = createState;
+    const { connectionId, name, sourceType, dailyLimit, timezone, messageVariants, csvFile, csvPreview, phoneColumn, selectedContactIds } = createState;
+    const focusFirstInvalid = (step: CreateStepKey) => {
+      const probe: CreateCampaignState = { ...createState, step };
+      const targetId = firstInvalidFieldId(probe);
+      if (targetId) document.getElementById(targetId)?.focus();
+    };
     if (!connectionId || !name.trim()) {
-      setCreateState((s) => ({ ...s, error: 'Preencha nome e selecione conexão' }));
+      setCreateState((s) => ({ ...s, step: 'connection', error: 'Preencha nome e selecione conexão' }));
+      const next = new URLSearchParams(searchParams);
+      next.set('step', STEP_URL_VALUES.connection);
+      setSearchParams(next, { replace: true });
+      focusFirstInvalid('connection');
       return;
     }
     if (messageVariants.some((v) => !v.trim())) {
-      setCreateState((s) => ({ ...s, error: 'Todas as variantes devem ter conteúdo' }));
+      const emptyIdx = messageVariants.findIndex((v) => !v.trim());
+      setCreateState((s) => ({ ...s, step: 'message', error: `A variante ${emptyIdx + 1} está vazia — escreva um texto ou remova a variante` }));
+      const next = new URLSearchParams(searchParams);
+      next.set('step', STEP_URL_VALUES.message);
+      setSearchParams(next, { replace: true });
+      focusFirstInvalid('message');
       return;
     }
-    if (sourceType === 'csv' && (!csvFile || !phoneColumn)) {
-      setCreateState((s) => ({ ...s, error: 'Arquivo CSV e coluna de telefone são obrigatórios' }));
+    if (sourceType === 'csv' && (!csvFile || !csvPreview || !phoneColumn)) {
+      const msg = !csvFile
+        ? 'Envie um arquivo CSV ou arraste-o para a área acima'
+        : !csvPreview
+          ? 'Falta: visualizar a amostra'
+          : 'Escolha a coluna de telefone no CSV';
+      setCreateState((s) => ({ ...s, step: 'source', error: msg }));
+      const next = new URLSearchParams(searchParams);
+      next.set('step', STEP_URL_VALUES.source);
+      setSearchParams(next, { replace: true });
+      focusFirstInvalid('source');
       return;
     }
     if (sourceType === 'contacts' && selectedContactIds.length === 0) {
-      setCreateState((s) => ({ ...s, error: 'Selecione pelo menos um contato' }));
+      setCreateState((s) => ({ ...s, step: 'source', error: `Selecione pelo menos um contato na tabela abaixo para continuar (${formatNumber(selectedContactIds.length)} selecionados)` }));
+      const next = new URLSearchParams(searchParams);
+      next.set('step', STEP_URL_VALUES.source);
+      setSearchParams(next, { replace: true });
+      focusFirstInvalid('source');
       return;
     }
 
@@ -427,13 +612,17 @@ export function CampaignsPage() {
           body: { connectionId, name, sourceType: 'contacts', contactIds: selectedContactIds, dailyLimit: Math.max(1, Math.min(500, parseInt(dailyLimit) || 10)), timezone, messageVariants },
         });
       }
+      setConfirmDiscardCreate(false);
       setCreateOpen(false);
       reload();
       const next = new URLSearchParams(searchParams);
+      next.delete('step');
       next.set('detail', result.campaign.id);
-      setSearchParams(next, { replace: true });
+      setSearchParams(next, { replace: false });
     } catch (e) {
       setCreateState((s) => ({ ...s, error: errorMessage(e), busy: false }));
+      const targetId = firstInvalidFieldId(createState);
+      if (targetId) document.getElementById(targetId)?.focus();
     }
   }, [createState, reload, searchParams, setSearchParams]);
 
@@ -441,9 +630,17 @@ export function CampaignsPage() {
     try {
       await apiRequest<CampaignDto>(`/api/campaigns/${id}/pause`, { method: 'POST' });
       reload();
-      if (detailId === id) await loadDetail(id);
+      if (detailId === id) {
+        await loadDetail(id);
+        setDetailSuccess('Campanha pausada.');
+      }
     } catch (e) {
-      setPageError(errorMessage(e));
+      const msg = errorMessage(e);
+      if (detailId === id) {
+        detailRef.current = { ...detailRef.current, error: msg };
+        forceDetailUpdate((n) => n + 1);
+      }
+      setPageError(msg);
     }
   }, [reload, detailId, loadDetail, setPageError]);
 
@@ -451,11 +648,24 @@ export function CampaignsPage() {
     try {
       await apiRequest<CampaignDto>(`/api/campaigns/${id}/resume`, { method: 'POST' });
       reload();
-      if (detailId === id) await loadDetail(id);
+      if (detailId === id) {
+        await loadDetail(id);
+        setDetailSuccess('Campanha retomada.');
+      }
     } catch (e) {
-      setPageError(errorMessage(e));
+      const msg = errorMessage(e);
+      if (detailId === id) {
+        detailRef.current = { ...detailRef.current, error: msg };
+        forceDetailUpdate((n) => n + 1);
+      }
+      setPageError(msg);
     }
   }, [reload, detailId, loadDetail, setPageError]);
+
+  const campaignRowActions = useMemo(
+    () => campaignRow_actions(canManage, openDetail, handlePause, handleResume),
+    [canManage, openDetail, handlePause, handleResume],
+  );
   const campaignColumns = useMemo((): DataTableColumn<CampaignDto>[] => [
     {
       key: 'name',
@@ -466,9 +676,12 @@ export function CampaignsPage() {
         <div className="campaign-name-cell">
           <strong>{campaign.name}</strong>
           {campaign.blockedUntil && (
-            <span className="blocked-badge" title={`Bloqueada até ${new Date(campaign.blockedUntil).toLocaleString('pt-BR')}`}>
-              <Icon name="warning" size={10} /> Bloqueada
-            </span>
+            <>
+              <span className="blocked-badge" title={`Bloqueada até ${formatDate(campaign.blockedUntil)}`}>
+                <Icon name="warning" size={14} aria-hidden="true" /> Bloqueada
+              </span>
+              <span className="blocked-until">até {formatDate(campaign.blockedUntil)}</span>
+            </>
           )}
         </div>
       ),
@@ -496,15 +709,15 @@ export function CampaignsPage() {
       key: 'dailyLimit',
       header: 'Limite/dia',
       align: 'numeric',
-      render: (_, campaign) => <span className="tabular-nums">{campaign.dailyLimit}</span>,
+      render: (_, campaign) => <span className="tabular-nums">{formatNumber(campaign.dailyLimit)}</span>,
     },
     {
       key: 'todaySent',
       header: 'Hoje',
       align: 'numeric',
       render: (_, campaign) => (
-        <span className="tabular-nums" style={{ color: campaign.today.sent >= campaign.dailyLimit ? 'var(--orange-600)' : 'inherit', fontWeight: campaign.today.sent >= campaign.dailyLimit ? 700 : 400 }}>
-          {campaign.today.sent} / {campaign.dailyLimit}
+        <span className="tabular-nums" style={{ color: campaign.today.sent >= campaign.dailyLimit ? '#b3261e' : 'inherit', fontWeight: campaign.today.sent >= campaign.dailyLimit ? 700 : 400 }}>
+          {formatNumber(campaign.today.sent)} / {formatNumber(campaign.dailyLimit)}
         </span>
       ),
     },
@@ -527,6 +740,7 @@ export function CampaignsPage() {
   }, [campaigns, sortColumn, sortDirection]);
 
   const handleUpdateCampaign = useCallback(async (id: string, patch: { name?: string; dailyLimit?: string; messageVariants?: string[] }) => {
+    setDetailSaveError(null);
     try {
       await apiRequest<CampaignDto>(`/api/campaigns/${id}`, {
         method: 'PATCH',
@@ -536,8 +750,14 @@ export function CampaignsPage() {
       forceDetailUpdate((n) => n + 1);
       reload();
       if (detailId === id) await loadDetail(id);
+      const savedName = patch.name?.trim() || detailRef.current.campaign?.name || '';
+      const savedLimit = patch.dailyLimit != null ? Math.max(1, Math.min(500, parseInt(patch.dailyLimit) || 10)) : null;
+      setDetailSuccess(savedLimit != null ? `Alterações salvas em ${savedName} — limite de ${formatNumber(savedLimit)} envios/dia.` : `Alterações salvas em ${savedName}.`);
     } catch (e) {
-      detailRef.current = { ...detailRef.current, error: errorMessage(e) };
+      const msg = errorMessage(e);
+      setDetailSaveError(msg);
+      detailRef.current = { ...detailRef.current, error: msg };
+      forceDetailUpdate((n) => n + 1);
     }
   }, [reload, detailId, loadDetail]);
 
@@ -556,6 +776,7 @@ export function CampaignsPage() {
         page: page + 1,
         loading: false,
       };
+      setDetailSuccess(`${formatNumber(detailRef.current.recipients.length)} de ${formatNumber(nextPage.total)} destinatários carregados.`);
     } catch (e) {
       detailRef.current = { ...detailRef.current, error: errorMessage(e), loading: false };
     }
@@ -575,17 +796,17 @@ export function CampaignsPage() {
     <div className="campaigns-page">
       <section className="campaigns-summary" aria-label="Resumo de campanhas">
         <div>
-          <span className="summary-icon"><Icon name="target" /></span>
+          <span className="summary-icon"><Icon name="target" aria-hidden="true" /></span>
           <div>
-            <strong>{campaigns?.length ?? 0}</strong>
-            <span>campanhas</span>
+            <strong>{formatNumber(campaigns?.length ?? 0)}</strong>
+            <span>{(campaigns?.length ?? 0) === 1 ? '1 campanha' : 'campanhas'}</span>
           </div>
         </div>
         <div className="campaign-status-counts">
           {(['running', 'paused', 'finished'] as CampaignStatus[]).map((status) => (
             <span key={status} className={`status-count ${status}`} title={STATUS_COUNT_TITLES[status]}>
               <span className="status-count-dot" aria-hidden="true" />
-              <span className="tabular-nums">{statusCounts[status]}</span>
+              <span className="status-count-label">{STATUS_COUNT_TITLES[status]}: <span className="tabular-nums">{formatNumber(statusCounts[status])}</span></span>
             </span>
           ))}
         </div>
@@ -594,7 +815,7 @@ export function CampaignsPage() {
         <div className="panel-header">
           <div>
             <h2>Campanhas</h2>
-            <p>Crie e acompanhe disparos em massa via Baileygate</p>
+            <p>Crie e acompanhe disparos em massa via Baileygate.</p>
           </div>
           {canManage && (
             <button className="button button-primary" type="button" onClick={handleCreateOpen} disabled={createOpen}>
@@ -604,9 +825,9 @@ export function CampaignsPage() {
         </div>
         {pageError && (
           <div className="inline-error" role="alert">
-            {pageError}
-            <button type="button" className="dismiss-error" onClick={() => setPageError(null)}>
-              Descartar
+            <span>{pageError} Tente novamente ou verifique a conexão.</span>
+            <button type="button" onClick={() => setPageError(null)}>
+              Dispensar
             </button>
           </div>
         )}
@@ -621,14 +842,14 @@ export function CampaignsPage() {
             columns={campaignColumns}
             rows={sortedCampaigns}
             getRowId={(c) => c.id}
-            caption="Campanhas ativas"
-            ariaLabel="Lista de campanhas"
+            caption="Todas as campanhas"
+            ariaLabel="Todas as campanhas"
             variant="operational"
             density="comfortable"
             stickyHeader
             stickyFirstColumn
             showColumnVisibility
-            rowActions={campaignRow_actions(canManage, openDetail, handlePause, handleResume)}
+            rowActions={campaignRowActions}
             onRowAction={(actionKey, campaign) => handleCampaignRowAction(actionKey, campaign, canManage, openDetail, handlePause, handleResume)}
             rowActionLabel="Ações"
             {...(sortColumn !== null ? { sortColumn } : {})}
@@ -648,18 +869,51 @@ export function CampaignsPage() {
           key="create-campaign-sheet"
           footer={
             <>
+              {confirmDiscardCreate && (
+                <div className="unsaved-confirm" role="alertdialog" aria-label="Descartar alterações?">
+                  <p>Descartar alterações? O que você digitou será perdido.</p>
+                  <div className="unsaved-confirm-actions">
+                    <button type="button" className="button button-secondary" onClick={() => setConfirmDiscardCreate(false)}>
+                      Continuar editando
+                    </button>
+                    <button
+                      type="button"
+                      className="button button-primary"
+                      onClick={() => {
+                        setConfirmDiscardCreate(false);
+                        setCreateOpen(false);
+                        const next = new URLSearchParams(searchParams);
+                        next.delete('step');
+                        setSearchParams(next, { replace: true });
+                      }}
+                    >
+                      Descartar alterações
+                    </button>
+                  </div>
+                </div>
+              )}
+              {!canProceed(createState.step, createState) && missingForStep(createState).length > 0 && (
+                <ul className="wizard-missing" aria-live="polite">
+                  {missingForStep(createState).map((line) => (
+                    <li key={line}>
+                      <Icon name="warning" size={14} aria-hidden="true" />
+                      <span>{line}{createState.step === 'source' && createState.sourceType === 'contacts' ? ` (${formatNumber(createState.selectedContactIds.length)} selecionados)` : ''}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
               {createState.step !== 'connection' && (
                 <button type="button" className="button button-secondary" onClick={prevStep} disabled={createState.busy}>
-                  <Icon name="chevron-down" size={14} className="chevron-left" />Voltar
+                  <Icon name="chevron-down" size={14} className="chevron-left" aria-hidden="true" />{STEP_PREV_LABEL[createState.step] ?? 'Voltar'}
                 </button>
               )}
               {createState.step !== 'review' ? (
-                <button type="button" className="button button-primary" onClick={nextStep} disabled={createState.busy || !canProceed(createState.step, createState)}>
-                  Próximo<Icon name="chevron-down" size={14} className="chevron-right" />
+                <button type="button" className="button button-primary" onClick={nextStep} disabled={createState.busy || !canProceed(createState.step, createState)} aria-label={`Próximo: ${STEP_NEXT_LABEL[createState.step]}`}>
+                  Próximo<Icon name="chevron-down" size={14} className="chevron-right" aria-hidden="true" />
                 </button>
               ) : (
-                <button type="button" className="button button-primary" onClick={() => { void submitCampaign(); }} disabled={createState.busy}>
-                  {createState.busy ? <><span className="button-spinner" />Criando...</> : <><Icon name="play" size={14} />Criar e iniciar</>}
+                <button type="button" className="button button-primary" onClick={() => { void submitCampaign(); }} disabled={createState.busy} aria-busy={createState.busy}>
+                  {createState.busy ? <><span className="button-spinner" aria-hidden="true" />Criando…</> : <><Icon name="play" size={14} aria-hidden="true" />Criar e iniciar</>}
                 </button>
               )}
             </>
@@ -696,17 +950,22 @@ export function CampaignsPage() {
                   void handleUpdateCampaign(detailRef.current.campaign.id, detailRef.current.editing);
                 }}
                 disabled={detailRef.current.loading}
+                aria-busy={detailRef.current.loading}
               >
-                {detailRef.current.loading ? <><span className="button-spinner" />Salvando...</> : <><Icon name="check" size={14} />Salvar</>}
+                {detailRef.current.loading ? <><span className="button-spinner" aria-hidden="true" />Salvando…</> : <><Icon name="check" size={14} aria-hidden="true" />Salvar alterações</>}
               </button>
             ) : detailRef.current.campaign.status === 'running' ? (
               <button type="button" className="button button-primary" onClick={() => { void handlePause(detailRef.current.campaign!.id); }} disabled={detailRef.current.loading}>
                 <Icon name="pause" size={14} />Pausar
               </button>
             ) : detailRef.current.campaign.status === 'paused' ? (
-              <button type="button" className="button button-primary" onClick={() => { void handleResume(detailRef.current.campaign!.id); }} disabled={detailRef.current.loading}>
-                <Icon name="play" size={14} />Retomar
-              </button>
+              detailRef.current.campaign.blockedUntil ? (
+                <span className="strength-note" role="status">Falta: aguardar o desbloqueio em {formatDate(detailRef.current.campaign.blockedUntil)}</span>
+              ) : (
+                <button type="button" className="button button-primary" onClick={() => { void handleResume(detailRef.current.campaign!.id); }} disabled={detailRef.current.loading}>
+                  <Icon name="play" size={14} aria-hidden="true" />Retomar
+                </button>
+              )
             ) : null
           ) : null}
         >
@@ -723,7 +982,10 @@ export function CampaignsPage() {
             onLoadMore={handleLoadMoreRecipients}
             editing={detailRef.current.editing}
             setEditing={(v) => { detailRef.current = { ...detailRef.current, editing: v }; forceDetailUpdate((n) => n + 1); }}
-            onDismissError={() => { detailRef.current = { ...detailRef.current, error: null }; forceDetailUpdate((n) => n + 1); }}
+            onDismissError={() => { detailRef.current = { ...detailRef.current, error: null }; setDetailSaveError(null); forceDetailUpdate((n) => n + 1); }}
+            saveError={detailSaveError}
+            successMessage={detailSuccess}
+            onDismissSuccess={() => setDetailSuccess(null)}
             connections={connections ?? []}
             canManage={canManage}
           />
@@ -756,49 +1018,70 @@ function CreateCampaignSheet({
 }: CreateCampaignSheetProps) {
   const [novaConexaoOpen, setNovaConexaoOpen] = useState(false);
   const [contactsTried, setContactsTried] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
+  const [clearConfirm, setClearConfirm] = useState(false);
   const csvFileInput = useRef<HTMLInputElement>(null);
   const { step, connectionId, name, sourceType, dailyLimit, timezone, messageVariants, csvFile, csvPreview, phoneColumn, selectedContactIds, contacts, error, busy } = createState;
+  const selectedContactSet = useMemo(() => new Set(selectedContactIds), [selectedContactIds]);
 
   const connection = connections.find((c) => c.id === connectionId);
   const currentStepIndex = createSteps.findIndex((s) => s.key === step);
 
+  const hasConnError = error != null && !connectionId;
+  const hasNameError = error != null && !name.trim();
+  const hasSourceError = error != null && step === 'source';
+  const messageErrorIdx = messageVariants.findIndex((v) => !v.trim());
+  const hasMessageError = error != null && step === 'message' && messageErrorIdx >= 0;
+
   const renderStepIndicator = () => (
-    <nav className="step-indicator" role="progressbar" aria-valuenow={currentStepIndex + 1} aria-valuemin={1} aria-valuemax={createSteps.length}>
+    <ol className="step-indicator" aria-label="Progresso da criação da campanha">
       {createSteps.map((s, i) => {
         const isCompleted = i < currentStepIndex;
         const isActive = i === currentStepIndex;
+        const label = s.label;
         return (
-          <span key={s.key} className={`step ${isCompleted ? 'completed' : ''} ${isActive ? 'active' : ''}`}>
+          <li key={s.key} {...(isActive ? { 'aria-current': 'step' as const } : {})} className={`step ${isCompleted ? 'completed' : ''} ${isActive ? 'active' : ''}`}>
             {isCompleted ? (
-              <Icon name="check" size={13} className="step-check" aria-hidden="true" />
+              <>
+                <span className="step-check"><Icon name="check" size={13} aria-hidden="true" /></span>
+                <span className="step-label">{label}</span>
+              </>
             ) : (
-              <span className="step-number">{i + 1}</span>
+              <>
+                <span className="step-number" aria-hidden="true">{i + 1}</span>
+                <span className="step-label">{label}</span>
+              </>
             )}
-            <span className="step-label">{s.label}</span>
-          </span>
+          </li>
         );
       })}
-    </nav>
+    </ol>
   );
 
   const renderConnectionStep = () => (
     <div className="drawer-section">
       <div className="section-heading">
-        <div><h3>Conexão Baileygate</h3><p>Selecione a instância que fará os envios</p></div>
+        <div><h3>Conexão</h3><p>Selecione a instância que fará os envios</p></div>
         {canManage && (
           <button type="button" className="button button-quiet" id="nova-conexao-button" onClick={() => setNovaConexaoOpen(true)}>
             <Icon name="plus" size={14} />{connections.length === 0 ? 'Criar primeira conexão' : 'Nova conexão'}
           </button>
         )}
       </div>
-      {error && <div className="inline-error" role="alert">{error}</div>}
+      {error && hasConnError && <div className="inline-error" id="campaign-error-summary" role="alert">{error}</div>}
       <div className="field">
+        <label className="field-label" htmlFor="campaign-connection">Conexão Baileygate</label>
         <label className="select-field" htmlFor="campaign-connection">
           <span className="sr-only">Conexão</span>
           <select
             id="campaign-connection"
+            name="connectionId"
+            autoComplete="off"
+            required
+            aria-invalid={hasConnError || undefined}
+            aria-describedby={hasConnError ? 'campaign-connection-error' : undefined}
             value={connectionId ?? ''}
-            onChange={(e) => setCreateState((s) => ({ ...s, connectionId: e.target.value || null }))}
+            onChange={(e) => setCreateState((s) => ({ ...s, connectionId: e.target.value || null, error: e.target.value ? null : s.error }))}
             disabled={busy}
           >
             <option value="">Selecione uma conexão</option>
@@ -806,86 +1089,133 @@ function CreateCampaignSheet({
               <option key={c.id} value={c.id}>{c.name} ({c.instance})</option>
             ))}
           </select>
-          <Icon name="chevron-down" size={14} />
+          <Icon name="chevron-down" size={14} aria-hidden="true" />
         </label>
+        {hasConnError && <FieldErrorRow id="campaign-connection-error" message="Selecione a conexão" />}
       </div>
       <div className="field">
-        <label htmlFor="campaign-name">Nome da campanha</label>
+        <label className="field-label" htmlFor="campaign-name">Nome da campanha</label>
         <input
           id="campaign-name"
+          name="name"
+          autoComplete="off"
+          spellCheck={false}
+          maxLength={120}
+          required
+          aria-invalid={hasNameError || undefined}
+          aria-describedby={hasNameError ? 'campaign-name-error' : undefined}
           className="text-input"
           type="text"
           value={name}
-          onChange={(e) => setCreateState((s) => ({ ...s, name: e.target.value }))}
-          placeholder="Ex: Black Friday 2024"
+          onChange={(e) => setCreateState((s) => ({ ...s, name: e.target.value, error: e.target.value.trim() ? null : s.error }))}
+          placeholder="Ex.: Promoção de fim de ano"
           disabled={busy}
         />
+        {hasNameError && <FieldErrorRow id="campaign-name-error" message="Informe o nome da campanha" />}
       </div>
     </div>
   );
 
   const renderSourceStep = () => (
     <div className="drawer-section">
-      <div className="section-heading"><div><h3>Origem dos destinatários</h3><p>Escolha entre upload de CSV ou seleção de contatos existentes</p></div></div>
-      {error && <div className="inline-error" role="alert">{error}</div>}
-      <div className="radio-group">
-        <label className={`radio-option${sourceType === 'csv' ? ' radio-option--selected' : ''}`}>
+      <div className="section-heading"><div><h3>Escolha a origem</h3><p>Escolha entre upload de CSV ou seleção de contatos existentes</p></div></div>
+      {error && <div className="inline-error" id="campaign-error-summary" role="alert">{error}</div>}
+      <fieldset className="radio-group" style={{ border: 0, margin: 0, padding: 0 }}>
+        <legend className="sr-only">Origem dos destinatários</legend>
+        <label className={`radio-option${sourceType === 'csv' ? ' radio-option--selected' : ''}`} htmlFor="source-csv">
           <input
+            id="source-csv"
             type="radio"
             name="sourceType"
             value="csv"
             checked={sourceType === 'csv'}
+            aria-expanded={sourceType === 'csv'}
             onChange={() => setCreateState((s) => ({ ...s, sourceType: 'csv', csvPreview: null, phoneColumn: null }))}
             disabled={busy}
           />
           <span className="radio-content">
-            <Icon name="download" size={16} />
+            <Icon name="download" size={16} aria-hidden="true" />
             <div><strong>Arquivo CSV</strong><span>Upload com coluna de telefone e variáveis</span></div>
           </span>
           {sourceType === 'csv' && <Icon name="check" size={13} className="radio-check" aria-hidden="true" />}
         </label>
-        <label className={`radio-option${sourceType === 'contacts' ? ' radio-option--selected' : ''}`}>
+        <label className={`radio-option${sourceType === 'contacts' ? ' radio-option--selected' : ''}`} htmlFor="source-contacts">
           <input
+            id="source-contacts"
             type="radio"
             name="sourceType"
             value="contacts"
             checked={sourceType === 'contacts'}
+            aria-expanded={sourceType === 'contacts'}
             onChange={() => { setContactsTried(true); setCreateState((s) => ({ ...s, sourceType: 'contacts' })); void loadContactsForSelection(); }}
             disabled={busy}
           />
           <span className="radio-content">
-            <Icon name="contacts" size={16} />
+            <Icon name="contacts" size={16} aria-hidden="true" />
             <div><strong>Contatos existentes</strong><span>Selecione da base respeitando seu escopo</span></div>
           </span>
           {sourceType === 'contacts' && <Icon name="check" size={13} className="radio-check" aria-hidden="true" />}
         </label>
-      </div>
+      </fieldset>
 
       {sourceType === 'csv' && (
         <div className="csv-upload-section">
-          <div className="csv-dropzone" onClick={() => csvFileInput.current?.click()} role="button" tabIndex={0} aria-label="Arquivo CSV">
+          <div
+            className={`csv-dropzone${dragOver ? ' drag-over' : ''}`}
+            id="csv-dropzone"
+            tabIndex={0}
+            role="button"
+            aria-label="Enviar arquivo CSV"
+            aria-describedby="csv-dropzone-desc"
+            onClick={() => csvFileInput.current?.click()}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                csvFileInput.current?.click();
+              }
+            }}
+            onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+            onDragLeave={() => setDragOver(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragOver(false);
+              const dropped = e.dataTransfer.files?.[0] ?? null;
+              if (dropped) handleCsvFileChange(dropped);
+            }}
+          >
             <label className="sr-only" htmlFor="csv-file">Arquivo CSV</label>
             <Icon name="download" size={20} aria-hidden="true" />
             <strong>Arquivo CSV</strong>
-            <p>Envie um CSV com coluna de telefone e variáveis para interpolação</p>
+            <p id="csv-dropzone-desc">Envie um CSV com coluna de telefone e variáveis para interpolação (arquivo .csv)</p>
+            {csvFile && <p className="strength-note">Arquivo selecionado: <strong>{csvFile.name}</strong></p>}
             <input
               id="csv-file"
               ref={csvFileInput}
               type="file"
               accept=".csv"
               className="sr-only"
+              aria-label="Arquivo CSV"
+              required={!csvFile}
+              aria-invalid={hasSourceError && !csvFile ? true : undefined}
               onChange={(e) => handleCsvFileChange(e.target.files?.[0] ?? null)}
               disabled={busy}
             />
+            {hasSourceError && !csvFile && <FieldErrorRow id="csv-file-error" message="Envie um arquivo CSV ou arraste-o para a área acima" />}
           </div>
           {csvFile && (
             <div className="field">
+              <label className="field-label" htmlFor="phone-column">Coluna de telefone no CSV</label>
               <label className="select-field" htmlFor="phone-column">
                 <span className="sr-only">Coluna de telefone</span>
                 <select
                   id="phone-column"
+                  name="phoneColumn"
+                  autoComplete="off"
+                  required
+                  aria-invalid={hasSourceError && csvPreview && !phoneColumn ? true : undefined}
+                  aria-describedby={hasSourceError && csvPreview && !phoneColumn ? 'phone-column-error' : undefined}
                   value={phoneColumn ?? ''}
-                  onChange={(e) => setCreateState((s) => ({ ...s, phoneColumn: e.target.value || null }))}
+                  onChange={(e) => setCreateState((s) => ({ ...s, phoneColumn: e.target.value || null, error: e.target.value ? null : s.error }))}
                   disabled={busy || !csvPreview}
                 >
                   <option value="">Selecione a coluna de telefone</option>
@@ -893,13 +1223,15 @@ function CreateCampaignSheet({
                     <option key={h} value={h}>{h}</option>
                   ))}
                 </select>
-                <Icon name="chevron-down" size={14} />
+                <Icon name="chevron-down" size={14} aria-hidden="true" />
               </label>
+              {!csvPreview && <p className="field-hint">Falta: visualizar a amostra</p>}
+              {hasSourceError && csvPreview && !phoneColumn && <FieldErrorRow id="phone-column-error" message="Escolha a coluna de telefone no CSV" />}
             </div>
           )}
           {csvFile && !csvPreview && (
-            <button className="button button-secondary" type="button" onClick={() => { void handleCsvPreview(); }} disabled={busy}>
-              {busy ? <><span className="button-spinner" />Visualizando...</> : <><Icon name="eye" size={14} />Visualizar amostra</>}
+            <button className="button button-secondary" type="button" onClick={() => { void handleCsvPreview(); }} disabled={busy} aria-busy={busy}>
+              {busy ? <><span className="button-spinner" aria-hidden="true" />Visualizando…</> : <><Icon name="eye" size={14} aria-hidden="true" />Visualizar amostra</>}
             </button>
           )}
           {csvPreview && (
@@ -908,7 +1240,7 @@ function CreateCampaignSheet({
               <DataTable<CsvPreviewRow>
                 className="datatable--preserve-table"
                 columns={csvPreviewColumns(csvPreview.headers)}
-                rows={csvPreview.rows}
+                rows={csvPreview.rows.slice(0, 5)}
                 getRowId={(row) => Object.values(row).join('|')}
                 caption="Amostra do CSV"
                 ariaLabel="Pré-visualização dos dados do CSV"
@@ -921,21 +1253,36 @@ function CreateCampaignSheet({
       )}
 
       {sourceType === 'contacts' && (
-        <div className="contacts-selection-section">
+        <div className="contacts-selection-section" aria-busy={busy}>
           {contacts.length === 0 && !busy && (
             <>
-              <button className="button button-secondary" type="button" onClick={() => { setContactsTried(true); void loadContactsForSelection(); }}>
-                <Icon name="refresh" size={14} />Carregar contatos
+              <button className="button button-secondary" type="button" onClick={() => { setContactsTried(true); void loadContactsForSelection(); }} disabled={busy} aria-busy={busy}>
+                {busy ? <><span className="button-spinner" aria-hidden="true" />Carregando contatos…</> : <><Icon name="refresh" size={14} aria-hidden="true" />Carregar contatos</>}
               </button>
               {contactsTried && !busy && (
                 <p className="field-hint" role="status">Nenhum contato encontrado no seu escopo. Cadastre contatos ou peça a um administrador.</p>
               )}
             </>
           )}
-          {busy && <div className="skeleton-layout skeleton-table" role="status" />}
+          {busy && <div className="skeleton-layout skeleton-table" role="status" aria-label="Carregando…" />}
           {contacts.length > 0 && (
             <>
-              <p className="selection-hint">{selectedContactIds.length} de {contacts.length} selecionados</p>
+              <p className={`selection-hint${hasSourceError && selectedContactIds.length === 0 ? ' error' : ''}`} role="status" aria-live="polite">
+                {formatNumber(selectedContactIds.length)} de {formatNumber(contacts.length)} selecionados
+              </p>
+              {clearConfirm ? (
+                <div className="unsaved-confirm" role="alertdialog" aria-label="Limpar seleção?">
+                  <p>Limpar {formatNumber(selectedContactIds.length)} contatos selecionados?</p>
+                  <div className="unsaved-confirm-actions">
+                    <button type="button" className="button button-secondary" onClick={() => setClearConfirm(false)}>Cancelar</button>
+                    <button type="button" className="button button-primary" onClick={() => { setClearConfirm(false); setCreateState((s) => ({ ...s, selectedContactIds: [] })); }}>Limpar seleção</button>
+                  </div>
+                </div>
+              ) : selectedContactIds.length > 0 ? (
+                <button type="button" className="button button-quiet" onClick={() => setClearConfirm(true)} disabled={busy}>
+                  Limpar seleção
+                </button>
+              ) : null}
               <DataTable<ContactDto>
                 columns={contactsSelectionColumns}
                 rows={contacts}
@@ -944,8 +1291,8 @@ function CreateCampaignSheet({
                 ariaLabel="Seleção de contatos para a campanha"
                 variant="selector"
                 density="compact"
-                selectedRowIds={new Set(selectedContactIds)}
-                onSelectionChange={(ids) => setCreateState((s) => ({ ...s, selectedContactIds: Array.from(ids) }))}
+                selectedRowIds={selectedContactSet}
+                onSelectionChange={(ids) => setCreateState((s) => ({ ...s, selectedContactIds: Array.from(ids), error: ids.size > 0 ? null : s.error }))}
                 showPagination={false}
               />
             </>
@@ -954,9 +1301,12 @@ function CreateCampaignSheet({
       )}
 
       <div className="field">
-        <label htmlFor="daily-limit">Limite diário de envios</label>
+        <label className="field-label" htmlFor="daily-limit">Limite diário de envios</label>
         <input
           id="daily-limit"
+          name="dailyLimit"
+          inputMode="numeric"
+          autoComplete="off"
           type="number"
           className="text-input"
           min="1"
@@ -969,12 +1319,13 @@ function CreateCampaignSheet({
           }}
           disabled={busy}
         />
-        <span className="field-hint">Máximo 500 envios por dia por campanha</span>
+        <span className="field-hint">Máximo de <span className="tabular-nums">{formatNumber(500)}</span> envios por dia por campanha</span>
       </div>
       <div className="field">
+        <label className="field-label" htmlFor="timezone">Fuso horário dos envios</label>
         <label className="select-field" htmlFor="timezone">
           <span className="sr-only">Fuso horário</span>
-          <select id="timezone" value={timezone} onChange={(e) => setCreateState((s) => ({ ...s, timezone: e.target.value }))} disabled={busy}>
+          <select id="timezone" name="timezone" autoComplete="off" value={timezone} onChange={(e) => setCreateState((s) => ({ ...s, timezone: e.target.value }))} disabled={busy}>
             <option value="America/Sao_Paulo">America/Sao_Paulo (UTC-3)</option>
             <option value="America/Manaus">America/Manaus (UTC-4)</option>
             <option value="America/Belem">America/Belem (UTC-3)</option>
@@ -989,38 +1340,51 @@ function CreateCampaignSheet({
   );
 
   const renderMessageStep = () => (
-    <div className="drawer-section">
+    <div className="drawer-section step-content">
       <div className="section-heading"><div><h3>Variantes de mensagem</h3><p>Adicione múltiplas variantes para rotação aleatória. Use &#123;&#123;coluna&#125;&#125; para interpolar dados do CSV ou contato</p></div></div>
-      {error && <div className="inline-error" role="alert">{error}</div>}
+      {error && <div className="inline-error" id="campaign-error-summary" role="alert">{error}</div>}
       <div className="variants-list">
         {messageVariants.map((variant, idx) => (
           <div key={idx} className="variant-item">
-            <label className="field" style={{ flex: 1 }}>
-              <span>Variante {idx + 1}</span>
+            <div className="field" style={{ flex: 1 }}>
+              <label className="field-label" htmlFor={`variant-${idx + 1}`}>Variante {idx + 1}</label>
               <textarea
+                id={`variant-${idx + 1}`}
+                name={`messageVariant${idx + 1}`}
+                autoComplete="off"
+                spellCheck={false}
+                required
+                aria-invalid={hasMessageError && idx === messageErrorIdx ? true : undefined}
+                aria-describedby={hasMessageError && idx === messageErrorIdx ? `variant-${idx + 1}-error` : 'message-interpolation-hint'}
                 className="text-input"
                 value={variant}
-                onChange={(e) => setCreateState((s) => { const arr = [...s.messageVariants]; arr[idx] = e.target.value; return { ...s, messageVariants: arr }; })}
+                onChange={(e) => setCreateState((s) => { const arr = [...s.messageVariants]; arr[idx] = e.target.value; return { ...s, messageVariants: arr, error: e.target.value.trim() && s.error?.includes('variante') ? null : s.error }; })}
                 rows={3}
                 placeholder="Ex: Olá {{nome}}, tudo bem?"
                 disabled={busy}
               />
-            </label>
+              <span className="field-hint" id="message-interpolation-hint">Use {'{{coluna}}'} para interpolar dados do CSV ou do contato.</span>
+              {hasMessageError && idx === messageErrorIdx && <FieldErrorRow id={`variant-${idx + 1}-error`} message={`A variante ${idx + 1} está vazia — escreva um texto ou remova a variante`} />}
+            </div>
             {messageVariants.length > 1 && (
-              <button className="icon-button bordered variant-remove" type="button" onClick={() => setCreateState((s) => ({ ...s, messageVariants: s.messageVariants.filter((_, i) => i !== idx) }))} disabled={busy} aria-label={`Remover variante ${idx + 1}`}>
-                <Icon name="trash" size={14} />
+              <button className="icon-button bordered variant-remove" type="button" onClick={() => setCreateState((s) => ({ ...s, messageVariants: s.messageVariants.filter((_, i) => i !== idx) }))} disabled={busy || (messageVariants.length === 2 && !variant.trim() && messageVariants.some((v) => v.trim()))} aria-label={`Remover variante ${idx + 1}`}>
+                <Icon name="trash" size={14} aria-hidden="true" />
               </button>
             )}
           </div>
         ))}
-        {messageVariants.length < 5 && (
-          <button className="button button-quiet variant-add" type="button" onClick={() => setCreateState((s) => ({ ...s, messageVariants: [...s.messageVariants, ''] }))} disabled={busy}>
-            <Icon name="plus" size={14} />Adicionar variante
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <button className="button button-quiet variant-add" type="button" onClick={() => setCreateState((s) => ({ ...s, messageVariants: [...s.messageVariants, ''] }))} disabled={busy || messageVariants.length >= 5}>
+            <Icon name="plus" size={14} aria-hidden="true" />Adicionar variante
           </button>
-        )}
+          <span className="field-hint tabular-nums">{formatNumber(messageVariants.length)}/5</span>
+          {messageVariants.length >= 5 && <span className="field-hint">Limite de 5 variantes atingido</span>}
+        </div>
+        {messageVariants.length === 1 && !messageVariants[0]?.trim() && <p className="strength-note">Falta: manter ao menos 1 variante com texto</p>}
       </div>
-      <div className="message-preview" aria-live="polite">
+      <div className="message-preview" aria-live="polite" aria-label="Pré-visualização da mensagem">
         <h4>Preview de interpolação</h4>
+        <p className="field-hint">{sourceType === 'csv' && csvPreview?.rows[0] ? 'Exemplo com a primeira linha da amostra.' : 'Exemplo — nenhuma linha de amostra disponível.'}</p>
         {messageVariants.map((variant, idx) => (
           <div key={idx} className="preview-item">
             <code>{interpolatePreview(variant, csvPreview?.rows[0], contacts[0])}</code>
@@ -1030,20 +1394,29 @@ function CreateCampaignSheet({
     </div>
   );
 
-  const renderReviewStep = () => (
-    <div className="drawer-section">
+  const renderReviewStep = () => {
+    const recipientCount = sourceType === 'csv' ? (csvPreview?.rows.length ?? 0) : selectedContactIds.length;
+    const filledVariants = messageVariants.filter((v) => v.trim()).length;
+    const limitValue = Math.max(1, Math.min(500, parseInt(dailyLimit) || 10));
+    return (
+    <div className="drawer-section step-content">
       <div className="section-heading"><div><h3>Revisão</h3><p>Confira os dados antes de criar e iniciar a campanha</p></div></div>
-      {error && <div className="inline-error" role="alert">{error}</div>}
+      {error && <div className="inline-error" id="campaign-error-summary" role="alert">{error}</div>}
       <dl className="review-summary">
         <div><dt>Nome</dt><dd>{name || '—'}</dd></div>
-        <div><dt>Conexão</dt><dd>{connection?.name ?? '—'}</dd></div>
-        <div><dt>Origem</dt><dd>{sourceType === 'csv' ? `CSV (${csvPreview?.rows.length ?? 0} linhas na amostra)` : `Contatos (${selectedContactIds.length} selecionados)`}</dd></div>
-        <div><dt>Limite diário</dt><dd>{dailyLimit || 10} envios/dia</dd></div>
+        <div><dt>Conexão</dt><dd>{connection?.name ? `${connection.name}` : '—'}</dd></div>
+        <div><dt>Origem</dt><dd>{sourceType === 'csv' ? `CSV — amostra de ${formatNumber(csvPreview?.rows.length ?? 0)} linhas, envio para o total do arquivo` : `Contatos (${formatNumber(selectedContactIds.length)} selecionados)`}</dd></div>
+        <div><dt>Limite diário</dt><dd><span className="tabular-nums">{formatNumber(limitValue)}</span> envios/dia</dd></div>
         <div><dt>Fuso horário</dt><dd>{timezone}</dd></div>
-        <div><dt>Variantes</dt><dd>{messageVariants.length}</dd></div>
+        <div><dt>Variantes</dt><dd><span className="tabular-nums">{formatNumber(filledVariants)}</span> de <span className="tabular-nums">{formatNumber(messageVariants.length)}</span> preenchidas (máximo de <span className="tabular-nums">5</span>)</dd></div>
       </dl>
+      <p className="review-consequence">
+        Ao iniciar, a campanha envia até <span className="tabular-nums">{formatNumber(Math.min(limitValue, recipientCount))}</span> mensagens hoje para a conexão <strong>{connection?.name ?? '—'}</strong>
+        {sourceType === 'csv' ? <> — amostra de <span className="tabular-nums">{formatNumber(csvPreview?.rows.length ?? 0)}</span> linhas; o envio usa o total do arquivo.</> : <> para <span className="tabular-nums">{formatNumber(recipientCount)}</span> destinatários selecionados.</>}
+      </p>
     </div>
-  );
+    );
+  };
 
   return (
     <>
@@ -1080,6 +1453,9 @@ interface CampaignDetailSheetProps {
   editing: { name?: string; dailyLimit?: string; messageVariants?: string[] } | null;
   setEditing: (v: { name?: string; dailyLimit?: string; messageVariants?: string[] } | null) => void;
   onDismissError: () => void;
+  saveError: string | null;
+  successMessage: string | null;
+  onDismissSuccess: () => void;
   connections: ChannelConnectionDto[];
   canManage: boolean;
 }
@@ -1098,48 +1474,45 @@ function CampaignDetailSheet({
   editing,
   setEditing,
   onDismissError,
+  saveError,
+  successMessage,
+  onDismissSuccess,
   connections,
   canManage,
 }: CampaignDetailSheetProps) {
+  const [confirmDiscardEdit, setConfirmDiscardEdit] = useState(false);
   if (!campaign) return null;
 
   const connection = connections.find((c) => c.id === campaign.connectionId);
 
-  const handleCancelEdit = () => setEditing(null);
-
-  const initials = (value: string) => {
-    const match = value.match(/[A-Za-z0-9]/);
-    return match ? match[0].toUpperCase() : '?';
-  };
-
-  const renderRecipientRow = (recipient: CampaignRecipientDto) => (
-    <article className="recipient-item">
-      <div className="recipient-avatar" aria-hidden="true">{initials(recipient.chatId)}</div>
-      <div className="recipient-contact">
-        <strong>{recipient.chatId}</strong>
-        <span>{recipient.phone}</span>
-      </div>
-      <span className="recipient-status" style={{ color: RECIPIENT_STATUS_COLORS[recipient.status], borderColor: RECIPIENT_STATUS_COLORS[recipient.status] }}>
-        <Icon name={recipient.status === 'sent' ? 'check' : recipient.status === 'sending' ? 'timer' : recipient.status === 'failed' ? 'warning' : 'clock'} size={12} />
-        {RECIPIENT_STATUS_LABELS[recipient.status]}
-      </span>
-      <div className="recipient-meta">
-        <span>{recipient.attempts} tentativa{recipient.attempts === 1 ? '' : 's'}</span>
-        <span>{recipient.sentAt ? `Enviado em ${formatDate(recipient.sentAt)}` : 'Ainda não enviado'}</span>
-      </div>
-      {(recipient.renderedMessage ?? recipient.chosenVariant) && (
-        <p className="recipient-message">{recipient.renderedMessage ?? recipient.chosenVariant}</p>
-      )}
-      {recipient.lastError && <p className="recipient-error">{recipient.lastError}</p>}
-    </article>
+  const isEditDirty = editing != null && (
+    (editing.name ?? '') !== campaign.name ||
+    (editing.dailyLimit ?? String(campaign.dailyLimit ?? 10)) !== String(campaign.dailyLimit ?? 10) ||
+    JSON.stringify(editing.messageVariants ?? []) !== JSON.stringify(campaign.messageVariants ?? [])
   );
+
+  const handleCancelEdit = () => {
+    if (isEditDirty) {
+      setConfirmDiscardEdit(true);
+      return;
+    }
+    setEditing(null);
+  };
 
   return (
     <>
       {error && (
         <div className="inline-error" role="alert">
-          {error}
+          <span>{error}{saveError ? ' Tente novamente.' : ''}</span>
           <button type="button" className="dismiss-error" onClick={onDismissError}>
+            Dispensar
+          </button>
+        </div>
+      )}
+      {successMessage && (
+        <div className="form-success" role="status">
+          <span>{successMessage}</span>
+          <button type="button" className="dismiss-error" onClick={onDismissSuccess}>
             Dispensar
           </button>
         </div>
@@ -1152,25 +1525,26 @@ function CampaignDetailSheet({
       </div>
 
       <div className="detail-stats">
-        <div className="stat-card">
-          <dt>Total</dt><dd className="tabular-nums">{campaign.stats?.total ?? 0}</dd>
+        <div className={`stat-card${campaign.blockedUntil ? ' blocked' : ''}`}>
+          <dt>Total</dt><dd className="tabular-nums">{formatNumber(campaign.stats?.total ?? 0)}</dd>
         </div>
         <div className="stat-card">
-          <dt>Enviados</dt><dd className="tabular-nums">{campaign.stats?.sent ?? 0}</dd>
+          <dt>Enviados</dt><dd className="tabular-nums">{formatNumber(campaign.stats?.sent ?? 0)}</dd>
         </div>
         <div className="stat-card">
-          <dt>Falhou</dt><dd className="tabular-nums">{campaign.stats?.failed ?? 0}</dd>
+          <dt>Falhou</dt><dd className="tabular-nums">{formatNumber(campaign.stats?.failed ?? 0)}</dd>
         </div>
         <div className="stat-card today">
-          <dt>Hoje</dt><dd className="tabular-nums">{campaign.today?.sent ?? 0} / {campaign.today?.limit ?? 0} <span className={(campaign.today?.remaining ?? 0) <= 0 ? 'exhausted' : ''}>({campaign.today?.remaining ?? 0} restantes)</span></dd>
+          <dt>Hoje</dt><dd className="tabular-nums">{formatNumber(campaign.today?.sent ?? 0)} / {formatNumber(campaign.today?.limit ?? 0)} <span className={(campaign.today?.remaining ?? 0) <= 0 ? 'exhausted' : ''}>({formatNumber(campaign.today?.remaining ?? 0)} restantes)</span></dd>
+          {(campaign.today?.remaining ?? 0) <= 0 && campaign.status === 'running' && <dd className="exhausted-note">Limite de hoje atingido</dd>}
         </div>
       </div>
 
       {!editing ? (
         <div className="detail-actions">
-          {canManage && (
-            <button className="button button-quiet" type="button" onClick={() => setEditing({ name: campaign.name, dailyLimit: String(campaign.dailyLimit ?? 10), messageVariants: campaign.messageVariants })}>
-              <Icon name="edit" size={14} />Editar
+          {canManage && campaign.status !== 'finished' && (
+            <button className="button button-quiet" type="button" onClick={() => setEditing({ name: campaign.name, dailyLimit: String(campaign.dailyLimit ?? 10), messageVariants: campaign.messageVariants })} disabled={loading}>
+              <Icon name="edit" size={14} aria-hidden="true" />Editar
             </button>
           )}
         </div>
@@ -1178,11 +1552,11 @@ function CampaignDetailSheet({
         <div className="edit-form">
           <div className="field">
             <label htmlFor="edit-name">Nome</label>
-            <input id="edit-name" className="text-input" type="text" value={editing.name ?? ''} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
+            <input id="edit-name" name="name" autoComplete="off" spellCheck={false} maxLength={120} className="text-input" type="text" value={editing.name ?? ''} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
           </div>
           <div className="field">
             <label htmlFor="edit-limit">Limite diário</label>
-            <input id="edit-limit" className="text-input" type="number" min="1" max="500" value={editing.dailyLimit ?? ''} onChange={(e) => setEditing({ ...editing, dailyLimit: e.target.value })} onBlur={(e) => {
+            <input id="edit-limit" name="dailyLimit" inputMode="numeric" autoComplete="off" className="text-input" type="number" min="1" max="500" value={editing.dailyLimit ?? ''} onChange={(e) => setEditing({ ...editing, dailyLimit: e.target.value })} onBlur={(e) => {
               const v = Math.max(1, Math.min(500, parseInt(e.target.value) || 10));
               setEditing({ ...editing, dailyLimit: String(v) });
             }} disabled={loading} />
@@ -1192,34 +1566,50 @@ function CampaignDetailSheet({
             <div className="variants-list">
               {(editing.messageVariants ?? []).map((variant, idx) => (
                 <div key={idx} className="variant-item">
-                  <textarea className="text-input" value={variant} onChange={(e) => setEditing({ ...editing, messageVariants: editing.messageVariants!.map((v, i) => i === idx ? e.target.value : v) })} rows={2} />
+                  <div className="field" style={{ flex: 1 }}>
+                    <label htmlFor={`edit-variant-${idx + 1}`}>Variante {idx + 1}</label>
+                    <textarea id={`edit-variant-${idx + 1}`} name={`messageVariant${idx + 1}`} autoComplete="off" spellCheck={false} className="text-input" value={variant} onChange={(e) => setEditing({ ...editing, messageVariants: editing.messageVariants!.map((v, i) => i === idx ? e.target.value : v) })} rows={2} />
+                  </div>
                   {(editing.messageVariants ?? []).length > 1 && (
                     <button className="icon-button bordered variant-remove" type="button" onClick={() => setEditing({ ...editing, messageVariants: editing.messageVariants!.filter((_, i) => i !== idx) })} aria-label={`Remover variante ${idx + 1}`}>
-                      <Icon name="trash" size={14} />
+                      <Icon name="trash" size={14} aria-hidden="true" />
                     </button>
                   )}
                 </div>
               ))}
-              {(editing.messageVariants ?? []).length < 5 && (
-                <button className="button button-quiet variant-add" type="button" onClick={() => setEditing({ ...editing, messageVariants: [...(editing.messageVariants ?? []), ''] })}>
-                  <Icon name="plus" size={14} />Adicionar
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <button className="button button-quiet variant-add" type="button" onClick={() => setEditing({ ...editing, messageVariants: [...(editing.messageVariants ?? []), ''] })} disabled={(editing.messageVariants ?? []).length >= 5}>
+                  <Icon name="plus" size={14} aria-hidden="true" />Adicionar variante
                 </button>
-              )}
+                <span className="field-hint tabular-nums">{formatNumber((editing.messageVariants ?? []).length)}/5</span>
+                {(editing.messageVariants ?? []).length >= 5 && <span className="field-hint">Limite de 5 variantes atingido</span>}
+              </div>
             </div>
           </div>
-          <div className="edit-actions">
-            <button className="button button-secondary" type="button" onClick={handleCancelEdit}>Cancelar</button>
-          </div>
+          {confirmDiscardEdit ? (
+            <div className="unsaved-confirm" role="alertdialog" aria-label="Descartar alterações?">
+              <p>Descartar alterações? O que você editou será perdido.</p>
+              <div className="unsaved-confirm-actions">
+                <button type="button" className="button button-secondary" onClick={() => setConfirmDiscardEdit(false)}>Continuar editando</button>
+                <button type="button" className="button button-primary" onClick={() => { setConfirmDiscardEdit(false); setEditing(null); }}>Descartar alterações</button>
+              </div>
+            </div>
+          ) : (
+            <div className="edit-actions">
+              <button className="button button-secondary" type="button" onClick={handleCancelEdit}>Cancelar</button>
+            </div>
+          )}
         </div>
       )}
 
       <div className="recipients-section">
         <div className="section-heading">
-          <div><h3>Destinatários</h3><p>Exibindo {recipients?.length ?? 0} de {total}</p></div>
+          <div><h3>Destinatários</h3><p>Exibindo <span className="tabular-nums">{formatNumber(recipients?.length ?? 0)}</span> de <span className="tabular-nums">{formatNumber(total)}</span></p></div>
           <div className="recipient-filters">
+            <label className="field-label" htmlFor="recipient-status-filter">Filtrar por status</label>
             <label className="select-field compact-select">
               <span className="sr-only">Filtrar por status</span>
-              <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as RecipientStatus | 'all')}>
+              <select id="recipient-status-filter" name="statusFilter" autoComplete="off" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as RecipientStatus | 'all')} disabled={loading} aria-busy={loading}>
                 <option value="all">Todos</option>
                 <option value="pending">Pendente</option>
                 <option value="sending">Enviando</option>
@@ -1234,11 +1624,11 @@ function CampaignDetailSheet({
           <EmptyState title="Nenhum destinatário" description="Esta campanha ainda não possui destinatários processados." action={null} />
         )}
         {(recipients?.length ?? 0) > 0 && (
-          <div className="recipient-list">{recipients.map(renderRecipientRow)}</div>
+          <div className="recipient-list" aria-busy={loading}>{recipients.map((r) => <RecipientRow key={r.id} recipient={r} />)}</div>
         )}
-        {page * pageSize < total && (
-          <button className="button button-secondary load-more" type="button" onClick={() => { void onLoadMore(); }} disabled={loading}>
-            {loading ? <><span className="button-spinner" />Carregando...</> : `Carregar mais (${Math.min(pageSize, total - page * pageSize)} de ${total - page * pageSize} restantes)`}
+        {page * pageSize < total && campaign.status !== 'finished' && (
+          <button className="button button-secondary load-more" type="button" onClick={() => { void onLoadMore(); }} disabled={loading} aria-busy={loading}>
+            {loading ? <><span className="button-spinner" aria-hidden="true" />Carregando…</> : <>Carregar mais destinatários (<span className="tabular-nums">{formatNumber(recipients?.length ?? 0)} de {formatNumber(total)} carregados</span>)</>}
           </button>
         )}
       </div>

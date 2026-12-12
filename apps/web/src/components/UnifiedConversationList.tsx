@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from './Icon';
 import { formatPhone } from '../lib/format';
@@ -8,8 +8,16 @@ interface EnrichedChatSummaryDto extends UnifiedConversationDto {
   // instancePhone is already string | null from UnifiedConversationDto
   unreadCount?: number;
 }
+const timeFormatterLocal = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' });
+const dateTimeFormatterLocal = new Intl.DateTimeFormat('pt-BR', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+});
 function formatTime(timestamp: number): string {
-  return new Date(timestamp).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  return timeFormatterLocal.format(new Date(timestamp));
 }
 
 function initials(name: string): string {
@@ -31,11 +39,12 @@ interface ChatPreviewProps {
   chat: EnrichedChatSummaryDto;
   connection: ChannelConnectionDto | undefined;
   showChannelPhone: boolean;
-  onClick: () => void;
+  onSelectChat: (chat: EnrichedChatSummaryDto) => void;
   isActive: boolean;
 }
 
-function ChatPreview({ chat, connection, showChannelPhone, onClick, isActive }: ChatPreviewProps) {
+const ChatPreview = memo(
+  function ChatPreview({ chat, connection, showChannelPhone, onSelectChat, isActive }: ChatPreviewProps) {
   const last = chat.lastMessage;
   let previewText = 'Sem mensagens';
   if (last) {
@@ -59,12 +68,13 @@ function ChatPreview({ chat, connection, showChannelPhone, onClick, isActive }: 
     previewText = prefix + previewText;
   }
 
-  const chipColor = connection?.color ?? chat.instanceColor ?? '#2563EB';
+  const chipColor = connection?.color ?? chat.instanceColor ?? 'var(--conn-fallback)';
   const chipPhone = connection?.phone ?? chat.instancePhone;
 
   return (
     <button
-      onClick={onClick}
+      type="button"
+      onClick={() => onSelectChat(chat)}
       className={`inbox-chat${isActive ? ' active' : ''} w-full text-left`}
       aria-selected={isActive}
       role="option"
@@ -89,7 +99,7 @@ function ChatPreview({ chat, connection, showChannelPhone, onClick, isActive }: 
           </span>
         )}
         {chat.isGroup && (
-          <span className="inbox-chat-status absolute bottom-0 right-0 w-5 h-5" style={{ background: 'var(--orange-500)' }} aria-hidden="true" />
+          <span className="inbox-status-dot absolute bottom-0 right-0" style={{ background: 'var(--orange-500)', width: 20, height: 20 }} aria-hidden="true" />
         )}
       </div>
       <div className="inbox-chat-body flex-1 min-w-0">
@@ -101,18 +111,52 @@ function ChatPreview({ chat, connection, showChannelPhone, onClick, isActive }: 
           <div className={`inbox-chat-preview${chat.lastMessage?.fromMe ? ' outgoing' : ''} truncate`}>{previewText}</div>
         </div>
       </div>
-      <div className="inbox-chat-time">{formatTime(chat.lastMessage?.timestamp ?? 0)}</div>
+      <div
+        className="inbox-chat-time"
+        title={chat.lastMessage ? dateTimeFormatterLocal.format(new Date(chat.lastMessage.timestamp)) : undefined}
+      >
+        {formatTime(chat.lastMessage?.timestamp ?? 0)}
+      </div>
       {chat.unreadCount && chat.unreadCount > 0 && (
         <div
           className="inbox-chat-unread"
-          aria-label={`${chat.unreadCount} não lidas`}
+          aria-label={chat.unreadCount === 1 ? '1 não lida' : `${chat.unreadCount} não lidas`}
         >
-          {chat.unreadCount > 9 ? '9+' : chat.unreadCount}
+          {chat.unreadCount > 99 ? '99+' : chat.unreadCount}
         </div>
       )}
     </button>
-  );
-}
+    );
+  },
+  (prev, next) => {
+    if (prev.isActive !== next.isActive || prev.showChannelPhone !== next.showChannelPhone) return false;
+    if (prev.onSelectChat !== next.onSelectChat) return false;
+    if (prev.connection?.color !== next.connection?.color || prev.connection?.phone !== next.connection?.phone) return false;
+    const a = prev.chat;
+    const b = next.chat;
+    if (
+      a.chatId !== b.chatId ||
+      a.displayName !== b.displayName ||
+      a.isGroup !== b.isGroup ||
+      a.unreadCount !== b.unreadCount ||
+      a.instanceColor !== b.instanceColor ||
+      a.instancePhone !== b.instancePhone
+    ) return false;
+    const la = a.lastMessage;
+    const lb = b.lastMessage;
+    if (!la || !lb) return la === lb;
+    return (
+      la.id === lb.id &&
+      la.text === lb.text &&
+      la.fromMe === lb.fromMe &&
+      la.revoked === lb.revoked &&
+      la.type === lb.type &&
+      la.media?.kind === lb.media?.kind &&
+      la.sender?.name === lb.sender?.name &&
+      la.timestamp === lb.timestamp
+    );
+  },
+);
 
 interface UnifiedConversationListProps {
   chats: EnrichedChatSummaryDto[];
@@ -142,8 +186,9 @@ export function UnifiedConversationList({
     [connections]
   );
 
-  // Atendimento individual: grupos não aparecem na fila principal
+  // Atendimento individual: grupos não aparecem na fila principal (INBOX-141: declarado na UI abaixo)
   const individualChats = useMemo(() => chats.filter((chat) => !chat.isGroup), [chats]);
+  const hasGroupsHidden = useMemo(() => chats.some((chat) => chat.isGroup), [chats]);
 
   const showChannelPhone = activeConnectionId === null;
 
@@ -168,7 +213,7 @@ export function UnifiedConversationList({
           <span className="state-icon"><Icon name="chat" size={20} /></span>
           <strong>Nenhuma conexão encontrada</strong>
           <p>Crie uma conexão em Conexões para começar a receber mensagens.</p>
-          <Link to="/conexoes" className="button button-primary button-compact" type="button">
+          <Link to="/conexoes" className="button button-primary button-compact">
             Ir para Conexões
           </Link>
         </div>
@@ -178,8 +223,9 @@ export function UnifiedConversationList({
       return (
         <div className="inbox-empty state-panel empty-state" style={{ padding: '24px 12px' }}>
           <span className="state-icon"><Icon name="chat" size={20} /></span>
-          <strong>Nenhuma conversa neste canal</strong>
+          <strong>{`Nenhum resultado para “${searchQuery}”`}</strong>
           <p>Todas as conversas deste canal aparecerão aqui.</p>
+          {hasGroupsHidden && <p>Grupos não aparecem aqui.</p>}
         </div>
       );
     }
@@ -193,21 +239,24 @@ export function UnifiedConversationList({
   }
 
   return (
-    <div className="inbox-chats" aria-label="Lista de conversas">
-      {individualChats.map((chat) => {
-        const connection = chat.connectionId ? connectionMap.get(chat.connectionId) : connectionForChats;
-        const active = selectedChat?.chatId === chat.chatId;
-        return (
-          <ChatPreview
-            key={chat.chatId}
-            chat={chat}
-            connection={connection}
-            showChannelPhone={showChannelPhone}
-            onClick={() => onSelectChat(chat)}
-            isActive={active}
-          />
-        );
-      })}
+    <div className="inbox-chats-panel" role="tabpanel" id="inbox-tabpanel" aria-labelledby={activeConnectionId === null ? 'inbox-tab-all' : `inbox-tab-${activeConnectionId}`}>
+      <div className="inbox-chats" role="listbox" aria-label={`Conversas do canal ${activeConnectionId === null ? 'Todas as conversas' : connectionMap.get(activeConnectionId)?.name ?? ''}`.trim()}>
+        {individualChats.map((chat) => {
+          const connection = chat.connectionId ? connectionMap.get(chat.connectionId) : connectionForChats;
+          const active = selectedChat?.chatId === chat.chatId;
+          return (
+            <ChatPreview
+              key={chat.chatId}
+              chat={chat}
+              connection={connection}
+              showChannelPhone={showChannelPhone}
+              onSelectChat={onSelectChat}
+              isActive={active}
+            />
+          );
+        })}
+      </div>
+      {hasGroupsHidden && <p className="inbox-groups-note">Grupos não aparecem aqui.</p>}
       {hasMore && individualChats.length > 0 && (
         <div className="inbox-load-more">
           <button

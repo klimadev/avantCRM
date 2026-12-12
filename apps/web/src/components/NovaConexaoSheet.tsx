@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Sheet } from './Sheet';
 import '../styles/conexoes.css';
-import { apiRequest } from '../lib/api';
+import { apiRequest, errorMessage } from '../lib/api';
 import type { ChannelConnectionDto } from '@avantcrm/contracts';
 
 interface NovaConexaoSheetProps {
@@ -12,6 +12,7 @@ interface NovaConexaoSheetProps {
 }
 export function NovaConexaoSheet({ open, onClose, onSuccess, triggerId }: NovaConexaoSheetProps) {
   const formRef = useRef<HTMLFormElement>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState('');
   const [instance, setInstance] = useState('');
   const [errors, setErrors] = useState<{ name?: string; instance?: string }>({});
@@ -20,11 +21,11 @@ export function NovaConexaoSheet({ open, onClose, onSuccess, triggerId }: NovaCo
 
   const validate = () => {
     const nextErrors: typeof errors = {};
-    if (!name.trim()) nextErrors.name = 'Nome é obrigatório';
-    else if (name.length > 120) nextErrors.name = 'Nome deve ter no máximo 120 caracteres';
-    if (!instance.trim()) nextErrors.instance = 'Instância é obrigatória';
-    else if (instance.length > 80) nextErrors.instance = 'Instância deve ter no máximo 80 caracteres';
-    else if (!/^[a-zA-Z0-9_-]+$/.test(instance)) nextErrors.instance = 'Instância deve conter apenas letras, números, _ ou -';
+    if (!name.trim()) nextErrors.name = 'Informe um nome para a conexão.';
+    else if (name.length > 120) nextErrors.name = 'Informe um nome com até 120 caracteres.';
+    if (!instance.trim()) nextErrors.instance = 'Informe uma instância para a conexão.';
+    else if (instance.length > 80) nextErrors.instance = 'Informe uma instância com até 80 caracteres.';
+    else if (!/^[a-zA-Z0-9_-]+$/.test(instance)) nextErrors.instance = 'Use apenas letras, números, _ ou -.';
     setErrors(nextErrors);
     return Object.keys(nextErrors).length === 0;
   };
@@ -47,7 +48,7 @@ export function NovaConexaoSheet({ open, onClose, onSuccess, triggerId }: NovaCo
       onSuccess(response);
       onClose();
     } catch (error) {
-      setSubmitError('Não foi possível criar a conexão. Tente novamente.');
+      setSubmitError(`Não foi possível criar a conexão. ${errorMessage(error)}`);
     } finally {
       setBusy(false);
     }
@@ -61,12 +62,14 @@ export function NovaConexaoSheet({ open, onClose, onSuccess, triggerId }: NovaCo
       width="md"
       triggerId={triggerId}
       testId="nova-conexao-sheet"
+      initialFocusRef={nameRef}
       footer={
         <>
           <button type="button" className="button button-secondary" onClick={onClose} disabled={busy}>
             Cancelar
           </button>
           <button type="button" className="button button-primary" onClick={() => formRef.current?.requestSubmit()} disabled={busy}>
+            {busy && <span className="button-spinner" aria-hidden="true" />}
             {busy ? 'Criando…' : 'Criar conexão'}
           </button>
         </>
@@ -74,11 +77,15 @@ export function NovaConexaoSheet({ open, onClose, onSuccess, triggerId }: NovaCo
     >
       <form ref={formRef} onSubmit={handleSubmit} className="space-y-5">
         <div className="field">
-          <label htmlFor="name" className="field-label">
+          <label htmlFor="conexao-name" className="field-label">
             Nome da conexão
           </label>
           <input
-            id="name"
+            ref={nameRef}
+            id="conexao-name"
+            name="name"
+            autoComplete="off"
+            spellCheck={false}
             className="text-input"
             type="text"
             value={name}
@@ -93,22 +100,28 @@ export function NovaConexaoSheet({ open, onClose, onSuccess, triggerId }: NovaCo
             placeholder="Ex: Comercial, Suporte, Vendas"
             maxLength={120}
             disabled={busy}
+            required
+            aria-required="true"
             aria-invalid={errors.name ? 'true' : 'false'}
-            aria-describedby={errors.name ? 'name-error' : undefined}
+            aria-describedby={errors.name ? 'conexao-name-error' : undefined}
           />
-          {errors.name && <p id="name-error" className="field-error" role="alert">{errors.name}</p>}
+          {errors.name && <p id="conexao-name-error" className="field-error">{errors.name}</p>}
         </div>
         <div className="field">
-          <label htmlFor="instance" className="field-label">
+          <label htmlFor="conexao-instance" className="field-label">
             Instância
           </label>
           <input
-            id="instance"
-            className="text-input font-mono"
+            id="conexao-instance"
+            name="instance"
+            autoComplete="off"
+            inputMode="text"
+            spellCheck={false}
+            className="text-input font-data tabular-nums"
             type="text"
             value={instance}
             onChange={(e) => {
-              setInstance(e.target.value);
+              setInstance(e.target.value.trimStart());
               setErrors((prev) => {
                 const next = { ...prev };
                 delete next.instance;
@@ -118,11 +131,13 @@ export function NovaConexaoSheet({ open, onClose, onSuccess, triggerId }: NovaCo
             placeholder="Ex: main, backup, whatsapp-1"
             maxLength={80}
             disabled={busy}
+            required
+            aria-required="true"
             aria-invalid={errors.instance ? 'true' : 'false'}
-            aria-describedby={errors.instance ? 'instance-error' : undefined}
+            aria-describedby={errors.instance ? 'conexao-instance-error conexao-instance-hint' : 'conexao-instance-hint'}
           />
-          {errors.instance && <p id="instance-error" className="field-error" role="alert">{errors.instance}</p>}
-          <p className="field-hint">Apenas letras, números, _ ou -</p>
+          {errors.instance && <p id="conexao-instance-error" className="field-error">{errors.instance}</p>}
+          <p id="conexao-instance-hint" className="field-hint">Use apenas letras, números, _ ou -.</p>
         </div>
         {submitError && (
           <div className="conexoes-banner conexoes-banner-warning" role="alert">

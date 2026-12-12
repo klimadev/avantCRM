@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { NovaConexaoSheet } from '../components/NovaConexaoSheet';
 import { EditarConexaoSheet } from '../components/EditarConexaoSheet';
 import { DataTable, DataTableColumn, DataTableRowAction } from '../components/DataTable/DataTable';
@@ -41,8 +41,7 @@ function getStatusLabel(status: ChannelConnectionDto['status']): string {
 }
 
 function getOwnerLabel(user: UserDto | null, connection: ChannelConnectionDto): string {
-  if (!user) return connection.ownerId;
-  if (connection.ownerId === user.id) return 'Você';
+  if (user && connection.ownerId === user.id) return 'Você';
   return 'Membro do time';
 }
 
@@ -54,10 +53,22 @@ export function ConexoesPage() {
   const [novaConexaoOpen, setNovaConexaoOpen] = useState(false);
   const [editarConexaoOpen, setEditarConexaoOpen] = useState(false);
   const [editingConnection, setEditingConnection] = useState<ChannelConnectionDto | null>(null);
-  const [undoConnection, setUndoConnection] = useState<ChannelConnectionDto | null>(null);
+  const [undones, setUndones] = useState<ChannelConnectionDto[]>([]);
   const [removerOpen, setRemoverOpen] = useState(false);
   const [removerTarget, setRemoverTarget] = useState<ChannelConnectionDto | null>(null);
-  const [recreatedName, setRecreatedName] = useState<string | null>(null);
+  const [recreatedNames, setRecreatedNames] = useState<{ id: string; name: string }[]>([]);
+  const undoTimers = useRef<number[]>([]);
+  const recreatedTimers = useRef<number[]>([]);
+
+  const clearTimers = (timers: number[]) => {
+    timers.forEach((timer) => window.clearTimeout(timer));
+    timers.length = 0;
+  };
+
+  useEffect(() => () => {
+    clearTimers(undoTimers.current);
+    clearTimers(recreatedTimers.current);
+  }, []);
 
   const fetchConnections = useCallback(async () => {
     setLoading(true);
@@ -88,24 +99,29 @@ export function ConexoesPage() {
     try {
       await apiRequest(`/api/conexoes/${connection.id}`, { method: 'DELETE' });
       setConnections((prev) => prev.filter((c) => c.id !== connection.id));
-      setUndoConnection(connection);
-      setTimeout(() => setUndoConnection(null), 5000);
+      setUndones((prev) => [...prev, connection]);
+      const timer = window.setTimeout(() => {
+        setUndones((prev) => prev.filter((c) => c.id !== connection.id));
+      }, 10000);
+      undoTimers.current.push(timer);
     } catch (error) {
       setError(errorMessage(error));
     }
   };
 
-  const handleUndoDelete = async () => {
-    if (!undoConnection) return;
+  const handleUndoDelete = async (connection: ChannelConnectionDto) => {
     try {
       const response = await apiRequest<ChannelConnectionDto>('/api/conexoes', {
         method: 'POST',
-        body: { name: undoConnection.name, instance: undoConnection.instance },
+        body: { name: connection.name, instance: connection.instance },
       });
       setConnections((prev) => [response, ...prev]);
-      setUndoConnection(null);
-      setRecreatedName(undoConnection.name);
-      setTimeout(() => setRecreatedName(null), 5000);
+      setUndones((prev) => prev.filter((c) => c.id !== connection.id));
+      setRecreatedNames((prev) => [...prev, { id: connection.id, name: connection.name }]);
+      const timer = window.setTimeout(() => {
+        setRecreatedNames((prev) => prev.filter((item) => item.id !== connection.id));
+      }, 5000);
+      recreatedTimers.current.push(timer);
     } catch (error) {
       setError(errorMessage(error));
     }
@@ -117,7 +133,7 @@ export function ConexoesPage() {
         method: 'POST',
       });
       if (!response.phone) {
-        setError('Não foi possível obter o número do WhatsApp. Tente novamente em instantes.');
+        setError('Não foi possível obter o número do WhatsApp. Verifique se a instância está conectada e sincronize novamente.');
         return;
       }
       setError(null);
@@ -135,8 +151,8 @@ export function ConexoesPage() {
       header: 'Nome',
       render: (_, connection) => (
         <div>
-          <div className="font-semibold">{connection.name}</div>
-          <div className="text-xs conexoes-muted">Dono: {getOwnerLabel(user, connection)}</div>
+          <div className="font-semibold" title={connection.name}>{connection.name}</div>
+          <div className="conexoes-muted" style={{ fontSize: 11 }}>Dono: {getOwnerLabel(user, connection)}</div>
         </div>
       ),
     },
@@ -144,7 +160,7 @@ export function ConexoesPage() {
       key: 'instance',
       header: 'Instância',
       render: (_, connection) => (
-        <code className="tabular-nums text-xs font-mono conexoes-muted">{connection.instance}</code>
+        <code className="font-data tabular-nums conexoes-muted" title={connection.instance}>{connection.instance}</code>
       ),
     },
     {
@@ -161,7 +177,7 @@ export function ConexoesPage() {
       key: 'phone',
       header: 'Telefone',
       render: (_, connection) => (
-        <span className="tabular-nums text-xs font-mono conexoes-muted">{formatPhone(connection.phone)}</span>
+        <span className="font-data tabular-nums conexoes-muted">{formatPhone(connection.phone)}</span>
       ),
     },
     {
@@ -208,8 +224,8 @@ export function ConexoesPage() {
     <section className="conexoes-page" aria-label="Conexões WhatsApp">
       <div className="page-toolbar">
         <div>
-          <h2 className="text-lg font-semibold">Conexões WhatsApp</h2>
-          <p className="conexoes-subtitle">WhatsApp via Baileygate.</p>
+          <h2 className="conexoes-title">Conexões WhatsApp</h2>
+          <p className="conexoes-subtitle">Envie e receba mensagens do WhatsApp em um só lugar.</p>
         </div>
         <button
           type="button"
@@ -218,7 +234,7 @@ export function ConexoesPage() {
           onClick={() => setNovaConexaoOpen(true)}
           data-testid="nova-conexao-button"
         >
-          <Icon name="plus" size={14} />
+          <Icon name="plus" size={16} />
           Nova conexão
         </button>
       </div>
@@ -237,30 +253,30 @@ export function ConexoesPage() {
           </div>
         )}
 
-        {undoConnection && (
-          <div className="conexoes-undo" role="alert">
+        {undones.map((connection) => (
+          <div key={connection.id} className="conexoes-undo" role="alert">
             <Icon name="check-check" size={14} />
             <div>
-              <strong>Conexão removida.</strong>
-              <span>{undoConnection.name}</span>
+              <strong>Conexão {connection.name} removida.</strong>
             </div>
-            <button className="button button-secondary button-compact" type="button" onClick={handleUndoDelete}>
+            <button className="button button-secondary button-compact" type="button" onClick={() => handleUndoDelete(connection)}>
               Recriar conexão
             </button>
           </div>
-        )}
-        {recreatedName && (
-          <div className="conexoes-undo" role="alert">
+        ))}
+        {recreatedNames.map((item) => (
+          <div key={item.id} className="conexoes-undo" role="alert">
             <Icon name="check-check" size={14} />
             <div>
-              <strong>Conexão {recreatedName} recriada sem a cor anterior.</strong>
+              <strong>Conexão {item.name} recriada sem a cor anterior.</strong>
             </div>
           </div>
-        )}
+        ))}
 
         {loading && connections.length === 0 ? (
           <div className="state-panel">
-            <div className="skeleton-layout conexoes-skeleton" role="status" aria-label="Carregando conexões">
+            <span className="sr-only" role="status">Carregando conexões…</span>
+            <div className="skeleton-layout conexoes-skeleton" aria-hidden="true">
               <div className="shimmer w-full" />
               <div className="shimmer w-3/4" />
               <div className="shimmer w-1/2" />
@@ -269,8 +285,8 @@ export function ConexoesPage() {
         ) : connections.length === 0 ? (
           <div className="inbox-empty state-panel empty-state">
             <span className="state-icon"><Icon name="chat" size={20} /></span>
-            <strong>Você ainda não tem conexões</strong>
-            <p>Crie uma para começar a enviar e receber mensagens pelo WhatsApp.</p>
+            <strong>Nenhuma conexão ainda</strong>
+            <p>Crie uma conexão para começar a enviar e receber mensagens pelo WhatsApp.</p>
             <button id="empty-create-button" className="button button-primary button-compact" type="button" onClick={() => setNovaConexaoOpen(true)}>
               Criar conexão
             </button>
