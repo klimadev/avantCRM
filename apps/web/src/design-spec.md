@@ -51,3 +51,42 @@ Convergência com a crítica cega anterior (Gestalt/Emil/Norman/Nielsen/Rams): *
 - **IDs estáveis:** `CONEX-###`, `CAMP-###`, `INBOX-###` — cite-os em PRs/commits (`fix(inbox): INBOX-097 textarea nunca desabilitado por draft vazio`).
 - **Detalhe por tela:** `design-spec-conexoes.md`, `design-spec-campanhas.md`, `design-spec-inbox.md` (este arquivo é o índice + matriz).
 - **Verificação:** cada spec traz `Atual:` com `arquivo:linha` — re-auditar = re-grepar a linha, não re-ler a tela inteira.
+
+## Intenção por componente (rodada 12/12 — limpeza/herança)
+
+Cada elemento visível tem 1 motivo declarado: o que o usuário decide/faz graças a ele e por que está naquela posição. Comentários equivalentes junto ao código: `Sheet.tsx`, `NovaConexaoSheet.tsx`, `EditarConexaoSheet.tsx`, `InboxComposer.tsx`, `Ui.tsx` (EmptyState/ErrorState), `Layout.tsx` + `styles/shell.css` (sidebar DEV), `styles/inbox.css` (vazios), `ConexoesPage.tsx`/`CampaignsPage.tsx` (cortes), `InboxPage.tsx` (empty/busca).
+
+### Sidebar — itens DEV (`Layout.tsx`, `shell.css`, `lib/dev-routes.ts`)
+- Ícone + label (1 linha, nowrap/ellipsis): reconhecer o destino sem adivinhar; posição fixa na navegação = ponto de referência corporal.
+- Badge `DEV` neutro (`--bg-subtle`/`--ink-*`, nunca âmbar): sinaliza "em desenvolvimento" sem ler como alerta/erro.
+- Sem acesso (`button.nav-item-dev-locked`, `aria-disabled`, tooltip "Funcionalidade em desenvolvimento"): item inerte visível como desligado (opacidade/not-allowed), para não prometer clique que não entrega. Com acesso: link normal clicável.
+
+### Conexões (`ConexoesPage.tsx`, `conexoes.css`)
+- Título da página + botão primário "Nova conexão" (toolbar): ação única dominante; título nomeia a tela (o subtítulo da topbar já diz a função — subtítulo local cortado por duplicar).
+- Cards/panel da lista: agrupar linhas por proximidade; sem card decorativo por linha — a tabela decide.
+- Colunas Nome/Dono, Instância (mono), Telefone, Status (pílula ponto+label): cada uma responde 1 pergunta (quem é / chave técnica / número / está viva?). Coluna "Tipo=WhatsApp" removida: constante em todas as linhas, não decidia nada.
+- Ações por linha (Editar/Sincronizar/Remover, menu): operações sobre aquela conexão, junto à linha — objeto e ação próximos.
+- Undo/restore banners: confirmar efeito + permitir reverter erro destrutivo; ficam acima da lista porque o efeito é na lista.
+- Empty state: dizer o que falta + botão primário "Criar conexão" (mesma ação da toolbar, sem competir: só aparece sem dados).
+- Sheet Nova/Editar: ver `NovaConexaoSheet.tsx`/`EditarConexaoSheet.tsx` (2 identificadores; cor = reconhecimento visual; sincronizar número = obter o dado que falta). Rodapé: 1 primário + Cancelar secundário, sempre no mesmo lugar (memória muscular do polegar).
+
+### Campanhas (`CampaignsPage.tsx`, `campaigns.css`)
+- Summary (total + contadores por status com label visível): responder "quantas e como vão" em 1 olhar, antes da lista; contadores com texto (não só `title=`) porque hover não existe no teclado.
+- Painel "Campanhas" + primário "Nova campanha": nomear a lista e a ação de criar; nota de permissão junto ao botão que ela desabilita (proximidade decisão↔consequência).
+- Status badge / bloqueada-até (inline na célula): estado que muda a decisão (pausar/retomar/esperar), colado ao nome.
+- Empty state: o que falta + "Criar campanha" primário (desabilitado com o mesmo texto quando sem permissão — a ausência da ação também é informação).
+- Wizard: step-indicator = onde estou/falta; cada passo 1 decisão; agrupamentos label+input+erro+helper no `.field` (decisão conjunta); dropzone = única entrada do arquivo (teclado+drag); amostra CSV = provar que o arquivo serve antes de avançar; preview de variantes = ver o texto final com interpolação antes de enviar; revisão + consequência numérica = confirmar custo real antes do irreversível; rodapé: "Falta:" junto ao botão que habilita (nunca longe), 1 primário por passo.
+- Detalhe: meta/stats = acompanhar envio sem abrir outra tela; Editar (quiet) não compete com Pausar/Retomar (primário do rodapé); destinatários + filtro + carregar mais = auditar resultado por status.
+- Sheets aninhados (Nova conexão dentro do wizard): criar a conexão que falta sem perder o rascunho da campanha — motivo de existir neste ponto exato.
+
+### Caixa de Entrada (`InboxPage.tsx`, `inbox.css`, `InboxComposer.tsx`, `ChannelSwitcher.tsx`)
+- Busca (type=search): filtrar conversas; × nativo limpa (botão manual removido por duplicar a função nativa); sem placeholder repetindo o label.
+- Channel switcher (chips por conexão + "Todas"): trocar o canal sem perder a lista; chip ativo visível (INBOX-057) porque o canal errado envia pelo número errado.
+- Lista de conversas (avatar/nome/prévia/hora/não-lidas): reconhecer e priorizar; não-lida em evidência porque é o que espera ação.
+- Thread: bolhas + dia + ações (citar/reagir/retry) junto à mensagem — objeto e ação próximos; vazio de conversa = ponto de partida ("selecione/envie o 1º").
+- Composer: ver `InboxComposer.tsx` — citação/anexos junto ao texto (o que será enviado), Enviar primário único, contador/motivo sem competir.
+- Lightbox (Sheet full): ampliar mídia sem perder a conversa (contexto volta com Fechar) — por estar em Sheet, não modal empilhado.
+- Vazios: sem-conexão = bloqueio + única saída (link primário para Conexões), compacto/centrado (sem ícone de alerta: nada criado não é erro); sem-conversa/selecione = instrução de 1 passo; erro/banners com retry = falha nomeada + recuperação no mesmo lugar.
+
+### Corte (12/12) — removido por duplicado/decorativo
+Subtítulos que repetiam a topbar (Conexões/Campanhas), subtítulos de passo que repetiam o título do passo (Conexão/Origem/Revisão), helper de variantes duplicado do placeholder, placeholder de busca repetindo o label, botão "Limpar busca" duplicando o × nativo, coluna Tipo constante, ícone `target` do summary, ícone `deal` genérico do EmptyState, ícone `warning` no vazio sem-conexão, paleta âmbar do badge DEV/itens DEV (→ neutro), e todo `dark:` do Tailwind nos Sheets das 3 telas (app é light-only por tokens; o `dark:` resolvia por SO e escurecia o painel). Nada com motivo real foi cortado — nesses casos a intenção foi declarada no código.

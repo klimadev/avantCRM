@@ -192,16 +192,8 @@ export function ConexoesPage() {
         <code className="font-data tabular-nums conexoes-muted" title={connection.instance}>{connection.instance}</code>
       ),
     },
-    {
-      key: 'type',
-      header: 'Tipo',
-      render: () => (
-        <span className="conexoes-type">
-          <Icon name="phone" size={11} />
-          <span>WhatsApp</span>
-        </span>
-      ),
-    },
+    /* Coluna 'Tipo' removida (limpeza 12/12): a página inteira é WhatsApp — valor
+       constante em todas as linhas não decide nada. */
     {
       key: 'phone',
       header: 'Telefone',
@@ -253,8 +245,9 @@ export function ConexoesPage() {
     <section className="conexoes-page" aria-label="Conexões WhatsApp">
       <div className="page-toolbar">
         <div>
+          {/* Intenção: nomear a tela; o subtítulo-topbar ("Gerencie suas conexões…")
+              já diz a função — repetir aqui era ruído (cortado na limpeza 12/12). */}
           <h2 className="conexoes-title">Conexões WhatsApp</h2>
-          <p className="conexoes-subtitle">Envie e receba mensagens do WhatsApp em um só lugar.</p>
         </div>
         <button
           type="button"
@@ -334,7 +327,7 @@ export function ConexoesPage() {
             <span className="state-icon"><Icon name="chat" size={20} /></span>
             <strong>Nenhuma conexão ainda</strong>
             <p>Crie uma conexão para começar a enviar e receber mensagens pelo WhatsApp.</p>
-            <button id="empty-create-button" className="button button-primary button-compact" type="button" onClick={() => setNovaConexaoOpen(true)}>
+            <button id="empty-create-button" className="button button-secondary button-compact" type="button" onClick={() => setNovaConexaoOpen(true)}>
               Criar conexão
             </button>
           </div>

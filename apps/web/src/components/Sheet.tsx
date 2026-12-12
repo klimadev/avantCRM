@@ -243,6 +243,11 @@ export function Sheet({ open, onClose, title, children, footer, testId, width = 
           transition: reducedMotion ? 'none' : 'opacity 200ms var(--ease-out-expo)',
         }}
       />
+      {/* Intenção do painel: superfície clara única do app (--bg-surface + --ink-*).
+          NUNCA usar `dark:` do Tailwind aqui: o app não tem tema escuro (tokens claros
+          em todo o CSS), mas o Tailwind v4 resolve dark: por prefers-color-scheme do SO —
+          painel escurecia no SO do usuário enquanto labels (tokens --ink-*) continuavam
+          escuros → texto invisível (defeito produção 12/12). */}
       <div
         ref={panelRef}
         tabIndex={-1}
@@ -251,21 +256,28 @@ export function Sheet({ open, onClose, title, children, footer, testId, width = 
         aria-labelledby={`sheet-title-${sheetTitleId}`}
         className={`fixed flex flex-col w-full ${WIDTH_STYLES[width]} ${
           isMobile ? 'bottom-0 left-0 right-0 rounded-t-2xl' : 'right-0 top-0'
-        } bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-700 shadow-xl`}
+        } border-l shadow-xl`}
         data-snap={snap}
         data-testid={testId}
         style={{
           zIndex: 'var(--z-sheet)',
-          height: isMobile ? `${SNAP_HEIGHT[snap]}vh` : '100vh',
+          background: 'var(--bg-surface)',
+          color: 'var(--ink-950)',
+          borderColor: 'var(--border)',
+          /* Desktop (12/12): altura do conteúdo até o teto da viewport — Sheets curtos
+             (Nova conexão: 2 campos) encolhem o painel e o rodapé fica junto ao form,
+             nunca ~55% de branco morto segurando o rodapé. Conteúdo longo rola dentro. */
+          maxHeight: isMobile ? undefined : '100dvh',
+          height: isMobile ? `${SNAP_HEIGHT[snap]}vh` : 'auto',
           transform,
           transition: reducedMotion || dragging ? 'none' : 'transform 200ms var(--ease-out-expo)',
         }}
       >
-        <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-slate-700">
-          <h2 id={`sheet-title-${sheetTitleId}`} className="text-[18px] font-bold leading-[1.3] tracking-[-0.01em] text-slate-900 dark:text-slate-100">{title}</h2>
+        <div className="flex items-center justify-between px-4 py-3 border-b" style={{ borderColor: 'var(--border)' }}>
+          <h2 id={`sheet-title-${sheetTitleId}`} className="text-[18px] font-bold leading-[1.3] tracking-[-0.01em]" style={{ color: 'var(--ink-950)' }}>{title}</h2>
           <button
             type="button"
-            className="icon-button min-h-10 min-w-10 p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="icon-button min-h-10 min-w-10 p-1 rounded-lg"
             onClick={onClose}
             aria-label="Fechar"
           >
@@ -286,7 +298,7 @@ export function Sheet({ open, onClose, title, children, footer, testId, width = 
             onMouseUp={handleDragEnd}
             onMouseLeave={handleDragEnd}
           >
-            <span className="w-12 h-1.5 bg-slate-300 dark:bg-slate-600 rounded-full" />
+            <span className="w-12 h-1.5 rounded-full" style={{ background: 'var(--border-strong)' }} />
           </div>
         )}
         <div className="flex-1 overflow-y-auto p-4" style={{ overscrollBehavior: 'contain' }}>{children}</div>

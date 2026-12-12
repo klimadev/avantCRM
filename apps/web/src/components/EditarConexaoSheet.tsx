@@ -130,6 +130,9 @@ export function EditarConexaoSheet({ open, onClose, connection, onSuccess, trigg
 
   if (!connection) return null;
 
+  /* Intenção (Sheet Editar conexão): ajustar nome/instância, cor de identificação na
+     lista e o número sincronizado — os únicos campos editáveis da conexão. Sem mudanças,
+     rodapé fica inerte ("Salvar alterações" desabilitado diz isso). */
   return (
     <Sheet
       open={open}
@@ -252,7 +255,7 @@ export function EditarConexaoSheet({ open, onClose, connection, onSuccess, trigg
               return (
                 <label
                   key={preset.label}
-                  className={`conexoes-color-option flex items-center gap-2 px-3 py-2 rounded-lg border-2 cursor-pointer transition-colors ${selected ? '' : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'}`}
+                  className={`conexoes-color-option flex items-center gap-2 px-3 py-2 rounded-lg border-2 cursor-pointer transition-colors ${selected ? '' : 'border-[var(--border)] hover:border-[var(--border-strong)]'}`}
                   style={selected ? { borderColor: `var(${preset.token})`, backgroundColor: `color-mix(in srgb, var(${preset.token}) 10%, transparent)` } : undefined}
                 >
                   <input
@@ -265,7 +268,7 @@ export function EditarConexaoSheet({ open, onClose, connection, onSuccess, trigg
                     aria-label={preset.label}
                   />
                   <span className="conexoes-color-swatch w-4 h-4 rounded-full" style={{ backgroundColor: `var(${preset.token})` }} aria-hidden="true" />
-                  <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{preset.label}</span>
+                  <span className="text-sm font-medium" style={{ color: 'var(--ink-700)' }}>{preset.label}</span>
                 </label>
               );
             })}

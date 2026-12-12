@@ -255,6 +255,9 @@
 
 /* ---------- Empty states ---------- */
 
+/* Intenção: vazio compacto e centralizado (defeito 12/12 — card ocupava a viewport
+   com conteúdo no topo). Sem altura de tela: altura do conteúdo, centrada no espaço
+   disponível quando é filho direto da página (grid da .inbox-page). */
 .inbox-empty {
   display: flex;
   flex-direction: column;
@@ -265,6 +268,34 @@
   color: var(--ink-500);
   font-size: 11px;
   text-align: center;
+}
+
+.inbox-page > .inbox-empty {
+  grid-column: 1 / -1;
+  grid-row: 1 / -1;
+  align-self: center;
+  justify-self: center;
+  width: min(560px, calc(100% - 32px));
+  /* Sem min-height: o card encolhe ao conteúdo e é centrado na página inteira —
+     nada de branco morto dentro do card segurando o conteúdo. */
+  padding: 40px 28px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--bg-canvas);
+}
+
+.inbox-sidebar .inbox-chats > .inbox-empty {
+  min-height: 240px;
+}
+
+.inbox-thread > .state-panel.empty-state,
+.inbox-page > .state-panel.empty-state {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 320px;
 }
 
 .inbox-empty strong {
@@ -1143,7 +1174,7 @@
 
 .inbox-lightbox-media {
   max-width: 100%;
-  max-height: calc(100dvh - 180px);
+  max-height: calc(100dvh - 240px);
   width: auto;
   height: auto;
   object-fit: contain;

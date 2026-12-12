@@ -19,7 +19,10 @@ describe('Sheet', () => {
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1280 });
     const { unmount } = render(<Sheet open onClose={() => undefined} title="Conexão"><div>Conteúdo</div></Sheet>);
     expect(screen.queryByTestId('sheet-handle')).toBeNull();
-    expect(screen.getByRole('dialog').style.height).toBe('100vh');
+    /* Desktop (12/12): painel encolhe ao conteúdo (height auto, teto 100dvh) — o branco
+       morto de 100vh segurava o rodapé longe do formulário. Mobile segue em snap vh. */
+    expect(screen.getByRole('dialog').style.height).toBe('auto');
+    expect(screen.getByRole('dialog').style.maxHeight).toBe('100dvh');
     unmount();
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 800 });
     render(<Sheet open onClose={() => undefined} title="Conexão"><div>Conteúdo</div></Sheet>);

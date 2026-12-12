@@ -17,6 +17,8 @@ export function LoadingSkeleton({ variant = 'page' }: { variant?: 'page' | 'boar
 }
 
 export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  /* Intenção: nomear a falha + oferecer a recuperação (retry). O ícone warning aqui
+     tem função: sinaliza erro real (≠ vazio), por isso fica — ao contrário do vazio. */
   return (
     <div className="state-panel error-state" role="alert">
       <span className="state-icon"><Icon name="warning" size={22} /></span>
@@ -27,9 +29,10 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
 }
 
 export function EmptyState({ title, description, action }: { title: string; description: string; action: ReactNode }) {
+  /* Intenção: dizer o que falta + a única ação de saída. Sem ícone decorativo fixo:
+     um "deal" genérico em todo vazio do app não informava nada (cortado, limpeza 12/12). */
   return (
     <div className="state-panel empty-state">
-      <span className="state-icon"><Icon name="deal" size={22} /></span>
       <h2>{title}</h2><p>{description}</p>{action}
     </div>
   );

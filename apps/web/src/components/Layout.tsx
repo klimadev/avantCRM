@@ -122,13 +122,13 @@ export function AppLayout() {
               const allowed = !allowedRoutes || allowedRoutes.includes(user.email);
               const content = (
                 <>
-                  <span className="nav-rail" /><Icon name={item.icon} size={17} /><span>{item.label}</span>
+                  <span className="nav-rail" /><Icon name={item.icon} size={17} /><span className="nav-item-label">{item.label}</span>
                   {item.badge && <span className="nav-dev-badge" aria-label="Funcionalidade em desenvolvimento">{item.badge}</span>}
                   {item.to === '/novidades' && releaseFeed && releaseFeed.unreadCount > 0 && <span className="shell-notification-count nav-release-count" aria-label={`${releaseFeed.unreadCount} não lidas`}>{releaseFeed.unreadCount}</span>}
                 </>
               );
               if (!allowed) {
-                return <button key={item.to} type="button" className="nav-item nav-item-dev nav-item-dev-locked" data-testid={item.testId} disabled aria-disabled="true" title="Disponível em breve para esta conta">{content}</button>;
+                return <button key={item.to} type="button" className="nav-item nav-item-dev nav-item-dev-locked" data-testid={item.testId} disabled aria-disabled="true" title="Funcionalidade em desenvolvimento" aria-label={`${item.label} — funcionalidade em desenvolvimento`}>{content}</button>;
               }
               return (
                 <NavLink key={item.to} to={item.to} data-testid={item.testId} aria-label={item.to === '/novidades' ? 'Novidades' : undefined} onClick={() => setMenuOpen(false)} className={({ isActive }) => `nav-item${isActive ? ' active' : ''}${item.badge ? ' nav-item-dev' : ''}`}>

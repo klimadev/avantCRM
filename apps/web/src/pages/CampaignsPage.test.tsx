@@ -297,7 +297,7 @@ describe('CampaignsPage', () => {
 
     // Wait for message step
     await waitFor(() => expect(screen.getByText('Variantes de mensagem')).toBeTruthy());
-    expect(screen.getByPlaceholderText('Ex: Olá {{nome}}, tudo bem?')).toBeTruthy();
+    expect(screen.getByPlaceholderText('Olá {{nome}}, tudo bem?')).toBeTruthy();
     expect(screen.getByText('Pré-visualização da interpolação')).toBeTruthy();
   });
 
@@ -311,7 +311,7 @@ describe('CampaignsPage', () => {
     await completeCsvSourceStep();
 
     // Fill message
-    fireEvent.change(screen.getByPlaceholderText('Ex: Olá {{nome}}, tudo bem?'), { target: { value: 'Olá {{nome}}!' } });
+    fireEvent.change(screen.getByPlaceholderText('Olá {{nome}}, tudo bem?'), { target: { value: 'Olá {{nome}}!' } });
     fireEvent.click(screen.getByRole('button', { name: /Continuar para/i }));
 
     await waitFor(() => expect(screen.getAllByText('Revisão').length).toBeGreaterThan(0));

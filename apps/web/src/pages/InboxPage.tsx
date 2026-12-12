@@ -1309,14 +1309,14 @@ export function InboxPage() {
         </div>
       )}
 
+      {/* Intenção: explicar o bloqueio (sem conexão não há conversa) e dar a única
+          saída — o link. Sem ícone de alerta: "nada criado ainda" não é erro/aviso;
+          o motivo está no texto + botão. Card compacto/centralizado (CSS). */}
       {!loadingConnections && connections.length === 0 && (
         <div className="inbox-empty">
-          <span className="state-icon" style={{ background: 'var(--orange-100)', color: 'var(--orange-600)' }}>
-            <Icon name="warning" size={20} />
-          </span>
           <strong>Nenhuma conexão WhatsApp</strong>
           <p>Crie uma conexão em Conexões para começar a usar a caixa de entrada.</p>
-          <Link to="/conexoes" className="button button-secondary button-compact">
+          <Link to="/conexoes" className="button button-primary button-compact">
             Ir para Conexões
           </Link>
         </div>
@@ -1328,6 +1328,9 @@ export function InboxPage() {
             <div className="inbox-search search-field">
               <Icon name="search" size={14} />
               <label htmlFor="inbox-search" className="sr-only">Buscar conversas</label>
+              {/* Intenção: filtrar a lista de conversas. type=search já traz o × nativo
+                  (limpa o texto e dispara onChange) — botão manual duplicava essa função
+                  (cortado, limpeza 12/12); placeholder removido: repetia o label. */}
               <input
                 id="inbox-search"
                 ref={searchInputRef}
@@ -1336,15 +1339,12 @@ export function InboxPage() {
                 autoComplete="off"
                 className="text-input"
                 aria-label="Buscar conversas"
-                placeholder="Buscar conversas"
                 value={searchQuery}
-                onChange={handleSearchChange}
+                onChange={(event) => {
+                  handleSearchChange(event);
+                  if (event.target.value === '') handleClearSearch();
+                }}
               />
-              {searchQuery && (
-                <button type="button" className="button-quiet" onClick={handleClearSearch} aria-label="Limpar busca">
-                  <Icon name="close" size={14} />
-                </button>
-              )}
             </div>
 
             <ChannelSwitcher

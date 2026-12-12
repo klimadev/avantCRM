@@ -98,6 +98,9 @@ export const InboxComposer = memo(function InboxComposer({
     event.target.value = '';
   };
 
+  /* Intenção (composer): escrever/enviar na conversa aberta. Citação e anexos ficam
+     junto ao texto (decisão conjunta: o que vai ser enviado); contador + motivo de envio
+     desabilitado (sr-only) dizem o limite e o porquê sem competir com o primário Enviar. */
   return (
     <div className="inbox-composer">
       <div className="inbox-composer-wrap">

@@ -996,7 +996,6 @@ export function CampaignsPage() {
     <div className="campaigns-page">
       <section className="campaigns-summary" aria-label="Resumo de campanhas">
         <div>
-          <span className="summary-icon"><Icon name="target" aria-hidden="true" /></span>
           <div>
             <strong>{formatNumber(campaigns?.length ?? 0)}</strong>
             <span>{(campaigns?.length ?? 0) === 1 ? '1 campanha' : 'campanhas'}</span>
@@ -1014,8 +1013,9 @@ export function CampaignsPage() {
       <section className="panel campaigns-panel">
         <div className="panel-header">
           <div>
+            {/* Intenção: nomear o painel/lista; a função ("disparos em massa") já está
+                no subtítulo da topbar — repetir era ruído (cortado, limpeza 12/12). */}
             <h2>Campanhas</h2>
-            <p>Crie e acompanhe disparos em massa via Baileygate.</p>
           </div>
           <div>
             <button className="button button-primary" type="button" onClick={handleCreateOpen} disabled={createOpen || !canManage} aria-disabled={!canManage || undefined}>
@@ -1042,7 +1042,7 @@ export function CampaignsPage() {
             <EmptyState
               title="Nenhuma campanha ainda"
               description={canManage ? 'Crie sua primeira campanha para disparar mensagens via Baileygate.' : 'Você não tem permissão para criar campanhas. É necessário ter permissão para gerenciar campanhas.'}
-              action={canManage ? <button className="button button-primary" type="button" onClick={handleCreateOpen}><Icon name="plus" size={15} />Criar campanha</button> : <button className="button button-primary" type="button" disabled aria-disabled="true"><Icon name="plus" size={15} />Criar campanha</button>}
+              action={canManage ? <button className="button button-secondary" type="button" onClick={handleCreateOpen}><Icon name="plus" size={15} />Criar campanha</button> : <button className="button button-secondary" type="button" disabled aria-disabled="true"><Icon name="plus" size={15} />Criar campanha</button>}
             />
           </div>
         ) : (
@@ -1297,7 +1297,7 @@ function CreateCampaignSheet({
   const renderConnectionStep = () => (
     <div className="drawer-section">
       <div className="section-heading">
-        <div><h3>Conexão</h3><p>Selecione a instância que fará os envios</p></div>
+        <div><h3>Conexão</h3></div>
         {canManage && (
           <button type="button" className="button button-quiet" id="nova-conexao-button" onClick={() => setNovaConexaoOpen(true)}>
             <Icon name="plus" size={14} />{connections.length === 0 ? 'Criar primeira conexão' : 'Nova conexão'}
@@ -1358,7 +1358,7 @@ function CreateCampaignSheet({
 
   const renderSourceStep = () => (
     <div className="drawer-section">
-      <div className="section-heading"><div><h3>Escolha a origem</h3><p>Escolha entre upload de CSV ou seleção de contatos existentes</p></div></div>
+      <div className="section-heading"><div><h3>Escolha a origem</h3></div></div>
       {error && <div className="inline-error" id="campaign-error-summary" role="alert">{error}</div>}
       <fieldset className="radio-group" style={{ border: 0, margin: 0, padding: 0 }}>
         <legend className="sr-only">Origem dos destinatários</legend>
@@ -1578,7 +1578,7 @@ function CreateCampaignSheet({
 
   const renderMessageStep = () => (
     <div className="drawer-section step-content">
-      <div className="section-heading"><div><h3>Variantes de mensagem</h3><p>Adicione múltiplas variantes para rotação aleatória. Use &#123;&#123;coluna&#125;&#125; para interpolar dados do CSV ou contato</p></div></div>
+      <div className="section-heading"><div><h3>Variantes de mensagem</h3><p>Rotação aleatória entre variantes; {'{{coluna}}'} interpola dados da origem.</p></div></div>
       {error && <div className="inline-error" id="campaign-error-summary" role="alert">{error}</div>}
       <div className="variants-list">
         {messageVariants.map((variant, idx) => (
@@ -1597,10 +1597,10 @@ function CreateCampaignSheet({
                 value={variant}
                 onChange={(e) => setCreateState((s) => { const arr = [...s.messageVariants]; arr[idx] = e.target.value; return { ...s, messageVariants: arr, error: e.target.value.trim() && s.error?.includes('variante') ? null : s.error }; })}
                 rows={3}
-                placeholder="Ex: Olá {{nome}}, tudo bem?"
+                placeholder="Olá {{nome}}, tudo bem?"
                 disabled={busy}
               />
-              <span className="field-hint" id="message-interpolation-hint">Use {'{{coluna}}'} para interpolar dados do CSV ou do contato.</span>
+              <span className="field-hint" id="message-interpolation-hint">Ex.: “Olá {'{{nome}}'}, tudo bem?”</span>
               {hasMessageError && idx === messageErrorIdx && <FieldErrorRow id={`variant-${idx + 1}-error`} message={`A variante ${idx + 1} está vazia — escreva um texto ou remova a variante`} />}
             </div>
             {messageVariants.length > 1 && (
@@ -1643,7 +1643,7 @@ function CreateCampaignSheet({
     const limitValue = Math.max(1, Math.min(500, parseInt(dailyLimit) || 10));
     return (
     <div className="drawer-section step-content">
-      <div className="section-heading"><div><h3>Revisão</h3><p>Confira os dados antes de criar e iniciar a campanha</p></div></div>
+      <div className="section-heading"><div><h3>Revisão</h3></div></div>
       {error && <div className="inline-error" id="campaign-error-summary" role="alert">{error}</div>}
       <dl className="review-summary">
         <div><dt>Nome</dt><dd>{name || '—'}</dd></div>

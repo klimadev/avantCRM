@@ -85,6 +85,10 @@ export function NovaConexaoSheet({ open, onClose, onSuccess, triggerId }: NovaCo
     }
   };
 
+  /* Intenção (Sheet Nova conexão): coletar os 2 identificadores que ligam a instância
+     Baileygate — nome humano (label) + instância (chave técnica, validada pelo helper).
+     Uma ação primária no rodapé ("Criar conexão"); Cancelar é secundário. Placeholders
+     são exemplos de formato, não repetição do label. */
   return (
     <Sheet
       open={open}
