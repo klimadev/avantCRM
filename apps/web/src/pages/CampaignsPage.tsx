@@ -10,7 +10,8 @@ import type {
 } from '@avantcrm/contracts';
 import { useAuth } from '../auth/auth-context';
 import { Icon } from '../components/Icon';
-import { Drawer, EmptyState, ErrorState, LoadingSkeleton } from '../components/Ui';
+import { Sheet } from '../components/Sheet';
+import { EmptyState, ErrorState, LoadingSkeleton } from '../components/Ui';
 import { NovaConexaoSheet } from '../components/NovaConexaoSheet';
 import { apiRequest, errorMessage } from '../lib/api';
 import { formatDate } from '../lib/format';
@@ -27,6 +28,12 @@ const STATUS_LABELS: Record<CampaignStatus, string> = {
   finished: 'Finalizada',
 };
 
+const STATUS_COUNT_TITLES: Record<CampaignStatus, string> = {
+  running: 'Em execução',
+  paused: 'Pausadas',
+  finished: 'Finalizadas',
+};
+
 const RECIPIENT_STATUS_LABELS: Record<RecipientStatus, string> = {
   pending: 'Pendente',
   sending: 'Enviando',
@@ -40,6 +47,13 @@ const RECIPIENT_STATUS_COLORS: Record<RecipientStatus, string> = {
   sent: 'var(--success)',
   failed: 'var(--orange-600)',
 };
+
+const createSteps = [
+  { key: 'connection', label: 'Conexão' },
+  { key: 'source', label: 'Origem' },
+  { key: 'message', label: 'Mensagem' },
+  { key: 'review', label: 'Revisão' },
+] as const;
 
 interface CreateCampaignState {
   step: 'connection' | 'source' | 'message' | 'review';
@@ -174,6 +188,7 @@ export function CampaignsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [pageError, setPageError] = useState<string | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [createState, setCreateState] = useState<CreateCampaignState>({
@@ -428,9 +443,9 @@ export function CampaignsPage() {
       reload();
       if (detailId === id) await loadDetail(id);
     } catch (e) {
-      alert(errorMessage(e));
+      setPageError(errorMessage(e));
     }
-  }, [reload, detailId, loadDetail]);
+  }, [reload, detailId, loadDetail, setPageError]);
 
   const handleResume = useCallback(async (id: string) => {
     try {
@@ -438,9 +453,9 @@ export function CampaignsPage() {
       reload();
       if (detailId === id) await loadDetail(id);
     } catch (e) {
-      alert(errorMessage(e));
+      setPageError(errorMessage(e));
     }
-  }, [reload, detailId, loadDetail]);
+  }, [reload, detailId, loadDetail, setPageError]);
   const campaignColumns = useMemo((): DataTableColumn<CampaignDto>[] => [
     {
       key: 'name',
@@ -517,9 +532,9 @@ export function CampaignsPage() {
       reload();
       if (detailId === id) await loadDetail(id);
     } catch (e) {
-      alert(errorMessage(e));
+      setPageError(errorMessage(e));
     }
-  }, [reload, detailId, loadDetail]);
+  }, [reload, detailId, loadDetail, setPageError]);
 
   const handleLoadMoreRecipients = useCallback(async () => {
     const { campaign, page, pageSize, statusFilter } = detailRef.current;
@@ -562,22 +577,19 @@ export function CampaignsPage() {
           </div>
         </div>
         <div className="campaign-status-counts">
-          <span className="status-count running" title="Em execução">
-            <Icon name="play" size={12} />{statusCounts.running}
-          </span>
-          <span className="status-count paused" title="Pausadas">
-            <Icon name="pause" size={12} />{statusCounts.paused}
-          </span>
-          <span className="status-count finished" title="Finalizadas">
-            <Icon name="check" size={12} />{statusCounts.finished}
-          </span>
+          {(['running', 'paused', 'finished'] as CampaignStatus[]).map((status) => (
+            <span key={status} className={`status-count ${status}`} title={STATUS_COUNT_TITLES[status]}>
+              <span className="status-count-dot" aria-hidden="true" />
+              <span className="tabular-nums">{statusCounts[status]}</span>
+            </span>
+          ))}
         </div>
       </section>
       <section className="panel campaigns-panel">
         <div className="panel-header">
           <div>
             <h2>Campanhas</h2>
-            <p>Gerencie disparos em massa via Baileygate</p>
+            <p>Crie e acompanhe disparos em massa via Baileygate</p>
           </div>
           {canManage && (
             <button className="button button-primary" type="button" onClick={handleCreateOpen} disabled={createOpen}>
@@ -585,7 +597,14 @@ export function CampaignsPage() {
             </button>
           )}
         </div>
-        {error && <div className="inline-error" role="alert">{error}</div>}
+        {pageError && (
+          <div className="inline-error" role="alert">
+            {pageError}
+            <button type="button" className="dismiss-error" onClick={() => setPageError(null)}>
+              Descartar
+            </button>
+          </div>
+        )}
         {!campaigns?.length ? (
           <EmptyState
             title="Nenhuma campanha ainda"
@@ -593,116 +612,169 @@ export function CampaignsPage() {
             action={canManage ? <button className="button button-primary" type="button" onClick={handleCreateOpen}><Icon name="plus" size={15} />Criar campanha</button> : null}
           />
         ) : (
-          <>
-            <DataTable<CampaignDto>
-              columns={campaignColumns}
-              rows={sortedCampaigns}
-              getRowId={(c) => c.id}
-              caption="Campanhas ativas"
-              ariaLabel="Lista de campanhas"
-              variant="operational"
-              density="comfortable"
-              stickyHeader
-              stickyFirstColumn
-              showColumnVisibility
-              rowActions={campaignRow_actions(canManage, openDetail, handlePause, handleResume)}
-              onRowAction={(actionKey, campaign) => handleCampaignRowAction(actionKey, campaign, canManage, openDetail, handlePause, handleResume)}
-              rowActionLabel="Ações"
-              {...(sortColumn !== null ? { sortColumn } : {})}
-              sortDirection={sortDirection}
-              onSort={handleSort}
-            />
-          </>
+          <DataTable<CampaignDto>
+            columns={campaignColumns}
+            rows={sortedCampaigns}
+            getRowId={(c) => c.id}
+            caption="Campanhas ativas"
+            ariaLabel="Lista de campanhas"
+            variant="operational"
+            density="comfortable"
+            stickyHeader
+            stickyFirstColumn
+            showColumnVisibility
+            rowActions={campaignRow_actions(canManage, openDetail, handlePause, handleResume)}
+            onRowAction={(actionKey, campaign) => handleCampaignRowAction(actionKey, campaign, canManage, openDetail, handlePause, handleResume)}
+            rowActionLabel="Ações"
+            {...(sortColumn !== null ? { sortColumn } : {})}
+            sortDirection={sortDirection}
+            onSort={handleSort}
+          />
         )}
       </section>
 
       {createOpen && (
-        <CreateCampaignDrawer
+        <Sheet
+          open={createOpen}
           onClose={handleCreateClose}
-          connections={connections ?? []}
-          createState={createState}
-          setCreateState={setCreateState}
-          nextStep={nextStep}
-          prevStep={prevStep}
-          handleCsvFileChange={handleCsvFileChange}
-          handleCsvPreview={handleCsvPreview}
-          loadContactsForSelection={loadContactsForSelection}
-          submitCampaign={submitCampaign}
-          canManage={canManage}
-          onConnectionCreated={handleConnectionCreated}
-        />
+          title="Nova Campanha"
+          testId="create-campaign-drawer"
+          width="lg"
+          key="create-campaign-sheet"
+          footer={
+            <>
+              {createState.step !== 'connection' && (
+                <button type="button" className="button button-secondary" onClick={prevStep} disabled={createState.busy}>
+                  <Icon name="chevron-down" size={14} className="chevron-left" />Voltar
+                </button>
+              )}
+              {createState.step !== 'review' ? (
+                <button type="button" className="button button-primary" onClick={nextStep} disabled={createState.busy || !canProceed(createState.step, createState)}>
+                  Próximo<Icon name="chevron-down" size={14} className="chevron-right" />
+                </button>
+              ) : (
+                <button type="button" className="button button-primary" onClick={() => { void submitCampaign(); }} disabled={createState.busy}>
+                  {createState.busy ? <><span className="button-spinner" />Criando...</> : <><Icon name="play" size={14} />Criar e iniciar</>}
+                </button>
+              )}
+            </>
+          }
+        >
+          <CreateCampaignSheet
+            connections={connections ?? []}
+            createState={createState}
+            setCreateState={setCreateState}
+            handleCsvFileChange={handleCsvFileChange}
+            handleCsvPreview={handleCsvPreview}
+            loadContactsForSelection={loadContactsForSelection}
+            canManage={canManage}
+            onConnectionCreated={handleConnectionCreated}
+          />
+        </Sheet>
       )}
 
       {detailId && (
-        <CampaignDetailDrawer
-          campaign={detailRef.current.campaign}
-          recipients={detailRef.current.recipients}
-          loading={detailRef.current.loading}
-          error={detailRef.current.error}
-          total={detailRef.current.total}
-          page={detailRef.current.page}
-          pageSize={detailRef.current.pageSize}
-          statusFilter={detailRef.current.statusFilter}
-          setStatusFilter={(v: RecipientStatus | 'all') => { detailRef.current = { ...detailRef.current, statusFilter: v, page: 1, recipients: [] }; forceDetailUpdate((n) => n + 1); }}
+        <Sheet
+          open={true}
           onClose={closeDetail}
-          onPause={handlePause}
-          onResume={handleResume}
-          onUpdate={handleUpdateCampaign}
-          onLoadMore={handleLoadMoreRecipients}
-          editing={detailRef.current.editing}
-          setEditing={(v) => { detailRef.current = { ...detailRef.current, editing: v }; forceDetailUpdate((n) => n + 1); }}
-          connections={connections ?? []}
-          canManage={canManage}
-        />
+          title={detailRef.current.campaign?.name ?? ''}
+          testId="campaign-detail-drawer"
+          width="lg"
+          key={`campaign-detail-sheet-${detailId}`}
+          footer={detailRef.current.campaign && canManage ? (
+            detailRef.current.editing ? (
+              <button
+                type="button"
+                className="button button-primary"
+                onClick={() => {
+                  if (!detailRef.current.editing) return;
+                  void handleUpdateCampaign(detailRef.current.campaign!.id, detailRef.current.editing);
+                  detailRef.current = { ...detailRef.current, editing: null };
+                  forceDetailUpdate((n) => n + 1);
+                }}
+                disabled={detailRef.current.loading}
+              >
+                {detailRef.current.loading ? <><span className="button-spinner" />Salvando...</> : <><Icon name="check" size={14} />Salvar</>}
+              </button>
+            ) : detailRef.current.campaign.status === 'running' ? (
+              <button type="button" className="button button-primary" onClick={() => { void handlePause(detailRef.current.campaign!.id); }} disabled={detailRef.current.loading}>
+                <Icon name="pause" size={14} />Pausar
+              </button>
+            ) : detailRef.current.campaign.status === 'paused' ? (
+              <button type="button" className="button button-primary" onClick={() => { void handleResume(detailRef.current.campaign!.id); }} disabled={detailRef.current.loading}>
+                <Icon name="play" size={14} />Retomar
+              </button>
+            ) : null
+          ) : null}
+        >
+          <CampaignDetailSheet
+            campaign={detailRef.current.campaign}
+            recipients={detailRef.current.recipients}
+            loading={detailRef.current.loading}
+            error={detailRef.current.error}
+            total={detailRef.current.total}
+            page={detailRef.current.page}
+            pageSize={detailRef.current.pageSize}
+            statusFilter={detailRef.current.statusFilter}
+            setStatusFilter={(v: RecipientStatus | 'all') => { detailRef.current = { ...detailRef.current, statusFilter: v, page: 1, recipients: [] }; forceDetailUpdate((n) => n + 1); }}
+            onLoadMore={handleLoadMoreRecipients}
+            editing={detailRef.current.editing}
+            setEditing={(v) => { detailRef.current = { ...detailRef.current, editing: v }; forceDetailUpdate((n) => n + 1); }}
+            connections={connections ?? []}
+            canManage={canManage}
+          />
+        </Sheet>
       )}
     </div>
   );
 }
 
-interface CreateCampaignDrawerProps {
-  onClose: () => void;
+interface CreateCampaignSheetProps {
   connections: ChannelConnectionDto[];
   createState: CreateCampaignState;
   setCreateState: React.Dispatch<React.SetStateAction<CreateCampaignState>>;
-  nextStep: () => void;
-  prevStep: () => void;
   handleCsvFileChange: (file: File | null) => void;
   handleCsvPreview: () => Promise<void>;
   loadContactsForSelection: () => Promise<void>;
-  submitCampaign: () => Promise<void>;
   canManage: boolean;
   onConnectionCreated: (connection: ChannelConnectionDto) => void;
 }
 
-function CreateCampaignDrawer({
-  onClose,
+function CreateCampaignSheet({
   connections,
   createState,
   setCreateState,
-  nextStep,
-  prevStep,
   handleCsvFileChange,
   handleCsvPreview,
   loadContactsForSelection,
-  submitCampaign,
   canManage,
   onConnectionCreated,
-}: CreateCampaignDrawerProps) {
+}: CreateCampaignSheetProps) {
   const [novaConexaoOpen, setNovaConexaoOpen] = useState(false);
   const [contactsTried, setContactsTried] = useState(false);
+  const csvFileInput = useRef<HTMLInputElement>(null);
   const { step, connectionId, name, sourceType, dailyLimit, timezone, messageVariants, csvFile, csvPreview, phoneColumn, selectedContactIds, contacts, error, busy } = createState;
 
   const connection = connections.find((c) => c.id === connectionId);
+  const currentStepIndex = createSteps.findIndex((s) => s.key === step);
 
   const renderStepIndicator = () => (
-    <div className="step-indicator" role="progressbar" aria-valuenow={['connection', 'source', 'message', 'review'].indexOf(step) + 1} aria-valuemin={1} aria-valuemax={4}>
-      {['connection', 'source', 'message', 'review'].map((s, i) => (
-        <span key={s} className={`step ${i < ['connection', 'source', 'message', 'review'].indexOf(step) ? 'completed' : ''} ${i === ['connection', 'source', 'message', 'review'].indexOf(step) ? 'active' : ''}`}>
-          <span className="step-number">{i + 1}</span>
-          <span className="step-label">{s === 'connection' ? 'Conexão' : s === 'source' ? 'Origem' : s === 'message' ? 'Mensagem' : 'Revisão'}</span>
-        </span>
-      ))}
-    </div>
+    <nav className="step-indicator" role="progressbar" aria-valuenow={currentStepIndex + 1} aria-valuemin={1} aria-valuemax={createSteps.length}>
+      {createSteps.map((s, i) => {
+        const isCompleted = i < currentStepIndex;
+        const isActive = i === currentStepIndex;
+        return (
+          <span key={s.key} className={`step ${isCompleted ? 'completed' : ''} ${isActive ? 'active' : ''}`}>
+            {isCompleted ? (
+              <Icon name="check" size={13} className="step-check" aria-hidden="true" />
+            ) : (
+              <span className="step-number">{i + 1}</span>
+            )}
+            <span className="step-label">{s.label}</span>
+          </span>
+        );
+      })}
+    </nav>
   );
 
   const renderConnectionStep = () => (
@@ -710,7 +782,7 @@ function CreateCampaignDrawer({
       <div className="section-heading">
         <div><h3>Conexão Baileygate</h3><p>Selecione a instância que fará os envios</p></div>
         {canManage && (
-          <button type="button" className="button button-quiet" onClick={() => setNovaConexaoOpen(true)}>
+          <button type="button" className="button button-quiet" id="nova-conexao-button" onClick={() => setNovaConexaoOpen(true)}>
             <Icon name="plus" size={14} />{connections.length === 0 ? 'Criar primeira conexão' : 'Nova conexão'}
           </button>
         )}
@@ -753,7 +825,7 @@ function CreateCampaignDrawer({
       <div className="section-heading"><div><h3>Origem dos destinatários</h3><p>Escolha entre upload de CSV ou seleção de contatos existentes</p></div></div>
       {error && <div className="inline-error" role="alert">{error}</div>}
       <div className="radio-group">
-        <label className="radio-option">
+        <label className={`radio-option${sourceType === 'csv' ? ' radio-option--selected' : ''}`}>
           <input
             type="radio"
             name="sourceType"
@@ -766,8 +838,9 @@ function CreateCampaignDrawer({
             <Icon name="download" size={16} />
             <div><strong>Arquivo CSV</strong><span>Upload com coluna de telefone e variáveis</span></div>
           </span>
+          {sourceType === 'csv' && <Icon name="check" size={13} className="radio-check" aria-hidden="true" />}
         </label>
-        <label className="radio-option">
+        <label className={`radio-option${sourceType === 'contacts' ? ' radio-option--selected' : ''}`}>
           <input
             type="radio"
             name="sourceType"
@@ -780,18 +853,23 @@ function CreateCampaignDrawer({
             <Icon name="contacts" size={16} />
             <div><strong>Contatos existentes</strong><span>Selecione da base respeitando seu escopo</span></div>
           </span>
+          {sourceType === 'contacts' && <Icon name="check" size={13} className="radio-check" aria-hidden="true" />}
         </label>
       </div>
 
       {sourceType === 'csv' && (
         <div className="csv-upload-section">
-          <div className="field">
-            <label htmlFor="csv-file">Arquivo CSV</label>
+          <div className="csv-dropzone" onClick={() => csvFileInput.current?.click()} role="button" tabIndex={0} aria-label="Arquivo CSV">
+            <label className="sr-only" htmlFor="csv-file">Arquivo CSV</label>
+            <Icon name="download" size={20} aria-hidden="true" />
+            <strong>Arquivo CSV</strong>
+            <p>Envie um CSV com coluna de telefone e variáveis para interpolação</p>
             <input
               id="csv-file"
+              ref={csvFileInput}
               type="file"
               accept=".csv"
-              className="text-input"
+              className="sr-only"
               onChange={(e) => handleCsvFileChange(e.target.files?.[0] ?? null)}
               disabled={busy}
             />
@@ -960,34 +1038,12 @@ function CreateCampaignDrawer({
   );
 
   return (
-    <Drawer
-      title="Nova Campanha"
-      eyebrow={`Passo ${['connection', 'source', 'message', 'review'].indexOf(step) + 1} de 4`}
-      onClose={onClose}
-      dismissDisabled={busy}
-      testId="create-campaign-drawer"
-    >
+    <>
       {renderStepIndicator()}
       {step === 'connection' && renderConnectionStep()}
       {step === 'source' && renderSourceStep()}
       {step === 'message' && renderMessageStep()}
       {step === 'review' && renderReviewStep()}
-      <div className="drawer-footer">
-        {step !== 'connection' && (
-          <button className="button button-secondary button-back" type="button" onClick={prevStep} disabled={busy}>
-            <Icon name="chevron-down" size={14} className="chevron-left" />Voltar
-          </button>
-        )}
-        {step !== 'review' ? (
-          <button className="button button-primary" type="button" onClick={nextStep} disabled={busy || !canProceed(step, createState)}>
-            Próximo<Icon name="chevron-down" size={14} className="chevron-right" />
-          </button>
-        ) : (
-          <button className="button button-primary" type="button" onClick={() => { void submitCampaign(); }} disabled={busy}>
-            {busy ? <><span className="button-spinner" />Criando...</> : <><Icon name="play" size={14} />Criar e iniciar</>}
-          </button>
-        )}
-      </div>
       <NovaConexaoSheet
         open={novaConexaoOpen}
         onClose={() => setNovaConexaoOpen(false)}
@@ -998,11 +1054,11 @@ function CreateCampaignDrawer({
         }}
         triggerId="nova-conexao-button"
       />
-    </Drawer>
+    </>
   );
 }
 
-interface CampaignDetailDrawerProps {
+interface CampaignDetailSheetProps {
   campaign: CampaignDto | null;
   recipients: CampaignRecipientDto[];
   loading: boolean;
@@ -1012,10 +1068,6 @@ interface CampaignDetailDrawerProps {
   pageSize: number;
   statusFilter: RecipientStatus | 'all';
   setStatusFilter: (v: RecipientStatus | 'all') => void;
-  onClose: () => void;
-  onPause: (id: string) => Promise<void>;
-  onResume: (id: string) => Promise<void>;
-  onUpdate: (id: string, patch: { name?: string; dailyLimit?: number; messageVariants?: string[] }) => Promise<void>;
   onLoadMore: () => Promise<void>;
   editing: { name?: string; dailyLimit?: number; messageVariants?: string[] } | null;
   setEditing: (v: { name?: string; dailyLimit?: number; messageVariants?: string[] } | null) => void;
@@ -1023,7 +1075,7 @@ interface CampaignDetailDrawerProps {
   canManage: boolean;
 }
 
-function CampaignDetailDrawer({
+function CampaignDetailSheet({
   campaign,
   recipients,
   loading,
@@ -1033,40 +1085,34 @@ function CampaignDetailDrawer({
   pageSize,
   statusFilter,
   setStatusFilter,
-  onClose,
-  onPause,
-  onResume,
-  onUpdate,
   onLoadMore,
   editing,
   setEditing,
   connections,
   canManage,
-}: CampaignDetailDrawerProps) {
+}: CampaignDetailSheetProps) {
   if (!campaign) return null;
 
   const connection = connections.find((c) => c.id === campaign.connectionId);
 
-  const handleSaveEdit = () => {
-    if (!editing) return;
-    void onUpdate(campaign.id, editing);
-    setEditing(null);
-  };
-
   const handleCancelEdit = () => setEditing(null);
 
+  const initials = (value: string) => {
+    const match = value.match(/[A-Za-z0-9]/);
+    return match ? match[0].toUpperCase() : '?';
+  };
+
   const renderRecipientRow = (recipient: CampaignRecipientDto) => (
-    <article className="recipient-item" key={recipient.id}>
-      <header className="recipient-item-header">
-        <div className="recipient-contact">
-          <strong>{recipient.chatId}</strong>
-          <span>{recipient.phone}</span>
-        </div>
-        <span className="recipient-status" style={{ color: RECIPIENT_STATUS_COLORS[recipient.status] }}>
-          <Icon name={recipient.status === 'sent' ? 'check' : recipient.status === 'sending' ? 'timer' : recipient.status === 'failed' ? 'warning' : 'clock'} size={12} />
-          {RECIPIENT_STATUS_LABELS[recipient.status]}
-        </span>
-      </header>
+    <article className="recipient-item">
+      <div className="recipient-avatar" aria-hidden="true">{initials(recipient.chatId)}</div>
+      <div className="recipient-contact">
+        <strong>{recipient.chatId}</strong>
+        <span>{recipient.phone}</span>
+      </div>
+      <span className="recipient-status" style={{ color: RECIPIENT_STATUS_COLORS[recipient.status], borderColor: RECIPIENT_STATUS_COLORS[recipient.status] }}>
+        <Icon name={recipient.status === 'sent' ? 'check' : recipient.status === 'sending' ? 'timer' : recipient.status === 'failed' ? 'warning' : 'clock'} size={12} />
+        {RECIPIENT_STATUS_LABELS[recipient.status]}
+      </span>
       <div className="recipient-meta">
         <span>{recipient.attempts} tentativa{recipient.attempts === 1 ? '' : 's'}</span>
         <span>{recipient.sentAt ? `Enviado em ${formatDate(recipient.sentAt)}` : 'Ainda não enviado'}</span>
@@ -1079,127 +1125,103 @@ function CampaignDetailDrawer({
   );
 
   return (
-    <Drawer
-      title={campaign.name}
-      eyebrow={`${STATUS_LABELS[campaign.status]} · ${connection?.name ?? '—'}`}
-      onClose={onClose}
-      testId="campaign-detail-drawer"
-    >
-      <div className="drawer-body">
-        {error && <div className="inline-error" role="alert">{error}</div>}
-        {loading && campaign && <div className="skeleton-layout skeleton-table" role="status" />}
+    <>
+      {error && <div className="inline-error" role="alert">{error}</div>}
+      {loading && campaign && <div className="skeleton-layout skeleton-table" role="status" />}
 
-        <div className="detail-stats">
-          <div className="stat-card">
-            <dt>Total</dt><dd className="tabular-nums">{campaign.stats?.total ?? 0}</dd>
-          </div>
-          <div className="stat-card">
-            <dt>Pendentes</dt><dd className="tabular-nums">{campaign.stats?.pending ?? 0}</dd>
-          </div>
-          <div className="stat-card">
-            <dt>Enviando</dt><dd className="tabular-nums">{campaign.stats?.sending ?? 0}</dd>
-          </div>
-          <div className="stat-card">
-            <dt>Enviados</dt><dd className="tabular-nums">{campaign.stats?.sent ?? 0}</dd>
-          </div>
-          <div className="stat-card">
-            <dt>Falhou</dt><dd className="tabular-nums">{campaign.stats?.failed ?? 0}</dd>
-          </div>
-          <div className="stat-card today">
-            <dt>Hoje</dt><dd className="tabular-nums">{campaign.today?.sent ?? 0} / {campaign.today?.limit ?? 0} <span className={(campaign.today?.remaining ?? 0) <= 0 ? 'exhausted' : ''}>({campaign.today?.remaining ?? 0} restantes)</span></dd>
-          </div>
-          {campaign.blockedUntil && (
-            <div className="stat-card blocked">
-              <dt>Bloqueada até</dt><dd>{formatDate(campaign.blockedUntil)}</dd>
-            </div>
-          )}
+      <div className="detail-meta">
+        <span className="status-chip">{STATUS_LABELS[campaign.status]} · {connection?.name ?? '—'}</span>
+        {campaign.blockedUntil && <span className="blocked-note">Bloqueada até {formatDate(campaign.blockedUntil)}</span>}
+      </div>
+
+      <div className="detail-stats">
+        <div className="stat-card">
+          <dt>Total</dt><dd className="tabular-nums">{campaign.stats?.total ?? 0}</dd>
         </div>
+        <div className="stat-card">
+          <dt>Enviados</dt><dd className="tabular-nums">{campaign.stats?.sent ?? 0}</dd>
+        </div>
+        <div className="stat-card">
+          <dt>Falhou</dt><dd className="tabular-nums">{campaign.stats?.failed ?? 0}</dd>
+        </div>
+        <div className="stat-card today">
+          <dt>Hoje</dt><dd className="tabular-nums">{campaign.today?.sent ?? 0} / {campaign.today?.limit ?? 0} <span className={(campaign.today?.remaining ?? 0) <= 0 ? 'exhausted' : ''}>({campaign.today?.remaining ?? 0} restantes)</span></dd>
+        </div>
+      </div>
 
-        {!editing ? (
-          <div className="detail-actions">
-            {canManage && (
-              <button className="button button-quiet" type="button" onClick={() => setEditing({ name: campaign.name, dailyLimit: campaign.dailyLimit, messageVariants: campaign.messageVariants })}>
-                <Icon name="edit" size={14} />Editar
-              </button>
-            )}
-            {canManage && campaign.status === 'running' && (
-              <button className="button button-quiet" type="button" onClick={() => { void onPause(campaign.id); }}>
-                <Icon name="pause" size={14} />Pausar
-              </button>
-            )}
-            {canManage && campaign.status === 'paused' && (
-              <button className="button button-primary" type="button" onClick={() => { void onResume(campaign.id); }}>
-                <Icon name="play" size={14} />Retomar
-              </button>
-            )}
-          </div>
-        ) : (
-          <div className="edit-form">
-            <div className="field">
-              <label htmlFor="edit-name">Nome</label>
-              <input id="edit-name" className="text-input" type="text" value={editing.name ?? ''} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
-            </div>
-            <div className="field">
-              <label htmlFor="edit-limit">Limite diário</label>
-              <input id="edit-limit" className="text-input" type="number" min="1" max="500" value={editing.dailyLimit ?? 10} onChange={(e) => setEditing({ ...editing, dailyLimit: Math.max(1, Math.min(500, parseInt(e.target.value) || 10)) })} />
-            </div>
-            <div className="field">
-              <label>Variantes de mensagem</label>
-              <div className="variants-list">
-                {(editing.messageVariants ?? []).map((variant, idx) => (
-                  <div key={idx} className="variant-item">
-                    <textarea className="text-input" value={variant} onChange={(e) => setEditing({ ...editing, messageVariants: editing.messageVariants!.map((v, i) => i === idx ? e.target.value : v) })} rows={2} />
-                    {(editing.messageVariants ?? []).length > 1 && (
-                      <button className="icon-button bordered variant-remove" type="button" onClick={() => setEditing({ ...editing, messageVariants: editing.messageVariants!.filter((_, i) => i !== idx) })} aria-label={`Remover variante ${idx + 1}`}>
-                        <Icon name="trash" size={14} />
-                      </button>
-                    )}
-                  </div>
-                ))}
-                {(editing.messageVariants ?? []).length < 5 && (
-                  <button className="button button-quiet variant-add" type="button" onClick={() => setEditing({ ...editing, messageVariants: [...(editing.messageVariants ?? []), ''] })}>
-                    <Icon name="plus" size={14} />Adicionar
-                  </button>
-                )}
-              </div>
-            </div>
-            <div className="edit-actions">
-              <button className="button button-secondary" type="button" onClick={handleCancelEdit}>Cancelar</button>
-              <button className="button button-primary" type="button" onClick={handleSaveEdit}>Salvar</button>
-            </div>
-          </div>
-        )}
-
-        <div className="recipients-section">
-          <div className="section-heading">
-            <div><h3>Destinatários</h3><p>Exibindo {recipients?.length ?? 0} de {total}</p></div>
-            <div className="recipient-filters">
-              <label className="select-field compact-select">
-                <span className="sr-only">Filtrar por status</span>
-                <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as RecipientStatus | 'all')}>
-                  <option value="all">Todos</option>
-                  <option value="pending">Pendente</option>
-                  <option value="sending">Enviando</option>
-                  <option value="sent">Enviado</option>
-                  <option value="failed">Falhou</option>
-                </select>
-                <Icon name="chevron-down" size={14} />
-              </label>
-            </div>
-          </div>
-          {(recipients?.length ?? 0) === 0 && !loading && (
-            <EmptyState title="Nenhum destinatário" description="Esta campanha ainda não possui destinatários processados." action={null} />
-          )}
-          {(recipients?.length ?? 0) > 0 && (
-            <div className="recipient-list">{recipients.map(renderRecipientRow)}</div>
-          )}
-          {page * pageSize < total && (
-            <button className="button button-secondary load-more" type="button" onClick={() => { void onLoadMore(); }} disabled={loading}>
-              {loading ? <><span className="button-spinner" />Carregando...</> : `Carregar mais (${Math.min(pageSize, total - page * pageSize)} de ${total - page * pageSize} restantes)`}
+      {!editing ? (
+        <div className="detail-actions">
+          {canManage && (
+            <button className="button button-quiet" type="button" onClick={() => setEditing({ name: campaign.name, dailyLimit: campaign.dailyLimit, messageVariants: campaign.messageVariants })}>
+              <Icon name="edit" size={14} />Editar
             </button>
           )}
         </div>
+      ) : (
+        <div className="edit-form">
+          <div className="field">
+            <label htmlFor="edit-name">Nome</label>
+            <input id="edit-name" className="text-input" type="text" value={editing.name ?? ''} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
+          </div>
+          <div className="field">
+            <label htmlFor="edit-limit">Limite diário</label>
+            <input id="edit-limit" className="text-input" type="number" min="1" max="500" value={editing.dailyLimit ?? 10} onChange={(e) => setEditing({ ...editing, dailyLimit: Math.max(1, Math.min(500, parseInt(e.target.value) || 10)) })} />
+          </div>
+          <div className="field">
+            <label>Variantes de mensagem</label>
+            <div className="variants-list">
+              {(editing.messageVariants ?? []).map((variant, idx) => (
+                <div key={idx} className="variant-item">
+                  <textarea className="text-input" value={variant} onChange={(e) => setEditing({ ...editing, messageVariants: editing.messageVariants!.map((v, i) => i === idx ? e.target.value : v) })} rows={2} />
+                  {(editing.messageVariants ?? []).length > 1 && (
+                    <button className="icon-button bordered variant-remove" type="button" onClick={() => setEditing({ ...editing, messageVariants: editing.messageVariants!.filter((_, i) => i !== idx) })} aria-label={`Remover variante ${idx + 1}`}>
+                      <Icon name="trash" size={14} />
+                    </button>
+                  )}
+                </div>
+              ))}
+              {(editing.messageVariants ?? []).length < 5 && (
+                <button className="button button-quiet variant-add" type="button" onClick={() => setEditing({ ...editing, messageVariants: [...(editing.messageVariants ?? []), ''] })}>
+                  <Icon name="plus" size={14} />Adicionar
+                </button>
+              )}
+            </div>
+          </div>
+          <div className="edit-actions">
+            <button className="button button-secondary" type="button" onClick={handleCancelEdit}>Cancelar</button>
+          </div>
+        </div>
+      )}
+
+      <div className="recipients-section">
+        <div className="section-heading">
+          <div><h3>Destinatários</h3><p>Exibindo {recipients?.length ?? 0} de {total}</p></div>
+          <div className="recipient-filters">
+            <label className="select-field compact-select">
+              <span className="sr-only">Filtrar por status</span>
+              <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as RecipientStatus | 'all')}>
+                <option value="all">Todos</option>
+                <option value="pending">Pendente</option>
+                <option value="sending">Enviando</option>
+                <option value="sent">Enviado</option>
+                <option value="failed">Falhou</option>
+              </select>
+              <Icon name="chevron-down" size={14} />
+            </label>
+          </div>
+        </div>
+        {(recipients?.length ?? 0) === 0 && !loading && (
+          <EmptyState title="Nenhum destinatário" description="Esta campanha ainda não possui destinatários processados." action={null} />
+        )}
+        {(recipients?.length ?? 0) > 0 && (
+          <div className="recipient-list">{recipients.map(renderRecipientRow)}</div>
+        )}
+        {page * pageSize < total && (
+          <button className="button button-secondary load-more" type="button" onClick={() => { void onLoadMore(); }} disabled={loading}>
+            {loading ? <><span className="button-spinner" />Carregando...</> : `Carregar mais (${Math.min(pageSize, total - page * pageSize)} de ${total - page * pageSize} restantes)`}
+          </button>
+        )}
       </div>
-    </Drawer>
+    </>
   );
 }

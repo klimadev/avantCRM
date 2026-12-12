@@ -3,23 +3,24 @@ import { NovaConexaoSheet } from '../components/NovaConexaoSheet';
 import { EditarConexaoSheet } from '../components/EditarConexaoSheet';
 import { DataTable, DataTableColumn, DataTableRowAction } from '../components/DataTable/DataTable';
 import { Icon } from '../components/Icon';
+import '../styles/conexoes.css';
 import { apiRequest, errorMessage } from '../lib/api';
 import { formatPhone } from '../lib/format';
 import { useAuth } from '../auth/auth-context';
 import type { ChannelConnectionDto, UserDto } from '@avantcrm/contracts';
 
-function getStatusColor(status: ChannelConnectionDto['status']): string {
+function getStatusClass(status: ChannelConnectionDto['status']): string {
   switch (status) {
     case 'connected':
-      return '#22C55E';
+      return 'conex-status connected';
     case 'disconnected':
-      return '#9CA3AF';
+      return 'conex-status disconnected';
     case 'error':
-      return '#EF4444';
+      return 'conex-status error';
     case 'connecting':
-      return '#F59E0B';
+      return 'conex-status connecting';
     default:
-      return '#9CA3AF';
+      return 'conex-status disconnected';
   }
 }
 
@@ -128,8 +129,8 @@ export function ConexoesPage() {
       header: 'Nome',
       render: (_, connection) => (
         <div>
-          <div className="font-semibold" style={{ color: 'var(--ink-950)' }}>{connection.name}</div>
-          <div className="text-xs" style={{ color: 'var(--ink-500)' }}>Dono: {getOwnerLabel(user, connection)}</div>
+          <div className="font-semibold">{connection.name}</div>
+          <div className="text-xs conexoes-muted">Dono: {getOwnerLabel(user, connection)}</div>
         </div>
       ),
     },
@@ -137,36 +138,34 @@ export function ConexoesPage() {
       key: 'instance',
       header: 'Instância',
       render: (_, connection) => (
-        <code className="text-xs font-mono" style={{ color: 'var(--ink-700)' }}>{connection.instance}</code>
+        <code className="tabular-nums text-xs font-mono conexoes-muted">{connection.instance}</code>
       ),
     },
     {
       key: 'type',
       header: 'Tipo',
       render: () => (
-        <div className="flex items-center gap-2 text-xs" style={{ color: 'var(--ink-700)' }}>
-          <svg className="w-4 h-4 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.5 0-3-.4-4.2-1.1L3 20l1.2-4.6A8.5 8.5 0 1 1 21 11.5Z" />
-          </svg>
+        <span className="conexoes-type">
+          <Icon name="phone" size={11} />
           <span>WhatsApp</span>
-        </div>
+        </span>
       ),
     },
     {
       key: 'phone',
       header: 'Telefone',
       render: (_, connection) => (
-        <span className="text-xs font-mono" style={{ color: 'var(--ink-700)' }}>{formatPhone(connection.phone)}</span>
+        <span className="tabular-nums text-xs font-mono conexoes-muted">{formatPhone(connection.phone)}</span>
       ),
     },
     {
       key: 'status',
       header: 'Status',
       render: (_, connection) => (
-        <div className="flex items-center gap-2">
-          <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: getStatusColor(connection.status) }} aria-hidden="true" />
-          <span className="text-xs font-medium" style={{ color: 'var(--ink-700)' }}>{getStatusLabel(connection.status)}</span>
-        </div>
+        <span className={getStatusClass(connection.status)}>
+          <span className="conex-dot" aria-hidden="true" />
+          {getStatusLabel(connection.status)}
+        </span>
       ),
     },
   ];
@@ -199,8 +198,9 @@ export function ConexoesPage() {
   return (
     <section className="conexoes-page" aria-label="Conexões WhatsApp">
       <div className="page-toolbar">
-        <div className="flex items-center gap-4">
+        <div>
           <h2 className="text-lg font-semibold">Conexões WhatsApp</h2>
+          <p className="conexoes-subtitle">WhatsApp via Baileygate.</p>
         </div>
         <button
           type="button"
@@ -214,56 +214,66 @@ export function ConexoesPage() {
         </button>
       </div>
 
-      {error && (
-        <div className="inbox-error-banner" role="alert">
-          <Icon name="warning" size={14} />
-          <strong>Erro ao carregar conexões</strong>
-          <span>{error}</span>
-          <button className="button-quiet" type="button" onClick={fetchConnections}>
-            Tentar novamente
-          </button>
-        </div>
-      )}
+      <div className="conexoes-panel">
+        {error && (
+          <div className="inline-error" role="alert">
+            <Icon name="warning" size={14} />
+            <div>
+              <strong>Erro ao carregar conexões</strong>
+              <span>{error}</span>
+            </div>
+            <button className="button-quiet" type="button" onClick={fetchConnections}>
+              Tentar novamente
+            </button>
+          </div>
+        )}
 
-      {undoConnection && (
-        <div className="inbox-error-banner" role="alert" style={{ background: 'var(--success-100)', borderColor: 'var(--success-300)' }}>
-          <Icon name="check-check" size={14} style={{ color: 'var(--success)' }} />
-          <strong>Conexão removida.</strong>
-          <span>{undoConnection.name}</span>
-          <button className="button button-secondary button-compact" type="button" onClick={handleUndoDelete}>
-            Desfazer
-          </button>
-        </div>
-      )}
+        {undoConnection && (
+          <div className="conexoes-undo" role="alert">
+            <Icon name="check-check" size={14} />
+            <div>
+              <strong>Conexão removida.</strong>
+              <span>{undoConnection.name}</span>
+            </div>
+            <button className="button button-secondary button-compact" type="button" onClick={handleUndoDelete}>
+              Desfazer
+            </button>
+          </div>
+        )}
 
-      {loading && connections.length === 0 ? (
-        <div className="state-panel" style={{ padding: '24px 12px' }}>
-          <p style={{ fontSize: '11px', color: 'var(--ink-500)' }}>Carregando conexões…</p>
-        </div>
-      ) : connections.length === 0 ? (
-        <div className="inbox-empty state-panel empty-state">
-          <span className="state-icon"><Icon name="chat" size={20} /></span>
-          <strong>Você ainda não tem conexões</strong>
-          <p>Crie uma para começar a enviar e receber mensagens pelo WhatsApp.</p>
-          <button id="empty-create-button" className="button button-primary button-compact" type="button" onClick={() => setNovaConexaoOpen(true)}>
-            Criar conexão
-          </button>
-        </div>
-      ) : (
-        <DataTable
-          columns={columns}
-          rows={connections}
-          getRowId={(c) => c.id}
-          rowActions={rowActions}
-          onRowAction={(key, row) => {
-            const action = rowActions.find((a) => a.key === key);
-            if (action && action.onClick) action.onClick(row);
-          }}
-          ariaLabel="Lista de conexões WhatsApp"
-          emptyState={null}
-          loading={loading}
-        />
-      )}
+        {loading && connections.length === 0 ? (
+          <div className="state-panel">
+            <div className="skeleton-layout conexoes-skeleton" role="status" aria-label="Carregando conexões">
+              <div className="shimmer w-full" />
+              <div className="shimmer w-3/4" />
+              <div className="shimmer w-1/2" />
+            </div>
+          </div>
+        ) : connections.length === 0 ? (
+          <div className="inbox-empty state-panel empty-state">
+            <span className="state-icon"><Icon name="chat" size={20} /></span>
+            <strong>Você ainda não tem conexões</strong>
+            <p>Crie uma para começar a enviar e receber mensagens pelo WhatsApp.</p>
+            <button id="empty-create-button" className="button button-primary button-compact" type="button" onClick={() => setNovaConexaoOpen(true)}>
+              Criar conexão
+            </button>
+          </div>
+        ) : (
+          <DataTable
+            columns={columns}
+            rows={connections}
+            getRowId={(c) => c.id}
+            rowActions={rowActions}
+            onRowAction={(key, row) => {
+              const action = rowActions.find((a) => a.key === key);
+              if (action && action.onClick) action.onClick(row);
+            }}
+            ariaLabel="Lista de conexões WhatsApp"
+            emptyState={null}
+            loading={loading}
+          />
+        )}
+      </div>
 
       <NovaConexaoSheet
         open={novaConexaoOpen}

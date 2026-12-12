@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { ChannelSwitcher } from '../components/ChannelSwitcher';
 import { UnifiedConversationList } from '../components/UnifiedConversationList';
@@ -117,8 +117,11 @@ export function InboxPage() {
     [connections, selectedChat]
   );
 
+  const threadRingColor = selectedChatConnection?.color ?? selectedChat?.instanceColor ?? null;
+
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const attachInputRef = useRef<HTMLInputElement>(null);
   const stickToBottomRef = useRef(true);
   const readMarkedRef = useRef<Set<string>>(new Set());
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -583,7 +586,10 @@ export function InboxPage() {
                   <div className="inbox-thread-avatar">
                     <span
                       className="avatar"
-                      style={{ backgroundColor: `hsl(${avatarHue(selectedChat.displayName)}, 65%, 60%)` }}
+                      style={{
+                        backgroundColor: `hsl(${avatarHue(selectedChat.displayName)}, 65%, 60%)`,
+                        ...(threadRingColor ? { boxShadow: `0 0 0 3px ${threadRingColor}` } : {}),
+                      }}
                       aria-hidden="true"
                     >
                       {initials(selectedChat.displayName)}
@@ -594,13 +600,15 @@ export function InboxPage() {
                     <div className="inbox-thread-sub">
                       {selectedChat.isGroup ? 'Grupo' : selectedChat.contact ? 'Contato do CRM' : 'WhatsApp'}
                       {selectedChat.contact && ` · ${selectedChat.contact.name}`}
-                      <span className="inbox-channel-chip flex items-center gap-1">
-                        <span className="w-2 h-2 rounded-full" style={{ backgroundColor: selectedChat.instanceColor }} aria-hidden="true" />
+                      <span className="inbox-channel-chip" aria-hidden="true">
+                        <span className="inbox-chip-dot" style={{ backgroundColor: selectedChat.instanceColor }} aria-hidden="true" />
                         <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                           <path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.5 0-3-.4-4.2-1.1L3 20l1.2-4.6A8.5 8.5 0 1 1 21 11.5Z" />
                         </svg>
-                        <span className="text-xs text-slate-500">{selectedChat.instanceName}</span>
-                        <span className="text-xs text-slate-400 font-mono">{formatPhone(selectedChat.instancePhone)}</span>
+                        <span className="inbox-chip-name">{selectedChat.instanceName}</span>
+                        {selectedChat.instancePhone && (
+                          <span className="inbox-chip-phone">{formatPhone(selectedChat.instancePhone)}</span>
+                        )}
                       </span>
                     </div>
                   </div>
@@ -618,10 +626,10 @@ export function InboxPage() {
                     {selectedChatConnection && (
                       <span className="inbox-thread-status" aria-label={`Status do canal: ${selectedChatConnection.status === 'connected' ? 'online' : 'offline'}`}>
                         <span
-                          className="w-2.5 h-2.5 rounded-full"
+                          className="w-2.5 h-2.5 rounded-full inbox-status-dot"
                           style={{
                             backgroundColor:
-                              selectedChatConnection.status === 'connected' ? '#22C55E' : '#9CA3AF',
+                              selectedChatConnection.status === 'connected' ? 'var(--success)' : 'var(--ink-400)',
                           }}
                           aria-hidden="true"
                         />
@@ -691,7 +699,7 @@ export function InboxPage() {
                             </div>
                           )}
                           <div style={{ flex: '0 0 auto', maxWidth: '72%', position: 'relative' }}>
-                            <div className={`inbox-bubble${isOwn ? ' outgoing' : ' incoming'}`} style={isOwn ? { backgroundColor: `${bubbleColor}1A`, color: bubbleColor } : {}}>
+                            <div className={`inbox-bubble${isOwn ? ' outgoing' : ' incoming'}`} style={isOwn ? ({ '--bubble': bubbleColor } as CSSProperties) : {}}>
                               {message.revoked ? (
                                 <p style={{ margin: 0, fontStyle: 'italic', color: 'var(--ink-500)' }}>Mensagem removida</p>
                               ) : message.type === 'media' && message.media ? (
@@ -800,9 +808,26 @@ export function InboxPage() {
                       />
                     </div>
                     <div className="inbox-composer-actions">
-                      <label className="inbox-attach" aria-label="Anexar arquivo">
-                        <Icon name="copy" size={18} />
-                        <input type="file" accept="image/*,video/*,audio/*,application/pdf" onChange={handleFileChange} hidden />
+                      <label
+                        className="inbox-attach"
+                        tabIndex={0}
+                        aria-label="Anexar arquivo"
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            attachInputRef.current?.click();
+                          }
+                        }}
+                      >
+                        <Icon name="copy" size={16} aria-hidden="true" />
+                        <span>Anexar</span>
+                        <input
+                          ref={attachInputRef}
+                          type="file"
+                          accept="image/*,video/*,audio/*,application/pdf"
+                          onChange={handleFileChange}
+                          hidden
+                        />
                       </label>
                       {attachments.map((file, idx) => (
                         <div key={idx} className="inbox-attach-preview">
@@ -812,7 +837,7 @@ export function InboxPage() {
                           </button>
                         </div>
                       ))}
-                      <div className="inbox-char-count" style={{ color: charCountWarn ? 'var(--warning)' : 'var(--ink-500)' }}>
+                      <div className={`inbox-char-count${charCountWarn ? ' warn' : ''}`}>
                         {charCount} / {MAX_TEXT_LENGTH}
                       </div>
                       <button
@@ -822,7 +847,8 @@ export function InboxPage() {
                         disabled={!canSend}
                         aria-label="Enviar mensagem"
                       >
-                        <Icon name="arrow-right" size={16} />
+                        <Icon name="arrow-right" size={16} aria-hidden="true" />
+                        <span className="inbox-send-text">Enviar</span>
                       </button>
                     </div>
                   </div>

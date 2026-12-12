@@ -1,5 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useRef, useState, useEffect } from 'react';
 import { Sheet } from './Sheet';
+import '../styles/conexoes.css';
 import { formatPhone } from '../lib/format';
 import { apiRequest } from '../lib/api';
 import type { ChannelConnectionDto } from '@avantcrm/contracts';
@@ -13,6 +14,14 @@ const COLOR_PRESETS = [
   { value: '#F59E0B', label: 'Âmbar' },
 ];
 
+const hexAlpha = (hex: string, alpha: number): string => {
+  const h = hex.slice(1);
+  const r = Number.parseInt(h.slice(0, 2), 16);
+  const g = Number.parseInt(h.slice(2, 4), 16);
+  const b = Number.parseInt(h.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+};
+
 interface EditarConexaoSheetProps {
   open: boolean;
   onClose: () => void;
@@ -21,6 +30,7 @@ interface EditarConexaoSheetProps {
   triggerId?: string;
 }
 export function EditarConexaoSheet({ open, onClose, connection, onSuccess, triggerId }: EditarConexaoSheetProps) {
+  const formRef = useRef<HTMLFormElement>(null);
   const [name, setName] = useState('');
   const [instance, setInstance] = useState('');
   const [color, setColor] = useState('#2563EB');
@@ -106,78 +116,103 @@ export function EditarConexaoSheet({ open, onClose, connection, onSuccess, trigg
       title="Editar conexão"
       width="md"
       triggerId={triggerId}
+      testId="editar-conexao-sheet"
+      footer={
+        <>
+          <button type="button" className="button button-secondary" onClick={onClose} disabled={busy}>
+            Cancelar
+          </button>
+          <button type="button" className="button button-primary" onClick={() => formRef.current?.requestSubmit()} disabled={busy || !hasChanges() || Object.keys(errors).length > 0}>
+            {busy ? 'Salvando…' : 'Salvar alterações'}
+          </button>
+        </>
+      }
     >
-      <form onSubmit={handleSubmit} className="space-y-5">
-        <div>
-          <label htmlFor="edit-name" className="field-label">
-            Nome da conexão
-          </label>
-          <input
-            id="edit-name"
-            className="text-input"
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Ex: Comercial, Suporte, Vendas"
-            maxLength={120}
-            disabled={busy}
-            aria-invalid={errors.name ? 'true' : 'false'}
-            aria-describedby={errors.name ? 'edit-name-error' : undefined}
-          />
-          {errors.name && <p id="edit-name-error" className="field-error" role="alert">{errors.name}</p>}
-        </div>
-        <div>
-          <label htmlFor="edit-instance" className="field-label">
-            Instância
-          </label>
-          <input
-            id="edit-instance"
-            className="text-input font-mono"
-            type="text"
-            value={instance}
-            onChange={(e) => setInstance(e.target.value)}
-            placeholder="Ex: main, backup, whatsapp-1"
-            maxLength={80}
-            disabled={busy}
-            aria-invalid={errors.instance ? 'true' : 'false'}
-            aria-describedby={errors.instance ? 'edit-instance-error' : undefined}
-          />
-          {errors.instance && <p id="edit-instance-error" className="field-error" role="alert">{errors.instance}</p>}
-          <p className="field-hint">Apenas letras, números, _ ou -</p>
-        </div>
-        <div>
-          <label htmlFor="edit-color" className="field-label">
-            Cor da instância
-          </label>
-          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Cor da instância">
-            {COLOR_PRESETS.map((preset) => (
-              <label
-                key={preset.value}
-                className={`flex items-center gap-2 px-3 py-2 rounded-lg border-2 cursor-pointer transition-colors ${
-                  color === preset.value
-                    ? `border-[${preset.value}] bg-[${preset.value}]/10`
-                    : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="color"
-                  value={preset.value}
-                  checked={color === preset.value}
-                  onChange={() => setColor(preset.value)}
-                  className="sr-only"
-                  aria-label={preset.label}
-                />
-                <span className="w-4 h-4 rounded-full" style={{ backgroundColor: preset.value }} aria-hidden="true" />
-                <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{preset.label}</span>
-              </label>
-            ))}
+      <form ref={formRef} onSubmit={handleSubmit} className="space-y-5">
+        <div className="drawer-section">
+          <div className="section-heading">
+            <div>
+              <h3>Identificação</h3>
+              <p>Nome e instância da conexão WhatsApp.</p>
+            </div>
+          </div>
+          <div className="field">
+            <label htmlFor="edit-name" className="field-label">
+              Nome da conexão
+            </label>
+            <input
+              id="edit-name"
+              className="text-input"
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Ex: Comercial, Suporte, Vendas"
+              maxLength={120}
+              disabled={busy}
+              aria-invalid={errors.name ? 'true' : 'false'}
+              aria-describedby={errors.name ? 'edit-name-error' : undefined}
+            />
+            {errors.name && <p id="edit-name-error" className="field-error" role="alert">{errors.name}</p>}
+          </div>
+          <div className="field">
+            <label htmlFor="edit-instance" className="field-label">
+              Instância
+            </label>
+            <input
+              id="edit-instance"
+              className="text-input font-mono"
+              type="text"
+              value={instance}
+              onChange={(e) => setInstance(e.target.value)}
+              placeholder="Ex: main, backup, whatsapp-1"
+              maxLength={80}
+              disabled={busy}
+              aria-invalid={errors.instance ? 'true' : 'false'}
+              aria-describedby={errors.instance ? 'edit-instance-error' : undefined}
+            />
+            {errors.instance && <p id="edit-instance-error" className="field-error" role="alert">{errors.instance}</p>}
+            <p className="field-hint">Apenas letras, números, _ ou -</p>
           </div>
         </div>
-        <div>
-          <label htmlFor="edit-phone" className="field-label">
-            Telefone do WhatsApp
-          </label>
+        <div className="drawer-section">
+          <div className="section-heading">
+            <div>
+              <h3>Cor da conexão</h3>
+              <p>Escolha uma cor para identificar a conexão na lista.</p>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Cor da conexão">
+            {COLOR_PRESETS.map((preset) => {
+              const selected = color === preset.value;
+              return (
+                <label
+                  key={preset.value}
+                  className={`flex items-center gap-2 px-3 py-2 rounded-lg border-2 cursor-pointer transition-colors ${selected ? '' : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'}`}
+                  style={selected ? { borderColor: preset.value, backgroundColor: hexAlpha(preset.value, 0.1) } : undefined}
+                >
+                  <input
+                    type="radio"
+                    name="color"
+                    value={preset.value}
+                    checked={selected}
+                    onChange={() => setColor(preset.value)}
+                    className="sr-only"
+                    aria-label={preset.label}
+                  />
+                  <span className="w-4 h-4 rounded-full" style={{ backgroundColor: preset.value }} aria-hidden="true" />
+                  <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{preset.label}</span>
+                </label>
+              );
+            })}
+          </div>
+        </div>
+        <div className="drawer-section">
+          <div className="section-heading">
+            <div>
+              <h3>Sincronização</h3>
+              <p>O número é obtido automaticamente via Baileygate.</p>
+            </div>
+          </div>
           <div className="flex flex-col sm:flex-row sm:items-center gap-3">
             <input
               id="edit-phone"
@@ -198,31 +233,16 @@ export function EditarConexaoSheet({ open, onClose, connection, onSuccess, trigg
             </button>
           </div>
           <p className="field-hint">O número é obtido automaticamente via Baileygate</p>
-        </div>
-        {syncResult && (
-          <div
-            className={`inbox-error-banner ${syncResult.success ? 'success-toast' : 'error-toast'}`}
-            role="alert"
-            style={{
-              background: syncResult.success ? 'var(--success-100)' : 'var(--warning-100)',
-              borderColor: syncResult.success ? 'var(--success-300)' : 'var(--warning-300)',
-            }}
-          >
-            <span style={{ color: syncResult.success ? 'var(--success)' : 'var(--warning)' }}>{syncResult.message}</span>
-          </div>
-        )}
-        {submitError && (
-          <div className="inbox-error-banner" role="alert" style={{ background: 'var(--warning-100)', borderColor: 'var(--warning-300)' }}>
-            <span style={{ color: 'var(--warning)' }}>{submitError}</span>
-          </div>
-        )}
-        <div className="flex justify-end gap-3 pt-2">
-          <button type="button" className="button button-secondary" onClick={onClose} disabled={busy}>
-            Cancelar
-          </button>
-          <button type="submit" className="button button-primary" disabled={busy || !hasChanges() || Object.keys(errors).length > 0}>
-            {busy ? 'Salvando…' : 'Salvar alterações'}
-          </button>
+          {syncResult && (
+            <div className={`conexoes-banner ${syncResult.success ? 'conexoes-banner-success' : 'conexoes-banner-warning'}`} role="alert">
+              {syncResult.message}
+            </div>
+          )}
+          {submitError && (
+            <div className="conexoes-banner conexoes-banner-warning" role="alert">
+              {submitError}
+            </div>
+          )}
         </div>
       </form>
     </Sheet>

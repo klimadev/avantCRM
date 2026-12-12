@@ -10,6 +10,8 @@ interface SheetProps {
   onClose: () => void;
   title: string;
   children: React.ReactNode;
+  footer?: React.ReactNode;
+  testId?: string;
   width?: SheetWidth;
   triggerId?: string | undefined;
 }
@@ -27,7 +29,7 @@ const SNAP_HEIGHT: Record<SnapPoint, number> = {
   full: 100,
 };
 
-export function Sheet({ open, onClose, title, children, width = 'md', triggerId }: SheetProps) {
+export function Sheet({ open, onClose, title, children, footer, testId, width = 'md', triggerId }: SheetProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const previousActiveElement = useRef<HTMLElement | null>(null);
   const wasOpen = useRef(false);
@@ -160,6 +162,7 @@ export function Sheet({ open, onClose, title, children, width = 'md', triggerId 
           isMobile ? 'bottom-0 left-0 right-0 rounded-t-2xl' : 'right-0 top-0'
         } bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-700 shadow-xl`}
         data-snap={snap}
+        data-testid={testId}
         style={{
           height: isMobile ? `${SNAP_HEIGHT[snap]}vh` : '100vh',
           transform,
@@ -193,6 +196,7 @@ export function Sheet({ open, onClose, title, children, width = 'md', triggerId 
           />
         )}
         <div className="flex-1 overflow-y-auto p-4">{children}</div>
+        {footer ? <div className="sheet-footer">{footer}</div> : null}
       </div>
     </>
   );

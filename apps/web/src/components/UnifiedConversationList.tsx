@@ -73,17 +73,16 @@ function ChatPreview({ chat, connection, showChannelPhone, onClick, isActive }: 
       <div className="inbox-chat-avatar relative">
         <span
           className="avatar"
-          style={{ backgroundColor: `hsl(${avatarHue(chat.displayName)}, 65%, 60%)` }}
+          style={{
+            backgroundColor: `hsl(${avatarHue(chat.displayName)}, 65%, 60%)`,
+            ...(isActive ? { boxShadow: `0 0 0 3px ${chipColor}` } : {}),
+          }}
           aria-hidden="true"
         >
           {initials(chat.displayName)}
         </span>
         {connection && (
-          <span
-            className="absolute bottom-0 right-0 w-5 h-5 rounded-full border-2 border-white dark:border-slate-900 flex items-center justify-center"
-            style={{ backgroundColor: connection.color }}
-            aria-hidden="true"
-          >
+          <span className="inbox-chat-conn-dot" style={{ backgroundColor: connection.color }} aria-hidden="true">
             <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
               <path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.5 0-3-.4-4.2-1.1L3 20l1.2-4.6A8.5 8.5 0 1 1 21 11.5Z" />
             </svg>
@@ -95,18 +94,17 @@ function ChatPreview({ chat, connection, showChannelPhone, onClick, isActive }: 
       </div>
       <div className="inbox-chat-body flex-1 min-w-0">
         <div className="inbox-chat-name truncate">{chat.displayName}</div>
-        <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
+        <div className="inbox-chat-meta">
           {showChannelPhone && (
-            <span className="truncate font-mono">{formatPhone(chipPhone)}</span>
+            <span className="inbox-chat-phone truncate">{formatPhone(chipPhone)}</span>
           )}
           <div className={`inbox-chat-preview${chat.lastMessage?.fromMe ? ' outgoing' : ''} truncate`}>{previewText}</div>
         </div>
       </div>
-      <div className="inbox-chat-time text-xs text-slate-400 whitespace-nowrap flex-shrink-0">{formatTime(chat.lastMessage?.timestamp ?? 0)}</div>
+      <div className="inbox-chat-time">{formatTime(chat.lastMessage?.timestamp ?? 0)}</div>
       {chat.unreadCount && chat.unreadCount > 0 && (
         <div
-          className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold text-white flex-shrink-0 ml-2"
-          style={{ backgroundColor: chipColor }}
+          className="inbox-chat-unread"
           aria-label={`${chat.unreadCount} não lidas`}
         >
           {chat.unreadCount > 9 ? '9+' : chat.unreadCount}

@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Sheet } from './Sheet';
+import '../styles/conexoes.css';
 import { apiRequest } from '../lib/api';
 import type { ChannelConnectionDto } from '@avantcrm/contracts';
 
@@ -10,6 +11,7 @@ interface NovaConexaoSheetProps {
   triggerId?: string;
 }
 export function NovaConexaoSheet({ open, onClose, onSuccess, triggerId }: NovaConexaoSheetProps) {
+  const formRef = useRef<HTMLFormElement>(null);
   const [name, setName] = useState('');
   const [instance, setInstance] = useState('');
   const [errors, setErrors] = useState<{ name?: string; instance?: string }>({});
@@ -42,6 +44,8 @@ export function NovaConexaoSheet({ open, onClose, onSuccess, triggerId }: NovaCo
       onClose();
     } catch (error) {
       setSubmitError('Não foi possível criar a conexão. Tente novamente.');
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -52,9 +56,20 @@ export function NovaConexaoSheet({ open, onClose, onSuccess, triggerId }: NovaCo
       title="Nova conexão"
       width="md"
       triggerId={triggerId}
+      testId="nova-conexao-sheet"
+      footer={
+        <>
+          <button type="button" className="button button-secondary" onClick={onClose} disabled={busy}>
+            Cancelar
+          </button>
+          <button type="button" className="button button-primary" onClick={() => formRef.current?.requestSubmit()} disabled={busy || Object.keys(errors).length > 0}>
+            {busy ? 'Criando…' : 'Criar conexão'}
+          </button>
+        </>
+      }
     >
-      <form onSubmit={handleSubmit} className="space-y-5">
-        <div>
+      <form ref={formRef} onSubmit={handleSubmit} className="space-y-5">
+        <div className="field">
           <label htmlFor="name" className="field-label">
             Nome da conexão
           </label>
@@ -72,7 +87,7 @@ export function NovaConexaoSheet({ open, onClose, onSuccess, triggerId }: NovaCo
           />
           {errors.name && <p id="name-error" className="field-error" role="alert">{errors.name}</p>}
         </div>
-        <div>
+        <div className="field">
           <label htmlFor="instance" className="field-label">
             Instância
           </label>
@@ -92,18 +107,10 @@ export function NovaConexaoSheet({ open, onClose, onSuccess, triggerId }: NovaCo
           <p className="field-hint">Apenas letras, números, _ ou -</p>
         </div>
         {submitError && (
-          <div className="inbox-error-banner" role="alert" style={{ background: 'var(--warning-100)', borderColor: 'var(--warning-300)' }}>
-            <span style={{ color: 'var(--warning)' }}>{submitError}</span>
+          <div className="conexoes-banner conexoes-banner-warning" role="alert">
+            {submitError}
           </div>
         )}
-        <div className="flex justify-end gap-3 pt-2">
-          <button type="button" className="button button-secondary" onClick={onClose} disabled={busy}>
-            Cancelar
-          </button>
-          <button type="submit" className="button button-primary" disabled={busy || Object.keys(errors).length > 0}>
-            {busy ? 'Criando…' : 'Criar conexão'}
-          </button>
-        </div>
       </form>
     </Sheet>
   );

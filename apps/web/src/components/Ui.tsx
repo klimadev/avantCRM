@@ -45,6 +45,7 @@ interface DrawerProps {
 }
 
 export function Drawer({ title, eyebrow, onClose, children, testId, dismissDisabled = false }: DrawerProps) {
+/* Drawer legado: não usar em telas novas — preferir Sheet (gaveta). Mantido só para telas existentes fora do escopo. */
   const titleId = useId();
   const panelRef = useRef<HTMLElement>(null);
   const dismissDisabledRef = useRef(dismissDisabled);

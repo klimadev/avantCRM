@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type CSSProperties } from 'react';
 import { Icon } from './Icon';
 import { formatPhone } from '../lib/format';
 import type { ChannelConnectionDto, UserDto, UnifiedConversationDto } from '@avantcrm/contracts';
@@ -52,24 +52,20 @@ export function ChannelSwitcher({
   const unreadCount = getUnreadCount(chats, activeConnectionId);
 
   return (
-    <div className="flex items-center gap-2 overflow-x-auto scroll-snap-x snap-mandatory snap-always pb-2 px-2" role="tablist" aria-label="Canais de conversa">
+    <div className="inbox-channel-switcher flex items-center gap-2 overflow-x-auto scroll-snap-x snap-mandatory snap-always pb-2 px-2" role="tablist" aria-label="Canais de conversa">
       {showOmnichannelChip && (
         <button
           role="tab"
           aria-selected={activeConnectionId === null}
           aria-pressed={activeConnectionId === null}
           onClick={() => handleChipClick(null)}
-          className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-sm font-medium whitespace-nowrap snap-always transition-colors duration-150 ${
-            activeConnectionId === null
-              ? 'bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-slate-900 dark:text-slate-100'
-              : 'border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300'
-          }`}
+          className={`inbox-chip inbox-chip-all snap-always transition-colors duration-150 ${activeConnectionId === null ? 'is-active' : ''}`}
           data-testid="channel-chip-all"
         >
           <Icon name="chat" size={16} aria-hidden="true" />
           <span>Todas as conversas</span>
           {unreadCount > 0 && (
-            <span className="w-5 h-5 flex items-center justify-center rounded-full bg-slate-600 dark:bg-slate-300 text-white text-xs font-medium">
+            <span className="inbox-badge">
               {unreadCount > 99 ? '99+' : unreadCount}
             </span>
           )}
@@ -82,28 +78,18 @@ export function ChannelSwitcher({
           aria-selected={activeConnectionId === conn.id}
           aria-pressed={activeConnectionId === conn.id}
           onClick={() => handleChipClick(conn.id)}
-          className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-sm font-medium whitespace-nowrap snap-always transition-colors duration-150 ${
-            activeConnectionId === conn.id
-              ? 'bg-slate-100 dark:bg-slate-800 border-2'
-              : 'border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300'
-          }`}
-          style={{
-            ...(activeConnectionId === conn.id
-              ? {
-                  borderColor: conn.color,
-                  backgroundColor: `${conn.color}1A`,
-                  color: conn.color,
-                }
-              : {}),
-          }}
+          className={`inbox-chip snap-always transition-colors duration-150 ${activeConnectionId === conn.id ? 'is-active' : ''}`}
+          style={{ '--conn-color': conn.color } as CSSProperties}
           data-testid={`channel-chip-${conn.id}`}
         >
-          <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: conn.color }} aria-hidden="true" />
+          <span className="inbox-chip-dot" style={{ backgroundColor: conn.color }} aria-hidden="true" />
           <svg className="w-4 h-4 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.5 0-3-.4-4.2-1.1L3 20l1.2-4.6A8.5 8.5 0 1 1 21 11.5Z" />
           </svg>
           <span>{conn.name}</span>
-          <span className="text-xs text-slate-500 dark:text-slate-400 hidden sm:inline">{formatPhone(conn.phone)}</span>
+          {conn.phone && (
+            <span className="inbox-chip-phone hidden sm:inline">{formatPhone(conn.phone)}</span>
+          )}
         </button>
       ))}
     </div>

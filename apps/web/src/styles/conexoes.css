@@ -1,0 +1,127 @@
+/* apps/web/src/styles/conexoes.css — Apresentação da página Conexões.
+   Todo CSS novo fica aqui, com prefixo .conexoes-/.conex-.
+   Classes compartilhadas em styles.css/table.css não são alteradas. */
+
+.conexoes-page {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+}
+
+.conexoes-panel {
+  min-width: 0;
+  padding: 18px;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+
+.conexoes-subtitle {
+  color: var(--ink-500);
+  font-size: 11px;
+}
+
+/* Banner de desfazer — semântica de sucesso (tokens, sem hex inline). */
+.conexoes-undo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  color: var(--success);
+  background: var(--success-100);
+  border: 1px solid var(--success-300);
+  border-radius: 8px;
+  font-size: 11px;
+}
+.conexoes-undo strong {
+  color: var(--ink-950);
+}
+.conexoes-undo svg {
+  color: var(--success);
+  flex-shrink: 0;
+}
+
+/* Pílula de status — ponto + label, cor semântica por estado. */
+.conex-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border: 1px solid;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.conex-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.conex-status.connected {
+  color: var(--success);
+  background: var(--success-100);
+  border-color: var(--success-300);
+}
+.conex-status.disconnected {
+  color: var(--ink-700);
+  background: var(--bg-subtle);
+  border-color: var(--border);
+}
+.conex-status.error {
+  color: #b3261e;
+  background: #fbe7e6;
+  border-color: #f5c2bf;
+}
+.conex-status.connecting {
+  color: var(--warning);
+  background: var(--warning-100);
+  border-color: var(--warning-300);
+}
+
+/* Chip Tipo (WhatsApp). */
+.conexoes-type {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--ink-700);
+}
+
+/* Texto secundário nas células. */
+.conexoes-muted {
+  color: var(--ink-500);
+}
+
+/* Esqueleto de carregamento (reusa .skeleton-layout e .shimmer globais). */
+.conexoes-skeleton {
+  width: 100%;
+  max-width: 360px;
+}
+
+/* Banners de resultado usados nas sheets (tokens de sucesso/aviso). */
+.conexoes-banner {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 11px;
+}
+.conexoes-banner-success {
+  color: var(--success);
+  background: var(--success-100);
+  border: 1px solid var(--success-300);
+}
+.conexoes-banner-warning {
+  color: var(--warning);
+  background: var(--warning-100);
+  border: 1px solid var(--warning-300);
+}
