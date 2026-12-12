@@ -56,19 +56,34 @@ export function ConexoesPage() {
   const [undones, setUndones] = useState<ChannelConnectionDto[]>([]);
   const [removerOpen, setRemoverOpen] = useState(false);
   const [removerTarget, setRemoverTarget] = useState<ChannelConnectionDto | null>(null);
-  const [recreatedNames, setRecreatedNames] = useState<{ id: string; name: string }[]>([]);
-  const undoTimers = useRef<number[]>([]);
-  const recreatedTimers = useRef<number[]>([]);
-
-  const clearTimers = (timers: number[]) => {
-    timers.forEach((timer) => window.clearTimeout(timer));
-    timers.length = 0;
-  };
+  const [restoredNames, setRestoredNames] = useState<{ id: string; name: string }[]>([]);
+  const [restoreErrors, setRestoreErrors] = useState<{ id: string; name: string; message: string }[]>([]);
+  const [restoringIds, setRestoringIds] = useState<string[]>([]);
+  const undoTimers = useRef(new Map<string, number>());
+  const restoredTimers = useRef<number[]>([]);
 
   useEffect(() => () => {
-    clearTimers(undoTimers.current);
-    clearTimers(recreatedTimers.current);
+    undoTimers.current.forEach((timer) => window.clearTimeout(timer));
+    restoredTimers.current.forEach((timer) => window.clearTimeout(timer));
   }, []);
+
+  const clearUndoTimer = (id: string) => {
+    const timer = undoTimers.current.get(id);
+    if (timer !== undefined) {
+      window.clearTimeout(timer);
+      undoTimers.current.delete(id);
+    }
+  };
+
+  const scheduleUndoExpiry = (connection: ChannelConnectionDto) => {
+    clearUndoTimer(connection.id);
+    const timer = window.setTimeout(() => {
+      undoTimers.current.delete(connection.id);
+      setUndones((prev) => prev.filter((c) => c.id !== connection.id));
+      setRestoreErrors((prev) => prev.filter((item) => item.id !== connection.id));
+    }, 10000);
+    undoTimers.current.set(connection.id, timer);
+  };
 
   const fetchConnections = useCallback(async () => {
     setLoading(true);
@@ -100,30 +115,44 @@ export function ConexoesPage() {
       await apiRequest(`/api/conexoes/${connection.id}`, { method: 'DELETE' });
       setConnections((prev) => prev.filter((c) => c.id !== connection.id));
       setUndones((prev) => [...prev, connection]);
-      const timer = window.setTimeout(() => {
-        setUndones((prev) => prev.filter((c) => c.id !== connection.id));
-      }, 10000);
-      undoTimers.current.push(timer);
+      scheduleUndoExpiry(connection);
     } catch (error) {
       setError(errorMessage(error));
     }
   };
 
+  // CONEX-162/171: undo restaura o objeto completo (mesmo id/campos) via
+  // POST /api/conexoes/:id/restore. Falha mantém o undo com banner próprio
+  // nomeando a conexão e ação que re-tenta o RESTORE (sem perder o undo).
   const handleUndoDelete = async (connection: ChannelConnectionDto) => {
+    if (restoringIds.includes(connection.id)) return;
+    setRestoringIds((prev) => [...prev, connection.id]);
     try {
-      const response = await apiRequest<ChannelConnectionDto>('/api/conexoes', {
+      const restored = await apiRequest<ChannelConnectionDto>(`/api/conexoes/${encodeURIComponent(connection.id)}/restore`, {
         method: 'POST',
-        body: { name: connection.name, instance: connection.instance },
       });
-      setConnections((prev) => [response, ...prev]);
+      clearUndoTimer(connection.id);
+      setConnections((prev) =>
+        prev.some((c) => c.id === restored.id)
+          ? prev.map((c) => (c.id === restored.id ? restored : c))
+          : [restored, ...prev]
+      );
       setUndones((prev) => prev.filter((c) => c.id !== connection.id));
-      setRecreatedNames((prev) => [...prev, { id: connection.id, name: connection.name }]);
+      setRestoreErrors((prev) => prev.filter((item) => item.id !== connection.id));
+      setRestoredNames((prev) => [...prev, { id: restored.id, name: restored.name }]);
       const timer = window.setTimeout(() => {
-        setRecreatedNames((prev) => prev.filter((item) => item.id !== connection.id));
+        setRestoredNames((prev) => prev.filter((item) => item.id !== restored.id));
       }, 5000);
-      recreatedTimers.current.push(timer);
+      restoredTimers.current.push(timer);
     } catch (error) {
-      setError(errorMessage(error));
+      setRestoreErrors((prev) => [
+        ...prev.filter((item) => item.id !== connection.id),
+        { id: connection.id, name: connection.name, message: errorMessage(error) },
+      ]);
+      // Nova janela de undo: a tentativa de retry não perde o desfazer.
+      scheduleUndoExpiry(connection);
+    } finally {
+      setRestoringIds((prev) => prev.filter((id) => id !== connection.id));
     }
   };
 
@@ -253,22 +282,40 @@ export function ConexoesPage() {
           </div>
         )}
 
-        {undones.map((connection) => (
-          <div key={connection.id} className="conexoes-undo" role="alert">
-            <Icon name="check-check" size={14} />
-            <div>
-              <strong>Conexão {connection.name} removida.</strong>
+        {undones.map((connection) => {
+          const restoreError = restoreErrors.find((item) => item.id === connection.id);
+          const restoring = restoringIds.includes(connection.id);
+          if (restoreError) {
+            return (
+              <div key={connection.id} className="conexoes-undo conexoes-undo-error" role="alert">
+                <Icon name="warning" size={14} />
+                <div>
+                  <strong>Não foi possível desfazer a remoção de {connection.name}.</strong>{' '}
+                  <span>{restoreError.message}</span>
+                </div>
+                <button className="button button-secondary button-compact" type="button" onClick={() => handleUndoDelete(connection)} disabled={restoring}>
+                  {restoring ? 'Desfazendo…' : 'Tentar novamente'}
+                </button>
+              </div>
+            );
+          }
+          return (
+            <div key={connection.id} className="conexoes-undo" role="alert">
+              <Icon name="check-check" size={14} />
+              <div>
+                <strong>Conexão {connection.name} removida.</strong>
+              </div>
+              <button className="button button-secondary button-compact" type="button" onClick={() => handleUndoDelete(connection)} disabled={restoring}>
+                {restoring ? 'Desfazendo…' : 'Desfazer'}
+              </button>
             </div>
-            <button className="button button-secondary button-compact" type="button" onClick={() => handleUndoDelete(connection)}>
-              Recriar conexão
-            </button>
-          </div>
-        ))}
-        {recreatedNames.map((item) => (
+          );
+        })}
+        {restoredNames.map((item) => (
           <div key={item.id} className="conexoes-undo" role="alert">
             <Icon name="check-check" size={14} />
             <div>
-              <strong>Conexão {item.name} recriada sem a cor anterior.</strong>
+              <strong>Conexão {item.name} restaurada.</strong>
             </div>
           </div>
         ))}

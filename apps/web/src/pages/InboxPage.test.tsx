@@ -48,7 +48,7 @@ function mockInboxRequests() {
 
 async function openChat() {
   render(<MemoryRouter><InboxPage /></MemoryRouter>);
-  fireEvent.click(await screen.findByRole('option', { name: /Cliente Teste/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /Cliente Teste/ }));
   return await screen.findByLabelText('Mensagem');
 }
 

@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { parse } from 'csv-parse/sync';
-import { and, count, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { DATABASE, type AppDatabase } from '../database/database.js';
 import { channelConnections, campaignDailyUsage, campaignRecipients, campaigns, companies, contacts } from '../database/schema.js';
 import { scopeCondition } from './data-scope.js';
@@ -143,6 +143,7 @@ export class CampaignsService {
       .where(and(
         eq(channelConnections.tenantId, actor.tenantId),
         scopeCondition(actor, channelConnections.ownerId),
+        isNull(channelConnections.deletedAt),
       ))
       .orderBy(desc(channelConnections.createdAt))
       .all();
@@ -224,6 +225,7 @@ export class CampaignsService {
         eq(channelConnections.id, id),
         eq(channelConnections.tenantId, actor.tenantId),
         scopeCondition(actor, channelConnections.ownerId),
+        isNull(channelConnections.deletedAt),
       ))
       .get();
     if (!conn) throw new NotFoundException({ statusCode: 404, message: 'Conexão não encontrada' });
@@ -282,6 +284,7 @@ export class CampaignsService {
         eq(channelConnections.id, id),
         eq(channelConnections.tenantId, actor.tenantId),
         scopeCondition(actor, channelConnections.ownerId),
+        isNull(channelConnections.deletedAt),
       ))
       .get();
     if (!row) throw new NotFoundException({ statusCode: 404, message: 'Conexão não encontrada' });
@@ -302,7 +305,26 @@ export class CampaignsService {
 
   async deleteConnection(actor: UserDto, id: string): Promise<void> {
     await this.getConnection(actor, id);
-    this.db.delete(channelConnections).where(eq(channelConnections.id, id)).run();
+    this.db.update(channelConnections)
+      .set({ deletedAt: new Date().toISOString() })
+      .where(eq(channelConnections.id, id))
+      .run();
+  }
+
+  async restoreConnection(actor: UserDto, id: string): Promise<ChannelConnectionDto> {
+    const row = this.db
+      .select()
+      .from(channelConnections)
+      .where(and(
+        eq(channelConnections.id, id),
+        eq(channelConnections.tenantId, actor.tenantId),
+        scopeCondition(actor, channelConnections.ownerId),
+        isNotNull(channelConnections.deletedAt),
+      ))
+      .get();
+    if (!row) throw new NotFoundException({ statusCode: 404, message: 'Conexão não encontrada' });
+    this.db.update(channelConnections).set({ deletedAt: null }).where(eq(channelConnections.id, id)).run();
+    return this.getConnection(actor, id);
   }
 
   async previewCsv(file: CsvUpload | undefined): Promise<ParsedCsv> {
@@ -468,6 +490,7 @@ export class CampaignsService {
         eq(channelConnections.id, connectionId),
         eq(channelConnections.tenantId, actor.tenantId),
         scopeCondition(actor, channelConnections.ownerId),
+        isNull(channelConnections.deletedAt),
       ))
       .get();
     if (!conn) throw new BadRequestException({ statusCode: 400, message: 'Conexão não encontrada' });
@@ -636,7 +659,7 @@ export class CampaignsService {
     const rows = this.db
       .select()
       .from(campaigns)
-      .innerJoin(channelConnections, eq(campaigns.connectionId, channelConnections.id))
+      .innerJoin(channelConnections, and(eq(campaigns.connectionId, channelConnections.id), isNull(channelConnections.deletedAt)))
       .where(and(
         eq(campaigns.status, 'running'),
         sql`${campaigns.blockedUntil} IS NULL OR ${campaigns.blockedUntil} <= ${now}`
@@ -749,7 +772,7 @@ export class CampaignsService {
     const row = this.db
       .select({ apiKeyEncrypted: channelConnections.apiKeyEncrypted })
       .from(channelConnections)
-      .where(eq(channelConnections.id, connectionId))
+      .where(and(eq(channelConnections.id, connectionId), isNull(channelConnections.deletedAt)))
       .get();
     if (!row || !row.apiKeyEncrypted) throw new Error('Connection not found or API key not configured');
     return decryptApiKey(row.apiKeyEncrypted);

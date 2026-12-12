@@ -170,6 +170,45 @@ const RecipientRow = memo(function RecipientRow({ recipient }: { recipient: Camp
   );
 });
 
+interface ConnectionStepState { connectionId: string | null; name: string; }
+interface SourceStepState {
+  sourceType: 'csv' | 'contacts';
+  csvFile: File | null;
+  csvPreview: { headers: string[]; rows: Record<string, string>[] } | null;
+  phoneColumn: string | null;
+  selectedContactIds: string[];
+  contacts: ContactDto[];
+}
+interface MessageStepState { messageVariants: string[]; }
+interface ReviewStepState { dailyLimit: string; timezone: string; }
+
+function buildCreateState(
+  step: CreateStepKey,
+  connection: ConnectionStepState,
+  source: SourceStepState,
+  message: MessageStepState,
+  review: ReviewStepState,
+  error: string | null,
+  busy: boolean,
+): CreateCampaignState {
+  return {
+    step,
+    connectionId: connection.connectionId,
+    name: connection.name,
+    sourceType: source.sourceType,
+    dailyLimit: review.dailyLimit,
+    timezone: review.timezone,
+    messageVariants: message.messageVariants,
+    csvFile: source.csvFile,
+    csvPreview: source.csvPreview,
+    phoneColumn: source.phoneColumn,
+    selectedContactIds: source.selectedContactIds,
+    contacts: source.contacts,
+    error,
+    busy,
+  };
+}
+
 interface CreateCampaignState {
   step: 'connection' | 'source' | 'message' | 'review';
   connectionId: string | null;
@@ -199,15 +238,73 @@ interface CampaignDetailState {
   editing: { name?: string; dailyLimit?: string; messageVariants?: string[] } | null;
 }
 
-function interpolatePreview(template: string, csvRow?: Record<string, string>, contact?: ContactDto): string {
+function renderInterpolatedPreview(template: string, csvRow?: Record<string, string>, contact?: ContactDto) {
+  if (!template.trim()) return '(vazio)';
   const context = csvRow ?? (contact ? {
     nome: contact.name,
     telefone: contact.phone,
     email: contact.email,
     empresa: contact.company?.razao ?? '—',
   } : {});
-  const result = template.replace(/\{\{\s*([^{}]+?)\s*\}\}/g, (placeholder, key: string) => context[key.trim()] ?? placeholder);
-  return result || '(vazio)';
+  const parts: React.ReactNode[] = [];
+  let lastIndex = 0;
+  let key = 0;
+  for (const match of template.matchAll(/\{\{\s*([^{}]+?)\s*\}\}/g)) {
+    const start = match.index ?? 0;
+    if (start > lastIndex) parts.push(template.slice(lastIndex, start));
+    const column = match[1]!.trim();
+    const value = context[column];
+    parts.push(value !== undefined ? <mark key={key++} className="preview-substitution">{value}</mark> : match[0]);
+    lastIndex = start + match[0].length;
+  }
+  if (lastIndex < template.length) parts.push(template.slice(lastIndex));
+  return parts.length > 0 ? <>{parts}</> : '(vazio)';
+}
+
+/** CAMP-101: nome e offset derivados via Intl — sem lista literal com UTC fixo. */
+const TIMEZONE_IDS = ['America/Sao_Paulo', 'America/Manaus', 'America/Belem', 'America/Fortaleza', 'America/Recife', 'America/Noronha', 'America/Campo_Grande', 'America/Cuiaba', 'America/Porto_Velho', 'America/Rio_Branco', 'America/Santarem', 'Atlantic/Noronha', 'UTC'];
+function timezoneLabel(timezoneId: string): string {
+  try {
+    const offsetPart = new Intl.DateTimeFormat('pt-BR', { timeZone: timezoneId, timeZoneName: 'shortOffset' })
+      .formatToParts(new Date())
+      .find((p) => p.type === 'timeZoneName')?.value;
+    const city = timezoneId.split('/').pop()?.replace(/_/g, ' ') ?? timezoneId;
+    const pretty = city === 'UTC' ? 'UTC' : city.charAt(0).toUpperCase() + city.slice(1);
+    return offsetPart ? `${pretty} (${offsetPart})` : pretty;
+  } catch {
+    return timezoneId;
+  }
+}
+function timezoneOptions(current: string) {
+  const ids = TIMEZONE_IDS.includes(current) ? TIMEZONE_IDS : [...TIMEZONE_IDS, current];
+  return ids.map((id) => ({ id, label: timezoneLabel(id) }));
+}
+
+const DRAFT_STORAGE_KEY = 'avantcrm:campaign-draft';
+interface CampaignDraft {
+  step: CreateStepKey;
+  connectionId: string | null;
+  name: string;
+  sourceType: 'csv' | 'contacts';
+  dailyLimit: string;
+  timezone: string;
+  messageVariants: string[];
+  phoneColumn: string | null;
+  selectedContactIds: string[];
+  csvFileName?: string | null;
+}
+function readCampaignDraft(): CampaignDraft | null {
+  try {
+    const raw = sessionStorage.getItem(DRAFT_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as CampaignDraft;
+    if (!parsed || typeof parsed !== 'object') return null;
+    return parsed;
+  } catch { return null; }
+}
+function isDraftDirty(draft: CampaignDraft | null): boolean {
+  if (!draft) return false;
+  return Boolean(draft.name.trim() || draft.connectionId || draft.phoneColumn || (draft.csvFileName ?? '') || draft.selectedContactIds.length > 0 || draft.messageVariants.some((v) => v.trim()) || draft.messageVariants.length !== 1);
 }
 
 function canProceed(step: CreateCampaignState['step'], state: CreateCampaignState): boolean {
@@ -225,6 +322,7 @@ const campaignRow_actions = (canManage: boolean, openDetail: (id: string) => voi
     {
       key: 'detail',
       label: 'Ver detalhes',
+      ariaLabel: (campaign: CampaignDto) => `Ver detalhes de ${campaign.name}`,
       icon: 'eye',
       variant: 'ghost',
       onClick: (campaign: CampaignDto) => openDetail(campaign.id),
@@ -234,6 +332,7 @@ const campaignRow_actions = (canManage: boolean, openDetail: (id: string) => voi
     actions.push({
       key: 'pause',
       label: 'Pausar',
+      ariaLabel: (campaign: CampaignDto) => `Pausar campanha ${campaign.name}`,
       icon: 'pause',
       variant: 'secondary',
       hidden: (campaign: CampaignDto) => campaign.status !== 'running',
@@ -242,6 +341,7 @@ const campaignRow_actions = (canManage: boolean, openDetail: (id: string) => voi
     actions.push({
       key: 'resume',
       label: 'Retomar',
+      ariaLabel: (campaign: CampaignDto) => `Retomar campanha ${campaign.name}`,
       icon: 'play',
       variant: 'primary',
       hidden: (campaign: CampaignDto) => campaign.status !== 'paused',
@@ -263,7 +363,11 @@ const csvPreviewColumns = (headers: string[]): DataTableColumn<CsvPreviewRow>[] 
   headers.map((h) => ({
     key: h,
     header: h,
-    render: (_, row) => row[h] ?? '—',
+    render: (_, row) => {
+      const value = row[h];
+      if (!value) return <span aria-label="vazio">—</span>;
+      return value;
+    },
   }));
 
 const contactsSelectionColumns: DataTableColumn<ContactDto>[] = [
@@ -306,23 +410,73 @@ export function CampaignsPage() {
   const [pageError, setPageError] = useState<string | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
-  const [createState, setCreateState] = useState<CreateCampaignState>({
-    step: 'connection',
-    connectionId: null,
-    name: '',
-    sourceType: 'csv',
-    dailyLimit: '10',
-    timezone: 'America/Sao_Paulo',
-    messageVariants: [''],
-    csvFile: null,
-    csvPreview: null,
-    phoneColumn: null,
-    selectedContactIds: [],
-    contacts: [],
-    error: null,
-    busy: false,
-  });
-  const detailRef = useRef<CampaignDetailState>({
+  // CAMP-185: estado dividido por passo — digitar variante não re-renderiza tabelas.
+  const [createStep, setCreateStep] = useState<CreateStepKey>('connection');
+  const [connectionStep, setConnectionStep] = useState<ConnectionStepState>({ connectionId: null, name: '' });
+  const [sourceStep, setSourceStep] = useState<SourceStepState>({ sourceType: 'csv', csvFile: null, csvPreview: null, phoneColumn: null, selectedContactIds: [], contacts: [] });
+  const [messageStep, setMessageStep] = useState<MessageStepState>({ messageVariants: [''] });
+  const [reviewStep, setReviewStep] = useState<ReviewStepState>({ dailyLimit: '10', timezone: 'America/Sao_Paulo' });
+  const [createError, setCreateError] = useState<string | null>(null);
+  const [createBusy, setCreateBusy] = useState(false);
+  const [draftRestored, setDraftRestored] = useState(false);
+  const [variantUndo, setVariantUndo] = useState<{ text: string; index: number; label: string } | null>(null);
+  const variantUndoTimer = useRef<number | undefined>(undefined);
+  const removeVariantWithUndo = useCallback((idx: number, current: string[]) => {
+    const removed = current[idx] ?? '';
+    if (!removed.trim()) {
+      setMessageStep((prev) => ({ messageVariants: prev.messageVariants.filter((_, i) => i !== idx) }));
+      return;
+    }
+    setMessageStep((prev) => ({ messageVariants: prev.messageVariants.filter((_, i) => i !== idx) }));
+    setVariantUndo({ text: removed, index: idx, label: `Variante ${idx + 1}` });
+    if (variantUndoTimer.current) window.clearTimeout(variantUndoTimer.current);
+    variantUndoTimer.current = window.setTimeout(() => setVariantUndo(null), 5000);
+  }, []);
+  const restoreVariantUndo = useCallback(() => {
+    setVariantUndo((undo) => {
+      if (!undo) return null;
+      setMessageStep((prev) => {
+        const arr = [...prev.messageVariants];
+        arr.splice(Math.min(undo.index, arr.length), 0, undo.text);
+        return { messageVariants: arr };
+      });
+      return null;
+    });
+    if (variantUndoTimer.current) window.clearTimeout(variantUndoTimer.current);
+  }, []);
+  const firstFieldRef = useRef<HTMLElement | null>(null);
+  const createState: CreateCampaignState = useMemo(
+    () => buildCreateState(createStep, connectionStep, sourceStep, messageStep, reviewStep, createError, createBusy),
+    [createStep, connectionStep, sourceStep, messageStep, reviewStep, createError, createBusy],
+  );
+  const createStateRef = useRef(createState);
+  createStateRef.current = createState;
+  // Adaptador compatível: delega ao snapshot mais recente e só atualiza slices alterados
+  // (preserva identidade — CSP-185: digitar variante não troca contacts/csvPreview).
+  const setCreateState = useCallback<React.Dispatch<React.SetStateAction<CreateCampaignState>>>((action) => {
+    const current = createStateRef.current;
+    const next = typeof action === 'function' ? (action as (s: CreateCampaignState) => CreateCampaignState)(current) : action;
+    if (next.step !== current.step) setCreateStep(next.step);
+    if (next.connectionId !== current.connectionId || next.name !== current.name) {
+      setConnectionStep((prev) => (prev.connectionId === next.connectionId && prev.name === next.name ? prev : { connectionId: next.connectionId, name: next.name }));
+    }
+    if (next.sourceType !== current.sourceType || next.csvFile !== current.csvFile || next.csvPreview !== current.csvPreview || next.phoneColumn !== current.phoneColumn || next.selectedContactIds !== current.selectedContactIds || next.contacts !== current.contacts) {
+      setSourceStep((prev) => {
+        const slice: SourceStepState = { sourceType: next.sourceType, csvFile: next.csvFile, csvPreview: next.csvPreview, phoneColumn: next.phoneColumn, selectedContactIds: next.selectedContactIds, contacts: next.contacts };
+        return prev.sourceType === slice.sourceType && prev.csvFile === slice.csvFile && prev.csvPreview === slice.csvPreview && prev.phoneColumn === slice.phoneColumn && prev.selectedContactIds === slice.selectedContactIds && prev.contacts === slice.contacts ? prev : slice;
+      });
+    }
+    if (next.messageVariants !== current.messageVariants) {
+      setMessageStep((prev) => (prev.messageVariants === next.messageVariants ? prev : { messageVariants: next.messageVariants }));
+    }
+    if (next.dailyLimit !== current.dailyLimit || next.timezone !== current.timezone) {
+      setReviewStep((prev) => (prev.dailyLimit === next.dailyLimit && prev.timezone === next.timezone ? prev : { dailyLimit: next.dailyLimit, timezone: next.timezone }));
+    }
+    if (next.error !== current.error) setCreateError(next.error);
+    if (next.busy !== current.busy) setCreateBusy(next.busy);
+  }, []);
+  // CAMP-183: detalhe em useState reativo único tipado.
+  const [detailState, setDetailState] = useState<CampaignDetailState>({
     campaign: null,
     recipients: [],
     loading: true,
@@ -333,32 +487,50 @@ export function CampaignsPage() {
     statusFilter: 'all',
     editing: null,
   });
-  const [, forceDetailUpdate] = useState(0);
+  const detailStateRef = useRef(detailState);
+  detailStateRef.current = detailState;
+  const updateDetail = useCallback((patch: Partial<CampaignDetailState> | ((prev: CampaignDetailState) => Partial<CampaignDetailState>)) => {
+    setDetailState((prev) => ({ ...prev, ...(typeof patch === 'function' ? patch(prev) : patch) }));
+  }, []);
   const [sortColumn, setSortColumn] = useState<string | null>(null);
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc' | null>(null);
   const [confirmDiscardCreate, setConfirmDiscardCreate] = useState(false);
   const [detailSuccess, setDetailSuccess] = useState<string | null>(null);
   const [detailSaveError, setDetailSaveError] = useState<string | null>(null);
+  const detailReturnRef = useRef<{ scrollY: number; rowId: string | null } | null>(null);
+  const createHistoryPushedRef = useRef(false);
 
+  // CAMP-193: ordenação fica só em estado — ?sort= não é mais escrito nem lido.
   const handleSort = useCallback((column: string, direction: 'asc' | 'desc' | null) => {
     setSortColumn(column);
-    const next = new URLSearchParams(searchParams);
-    if (column && direction) next.set('sort', `${column}:${direction}`);
-    else next.delete('sort');
-    setSearchParams(next, { replace: true });
-  }, [searchParams, setSearchParams]);
-
-  useEffect(() => {
-    const sort = searchParams.get('sort');
-    if (!sort) return;
-    const [column, direction] = sort.split(':');
-    if (column && (direction === 'asc' || direction === 'desc') && column !== sortColumn) {
-      setSortColumn(column);
-      setSortDirection(direction);
-    }
-    // lê a URL uma vez na montagem; depois disso handleSort é a fonte.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    setSortDirection(direction);
   }, []);
+
+  // CAMP-192: persiste rascunho (sem File) a cada mudança textual do wizard.
+  useEffect(() => {
+    if (!createOpen) return;
+    try {
+      const draft: CampaignDraft = {
+        step: createStep,
+        connectionId: connectionStep.connectionId,
+        name: connectionStep.name,
+        sourceType: sourceStep.sourceType,
+        dailyLimit: reviewStep.dailyLimit,
+        timezone: reviewStep.timezone,
+        messageVariants: messageStep.messageVariants,
+        phoneColumn: sourceStep.phoneColumn,
+        selectedContactIds: sourceStep.selectedContactIds,
+        csvFileName: sourceStep.csvFile?.name ?? null,
+      };
+      sessionStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
+    } catch { /* sessão indisponível: rascunho é best-effort */ }
+  }, [createOpen, createStep, connectionStep, sourceStep.csvFile, sourceStep.phoneColumn, sourceStep.selectedContactIds, sourceStep.sourceType, messageStep, reviewStep]);
+
+  // CAMP-195: Back com wizard aberto = descarte confirmado (se sujo) ou fecha limpo.
+  const createOpenRef = useRef(createOpen);
+  createOpenRef.current = createOpen;
+  const confirmDiscardCreateRef = useRef(confirmDiscardCreate);
+  confirmDiscardCreateRef.current = confirmDiscardCreate;
 
   const reload = useCallback(() => {
     setLoading(true);
@@ -371,28 +543,25 @@ export function CampaignsPage() {
   }, []);
 
   const loadDetail = useCallback(async (id: string) => {
-    detailRef.current = { ...detailRef.current, loading: true, error: null, campaign: null, recipients: [], page: 1, total: 0 };
-    forceDetailUpdate((v) => v + 1);
+    updateDetail({ loading: true, error: null, campaign: null, recipients: [], page: 1, total: 0 });
     try {
       const [campaign, recipientsPage] = await Promise.all([
         apiRequest<CampaignDto>(`/api/campaigns/${id}`),
         apiRequest<RecipientPage>(`/api/campaigns/${id}/recipients?page=1&pageSize=20`),
       ]);
-      detailRef.current = {
-        ...detailRef.current,
-        campaign,
-        recipients: recipientsPage.items,
-        total: recipientsPage.total,
-        loading: false,
-      };
+      updateDetail({ campaign, recipients: recipientsPage.items, total: recipientsPage.total, loading: false });
     } catch (e) {
-      detailRef.current = { ...detailRef.current, error: errorMessage(e), loading: false };
+      updateDetail({ error: errorMessage(e), loading: false });
     }
-    forceDetailUpdate((v) => v + 1);
-  }, []);
+  }, [updateDetail]);
 
   useEffect(() => {
     const controller = new AbortController();
+    // CAMP-177 (parcial): GET /api/campaigns atual retorna array integral (sem page/total).
+    // Contrato necessário p/ LEAD: GET /api/campaigns?page=&pageSize=&sort=&direction= → { items, total, page, pageSize }.
+    // Cliente preparado: quando o endpoint paginar, trocar o fetch abaixo pelos params e remover o slice cliente.
+    const CAMPAIGNS_PAGINATION_SUPPORTED = false;
+    void CAMPAIGNS_PAGINATION_SUPPORTED;
     Promise.all([
       apiRequest<CampaignDto[]>('/api/campaigns', { signal: controller.signal }),
       apiRequest<ChannelConnectionDto[]>('/api/channel-connections', { signal: controller.signal }),
@@ -419,21 +588,12 @@ export function CampaignsPage() {
       void loadDetail(id);
     } else {
       setDetailId(null);
-      detailRef.current = {
-        campaign: null,
-        recipients: [],
-        loading: true,
-        error: null,
-        page: 1,
-        pageSize: 20,
-        total: 0,
-        statusFilter: 'all',
-        editing: null,
-      };
+      setDetailState({ campaign: null, recipients: [], loading: true, error: null, page: 1, pageSize: 20, total: 0, statusFilter: 'all', editing: null });
     }
   }, [searchParams, loadDetail]);
 
   const openDetail = useCallback((id: string) => {
+    detailReturnRef.current = { scrollY: window.scrollY, rowId: id };
     const next = new URLSearchParams(searchParams);
     next.set('detail', id);
     setSearchParams(next, { replace: false });
@@ -442,8 +602,15 @@ export function CampaignsPage() {
   const closeDetail = useCallback(() => {
     const next = new URLSearchParams(searchParams);
     next.delete('detail');
-    next.delete('step');
     setSearchParams(next, { replace: true });
+    const restore = detailReturnRef.current;
+    if (restore) {
+      requestAnimationFrame(() => {
+        window.scrollTo(0, restore.scrollY);
+        const row = restore.rowId ? document.querySelector<HTMLElement>(`[data-row-id="${CSS.escape(restore.rowId)}"]`) : null;
+        row?.focus();
+      });
+    }
   }, [searchParams, setSearchParams]);
 
   const goCreateStep = useCallback((nextStep: CreateStepKey) => {
@@ -453,26 +620,55 @@ export function CampaignsPage() {
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams]);
 
+  const resetCreateSlices = useCallback(() => {
+    setConnectionStep({ connectionId: null, name: '' });
+    setSourceStep({ sourceType: 'csv', csvFile: null, csvPreview: null, phoneColumn: null, selectedContactIds: [], contacts: [] });
+    setMessageStep({ messageVariants: [''] });
+    setReviewStep({ dailyLimit: '10', timezone: 'America/Sao_Paulo' });
+    setCreateError(null);
+    setCreateBusy(false);
+    setVariantUndo(null);
+    setDraftRestored(false);
+  }, []);
+
   const handleCreateOpen = useCallback(() => {
     const urlStep = STEP_KEY_BY_URL[searchParams.get('step') ?? ''] ?? null;
-    setCreateState({
-      step: urlStep ?? 'connection',
-      connectionId: null,
-      name: '',
-      sourceType: 'csv',
-      dailyLimit: '10',
-      timezone: 'America/Sao_Paulo',
-      messageVariants: [''],
-      csvFile: null,
-      csvPreview: null,
-      phoneColumn: null,
-      selectedContactIds: [],
-      contacts: [],
-      error: null,
-      busy: false,
-    });
+    resetCreateSlices();
+    const draft = readCampaignDraft();
+    if (draft && isDraftDirty(draft)) {
+      setCreateStep(draft.step ?? urlStep ?? 'connection');
+      setConnectionStep({ connectionId: draft.connectionId, name: draft.name });
+      setSourceStep({ sourceType: draft.sourceType, csvFile: null, csvPreview: null, phoneColumn: draft.phoneColumn, selectedContactIds: draft.selectedContactIds, contacts: [] });
+      setMessageStep({ messageVariants: draft.messageVariants?.length ? draft.messageVariants : [''] });
+      setReviewStep({ dailyLimit: draft.dailyLimit || '10', timezone: draft.timezone || 'America/Sao_Paulo' });
+      setDraftRestored(true);
+    } else {
+      setCreateStep(urlStep ?? 'connection');
+    }
     setCreateOpen(true);
-  }, [searchParams]);
+    // CAMP-195: wizard entra no histórico — Back fecha/descarte, não sai da página.
+    if (!createHistoryPushedRef.current) {
+      createHistoryPushedRef.current = true;
+      window.history.pushState(null, '', `${window.location.pathname}${window.location.search ? window.location.search : ''}`);
+    }
+  }, [searchParams, resetCreateSlices]);
+
+  // CAMP-195: popstate com wizard aberto trata como descarte confirmado (se sujo) ou fecha limpo.
+  useEffect(() => {
+    const onPop = () => {
+      if (!createOpenRef.current) return;
+      if (isCreateDirty(createStateRef.current) && !confirmDiscardCreateRef.current) {
+        setConfirmDiscardCreate(true);
+        window.history.pushState(null, '', window.location.href);
+        return;
+      }
+      setConfirmDiscardCreate(false);
+      setCreateOpen(false);
+      createHistoryPushedRef.current = false;
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
 
   const handleCreateClose = useCallback(() => {
     if (isCreateDirty(createState) && !confirmDiscardCreate) {
@@ -481,10 +677,21 @@ export function CampaignsPage() {
     }
     setConfirmDiscardCreate(false);
     setCreateOpen(false);
+    createHistoryPushedRef.current = false;
     const next = new URLSearchParams(searchParams);
     next.delete('step');
     setSearchParams(next, { replace: true });
   }, [createState, confirmDiscardCreate, searchParams, setSearchParams]);
+
+  const discardCreateAndClose = useCallback(() => {
+    setConfirmDiscardCreate(false);
+    setCreateOpen(false);
+    createHistoryPushedRef.current = false;
+    try { sessionStorage.removeItem(DRAFT_STORAGE_KEY); } catch { /* best-effort */ }
+    const next = new URLSearchParams(searchParams);
+    next.delete('step');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
 
   const nextStep = useCallback(() => {
     if (!canProceed(createState.step, createState)) {
@@ -539,7 +746,11 @@ export function CampaignsPage() {
   const loadContactsForSelection = useCallback(async () => {
     setCreateState((s) => ({ ...s, busy: true, error: null }));
     try {
-      const contacts = await apiRequest<ContactDto[]>('/api/contacts');
+      // CAMP-178 (parcial): endpoint atual retorna lista integral — sem paginação no servidor.
+      // Contrato necessário p/ LEAD: GET /api/contacts?page=&pageSize=&search= → { items, total, page, pageSize }.
+      // Cliente preparado: params condicionais abaixo ficam dormentes até o endpoint paginar.
+      const CONTACTS_PAGINATION_SUPPORTED = false;
+      const contacts = await apiRequest<ContactDto[]>(CONTACTS_PAGINATION_SUPPORTED ? '/api/contacts?page=1&pageSize=100&search=' : '/api/contacts');
       setCreateState((s) => ({ ...s, contacts, busy: false }));
     } catch (e) {
       setCreateState((s) => ({ ...s, error: errorMessage(e), busy: false }));
@@ -614,6 +825,8 @@ export function CampaignsPage() {
       }
       setConfirmDiscardCreate(false);
       setCreateOpen(false);
+      createHistoryPushedRef.current = false;
+      try { sessionStorage.removeItem(DRAFT_STORAGE_KEY); } catch { /* best-effort */ }
       reload();
       const next = new URLSearchParams(searchParams);
       next.delete('step');
@@ -636,13 +849,10 @@ export function CampaignsPage() {
       }
     } catch (e) {
       const msg = errorMessage(e);
-      if (detailId === id) {
-        detailRef.current = { ...detailRef.current, error: msg };
-        forceDetailUpdate((n) => n + 1);
-      }
+      if (detailId === id) updateDetail({ error: msg });
       setPageError(msg);
     }
-  }, [reload, detailId, loadDetail, setPageError]);
+  }, [reload, detailId, loadDetail, updateDetail]);
 
   const handleResume = useCallback(async (id: string) => {
     try {
@@ -654,13 +864,10 @@ export function CampaignsPage() {
       }
     } catch (e) {
       const msg = errorMessage(e);
-      if (detailId === id) {
-        detailRef.current = { ...detailRef.current, error: msg };
-        forceDetailUpdate((n) => n + 1);
-      }
+      if (detailId === id) updateDetail({ error: msg });
       setPageError(msg);
     }
-  }, [reload, detailId, loadDetail, setPageError]);
+  }, [reload, detailId, loadDetail, updateDetail]);
 
   const campaignRowActions = useMemo(
     () => campaignRow_actions(canManage, openDetail, handlePause, handleResume),
@@ -746,42 +953,35 @@ export function CampaignsPage() {
         method: 'PATCH',
         body: { ...patch, dailyLimit: patch.dailyLimit == null ? undefined : Math.max(1, Math.min(500, parseInt(patch.dailyLimit) || 10)) },
       });
-      detailRef.current = { ...detailRef.current, editing: null };
-      forceDetailUpdate((n) => n + 1);
+      updateDetail({ editing: null });
       reload();
       if (detailId === id) await loadDetail(id);
-      const savedName = patch.name?.trim() || detailRef.current.campaign?.name || '';
+      const savedName = patch.name?.trim() || detailStateRef.current.campaign?.name || '';
       const savedLimit = patch.dailyLimit != null ? Math.max(1, Math.min(500, parseInt(patch.dailyLimit) || 10)) : null;
       setDetailSuccess(savedLimit != null ? `Alterações salvas em ${savedName} — limite de ${formatNumber(savedLimit)} envios/dia.` : `Alterações salvas em ${savedName}.`);
     } catch (e) {
       const msg = errorMessage(e);
       setDetailSaveError(msg);
-      detailRef.current = { ...detailRef.current, error: msg };
-      forceDetailUpdate((n) => n + 1);
+      updateDetail({ error: msg });
     }
-  }, [reload, detailId, loadDetail]);
+  }, [reload, detailId, loadDetail, updateDetail]);
 
   const handleLoadMoreRecipients = useCallback(async () => {
-    const { campaign, page, pageSize, statusFilter } = detailRef.current;
+    const { campaign, page, pageSize, statusFilter } = detailState;
     if (!campaign) return;
-    detailRef.current = { ...detailRef.current, loading: true };
-    forceDetailUpdate((v) => v + 1);
+    const nextPageNumber = page + 1;
+    updateDetail({ loading: true });
     try {
-      const params = new URLSearchParams({ page: String(page + 1), pageSize: String(pageSize) });
+      const params = new URLSearchParams({ page: String(nextPageNumber), pageSize: String(pageSize) });
       if (statusFilter !== 'all') params.set('status', statusFilter);
       const nextPage = await apiRequest<RecipientPage>(`/api/campaigns/${campaign.id}/recipients?${params}`);
-      detailRef.current = {
-        ...detailRef.current,
-        recipients: [...detailRef.current.recipients, ...nextPage.items],
-        page: page + 1,
-        loading: false,
-      };
-      setDetailSuccess(`${formatNumber(detailRef.current.recipients.length)} de ${formatNumber(nextPage.total)} destinatários carregados.`);
+      const merged = [...detailState.recipients, ...nextPage.items];
+      updateDetail({ recipients: merged, page: nextPageNumber, total: nextPage.total, loading: false });
+      setDetailSuccess(`${formatNumber(merged.length)} de ${formatNumber(nextPage.total)} destinatários carregados.`);
     } catch (e) {
-      detailRef.current = { ...detailRef.current, error: errorMessage(e), loading: false };
+      updateDetail({ error: errorMessage(e), loading: false });
     }
-    forceDetailUpdate((v) => v + 1);
-  }, []);
+  }, [detailState, updateDetail]);
 
   const statusCounts = useMemo(() => {
     const counts: Record<CampaignStatus, number> = { running: 0, paused: 0, finished: 0 };
@@ -817,26 +1017,34 @@ export function CampaignsPage() {
             <h2>Campanhas</h2>
             <p>Crie e acompanhe disparos em massa via Baileygate.</p>
           </div>
-          {canManage && (
-            <button className="button button-primary" type="button" onClick={handleCreateOpen} disabled={createOpen}>
+          <div>
+            <button className="button button-primary" type="button" onClick={handleCreateOpen} disabled={createOpen || !canManage} aria-disabled={!canManage || undefined}>
               <Icon name="plus" size={14} />Nova campanha
             </button>
-          )}
+            {!canManage && <p className="permission-note">Sem permissão para criar campanhas — é necessário ter permissão para gerenciar campanhas.</p>}
+          </div>
         </div>
         {pageError && (
           <div className="inline-error" role="alert">
             <span>{pageError} Tente novamente ou verifique a conexão.</span>
-            <button type="button" onClick={() => setPageError(null)}>
-              Dispensar
-            </button>
+            <span className="inline-error-actions">
+              <button type="button" className="button button-primary" onClick={() => { setPageError(null); reload(); }}>
+                Tentar novamente
+              </button>
+              <button type="button" onClick={() => setPageError(null)}>
+                Dispensar
+              </button>
+            </span>
           </div>
         )}
         {!campaigns?.length ? (
-          <EmptyState
-            title="Nenhuma campanha ainda"
-            description={canManage ? 'Crie sua primeira campanha para disparar mensagens via Baileygate.' : 'Você não tem permissão para criar campanhas.'}
-            action={canManage ? <button className="button button-primary" type="button" onClick={handleCreateOpen}><Icon name="plus" size={15} />Criar campanha</button> : null}
-          />
+          <div className="campaigns-empty-state">
+            <EmptyState
+              title="Nenhuma campanha ainda"
+              description={canManage ? 'Crie sua primeira campanha para disparar mensagens via Baileygate.' : 'Você não tem permissão para criar campanhas. É necessário ter permissão para gerenciar campanhas.'}
+              action={canManage ? <button className="button button-primary" type="button" onClick={handleCreateOpen}><Icon name="plus" size={15} />Criar campanha</button> : <button className="button button-primary" type="button" disabled aria-disabled="true"><Icon name="plus" size={15} />Criar campanha</button>}
+            />
+          </div>
         ) : (
           <DataTable<CampaignDto>
             columns={campaignColumns}
@@ -863,10 +1071,11 @@ export function CampaignsPage() {
         <Sheet
           open={createOpen}
           onClose={handleCreateClose}
-          title="Nova Campanha"
+          title="Nova campanha"
           testId="create-campaign-drawer"
           width="lg"
           key="create-campaign-sheet"
+          initialFocusRef={firstFieldRef}
           footer={
             <>
               {confirmDiscardCreate && (
@@ -876,17 +1085,7 @@ export function CampaignsPage() {
                     <button type="button" className="button button-secondary" onClick={() => setConfirmDiscardCreate(false)}>
                       Continuar editando
                     </button>
-                    <button
-                      type="button"
-                      className="button button-primary"
-                      onClick={() => {
-                        setConfirmDiscardCreate(false);
-                        setCreateOpen(false);
-                        const next = new URLSearchParams(searchParams);
-                        next.delete('step');
-                        setSearchParams(next, { replace: true });
-                      }}
-                    >
+                    <button type="button" className="button button-primary" onClick={discardCreateAndClose}>
                       Descartar alterações
                     </button>
                   </div>
@@ -908,12 +1107,12 @@ export function CampaignsPage() {
                 </button>
               )}
               {createState.step !== 'review' ? (
-                <button type="button" className="button button-primary" onClick={nextStep} disabled={createState.busy || !canProceed(createState.step, createState)} aria-label={`Próximo: ${STEP_NEXT_LABEL[createState.step]}`}>
-                  Próximo<Icon name="chevron-down" size={14} className="chevron-right" aria-hidden="true" />
+                <button type="button" className="button button-primary" onClick={nextStep} disabled={createState.busy || !canProceed(createState.step, createState)}>
+                  {STEP_NEXT_LABEL[createState.step]}<Icon name="chevron-down" size={14} className="chevron-right" aria-hidden="true" />
                 </button>
               ) : (
                 <button type="button" className="button button-primary" onClick={() => { void submitCampaign(); }} disabled={createState.busy} aria-busy={createState.busy}>
-                  {createState.busy ? <><span className="button-spinner" aria-hidden="true" />Criando…</> : <><Icon name="play" size={14} aria-hidden="true" />Criar e iniciar</>}
+                  {createState.busy ? <><span className="button-spinner" aria-hidden="true" />Criando…</> : <><Icon name="play" size={14} aria-hidden="true" />Criar campanha e iniciar envios</>}
                 </button>
               )}
             </>
@@ -928,6 +1127,13 @@ export function CampaignsPage() {
             loadContactsForSelection={loadContactsForSelection}
             canManage={canManage}
             onConnectionCreated={handleConnectionCreated}
+            onNavigateStep={(nextStep) => goCreateStep(nextStep)}
+            draftRestored={draftRestored}
+            onDismissDraftRestored={() => setDraftRestored(false)}
+            variantUndo={variantUndo}
+            onRemoveVariant={(idx, current) => removeVariantWithUndo(idx, current)}
+            onRestoreVariant={restoreVariantUndo}
+            firstFieldRef={firstFieldRef}
           />
         </Sheet>
       )}
@@ -936,33 +1142,33 @@ export function CampaignsPage() {
         <Sheet
           open={true}
           onClose={closeDetail}
-          title={detailRef.current.campaign?.name ?? ''}
+          title={detailState.campaign?.name ?? ''}
           testId="campaign-detail-drawer"
           width="lg"
           key={`campaign-detail-sheet-${detailId}`}
-          footer={detailRef.current.campaign && canManage ? (
-            detailRef.current.editing ? (
+          footer={detailState.campaign && canManage ? (
+            detailState.editing ? (
               <button
                 type="button"
                 className="button button-primary"
                 onClick={() => {
-                  if (!detailRef.current.editing || !detailRef.current.campaign) return;
-                  void handleUpdateCampaign(detailRef.current.campaign.id, detailRef.current.editing);
+                  if (!detailState.editing || !detailState.campaign) return;
+                  void handleUpdateCampaign(detailState.campaign.id, detailState.editing);
                 }}
-                disabled={detailRef.current.loading}
-                aria-busy={detailRef.current.loading}
+                disabled={detailState.loading}
+                aria-busy={detailState.loading}
               >
-                {detailRef.current.loading ? <><span className="button-spinner" aria-hidden="true" />Salvando…</> : <><Icon name="check" size={14} aria-hidden="true" />Salvar alterações</>}
+                {detailState.loading ? <><span className="button-spinner" aria-hidden="true" />Salvando…</> : <><Icon name="check" size={14} aria-hidden="true" />Salvar alterações</>}
               </button>
-            ) : detailRef.current.campaign.status === 'running' ? (
-              <button type="button" className="button button-primary" onClick={() => { void handlePause(detailRef.current.campaign!.id); }} disabled={detailRef.current.loading}>
+            ) : detailState.campaign.status === 'running' ? (
+              <button type="button" className="button button-primary" onClick={() => { void handlePause(detailState.campaign!.id); }} disabled={detailState.loading}>
                 <Icon name="pause" size={14} />Pausar
               </button>
-            ) : detailRef.current.campaign.status === 'paused' ? (
-              detailRef.current.campaign.blockedUntil ? (
-                <span className="strength-note" role="status">Falta: aguardar o desbloqueio em {formatDate(detailRef.current.campaign.blockedUntil)}</span>
+            ) : detailState.campaign.status === 'paused' ? (
+              detailState.campaign.blockedUntil ? (
+                <span className="strength-note" role="status">Falta: aguardar o desbloqueio em {formatDate(detailState.campaign.blockedUntil)}</span>
               ) : (
-                <button type="button" className="button button-primary" onClick={() => { void handleResume(detailRef.current.campaign!.id); }} disabled={detailRef.current.loading}>
+                <button type="button" className="button button-primary" onClick={() => { void handleResume(detailState.campaign!.id); }} disabled={detailState.loading}>
                   <Icon name="play" size={14} aria-hidden="true" />Retomar
                 </button>
               )
@@ -970,19 +1176,19 @@ export function CampaignsPage() {
           ) : null}
         >
           <CampaignDetailSheet
-            campaign={detailRef.current.campaign}
-            recipients={detailRef.current.recipients}
-            loading={detailRef.current.loading}
-            error={detailRef.current.error}
-            total={detailRef.current.total}
-            page={detailRef.current.page}
-            pageSize={detailRef.current.pageSize}
-            statusFilter={detailRef.current.statusFilter}
-            setStatusFilter={(v: RecipientStatus | 'all') => { detailRef.current = { ...detailRef.current, statusFilter: v, page: 1, recipients: [] }; forceDetailUpdate((n) => n + 1); }}
+            campaign={detailState.campaign}
+            recipients={detailState.recipients}
+            loading={detailState.loading}
+            error={detailState.error}
+            total={detailState.total}
+            page={detailState.page}
+            pageSize={detailState.pageSize}
+            statusFilter={detailState.statusFilter}
+            setStatusFilter={(v: RecipientStatus | 'all') => updateDetail({ statusFilter: v, page: 1, recipients: [] })}
             onLoadMore={handleLoadMoreRecipients}
-            editing={detailRef.current.editing}
-            setEditing={(v) => { detailRef.current = { ...detailRef.current, editing: v }; forceDetailUpdate((n) => n + 1); }}
-            onDismissError={() => { detailRef.current = { ...detailRef.current, error: null }; setDetailSaveError(null); forceDetailUpdate((n) => n + 1); }}
+            editing={detailState.editing}
+            setEditing={(v) => updateDetail({ editing: v })}
+            onDismissError={() => { updateDetail({ error: null }); setDetailSaveError(null); }}
             saveError={detailSaveError}
             successMessage={detailSuccess}
             onDismissSuccess={() => setDetailSuccess(null)}
@@ -1004,6 +1210,23 @@ interface CreateCampaignSheetProps {
   loadContactsForSelection: () => Promise<void>;
   canManage: boolean;
   onConnectionCreated: (connection: ChannelConnectionDto) => void;
+  onNavigateStep: (step: CreateStepKey) => void;
+  draftRestored: boolean;
+  onDismissDraftRestored: () => void;
+  variantUndo: { text: string; index: number; label: string } | null;
+  onRemoveVariant: (idx: number, current: string[]) => void;
+  onRestoreVariant: () => void;
+  firstFieldRef: React.RefObject<HTMLElement | null>;
+}
+
+function isStepValidForNavigation(stepKey: CreateStepKey, state: CreateCampaignState): boolean {
+  if (stepKey === 'connection') return !!state.connectionId && !!state.name.trim();
+  if (stepKey === 'source') {
+    if (state.sourceType === 'csv') return !!state.csvFile && !!state.phoneColumn && !!state.csvPreview;
+    return state.selectedContactIds.length > 0;
+  }
+  if (stepKey === 'message') return state.messageVariants.every((v) => v.trim().length > 0);
+  return true;
 }
 
 function CreateCampaignSheet({
@@ -1015,6 +1238,13 @@ function CreateCampaignSheet({
   loadContactsForSelection,
   canManage,
   onConnectionCreated,
+  onNavigateStep,
+  draftRestored,
+  onDismissDraftRestored,
+  variantUndo,
+  onRemoveVariant,
+  onRestoreVariant,
+  firstFieldRef,
 }: CreateCampaignSheetProps) {
   const [novaConexaoOpen, setNovaConexaoOpen] = useState(false);
   const [contactsTried, setContactsTried] = useState(false);
@@ -1039,9 +1269,15 @@ function CreateCampaignSheet({
         const isCompleted = i < currentStepIndex;
         const isActive = i === currentStepIndex;
         const label = s.label;
+        const canNavigate = isCompleted && isStepValidForNavigation(s.key, createState) && !busy;
         return (
           <li key={s.key} {...(isActive ? { 'aria-current': 'step' as const } : {})} className={`step ${isCompleted ? 'completed' : ''} ${isActive ? 'active' : ''}`}>
-            {isCompleted ? (
+            {canNavigate ? (
+              <button type="button" className="step-nav-button" onClick={() => onNavigateStep(s.key)} aria-label={`Ir para ${label}`}>
+                <span className="step-check"><Icon name="check" size={13} aria-hidden="true" /></span>
+                <span className="step-label">{label}</span>
+              </button>
+            ) : isCompleted ? (
               <>
                 <span className="step-check"><Icon name="check" size={13} aria-hidden="true" /></span>
                 <span className="step-label">{label}</span>
@@ -1077,10 +1313,11 @@ function CreateCampaignSheet({
             id="campaign-connection"
             name="connectionId"
             autoComplete="off"
-            required
-            aria-invalid={hasConnError || undefined}
-            aria-describedby={hasConnError ? 'campaign-connection-error' : undefined}
-            value={connectionId ?? ''}
+          required
+          ref={(el) => { firstFieldRef.current = el; }}
+          aria-invalid={hasConnError || undefined}
+          aria-describedby={hasConnError ? 'campaign-connection-error' : undefined}
+          value={connectionId ?? ''}
             onChange={(e) => setCreateState((s) => ({ ...s, connectionId: e.target.value || null, error: e.target.value ? null : s.error }))}
             disabled={busy}
           >
@@ -1112,6 +1349,9 @@ function CreateCampaignSheet({
           disabled={busy}
         />
         {hasNameError && <FieldErrorRow id="campaign-name-error" message="Informe o nome da campanha" />}
+        {name.length >= 100 && (
+          <p className="name-counter tabular-nums" aria-live="polite">{formatNumber(name.length)}/120</p>
+        )}
       </div>
     </div>
   );
@@ -1326,12 +1566,9 @@ function CreateCampaignSheet({
         <label className="select-field" htmlFor="timezone">
           <span className="sr-only">Fuso horário</span>
           <select id="timezone" name="timezone" autoComplete="off" value={timezone} onChange={(e) => setCreateState((s) => ({ ...s, timezone: e.target.value }))} disabled={busy}>
-            <option value="America/Sao_Paulo">America/Sao_Paulo (UTC-3)</option>
-            <option value="America/Manaus">America/Manaus (UTC-4)</option>
-            <option value="America/Belem">America/Belem (UTC-3)</option>
-            <option value="America/Fortaleza">America/Fortaleza (UTC-3)</option>
-            <option value="America/Recife">America/Recife (UTC-3)</option>
-            <option value="UTC">UTC</option>
+            {timezoneOptions(timezone).map((option) => (
+              <option key={option.id} value={option.id}>{option.label}</option>
+            ))}
           </select>
           <Icon name="chevron-down" size={14} />
         </label>
@@ -1367,7 +1604,7 @@ function CreateCampaignSheet({
               {hasMessageError && idx === messageErrorIdx && <FieldErrorRow id={`variant-${idx + 1}-error`} message={`A variante ${idx + 1} está vazia — escreva um texto ou remova a variante`} />}
             </div>
             {messageVariants.length > 1 && (
-              <button className="icon-button bordered variant-remove" type="button" onClick={() => setCreateState((s) => ({ ...s, messageVariants: s.messageVariants.filter((_, i) => i !== idx) }))} disabled={busy || (messageVariants.length === 2 && !variant.trim() && messageVariants.some((v) => v.trim()))} aria-label={`Remover variante ${idx + 1}`}>
+              <button className="icon-button bordered variant-remove" type="button" onClick={() => onRemoveVariant(idx, messageVariants)} disabled={busy || (messageVariants.length === 2 && !variant.trim() && messageVariants.some((v) => v.trim()))} aria-label={`Remover variante ${idx + 1}`}>
                 <Icon name="trash" size={14} aria-hidden="true" />
               </button>
             )}
@@ -1381,13 +1618,19 @@ function CreateCampaignSheet({
           {messageVariants.length >= 5 && <span className="field-hint">Limite de 5 variantes atingido</span>}
         </div>
         {messageVariants.length === 1 && !messageVariants[0]?.trim() && <p className="strength-note">Falta: manter ao menos 1 variante com texto</p>}
+        {variantUndo && (
+          <div className="variant-undo" role="status">
+            <span>{variantUndo.label} removida</span>
+            <button type="button" onClick={onRestoreVariant} aria-label={`Desfazer remoção da ${variantUndo.label}`}>Desfazer</button>
+          </div>
+        )}
       </div>
       <div className="message-preview" aria-live="polite" aria-label="Pré-visualização da mensagem">
-        <h4>Preview de interpolação</h4>
+        <h4>Pré-visualização da interpolação</h4>
         <p className="field-hint">{sourceType === 'csv' && csvPreview?.rows[0] ? 'Exemplo com a primeira linha da amostra.' : 'Exemplo — nenhuma linha de amostra disponível.'}</p>
         {messageVariants.map((variant, idx) => (
           <div key={idx} className="preview-item">
-            <code>{interpolatePreview(variant, csvPreview?.rows[0], contacts[0])}</code>
+            <code>{renderInterpolatedPreview(variant, csvPreview?.rows[0], contacts[0])}</code>
           </div>
         ))}
       </div>
@@ -1420,6 +1663,12 @@ function CreateCampaignSheet({
 
   return (
     <>
+      {draftRestored && (
+        <div className="draft-restored-note" role="status">
+          <span>Rascunho restaurado — continue de onde parou.</span>{' '}
+          <button type="button" className="button-quiet" onClick={onDismissDraftRestored} aria-label="Dispensar aviso de rascunho restaurado">Dispensar</button>
+        </div>
+      )}
       {renderStepIndicator()}
       {step === 'connection' && renderConnectionStep()}
       {step === 'source' && renderSourceStep()}
@@ -1481,7 +1730,21 @@ function CampaignDetailSheet({
   canManage,
 }: CampaignDetailSheetProps) {
   const [confirmDiscardEdit, setConfirmDiscardEdit] = useState(false);
+  const [editVariantUndo, setEditVariantUndo] = useState<{ text: string; index: number; label: string } | null>(null);
+  const editVariantUndoTimer = useRef<number | undefined>(undefined);
   if (!campaign) return null;
+
+  const removeEditVariant = (idx: number) => {
+    if (!editing?.messageVariants) return;
+    const removed = editing.messageVariants[idx] ?? '';
+    const nextVariants = editing.messageVariants.filter((_, i) => i !== idx);
+    setEditing({ ...editing, messageVariants: nextVariants });
+    if (removed.trim()) {
+      setEditVariantUndo({ text: removed, index: idx, label: `Variante ${idx + 1}` });
+      if (editVariantUndoTimer.current) window.clearTimeout(editVariantUndoTimer.current);
+      editVariantUndoTimer.current = window.setTimeout(() => setEditVariantUndo(null), 5000);
+    }
+  };
 
   const connection = connections.find((c) => c.id === campaign.connectionId);
 
@@ -1564,19 +1827,25 @@ function CampaignDetailSheet({
           <div className="field">
             <label>Variantes de mensagem</label>
             <div className="variants-list">
-              {(editing.messageVariants ?? []).map((variant, idx) => (
+                {(editing.messageVariants ?? []).map((variant, idx) => (
                 <div key={idx} className="variant-item">
                   <div className="field" style={{ flex: 1 }}>
                     <label htmlFor={`edit-variant-${idx + 1}`}>Variante {idx + 1}</label>
                     <textarea id={`edit-variant-${idx + 1}`} name={`messageVariant${idx + 1}`} autoComplete="off" spellCheck={false} className="text-input" value={variant} onChange={(e) => setEditing({ ...editing, messageVariants: editing.messageVariants!.map((v, i) => i === idx ? e.target.value : v) })} rows={2} />
                   </div>
                   {(editing.messageVariants ?? []).length > 1 && (
-                    <button className="icon-button bordered variant-remove" type="button" onClick={() => setEditing({ ...editing, messageVariants: editing.messageVariants!.filter((_, i) => i !== idx) })} aria-label={`Remover variante ${idx + 1}`}>
+                    <button className="icon-button bordered variant-remove" type="button" onClick={() => removeEditVariant(idx)} aria-label={`Remover variante ${idx + 1}`}>
                       <Icon name="trash" size={14} aria-hidden="true" />
                     </button>
                   )}
                 </div>
               ))}
+              {editVariantUndo && (
+                <div className="variant-undo" role="status">
+                  <span>{editVariantUndo.label} removida</span>
+                  <button type="button" onClick={() => { const undo = editVariantUndo; setEditVariantUndo(null); if (editVariantUndoTimer.current) window.clearTimeout(editVariantUndoTimer.current); if (!editing?.messageVariants) return; const arr = [...editing.messageVariants]; arr.splice(Math.min(undo.index, arr.length), 0, undo.text); setEditing({ ...editing, messageVariants: arr }); }} aria-label={`Desfazer remoção da ${editVariantUndo.label}`}>Desfazer</button>
+                </div>
+              )}
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <button className="button button-quiet variant-add" type="button" onClick={() => setEditing({ ...editing, messageVariants: [...(editing.messageVariants ?? []), ''] })} disabled={(editing.messageVariants ?? []).length >= 5}>
                   <Icon name="plus" size={14} aria-hidden="true" />Adicionar variante

@@ -1,23 +1,11 @@
-import { memo, useMemo } from 'react';
+import { memo, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from './Icon';
-import { formatPhone } from '../lib/format';
+import { formatDateTime, formatPhone, formatTime } from '../lib/format';
 import type { ChannelConnectionDto, UnifiedConversationDto } from '@avantcrm/contracts';
 
 interface EnrichedChatSummaryDto extends UnifiedConversationDto {
-  // instancePhone is already string | null from UnifiedConversationDto
   unreadCount?: number;
-}
-const timeFormatterLocal = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' });
-const dateTimeFormatterLocal = new Intl.DateTimeFormat('pt-BR', {
-  day: '2-digit',
-  month: '2-digit',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-});
-function formatTime(timestamp: number): string {
-  return timeFormatterLocal.format(new Date(timestamp));
 }
 
 function initials(name: string): string {
@@ -35,102 +23,102 @@ function avatarHue(name: string): number {
   return Math.abs(hash) % 360;
 }
 
+// INBOX-152: nome acessível trunca o trecho do preview (não concatena integral).
+function truncatePreview(text: string, max = 60): string {
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+}
+
+// INBOX-181: acima deste limite a lista virtualiza (windowing simples próprio).
+const VIRTUALIZE_THRESHOLD = 200;
+const ROW_HEIGHT = 52;
+const OVERSCAN = 8;
+
 interface ChatPreviewProps {
   chat: EnrichedChatSummaryDto;
   connection: ChannelConnectionDto | undefined;
   showChannelPhone: boolean;
   onSelectChat: (chat: EnrichedChatSummaryDto) => void;
   isActive: boolean;
+  avatarStyle: CSSProperties;
 }
 
 const ChatPreview = memo(
-  function ChatPreview({ chat, connection, showChannelPhone, onSelectChat, isActive }: ChatPreviewProps) {
-  const last = chat.lastMessage;
-  let previewText = 'Sem mensagens';
-  if (last) {
-    if (last.revoked) {
-      previewText = 'Mensagem removida';
-    } else if (last.type === 'media') {
-      const kindLabels: Record<string, string> = {
-        image: 'Imagem',
-        video: 'Vídeo',
-        audio: 'Áudio',
-        sticker: 'Sticker',
-        document: 'Documento',
-      };
-      previewText = `[${kindLabels[last.media?.kind ?? 'document']}]`;
-    } else if (last.text) {
-      previewText = last.text;
-    } else {
-      previewText = '(sem conteúdo)';
+  function ChatPreview({ chat, connection, showChannelPhone, onSelectChat, isActive, avatarStyle }: ChatPreviewProps) {
+    const last = chat.lastMessage;
+    let previewText = 'Sem mensagens';
+    if (last) {
+      if (last.revoked) {
+        previewText = 'Mensagem removida';
+      } else if (last.type === 'media') {
+        const kindLabels: Record<string, string> = {
+          image: 'Imagem',
+          video: 'Vídeo',
+          audio: 'Áudio',
+          sticker: 'Sticker',
+          document: 'Documento',
+        };
+        previewText = kindLabels[last.media?.kind ?? 'document'] ?? 'Documento';
+      } else if (last.text) {
+        previewText = last.text;
+      } else {
+        previewText = '(sem conteúdo)';
+      }
+      const prefix = last.fromMe ? 'Você: ' : last.sender?.name ? `${last.sender.name}: ` : '';
+      previewText = prefix + previewText;
     }
-    const prefix = last.fromMe ? 'Você: ' : last.sender?.name ? `${last.sender.name}: ` : '';
-    previewText = prefix + previewText;
-  }
 
-  const chipColor = connection?.color ?? chat.instanceColor ?? 'var(--conn-fallback)';
-  const chipPhone = connection?.phone ?? chat.instancePhone;
+    const chipPhone = connection?.phone ?? chat.instancePhone;
+    const unread = chat.unreadCount && chat.unreadCount > 0 ? chat.unreadCount : 0;
+    const accessibleName = [
+      chat.displayName,
+      truncatePreview(previewText),
+      unread > 0 ? (unread === 1 ? '1 não lida' : `${unread} não lidas`) : null,
+    ]
+      .filter(Boolean)
+      .join('. ');
 
-  return (
-    <button
-      type="button"
-      onClick={() => onSelectChat(chat)}
-      className={`inbox-chat${isActive ? ' active' : ''} w-full text-left`}
-      aria-selected={isActive}
-      role="option"
-      aria-label={`${chat.displayName}${previewText ? '. ' + previewText : ''}`}
-    >
-      <div className="inbox-chat-avatar relative">
-        <span
-          className="avatar"
-          style={{
-            backgroundColor: `hsl(${avatarHue(chat.displayName)}, 65%, 60%)`,
-            ...(isActive ? { boxShadow: `0 0 0 3px ${chipColor}` } : {}),
-          }}
-          aria-hidden="true"
-        >
-          {initials(chat.displayName)}
-        </span>
-        {connection && (
-          <span className="inbox-chat-conn-dot" style={{ backgroundColor: connection.color }} aria-hidden="true">
-            <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.5 0-3-.4-4.2-1.1L3 20l1.2-4.6A8.5 8.5 0 1 1 21 11.5Z" />
-            </svg>
-          </span>
-        )}
-        {chat.isGroup && (
-          <span className="inbox-status-dot absolute bottom-0 right-0" style={{ background: 'var(--orange-500)', width: 20, height: 20 }} aria-hidden="true" />
-        )}
-      </div>
-      <div className="inbox-chat-body flex-1 min-w-0">
-        <div className="inbox-chat-name truncate">{chat.displayName}</div>
-        <div className="inbox-chat-meta">
-          {showChannelPhone && (
-            <span className="inbox-chat-phone truncate">{formatPhone(chipPhone)}</span>
-          )}
-          <div className={`inbox-chat-preview${chat.lastMessage?.fromMe ? ' outgoing' : ''} truncate`}>{previewText}</div>
-        </div>
-      </div>
-      <div
-        className="inbox-chat-time"
-        title={chat.lastMessage ? dateTimeFormatterLocal.format(new Date(chat.lastMessage.timestamp)) : undefined}
+    return (
+      <button
+        type="button"
+        onClick={() => onSelectChat(chat)}
+        className={`inbox-chat${isActive ? ' active' : ''}`}
+        aria-current={isActive || undefined}
+        aria-label={accessibleName}
       >
-        {formatTime(chat.lastMessage?.timestamp ?? 0)}
-      </div>
-      {chat.unreadCount && chat.unreadCount > 0 && (
-        <div
-          className="inbox-chat-unread"
-          aria-label={chat.unreadCount === 1 ? '1 não lida' : `${chat.unreadCount} não lidas`}
-        >
-          {chat.unreadCount > 99 ? '99+' : chat.unreadCount}
+        <div className="inbox-chat-avatar">
+          <span className="avatar" style={avatarStyle} aria-hidden="true">
+            {initials(chat.displayName)}
+          </span>
+          {connection && (
+            <span className="inbox-chat-conn-dot" style={{ backgroundColor: connection.color }} aria-hidden="true">
+              <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.5 0-3-.4-4.2-1.1L3 20l1.2-4.6A8.5 8.5 0 1 1 21 11.5Z" />
+              </svg>
+            </span>
+          )}
         </div>
-      )}
-    </button>
+        <div className="inbox-chat-body">
+          <div className="inbox-chat-name">{chat.displayName}</div>
+          <div className="inbox-chat-meta">
+            {showChannelPhone && <span className="inbox-chat-phone">{formatPhone(chipPhone)}</span>}
+            <div className={`inbox-chat-preview${chat.lastMessage?.fromMe ? ' outgoing' : ''}`}>{previewText}</div>
+          </div>
+        </div>
+        <div className="inbox-chat-time" title={chat.lastMessage ? formatDateTime(chat.lastMessage.timestamp) : undefined}>
+          {formatTime(chat.lastMessage?.timestamp ?? 0)}
+        </div>
+        {unread > 0 && (
+          <div className="inbox-chat-unread" aria-hidden="true">
+            {unread > 99 ? '99+' : unread}
+          </div>
+        )}
+      </button>
     );
   },
   (prev, next) => {
     if (prev.isActive !== next.isActive || prev.showChannelPhone !== next.showChannelPhone) return false;
     if (prev.onSelectChat !== next.onSelectChat) return false;
+    if (prev.avatarStyle !== next.avatarStyle) return false;
     if (prev.connection?.color !== next.connection?.color || prev.connection?.phone !== next.connection?.phone) return false;
     const a = prev.chat;
     const b = next.chat;
@@ -181,21 +169,48 @@ export function UnifiedConversationList({
   hasMore,
   searchQuery,
 }: UnifiedConversationListProps) {
-  const connectionMap = useMemo(
-    () => new Map(connections.map((c) => [c.id, c])),
-    [connections]
-  );
+  const connectionMap = useMemo(() => new Map(connections.map((c) => [c.id, c])), [connections]);
 
   // Atendimento individual: grupos não aparecem na fila principal (INBOX-141: declarado na UI abaixo)
   const individualChats = useMemo(() => chats.filter((chat) => !chat.isGroup), [chats]);
   const hasGroupsHidden = useMemo(() => chats.some((chat) => chat.isGroup), [chats]);
-
   const showChannelPhone = activeConnectionId === null;
 
   const connectionForChats = useMemo(() => {
     if (activeConnectionId) return connectionMap.get(activeConnectionId);
     return undefined;
   }, [activeConnectionId, connectionMap]);
+
+  // INBOX-066/182: estilos de avatar hoisted por cor/atividade em mapas memoizados
+  // (sem boxShadow inline novo por render). O anel usa var(--avatar-ring).
+  const avatarStyles = useMemo(() => {
+    const map = new Map<string, CSSProperties>();
+    for (const chat of individualChats) {
+      const conn = chat.connectionId ? connectionMap.get(chat.connectionId) : connectionForChats;
+      const chipColor = conn?.color ?? chat.instanceColor ?? 'var(--conn-fallback)';
+      const isActive = selectedChat?.chatId === chat.chatId;
+      const key = `${chat.chatId}|${isActive ? chipColor : ''}`;
+      if (!map.has(key)) {
+        map.set(key, {
+          backgroundColor: `hsl(${avatarHue(chat.displayName)}, 65%, 60%)`,
+          ...(isActive ? ({ '--avatar-ring': chipColor } as CSSProperties) : {}),
+        });
+      }
+    }
+    return map;
+  }, [individualChats, connectionMap, connectionForChats, selectedChat?.chatId]);
+
+  // INBOX-181: windowing simples quando >200 conversas — janela por scrollTop.
+  // Limite: altura fixa de linha (ROW_HEIGHT); linhas fora da janela não montam.
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [scrollTop, setScrollTop] = useState(0);
+  const [viewportHeight, setViewportHeight] = useState(600);
+  const virtualized = individualChats.length > VIRTUALIZE_THRESHOLD;
+  const startIndex = virtualized ? Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - OVERSCAN) : 0;
+  const endIndex = virtualized
+    ? Math.min(individualChats.length, startIndex + Math.ceil(viewportHeight / ROW_HEIGHT) + OVERSCAN * 2)
+    : individualChats.length;
+  const visibleChats = virtualized ? individualChats.slice(startIndex, endIndex) : individualChats;
 
   if (loading && individualChats.length === 0) {
     return (
@@ -234,27 +249,62 @@ export function UnifiedConversationList({
         <span className="state-icon"><Icon name="chat" size={20} /></span>
         <strong>Nenhuma conversa por aqui ainda</strong>
         <p>As conversas dos seus canais WhatsApp aparecerão aqui assim que houver mensagens.</p>
+        {hasGroupsHidden && <p>Grupos não aparecem aqui.</p>}
       </div>
     );
   }
 
   return (
     <div className="inbox-chats-panel" role="tabpanel" id="inbox-tabpanel" aria-labelledby={activeConnectionId === null ? 'inbox-tab-all' : `inbox-tab-${activeConnectionId}`}>
-      <div className="inbox-chats" role="listbox" aria-label={`Conversas do canal ${activeConnectionId === null ? 'Todas as conversas' : connectionMap.get(activeConnectionId)?.name ?? ''}`.trim()}>
-        {individualChats.map((chat) => {
-          const connection = chat.connectionId ? connectionMap.get(chat.connectionId) : connectionForChats;
-          const active = selectedChat?.chatId === chat.chatId;
-          return (
-            <ChatPreview
-              key={chat.chatId}
-              chat={chat}
-              connection={connection}
-              showChannelPhone={showChannelPhone}
-              onSelectChat={onSelectChat}
-              isActive={active}
-            />
-          );
-        })}
+      <h2 className="sr-only">Conversas</h2>
+      <div
+        ref={scrollRef}
+        className="inbox-chats"
+        aria-label={`Conversas do canal ${activeConnectionId === null ? 'Todas as conversas' : connectionMap.get(activeConnectionId)?.name ?? ''}`.trim()}
+        onScroll={(event) => {
+          setScrollTop(event.currentTarget.scrollTop);
+          setViewportHeight(event.currentTarget.clientHeight || 600);
+        }}
+      >
+        {virtualized ? (
+          <div className="inbox-chats-virtual" style={{ height: individualChats.length * ROW_HEIGHT }}>
+            <div style={{ transform: `translateY(${startIndex * ROW_HEIGHT}px)` }}>
+              {visibleChats.map((chat) => {
+                const connection = chat.connectionId ? connectionMap.get(chat.connectionId) : connectionForChats;
+                const active = selectedChat?.chatId === chat.chatId;
+                const key = `${chat.chatId}|${active ? (connection?.color ?? chat.instanceColor ?? 'var(--conn-fallback)') : ''}`;
+                return (
+                  <ChatPreview
+                    key={chat.chatId}
+                    chat={chat}
+                    connection={connection}
+                    showChannelPhone={showChannelPhone}
+                    onSelectChat={onSelectChat}
+                    isActive={active}
+                    avatarStyle={avatarStyles.get(key) ?? {}}
+                  />
+                );
+              })}
+            </div>
+          </div>
+        ) : (
+          individualChats.map((chat) => {
+            const connection = chat.connectionId ? connectionMap.get(chat.connectionId) : connectionForChats;
+            const active = selectedChat?.chatId === chat.chatId;
+            const key = `${chat.chatId}|${active ? (connection?.color ?? chat.instanceColor ?? 'var(--conn-fallback)') : ''}`;
+            return (
+              <ChatPreview
+                key={chat.chatId}
+                chat={chat}
+                connection={connection}
+                showChannelPhone={showChannelPhone}
+                onSelectChat={onSelectChat}
+                isActive={active}
+                avatarStyle={avatarStyles.get(key) ?? {}}
+              />
+            );
+          })
+        )}
       </div>
       {hasGroupsHidden && <p className="inbox-groups-note">Grupos não aparecem aqui.</p>}
       {hasMore && individualChats.length > 0 && (

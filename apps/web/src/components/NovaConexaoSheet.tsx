@@ -18,6 +18,36 @@ export function NovaConexaoSheet({ open, onClose, onSuccess, triggerId }: NovaCo
   const [errors, setErrors] = useState<{ name?: string; instance?: string }>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+
+  const isDirty = name.trim() !== '' || instance.trim() !== '';
+  const discardObjectName = name.trim() || instance.trim();
+
+  const resetForm = () => {
+    setName('');
+    setInstance('');
+    setErrors({});
+    setSubmitError(null);
+    setConfirmDiscard(false);
+  };
+
+  // CONEX-118/168: fechamento sujo (X, overlay, Esc ou Cancelar) pede confirmação
+  // inline no rodapé, sem fechar o Sheet. O Sheet chama onClose nesses casos —
+  // interceptamos aqui em vez de mudar o Sheet.tsx.
+  const handleCloseRequest = () => {
+    if (busy) return;
+    if (isDirty) {
+      setConfirmDiscard(true);
+      return;
+    }
+    resetForm();
+    onClose();
+  };
+
+  const handleDiscard = () => {
+    resetForm();
+    onClose();
+  };
 
   const validate = () => {
     const nextErrors: typeof errors = {};
@@ -46,6 +76,7 @@ export function NovaConexaoSheet({ open, onClose, onSuccess, triggerId }: NovaCo
       });
       // Sempre propaga a conexão criada (mesmo sem telefone ainda) para que ela apareça na lista
       onSuccess(response);
+      resetForm();
       onClose();
     } catch (error) {
       setSubmitError(`Não foi possível criar a conexão. ${errorMessage(error)}`);
@@ -57,22 +88,38 @@ export function NovaConexaoSheet({ open, onClose, onSuccess, triggerId }: NovaCo
   return (
     <Sheet
       open={open}
-      onClose={onClose}
+      onClose={handleCloseRequest}
       title="Nova conexão"
       width="md"
       triggerId={triggerId}
       testId="nova-conexao-sheet"
       initialFocusRef={nameRef}
       footer={
-        <>
-          <button type="button" className="button button-secondary" onClick={onClose} disabled={busy}>
-            Cancelar
-          </button>
-          <button type="button" className="button button-primary" onClick={() => formRef.current?.requestSubmit()} disabled={busy}>
-            {busy && <span className="button-spinner" aria-hidden="true" />}
-            {busy ? 'Criando…' : 'Criar conexão'}
-          </button>
-        </>
+        confirmDiscard ? (
+          <div className="conexoes-discard-confirm" role="alertdialog" aria-label="Descartar alterações?">
+            <p>
+              Descartar alterações em <strong>{discardObjectName}</strong>?
+            </p>
+            <div className="conexoes-discard-actions">
+              <button type="button" className="button button-secondary" onClick={() => setConfirmDiscard(false)}>
+                Continuar editando
+              </button>
+              <button type="button" className="button button-primary" onClick={handleDiscard}>
+                Descartar
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <button type="button" className="button button-secondary" onClick={handleCloseRequest} disabled={busy}>
+              Cancelar
+            </button>
+            <button type="button" className="button button-primary" onClick={() => formRef.current?.requestSubmit()} disabled={busy}>
+              {busy && <span className="button-spinner" aria-hidden="true" />}
+              {busy ? 'Criando…' : 'Criar conexão'}
+            </button>
+          </>
+        )
       }
     >
       <form ref={formRef} onSubmit={handleSubmit} className="space-y-5">

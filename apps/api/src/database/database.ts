@@ -275,7 +275,8 @@ CREATE TABLE IF NOT EXISTS channel_connections (
   phone TEXT,
   color TEXT NOT NULL DEFAULT '#2563EB',
   status TEXT NOT NULL CHECK(status IN ('connected', 'disconnected', 'error', 'connecting')) DEFAULT 'connecting',
-  created_at TEXT NOT NULL
+  created_at TEXT NOT NULL,
+  deleted_at TEXT
 );
 CREATE INDEX IF NOT EXISTS channel_connections_tenant_idx ON channel_connections(tenant_id);
 CREATE TABLE IF NOT EXISTS campaigns (
@@ -329,7 +330,7 @@ UPDATE roles SET permissions = json_insert(permissions, '$[#]', 'campaigns.view'
 WHERE level = 4 AND NOT EXISTS (SELECT 1 FROM json_each(roles.permissions) WHERE json_each.value = 'campaigns.view');
 UPDATE roles SET permissions = json_insert(permissions, '$[#]', 'campaigns.manage')
 WHERE level = 4 AND NOT EXISTS (SELECT 1 FROM json_each(roles.permissions) WHERE json_each.value = 'campaigns.manage');
-PRAGMA user_version = 5;
+PRAGMA user_version = 6;
 `;
 
 const columnMigrations = [
@@ -364,6 +365,7 @@ const columnMigrations = [
   ['users', 'last_seen_at', "ALTER TABLE users ADD COLUMN last_seen_at TEXT"],
   ['sessions', 'impersonate_tenant_id', "ALTER TABLE sessions ADD COLUMN impersonate_tenant_id TEXT"],
   ['deal_products', 'quantity', "ALTER TABLE deal_products ADD COLUMN quantity INTEGER NOT NULL DEFAULT 1"],
+  ['channel_connections', 'deleted_at', "ALTER TABLE channel_connections ADD COLUMN deleted_at TEXT"],
 ] as const;
 
 function columnIsNotNull(db: AppDatabase, table: string, column: string): boolean {
@@ -397,8 +399,9 @@ export function migrateDatabase(db: AppDatabase): void {
     const apiKeyNotNull = ccColumns.some((c) => c.name === 'api_key_encrypted' && c.notnull === 1);
     const hasPhone = ccColumns.some((c) => c.name === 'phone');
     const hasColor = ccColumns.some((c) => c.name === 'color');
+    const hasDeletedAt = ccColumns.some((c) => c.name === 'deleted_at');
 
-    if (!hasOwnerId || apiKeyNotNull || !hasPhone || !hasColor) {
+    if (!hasOwnerId || apiKeyNotNull || !hasPhone || !hasColor || !hasDeletedAt) {
       const ownerLookup = `(
         SELECT u.id FROM users u
         INNER JOIN roles r ON r.id = u.role_id
@@ -409,6 +412,7 @@ export function migrateDatabase(db: AppDatabase): void {
       const ownerExpression = hasOwnerId ? `COALESCE(NULLIF(cc.owner_id, ''), ${ownerLookup})` : ownerLookup;
       const phoneExpression = hasPhone ? 'cc.phone' : 'NULL';
       const colorExpression = hasColor ? 'cc.color' : `'#2563EB'`;
+      const deletedAtExpression = hasDeletedAt ? 'cc.deleted_at' : 'NULL';
 
       db.$client.exec(`
         CREATE TABLE channel_connections_new (
@@ -422,14 +426,15 @@ export function migrateDatabase(db: AppDatabase): void {
           phone TEXT,
           color TEXT NOT NULL DEFAULT '#2563EB',
           status TEXT NOT NULL DEFAULT 'connecting' CHECK (status IN ('connected', 'disconnected', 'error', 'connecting')),
-          created_at TEXT NOT NULL
+          created_at TEXT NOT NULL,
+          deleted_at TEXT
         )
       `);
 
       db.$client.exec(`
-        INSERT INTO channel_connections_new (id, tenant_id, owner_id, name, instance, base_url, api_key_encrypted, phone, color, status, created_at)
+        INSERT INTO channel_connections_new (id, tenant_id, owner_id, name, instance, base_url, api_key_encrypted, phone, color, status, created_at, deleted_at)
         SELECT cc.id, cc.tenant_id, ${ownerExpression}, cc.name, cc.instance, cc.base_url,
-          cc.api_key_encrypted, ${phoneExpression}, ${colorExpression}, cc.status, cc.created_at
+          cc.api_key_encrypted, ${phoneExpression}, ${colorExpression}, cc.status, cc.created_at, ${deletedAtExpression}
         FROM channel_connections cc
       `);
 

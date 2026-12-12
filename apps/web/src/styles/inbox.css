@@ -1017,3 +1017,161 @@
     animation: none !important;
   }
 }
+
+/* ---------- Final round: INBOX-056/066/110/111/154/181/187/201 ---------- */
+
+/* INBOX-066: anel do avatar ativo via var(--avatar-ring) (sem boxShadow inline) */
+.avatar {
+  box-shadow: 0 0 0 3px var(--avatar-ring, transparent);
+}
+
+/* INBOX-056: altura reservada p/ banner de erro e barra de citação (sem layout shift) */
+.inbox-banner-slot {
+  min-height: 0;
+  flex: 0 0 auto;
+}
+
+.inbox-banner-slot:not(:empty) {
+  min-height: 38px;
+}
+
+.inbox-composer-slot {
+  min-height: 0;
+}
+
+.inbox-composer-slot:not(:empty) {
+  min-height: 34px;
+}
+
+/* INBOX-111: alvos de toque ≥44px */
+.inbox-back {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.inbox-remove-attachment,
+.inbox-remove-citation {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-grid;
+  place-items: center;
+}
+
+.inbox-quoted-bar .inbox-remove-citation {
+  margin-left: auto;
+}
+
+.inbox-attach {
+  min-width: 88px;
+  min-height: 44px;
+  justify-content: center;
+  font: inherit;
+}
+
+.inbox-attach:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.inbox-send {
+  min-width: 88px;
+  min-height: 44px;
+}
+
+.inbox-attach-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.inbox-attach-preview {
+  min-height: 44px;
+}
+
+.inbox-attach-size {
+  flex: 0 0 auto;
+  color: var(--ink-500);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.inbox-attach-toast {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  font-size: 11px;
+  color: var(--ink-700);
+}
+
+.inbox-attach-toast .inbox-undo {
+  min-height: 44px;
+  min-width: 44px;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+/* INBOX-154: lightbox de mídia */
+.inbox-media-zoom {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+  text-align: left;
+}
+
+.inbox-media-zoom:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: 2px;
+}
+
+.inbox-lightbox {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+}
+
+.inbox-lightbox-media {
+  max-width: 100%;
+  max-height: calc(100dvh - 180px);
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 8px;
+}
+
+.inbox-lightbox-close {
+  min-height: 44px;
+  min-width: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* INBOX-181: lista virtualizada + linhas com content-visibility */
+.inbox-chats-virtual {
+  position: relative;
+}
+
+.inbox-chat {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 52px;
+}
+
+.message-wrapper {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 48px;
+}

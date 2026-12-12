@@ -121,7 +121,7 @@ table.sr-only { display: block; max-width: 1px; max-height: 1px; overflow: hidde
 .button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 30px; padding: 7px 12px; border: 0; border-radius: var(--radius-control); font-size: 11px; font-weight: 600; transition: background var(--motion-fast) var(--ease-out-expo), transform var(--motion-fast) var(--ease-out-expo); }
 .button:active:not(:disabled) { transform: scale(0.98); }
 .button:focus-visible { outline: 3px solid var(--focus-ring-color); outline-offset: 2px; }
-.button:disabled { opacity: 0.55; }
+.button:disabled { color: var(--ink-500); background: var(--bg-subtle); box-shadow: none; cursor: not-allowed; }
 .button-primary { color: #fff; background: var(--ink-950); box-shadow: var(--shadow-sm); }
 .button-primary:hover:not(:disabled) { background: var(--ink-900); }
 .button-secondary { color: var(--ink-950); background: #fff; border: 1px solid var(--border-strong); }
@@ -265,7 +265,7 @@ table.sr-only { display: block; max-width: 1px; max-height: 1px; overflow: hidde
 .deal-card-meta span { display: flex; align-items: center; gap: 3px; }
 .deal-card-meta .stalled { color: var(--warning); }
 .deal-card-meta .on-track { color: var(--success); }
-.finance-badge, .status-badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 6px; border-radius: 999px; font-size: 7px; font-weight: 700; white-space: nowrap; }
+.finance-badge, .status-badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 6px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
 .finance-badge { color: var(--ink-700); background: var(--bg-subtle); }
 .finance-quente { color: var(--orange-600); background: var(--orange-100); }
 .status-won { color: var(--success); background: #e6f7ee; }
@@ -332,7 +332,7 @@ table.sr-only { display: block; max-width: 1px; max-height: 1px; overflow: hidde
 .deal-facts dt { color: var(--ink-500); font-size: 9px; }
 .deal-facts dd { overflow-wrap: anywhere; margin: 0; font-size: 11px; font-weight: 600; }
 .deal-drawer-status { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; color: var(--ink-500); font-size: 10px; }
-.deal-drawer-status .status-badge { font-size: 9px; }
+.deal-drawer-status .status-badge { font-size: 11px; }
 .guard-error { display: grid; grid-template-columns: 24px 1fr; gap: 8px; margin-bottom: 10px; padding: 10px; color: var(--orange-600); background: var(--orange-100); border: 1px solid var(--orange-200); border-radius: 9px; }
 .guard-error-icon { display: grid; width: 24px; height: 24px; place-items: center; background: #fff; border-radius: 6px; }
 .guard-error strong { font-size: 11px; }

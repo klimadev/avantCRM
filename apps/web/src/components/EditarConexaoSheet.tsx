@@ -33,6 +33,7 @@ export function EditarConexaoSheet({ open, onClose, connection, onSuccess, trigg
   const [busy, setBusy] = useState(false);
   const [syncingPhone, setSyncingPhone] = useState(false);
   const [syncResult, setSyncResult] = useState<{ success: boolean; message: string } | null>(null);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
 
   useEffect(() => {
     if (connection) {
@@ -42,6 +43,7 @@ export function EditarConexaoSheet({ open, onClose, connection, onSuccess, trigg
       setErrors({});
       setSubmitError(null);
       setSyncResult(null);
+      setConfirmDiscard(false);
     }
   }, [connection]);
 
@@ -61,6 +63,25 @@ export function EditarConexaoSheet({ open, onClose, connection, onSuccess, trigg
     return name.trim() !== connection.name || instance.trim() !== connection.instance || color !== connection.color;
   };
 
+  const discardObjectName = name.trim() || connection?.name || connection?.instance || 'conexão';
+
+  // CONEX-119/120/168: hasChanges() também bloqueia o fechamento sujo (X, overlay,
+  // Esc ou Cancelar) com confirmação inline no rodapé, sem fechar o Sheet.
+  const handleCloseRequest = () => {
+    if (busy) return;
+    if (hasChanges()) {
+      setConfirmDiscard(true);
+      return;
+    }
+    setConfirmDiscard(false);
+    onClose();
+  };
+
+  const handleDiscard = () => {
+    setConfirmDiscard(false);
+    onClose();
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validate()) {
@@ -77,6 +98,7 @@ export function EditarConexaoSheet({ open, onClose, connection, onSuccess, trigg
         body: { name: name.trim(), instance: instance.trim(), color },
       });
       onSuccess(response);
+      setConfirmDiscard(false);
       onClose();
     } catch (error) {
       setSubmitError(`Não foi possível salvar as alterações. ${errorMessage(error)}`);
@@ -111,22 +133,38 @@ export function EditarConexaoSheet({ open, onClose, connection, onSuccess, trigg
   return (
     <Sheet
       open={open}
-      onClose={onClose}
+      onClose={handleCloseRequest}
       title="Editar conexão"
       width="md"
       triggerId={triggerId}
       testId="editar-conexao-sheet"
       initialFocusRef={nameRef}
       footer={
-        <>
-          <button type="button" className="button button-secondary" onClick={onClose} disabled={busy}>
-            Cancelar
-          </button>
-          <button type="button" className="button button-primary" onClick={() => formRef.current?.requestSubmit()} disabled={busy || !hasChanges()}>
-            {busy && <span className="button-spinner" aria-hidden="true" />}
-            {busy ? 'Salvando…' : 'Salvar alterações'}
-          </button>
-        </>
+        confirmDiscard ? (
+          <div className="conexoes-discard-confirm" role="alertdialog" aria-label="Descartar alterações?">
+            <p>
+              Descartar alterações em <strong>{discardObjectName}</strong>?
+            </p>
+            <div className="conexoes-discard-actions">
+              <button type="button" className="button button-secondary" onClick={() => setConfirmDiscard(false)}>
+                Continuar editando
+              </button>
+              <button type="button" className="button button-primary" onClick={handleDiscard}>
+                Descartar
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <button type="button" className="button button-secondary" onClick={handleCloseRequest} disabled={busy}>
+              Cancelar
+            </button>
+            <button type="button" className="button button-primary" onClick={() => formRef.current?.requestSubmit()} disabled={busy || !hasChanges()}>
+              {busy && <span className="button-spinner" aria-hidden="true" />}
+              {busy ? 'Salvando…' : 'Salvar alterações'}
+            </button>
+          </>
+        )
       }
     >
       <form ref={formRef} onSubmit={handleSubmit} className="space-y-5">

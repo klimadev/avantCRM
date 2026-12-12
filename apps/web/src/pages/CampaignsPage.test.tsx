@@ -133,7 +133,7 @@ function renderPage(canManage = true) {
 
 async function openCreateDrawer() {
   fireEvent.click(await screen.findByRole('button', { name: /Nova campanha/i }));
-  await screen.findByText('Nova Campanha');
+  await screen.findByRole('heading', { name: 'Nova campanha' });
 }
 
 async function completeCsvSourceStep() {
@@ -143,11 +143,12 @@ async function completeCsvSourceStep() {
   fireEvent.click(screen.getByRole('button', { name: /Visualizar amostra/i }));
   await waitFor(() => expect(screen.getByLabelText('Coluna de telefone').hasAttribute('disabled')).toBe(false));
   fireEvent.change(screen.getByLabelText('Coluna de telefone'), { target: { value: 'telefone' } });
-  fireEvent.click(screen.getByRole('button', { name: /Próximo/i }));
+  fireEvent.click(screen.getByRole('button', { name: /Continuar para Mensagem/i }));
 }
 
 describe('CampaignsPage', () => {
   beforeEach(() => {
+    try { sessionStorage.clear(); } catch { /* jsdom sem storage */ }
     vi.clearAllMocks();
     apiRequestMock.mockReset();
     apiRequestMock.mockImplementation(async (path: string) => {
@@ -232,7 +233,7 @@ describe('CampaignsPage', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: /Nova campanha/i })).toBeTruthy());
     fireEvent.click(screen.getByRole('button', { name: /Nova campanha/i }));
 
-    await waitFor(() => expect(screen.getByText('Nova Campanha')).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Nova campanha' })).toBeTruthy());
     expect(screen.getByText('Conexão Baileygate')).toBeTruthy();
   });
 
@@ -241,7 +242,7 @@ describe('CampaignsPage', () => {
     await openCreateDrawer();
 
     await waitFor(() => {
-      const nextButton = screen.getByRole('button', { name: /Próximo/i });
+      const nextButton = screen.getByRole('button', { name: /Continuar para/i });
       expect(nextButton.hasAttribute('disabled')).toBe(true);
     });
 
@@ -251,7 +252,7 @@ describe('CampaignsPage', () => {
     fireEvent.change(screen.getByLabelText('Nome da campanha'), { target: { value: 'Test Campaign' } });
 
     await waitFor(() => {
-      const nextButton = screen.getByRole('button', { name: /Próximo/i });
+      const nextButton = screen.getByRole('button', { name: /Continuar para/i });
       expect(nextButton.hasAttribute('disabled')).toBe(false);
     });
   });
@@ -263,7 +264,7 @@ describe('CampaignsPage', () => {
     // Complete step 1
     fireEvent.change(screen.getByLabelText('Conexão', { selector: 'select' }), { target: { value: 'conn-1' } });
     fireEvent.change(screen.getByLabelText('Nome da campanha'), { target: { value: 'Test Campaign' } });
-    fireEvent.click(screen.getByRole('button', { name: /Próximo/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Continuar para/i }));
 
     await waitFor(() => expect(screen.getByText('Origem dos destinatários')).toBeTruthy());
     expect(screen.getAllByText('Arquivo CSV').length).toBeGreaterThan(0);
@@ -276,10 +277,10 @@ describe('CampaignsPage', () => {
 
     fireEvent.change(screen.getByLabelText('Conexão', { selector: 'select' }), { target: { value: 'conn-1' } });
     fireEvent.change(screen.getByLabelText('Nome da campanha'), { target: { value: 'Test Campaign' } });
-    fireEvent.click(screen.getByRole('button', { name: /Próximo/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Continuar para/i }));
 
     await waitFor(() => {
-      const nextButton = screen.getByRole('button', { name: /Próximo/i });
+      const nextButton = screen.getByRole('button', { name: /Continuar para/i });
       expect(nextButton.hasAttribute('disabled')).toBe(true);
     });
   });
@@ -290,14 +291,14 @@ describe('CampaignsPage', () => {
 
     fireEvent.change(screen.getByLabelText('Conexão', { selector: 'select' }), { target: { value: 'conn-1' } });
     fireEvent.change(screen.getByLabelText('Nome da campanha'), { target: { value: 'Test Campaign' } });
-    fireEvent.click(screen.getByRole('button', { name: /Próximo/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Continuar para/i }));
 
     await completeCsvSourceStep();
 
     // Wait for message step
     await waitFor(() => expect(screen.getByText('Variantes de mensagem')).toBeTruthy());
     expect(screen.getByPlaceholderText('Ex: Olá {{nome}}, tudo bem?')).toBeTruthy();
-    expect(screen.getByText('Preview de interpolação')).toBeTruthy();
+    expect(screen.getByText('Pré-visualização da interpolação')).toBeTruthy();
   });
 
   it('create drawer step 4 shows review summary', async () => {
@@ -306,17 +307,17 @@ describe('CampaignsPage', () => {
 
     fireEvent.change(screen.getByLabelText('Conexão', { selector: 'select' }), { target: { value: 'conn-1' } });
     fireEvent.change(screen.getByLabelText('Nome da campanha'), { target: { value: 'Test Campaign' } });
-    fireEvent.click(screen.getByRole('button', { name: /Próximo/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Continuar para/i }));
     await completeCsvSourceStep();
 
     // Fill message
     fireEvent.change(screen.getByPlaceholderText('Ex: Olá {{nome}}, tudo bem?'), { target: { value: 'Olá {{nome}}!' } });
-    fireEvent.click(screen.getByRole('button', { name: /Próximo/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Continuar para/i }));
 
     await waitFor(() => expect(screen.getAllByText('Revisão').length).toBeGreaterThan(0));
     expect(screen.getByText('Test Campaign')).toBeTruthy();
     expect(screen.getAllByText('Principal').length).toBeGreaterThan(0);
-    expect(screen.getByRole('button', { name: /Criar e iniciar/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Criar campanha e iniciar envios/i })).toBeTruthy();
   });
 
   it('opens detail drawer when clicking campaign row', async () => {
@@ -366,8 +367,8 @@ describe('CampaignsPage', () => {
   it('keeps read-only users out of management actions', async () => {
     renderPage(false);
     expect(await screen.findByText('Black Friday 2024')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /Nova campanha/i })).toBeNull();
-    expect(screen.queryByRole('button', { name: /Pausar/i })).toBeNull();
+    expect(screen.getByRole('button', { name: /Nova campanha/i }).hasAttribute('disabled')).toBe(true);
+      expect(screen.queryByRole('button', { name: /Pausar campanha/i })).toBeNull();
   });
 
   it('shows edit button in detail drawer', async () => {

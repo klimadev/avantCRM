@@ -34,6 +34,34 @@ export function formatPercent(value: number): string {
   return `${numberFormatter.format(value)}%`;
 }
 
+const timeFormatter = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+export function formatTime(timestamp: number): string {
+  return timeFormatter.format(new Date(timestamp));
+}
+
+const dateTimeFormatter = new Intl.DateTimeFormat('pt-BR', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
+export function formatDateTime(timestamp: number): string {
+  return dateTimeFormatter.format(new Date(timestamp));
+}
+
+const kbFormatter = new Intl.NumberFormat('pt-BR', { style: 'unit', unit: 'kilobyte', maximumFractionDigits: 1 });
+const mbFormatter = new Intl.NumberFormat('pt-BR', { style: 'unit', unit: 'megabyte', maximumFractionDigits: 1 });
+
+export function formatFileSize(bytes?: number): string {
+  if (!bytes) return '';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return kbFormatter.format(bytes / 1024);
+  return mbFormatter.format(bytes / (1024 * 1024));
+}
+
 export function formatDate(value: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;

@@ -6,7 +6,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { scopeCondition } from '../crm/data-scope.js';
 import type {
   ChannelConnectionDto,
@@ -85,6 +85,7 @@ export class InboxService {
       .where(and(
         eq(channelConnections.tenantId, actor.tenantId),
         scopeCondition(actor, channelConnections.ownerId),
+        isNull(channelConnections.deletedAt),
       ))
       .orderBy(channelConnections.createdAt)
       .all()
@@ -99,6 +100,7 @@ export class InboxService {
         eq(channelConnections.id, connectionId),
         eq(channelConnections.tenantId, actor.tenantId),
         scopeCondition(actor, channelConnections.ownerId),
+        isNull(channelConnections.deletedAt),
       ))
       .get();
     if (!row) throw new NotFoundException({ statusCode: 404, message: 'Conexão não encontrada' });
@@ -176,6 +178,7 @@ export class InboxService {
       .where(and(
         eq(channelConnections.tenantId, actor.tenantId),
         scopeCondition(actor, channelConnections.ownerId),
+        isNull(channelConnections.deletedAt),
       ))
       .all();
 

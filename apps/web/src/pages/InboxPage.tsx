@@ -4,7 +4,9 @@ import { ChannelSwitcher } from '../components/ChannelSwitcher';
 import { UnifiedConversationList } from '../components/UnifiedConversationList';
 import { Icon } from '../components/Icon';
 import { apiRequest, errorMessage, apiUrl } from '../lib/api';
-import { formatPhone } from '../lib/format';
+import { InboxComposer, type ComposerQuotedReply } from '../components/InboxComposer';
+import { Sheet } from '../components/Sheet';
+import { formatDateTime, formatFileSize, formatPhone, formatTime } from '../lib/format';
 import { useAuth } from '../auth/auth-context';
 import '../styles/inbox.css';
 import type { ChannelConnectionDto, InboxChatSummaryDto, InboxMessageDto, UnifiedConversationDto, UnifiedConversationsPageDto } from '@avantcrm/contracts';
@@ -56,50 +58,100 @@ function dayLabel(ts: number): string {
   return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
-const timeFormatter = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' });
-function formatTime(timestamp: number): string {
-  return timeFormatter.format(new Date(timestamp));
-}
-
-const dateTimeFormatter = new Intl.DateTimeFormat('pt-BR', {
-  day: '2-digit',
-  month: '2-digit',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-});
-function formatDateTime(timestamp: number): string {
-  return dateTimeFormatter.format(new Date(timestamp));
-}
-
 function mediaLabel(kind?: string): string {
   const labels: Record<string, string> = { image: 'Imagem', video: 'Vídeo', audio: 'Áudio', sticker: 'Sticker', document: 'Documento' };
   return labels[kind ?? 'document'] ?? 'Documento';
 }
 
-const kbFormatter = new Intl.NumberFormat('pt-BR', { style: 'unit', unit: 'kilobyte', maximumFractionDigits: 1 });
-const mbFormatter = new Intl.NumberFormat('pt-BR', { style: 'unit', unit: 'megabyte', maximumFractionDigits: 1 });
-const intFormatter = new Intl.NumberFormat('pt-BR');
+// INBOX-066/182: estilos de avatar/bubble hoisted em cache por nome+anel —
+// objeto estável por cor, sem boxShadow inline novo por render.
+const avatarStyleCache = new Map<string, CSSProperties>();
+function avatarStyleFor(name: string, ringColor?: string): CSSProperties {
+  const key = `${name}|${ringColor ?? ''}`;
+  const cached = avatarStyleCache.get(key);
+  if (cached) return cached;
+  const style: CSSProperties = {
+    backgroundColor: `hsl(${avatarHue(name)}, 65%, 60%)`,
+    ...(ringColor ? ({ '--avatar-ring': ringColor } as CSSProperties) : {}),
+  };
+  avatarStyleCache.set(key, style);
+  return style;
+}
 
-function formatFileSize(bytes?: number): string {
-  if (!bytes) return '';
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return kbFormatter.format(bytes / 1024);
-  return mbFormatter.format(bytes / (1024 * 1024));
+// INBOX-187: rascunho por conversa em sessionStorage (texto + citação).
+// Arquivos não persistem (File não é serializável): anexos ficam em memória por conversa.
+const DRAFT_PREFIX = 'avantcrm.inbox.draft.';
+const OUTBOX_PREFIX = 'avantcrm.inbox.outbox.';
+const POLL_MAX_MS = 30000;
+const THREAD_RENDER_CAP = 300;
+
+interface StoredDraft {
+  text: string;
+  quoted: ComposerQuotedReply | null;
+  attachmentNames?: string[];
+}
+
+function readStoredDraft(chatId: string): StoredDraft | null {
+  try {
+    const raw = sessionStorage.getItem(DRAFT_PREFIX + chatId);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as StoredDraft;
+    return typeof parsed?.text === 'string' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredDraft(chatId: string, value: StoredDraft): void {
+  try {
+    if (!value.text && !value.quoted && !(value.attachmentNames && value.attachmentNames.length > 0)) {
+      sessionStorage.removeItem(DRAFT_PREFIX + chatId);
+      return;
+    }
+    sessionStorage.setItem(DRAFT_PREFIX + chatId, JSON.stringify(value));
+  } catch {
+    // sessionStorage indisponível (modo privado): rascunho fica só em memória
+  }
+}
+
+// INBOX-207: metadados do outbox por conversa (sem bytes do arquivo).
+interface StoredOutboxItem {
+  tempId: string;
+  text: string;
+  kind: 'text' | 'media';
+  fileName?: string;
+  quotedReply: ComposerQuotedReply | null;
+  timestamp: number;
+  chatId: string;
+  connectionId: string;
+  chatName: string;
+}
+
+function readStoredOutbox(chatId: string): StoredOutboxItem[] {
+  try {
+    const raw = sessionStorage.getItem(OUTBOX_PREFIX + chatId);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as StoredOutboxItem[];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
 }
 
 interface OutboxItem {
   tempId: string;
   text: string;
   attachments: File[];
-  quotedReply: QuotedReply | null;
+  quotedReply: ComposerQuotedReply | null;
+  chatId?: string;
+  connectionId?: string;
+  chatName?: string;
 }
 
-interface QuotedReply {
-  messageId: string;
-  senderName: string | null;
-  text: string | null;
-  mediaKind?: string;
+interface LightboxMedia {
+  src: string;
+  kind: 'image' | 'video';
+  caption: string;
 }
 
 interface MessageBubbleProps {
@@ -111,15 +163,32 @@ interface MessageBubbleProps {
   isNew: boolean;
   onRetry: (id: string) => void;
   retryingId: string | null;
+  onZoom: (media: LightboxMedia, trigger: HTMLElement) => void;
+  eager: boolean;
 }
 
 const MessageBubble = memo(
-  function MessageBubble({ message, isOwn, bubbleColor, connectionId, showAvatar, isNew, onRetry, retryingId }: MessageBubbleProps) {
+  function MessageBubble({ message, isOwn, bubbleColor, connectionId, showAvatar, isNew, onRetry, retryingId, onZoom, eager }: MessageBubbleProps) {
+    const senderName = message.sender?.name ?? (message.fromMe ? 'Você' : 'Contato');
+    const when = formatDateTime(message.timestamp);
+    const statusLabel =
+      message.status === 'pending'
+        ? 'Enviando…'
+        : message.status === 'sent'
+          ? 'Enviado'
+          : message.status === 'delivered'
+            ? 'Entregue'
+            : message.status === 'read'
+              ? 'Lido'
+              : message.status === 'failed'
+                ? 'Falha ao enviar'
+                : message.status;
+    const accessibleName = `${senderName}, ${when}, ${statusLabel}: ${message.revoked ? 'Mensagem removida' : message.text ?? mediaLabel(message.media?.kind)}`;
     return (
-      <div className={`inbox-message${isOwn ? ' outgoing' : ' incoming'}${isNew ? ' new' : ''}`}>
+      <div className={`inbox-message${isOwn ? ' outgoing' : ' incoming'}${isNew ? ' new' : ''}`} aria-label={accessibleName}>
         {showAvatar && (
           <div className="inbox-message-avatar">
-            <span className="avatar" style={{ backgroundColor: `hsl(${avatarHue(message.sender?.name ?? 'Unknown')}, 65%, 60%)` }} aria-hidden="true">
+            <span className="avatar" style={avatarStyleFor(message.sender?.name ?? 'Unknown')} aria-hidden="true">
               {initials(message.sender?.name ?? 'Unknown')}
             </span>
           </div>
@@ -128,25 +197,42 @@ const MessageBubble = memo(
           <div
             className={`inbox-bubble${isOwn ? ' outgoing' : ' incoming'}`}
             style={isOwn ? ({ '--bubble': bubbleColor } as CSSProperties) : {}}
-            title={formatDateTime(message.timestamp)}
+            title={when}
           >
             {message.revoked ? (
               <p style={{ margin: 0, fontStyle: 'italic', color: 'var(--ink-500)' }}>Mensagem removida</p>
             ) : message.type === 'media' && message.media ? (
               <div className="inbox-media">
                 {message.media.kind === 'image' && (
-                  <img
-                    src={mediaUrl(connectionId, message.media.path)}
-                    alt={message.text ?? (message.sender?.name ? `Imagem enviada por ${message.sender.name}` : 'Imagem')}
-                    loading="lazy"
-                    decoding="async"
-                    width={640}
-                    height={480}
-                    style={{ aspectRatio: '4 / 3' }}
-                  />
+                  <button
+                    type="button"
+                    className="inbox-media-zoom"
+                    aria-label={`Ampliar imagem de ${senderName}, ${when}`}
+                    onClick={(event) =>
+                      onZoom({ src: mediaUrl(connectionId, message.media!.path), kind: 'image', caption: `${senderName}, ${when}` }, event.currentTarget)
+                    }
+                  >
+                    <img
+                      src={mediaUrl(connectionId, message.media.path)}
+                      alt={message.text ?? `Imagem enviada por ${senderName}`}
+                      loading={eager ? 'eager' : 'lazy'}
+                      decoding="async"
+                      width={640}
+                      height={480}
+                    />
+                  </button>
                 )}
                 {message.media.kind === 'video' && (
-                  <video src={mediaUrl(connectionId, message.media.path)} controls preload="metadata" width={640} height={360} />
+                  <button
+                    type="button"
+                    className="inbox-media-zoom"
+                    aria-label={`Ampliar vídeo de ${senderName}, ${when}`}
+                    onClick={(event) =>
+                      onZoom({ src: mediaUrl(connectionId, message.media!.path), kind: 'video', caption: `${senderName}, ${when}` }, event.currentTarget)
+                    }
+                  >
+                    <video src={mediaUrl(connectionId, message.media.path)} controls preload="metadata" width={640} height={360} aria-label={`Vídeo de ${senderName}, ${when}`} />
+                  </button>
                 )}
                 {message.media.kind === 'audio' && (
                   <audio src={mediaUrl(connectionId, message.media.path)} controls preload="metadata" />
@@ -229,7 +315,9 @@ const MessageBubble = memo(
     prev.connectionId === next.connectionId &&
     prev.showAvatar === next.showAvatar &&
     prev.isNew === next.isNew &&
-    prev.retryingId === next.retryingId,
+    prev.retryingId === next.retryingId &&
+    prev.onZoom === next.onZoom &&
+    prev.eager === next.eager,
 );
 
 export function InboxPage() {
@@ -262,7 +350,15 @@ export function InboxPage() {
   const [attachments, setAttachments] = useState<File[]>([]);
   const [sendError, setSendError] = useState<string | null>(null);
   const [outbox, setOutbox] = useState<Map<string, OutboxItem>>(new Map());
-  const [quotedReply, setQuotedReply] = useState<QuotedReply | null>(null);
+  const [quotedReply, setQuotedReply] = useState<ComposerQuotedReply | null>(null);
+  const [lightbox, setLightbox] = useState<LightboxMedia | null>(null);
+  const lightboxTriggerRef = useRef<HTMLElement | null>(null);
+  const lightboxCloseRef = useRef<HTMLButtonElement>(null);
+  // INBOX-174/187: arquivos não vivem no estado da página quando a conversa não
+  // é a aberta — composer-ready deriva a lista visível da conversa atual.
+  const filesByChatRef = useRef<Map<string, File[]>>(new Map());
+  // INBOX-197: cache de mensagens por conversa na sessão (sem refazer skeleton ao voltar)
+  const msgCacheRef = useRef<Map<string, InboxMessageDto[]>>(new Map());
   const [pageError, setPageError] = useState<string | null>(null);
   const [isMobile, setIsMobile] = useState(false);
   const [connectionsLoaded, setConnectionsLoaded] = useState(false);
@@ -278,7 +374,6 @@ export function InboxPage() {
 
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const attachInputRef = useRef<HTMLInputElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const prevChatsRef = useRef<Map<string, number>>(new Map());
@@ -288,20 +383,27 @@ export function InboxPage() {
   const readMarkedRef = useRef<Set<string>>(new Set());
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const composerEmptyRef = useRef(false);
-  composerEmptyRef.current = draft === '' && attachments.length === 0 && quotedReply === null;
-  const paramsRef = useRef({
-    connectionId: activeConnectionId,
-    searchQuery,
-    selectedChatId: selectedChat?.chatId ?? null,
-  });
-
+  // INBOX-184: sem paramsRef espelhado — handlers leem o estado atual via refs de valor,
+  // sincronizados em efeito apenas quando o valor muda (nunca leitura em render).
+  const chatIdRef = useRef<string | null>(null);
+  const activeConnRef = useRef<string | null>(null);
+  const searchQueryRef = useRef('');
+  const sendingRef = useRef<boolean>(false);
+  const pollBackoffRef = useRef<{ chats: number; messages: number }>({ chats: CHATS_POLL_MS, messages: MESSAGES_POLL_MS });
+  const chatsLenRef = useRef(0);
+  const selectedChatRef = useRef<UnifiedConversationDto | null>(null);
+  const outboxRef = useRef<Map<string, OutboxItem>>(new Map());
+  const selectedChatIdValue = selectedChat?.chatId ?? null;
   useEffect(() => {
-    paramsRef.current = {
-      connectionId: activeConnectionId,
-      searchQuery,
-      selectedChatId: selectedChat?.chatId ?? null,
-    };
-  }, [activeConnectionId, searchQuery, selectedChat?.chatId]);
+    composerEmptyRef.current = draft === '' && attachments.length === 0 && quotedReply === null;
+    chatIdRef.current = selectedChatIdValue;
+    activeConnRef.current = activeConnectionId;
+    searchQueryRef.current = searchQuery;
+    sendingRef.current = sending;
+    chatsLenRef.current = chats.length;
+    selectedChatRef.current = selectedChat;
+    outboxRef.current = outbox;
+  }, [draft, attachments, quotedReply, selectedChatIdValue, activeConnectionId, searchQuery, sending, chats.length, selectedChat, outbox]);
 
   const restoredRef = useRef(false);
   useEffect(() => {
@@ -363,17 +465,71 @@ export function InboxPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeConnectionId, searchQuery, selectedChat?.chatId, connectionsLoaded]);
 
-  // Deep-link ?chat= : seleciona quando a conversa está na lista ou por fetch direto
+  // INBOX-191: deep-link ?chat= fora da 1ª página → fetch dedicado por id e seleciona.
+  // q = chatId usa a busca do Baileygate (sem endpoint dedicado por id no contrato atual);
+  // alvos: lista omnichannel e, se houver canal ativo, a lista daquele canal.
+  const deepLinkFetchedRef = useRef<string | null>(null);
   useEffect(() => {
     if (!urlChatId || selectedChat?.chatId === urlChatId) return;
     const found = chats.find((c) => c.chatId === urlChatId);
     if (found) {
       setSelectedChat(found);
-      setMessages([]);
       setSendError(null);
+      const cached = msgCacheRef.current.get(found.chatId);
+      setMessages(cached ?? []);
+      stickToBottomRef.current = true;
+      deepLinkFetchedRef.current = urlChatId;
+      return;
     }
+    if (deepLinkFetchedRef.current === urlChatId) return;
+    deepLinkFetchedRef.current = urlChatId;
+    let cancelled = false;
+    void (async () => {
+      const targets: Array<() => Promise<UnifiedConversationDto | null>> = [];
+      targets.push(async () => {
+        const qs = new URLSearchParams({ limit: '100', offset: '0', q: urlChatId });
+        const data = await apiRequest<UnifiedConversationsPageDto>(`/api/inbox/conversations?${qs}`);
+        return data.conversations.find((c) => c.chatId === urlChatId) ?? null;
+      });
+      const connId = activeConnRef.current;
+      if (connId) {
+        targets.push(async () => {
+          const qs = new URLSearchParams({ limit: '100', offset: '0', q: urlChatId });
+          const data = await apiRequest<{ chats: InboxChatSummaryDto[] }>(`/api/inbox/connections/${encodeURIComponent(connId)}/chats?${qs}`);
+          const base = data.chats.find((c) => c.chatId === urlChatId);
+          if (!base) return null;
+          const conn = connections.find((c) => c.id === connId);
+          return {
+            ...base,
+            connectionId: connId,
+            instanceColor: conn?.color ?? 'var(--conn-fallback)',
+            instancePhone: conn?.phone ?? null,
+            instanceName: conn?.name ?? 'WhatsApp',
+            icon: 'whatsapp' as const,
+          };
+        });
+      }
+      for (const fetchOne of targets) {
+        try {
+          const conversation = await fetchOne();
+          if (cancelled || !conversation) continue;
+          setSelectedChat(conversation);
+          setSendError(null);
+          const cached = msgCacheRef.current.get(conversation.chatId);
+          setMessages(cached ?? []);
+          stickToBottomRef.current = true;
+          setChats((prev) => (prev.some((c) => c.chatId === conversation.chatId) ? prev : [conversation, ...prev]));
+          return;
+        } catch {
+          // tenta o próximo alvo / mantém a lista
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [urlChatId, chats]);
+  }, [urlChatId, chats, selectedChat?.chatId, connectionsLoaded]);
 
   // Back/forward do browser: URL é fonte da verdade
   useEffect(() => {
@@ -419,13 +575,14 @@ export function InboxPage() {
   }, []);
 
   const fetchChatsPage = useCallback(async (append = false) => {
-    const { connectionId, searchQuery: q } = paramsRef.current;
+    const connectionId = activeConnRef.current;
+    const q = searchQueryRef.current;
     if (connectionId === null) {
       setLoadingChats(true);
       try {
         const qs = new URLSearchParams({
           limit: String(CHAT_LIMIT),
-          offset: String(append ? chats.length : 0),
+          offset: String(append ? chatsLenRef.current : 0),
           q,
         });
         const data = await apiRequest<UnifiedConversationsPageDto>(`/api/inbox/conversations?${qs}`);
@@ -453,7 +610,7 @@ export function InboxPage() {
     try {
       const qs = new URLSearchParams({
         limit: String(CHAT_LIMIT),
-        offset: String(append ? chats.length : 0),
+        offset: String(append ? chatsLenRef.current : 0),
         q,
       });
       const data = await apiRequest<{ chats: InboxChatSummaryDto[]; pagination: { limit: number; offset: number; total: number } }>(
@@ -484,11 +641,33 @@ export function InboxPage() {
     } finally {
       setLoadingChats(false);
     }
-  }, [chats.length, selectedChat, activeConnection]);
+  }, [activeConnection]);
 
   useEffect(() => {
     void fetchChatsPage();
-  }, [fetchChatsPage]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fetchChatsPage lê refs de valor atuais
+  }, [activeConnectionId, searchQuery]);
+
+  // INBOX-207: persiste metadados do outbox por conversa (sem bytes do File).
+  const persistOutbox = useCallback((chatId: string, items: OutboxItem[]) => {
+    try {
+      const stored: StoredOutboxItem[] = items.map((item) => ({
+        tempId: item.tempId,
+        text: item.text,
+        kind: item.attachments.length > 0 ? 'media' : 'text',
+        ...(item.attachments[0] ? { fileName: item.attachments[0].name } : {}),
+        quotedReply: item.quotedReply,
+        timestamp: Date.now(),
+        chatId,
+        connectionId: item.connectionId ?? '',
+        chatName: item.chatName ?? '',
+      }));
+      if (stored.length === 0) sessionStorage.removeItem(OUTBOX_PREFIX + chatId);
+      else sessionStorage.setItem(OUTBOX_PREFIX + chatId, JSON.stringify(stored));
+    } catch {
+      // sessionStorage indisponível: outbox fica em memória
+    }
+  }, []);
 
   const handleSearchChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     setSearchQuery(event.target.value);
@@ -519,15 +698,15 @@ export function InboxPage() {
 
   const fetchMessages = useCallback(
     async (older = false, before?: number, beforeId?: string) => {
-      const { selectedChatId } = paramsRef.current;
+      const selectedChatId = chatIdRef.current;
       if (!selectedChatId) return;
-      const chat = selectedChat;
-      const connectionId = chat?.connectionId ?? activeConnectionId;
+      const chat = selectedChatRef.current;
+      const connectionId = chat?.connectionId ?? activeConnRef.current;
       if (!connectionId) return;
       const container = messagesContainerRef.current;
       const prevScrollHeight = container?.scrollHeight ?? 0;
       const prevScrollTop = container?.scrollTop ?? 0;
-      const isFirstLoad = messages.length === 0 && !older;
+      const isFirstLoad = !older && !msgCacheRef.current.has(selectedChatId);
       if (isFirstLoad) setLoadingMessages(true);
       if (older) setLoadingOlder(true);
       try {
@@ -539,7 +718,11 @@ export function InboxPage() {
         const next = data.messages;
         setHasOlder(next.length >= MSG_LIMIT);
         if (older) {
-          setMessages((prev) => [...next, ...prev]);
+          setMessages((prev) => {
+            const merged = [...next, ...prev.filter((m) => !next.some((n) => n.id === m.id))];
+            msgCacheRef.current.set(selectedChatId, merged);
+            return merged;
+          });
           requestAnimationFrame(() => {
             const el = messagesContainerRef.current;
             if (el) el.scrollTop = prevScrollTop + (el.scrollHeight - prevScrollHeight);
@@ -547,7 +730,10 @@ export function InboxPage() {
         } else {
           // INBOX-170/124: merge por id preservando otimistas; novas destacadas
           setMessages((prev) => {
-            if (prev.length === 0) return next;
+            if (prev.length === 0) {
+              msgCacheRef.current.set(selectedChatId, next);
+              return next;
+            }
             const prevIds = new Set(prev.map((m) => m.id));
             const newIds = next.filter((m) => !prevIds.has(m.id)).map((m) => m.id);
             if (newIds.length > 0) {
@@ -561,14 +747,16 @@ export function InboxPage() {
                 newIds.forEach((id) => copy.delete(id));
                 return copy;
               }), 650);
-              setPollSummary(`${newIds.length} ${newIds.length === 1 ? 'nova mensagem' : 'novas mensagens'} em ${selectedChat?.displayName ?? 'conversa'}`);
+              setPollSummary(`${newIds.length} ${newIds.length === 1 ? 'nova mensagem' : 'novas mensagens'} em ${chat?.displayName ?? 'conversa'}`);
             }
             const serverIds = new Set(next.map((m) => m.id));
             const optimistic = prev.filter((m) => !serverIds.has(m.id) && (m.status === 'pending' || m.status === 'failed'));
             const merged = new Map<string, InboxMessageDto>();
             for (const m of next) merged.set(m.id, m);
             for (const m of optimistic) merged.set(m.id, m);
-            return [...merged.values()].sort((a, b) => a.timestamp - b.timestamp);
+            const sorted = [...merged.values()].sort((a, b) => a.timestamp - b.timestamp);
+            msgCacheRef.current.set(selectedChatId, sorted);
+            return sorted;
           });
           if (isFirstLoad) stickToBottomRef.current = true;
         }
@@ -588,23 +776,74 @@ export function InboxPage() {
         if (older) setLoadingOlder(false);
       }
     },
-    [activeConnectionId, selectedChat, messages.length],
+    [],
   );
 
   const handleLoadOlder = useCallback(() => {
-    const oldest = [...messages].sort((a, b) => a.timestamp - b.timestamp)[0];
+    const current = msgCacheRef.current.get(chatIdRef.current ?? '') ?? [];
+    const oldest = [...current].sort((a, b) => a.timestamp - b.timestamp)[0];
     if (!oldest) return;
     void fetchMessages(true, oldest.timestamp, oldest.id);
-  }, [fetchMessages, messages]);
+  }, [fetchMessages]);
 
   const selectChat = useCallback((chat: UnifiedConversationDto) => {
     setSelectedChat(chat);
-    setMessages([]);
+    // INBOX-197: volta à conversa cacheada sem skeleton; o fetch reconcilia em segundo plano
+    const cached = msgCacheRef.current.get(chat.chatId);
+    setMessages(cached ?? []);
     setSendError(null);
+    if (!cached || cached.length === 0) setLoadingMessages(true);
     readMarkedRef.current.clear();
     stickToBottomRef.current = true;
     prevMsgIdsRef.current = new Set();
     setIsNewIds(new Set());
+    // INBOX-187: restaura rascunho (texto+citação) e anexos em memória da conversa
+    const stored = readStoredDraft(chat.chatId);
+    setDraft(stored?.text ?? '');
+    setQuotedReply(stored?.quoted ?? null);
+    setAttachments(filesByChatRef.current.get(chat.chatId) ?? []);
+    // INBOX-207: reabre outbox persistido como bolhas failed com retry
+    const storedOutbox = readStoredOutbox(chat.chatId);
+    if (storedOutbox.length > 0) {
+      // Itens de texto restaurados voltam ao Map em memória (retry real);
+      // mídia restaurada não tem bytes (File não persiste) — fica failed (limite).
+      setOutbox((prev) => {
+        const next = new Map(prev);
+        for (const s of storedOutbox) {
+          if (s.kind === 'text' && !next.has(s.tempId)) {
+            next.set(s.tempId, {
+              tempId: s.tempId,
+              text: s.text,
+              attachments: [],
+              quotedReply: s.quotedReply,
+              chatId: chat.chatId,
+              connectionId: chat.connectionId,
+              chatName: chat.displayName,
+            });
+          }
+        }
+        return next;
+      });
+      const restored: InboxMessageDto[] = storedOutbox.map((s) => ({
+        id: s.tempId,
+        instance: chat.instanceName,
+        chatId: chat.chatId,
+        sender: { id: user?.id ?? '', name: user?.name ?? 'Você' },
+        fromMe: true,
+        type: s.kind === 'media' ? 'media' : 'text',
+        text: s.text || s.fileName || '',
+        timestamp: s.timestamp,
+        status: 'failed',
+        ...(s.quotedReply
+          ? { replyTo: { id: s.quotedReply.messageId, ...(s.quotedReply.text ? { text: s.quotedReply.text } : {}) } }
+          : {}),
+      }));
+      setMessages((prev) => {
+        const ids = new Set(prev.map((m) => m.id));
+        const merged = [...prev, ...restored.filter((m) => !ids.has(m.id))];
+        return [...merged].sort((a, b) => a.timestamp - b.timestamp);
+      });
+    }
     // INBOX-190: mobile push p/ Back voltar à lista; desktop replace via efeito URL
     if (window.innerWidth <= 900) {
       const next = new URLSearchParams(searchParams);
@@ -615,7 +854,7 @@ export function InboxPage() {
     }
     setTimeout(() => textareaRef.current?.focus(), 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeConnectionId, searchQuery]);
+  }, [activeConnectionId, searchQuery, user]);
 
   const handleBack = useCallback(() => {
     setSelectedChat(null);
@@ -624,27 +863,69 @@ export function InboxPage() {
   }, []);
 
   useEffect(() => {
-    const { selectedChatId } = paramsRef.current;
-    if (!selectedChatId) return;
+    if (!chatIdRef.current) return;
     void fetchMessages();
-  }, [fetchMessages]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedChat?.chatId]);
 
+  // INBOX-173: backoff exponencial (5s/4s → teto 30s) + pausa offline/oculta.
   useEffect(() => {
-    const chatsTimer = setInterval(() => {
-      if (document.visibilityState === 'visible') void fetchChatsPage();
-    }, CHATS_POLL_MS);
-    const messagesTimer = setInterval(() => {
-      if (paramsRef.current.selectedChatId && document.visibilityState === 'visible') void fetchMessages();
-    }, MESSAGES_POLL_MS);
-    return () => {
-      clearInterval(chatsTimer);
-      clearInterval(messagesTimer);
+    let chatsTimer: number | undefined;
+    let messagesTimer: number | undefined;
+    let cancelled = false;
+    const scheduleChats = () => {
+      if (cancelled) return;
+      chatsTimer = window.setTimeout(() => {
+        void (async () => {
+          if (document.visibilityState === 'visible' && navigator.onLine) {
+            try {
+              await fetchChatsPage();
+              pollBackoffRef.current.chats = CHATS_POLL_MS;
+            } catch {
+              pollBackoffRef.current.chats = Math.min(POLL_MAX_MS, pollBackoffRef.current.chats * 2);
+            }
+          }
+          scheduleChats();
+        })();
+      }, pollBackoffRef.current.chats);
     };
-  }, [fetchChatsPage, fetchMessages]);
+    const scheduleMessages = () => {
+      if (cancelled) return;
+      messagesTimer = window.setTimeout(() => {
+        void (async () => {
+          if (chatIdRef.current && document.visibilityState === 'visible' && navigator.onLine) {
+            try {
+              await fetchMessages();
+              pollBackoffRef.current.messages = MESSAGES_POLL_MS;
+            } catch {
+              pollBackoffRef.current.messages = Math.min(POLL_MAX_MS, pollBackoffRef.current.messages * 2);
+            }
+          }
+          scheduleMessages();
+        })();
+      }, pollBackoffRef.current.messages);
+    };
+    scheduleChats();
+    scheduleMessages();
+    const onOnline = () => {
+      pollBackoffRef.current.chats = CHATS_POLL_MS;
+      pollBackoffRef.current.messages = MESSAGES_POLL_MS;
+    };
+    window.addEventListener('online', onOnline);
+    return () => {
+      cancelled = true;
+      clearTimeout(chatsTimer);
+      clearTimeout(messagesTimer);
+      window.removeEventListener('online', onOnline);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fetchChatsPage]);
 
+  // INBOX-210: destino fixo no item — concluir marca a thread de origem mesmo
+  // com outra conversa aberta; aria-live anuncia início/resultado.
   const deliverOutboxItem = useCallback(async (item: OutboxItem) => {
-    const chatId = selectedChat?.chatId;
-    const connectionId = selectedChat?.connectionId ?? activeConnectionId;
+    const chatId = item.chatId ?? chatIdRef.current ?? undefined;
+    const connectionId = item.connectionId ?? selectedChatRef.current?.connectionId ?? activeConnRef.current ?? undefined;
     if (!chatId || !connectionId) throw new Error('Conexão da conversa não encontrada.');
     const file = item.attachments[0];
     const baseUrl = `/api/inbox/connections/${encodeURIComponent(connectionId)}/chats/${encodeURIComponent(chatId)}`;
@@ -666,39 +947,68 @@ export function InboxPage() {
       next.delete(item.tempId);
       return next;
     });
-    setMessages((prev) => prev.map((message) => message.id === item.tempId ? created : message));
-  }, [selectedChat, activeConnectionId]);
+    persistOutbox(chatId, [...outboxRef.current.values()].filter((i) => i.chatId === chatId && i.tempId !== item.tempId));
+    // INBOX-210/197: atualiza a conversa de origem (cache + tela se for a aberta)
+    const applyCreated = (list: InboxMessageDto[]) => list.map((m) => (m.id === item.tempId ? created : m));
+    const cached = msgCacheRef.current.get(chatId);
+    if (cached) msgCacheRef.current.set(chatId, applyCreated(cached));
+    if (chatIdRef.current === chatId) {
+      setMessages((prev) => applyCreated(prev));
+    }
+    if (chatIdRef.current !== chatId) {
+      setLiveAnnouncement(`Mensagem enviada para ${item.chatName ?? 'conversa'}`);
+    }
+  }, [persistOutbox]);
 
   const handleRetry = useCallback(async (messageId: string) => {
-    const item = outbox.get(messageId);
+    const item = outboxRef.current.get(messageId);
     if (!item || retryingId === messageId) return;
     setRetryingId(messageId);
     setSendError(null);
-    setMessages((prev) => prev.map((message) => message.id === messageId ? { ...message, status: 'pending' } : message));
+    const markStatus = (list: InboxMessageDto[], status: NonNullable<InboxMessageDto['status']>) =>
+      list.map((m) => (m.id === messageId ? { ...m, status } : m));
+    const targetChatId = item.chatId ?? chatIdRef.current ?? '';
+    const applyStatus = (status: NonNullable<InboxMessageDto['status']>) => {
+      if (chatIdRef.current === targetChatId) setMessages((prev) => markStatus(prev, status));
+      const cached = msgCacheRef.current.get(targetChatId);
+      if (cached) msgCacheRef.current.set(targetChatId, markStatus(cached, status));
+    };
+    applyStatus('pending');
     try {
       await deliverOutboxItem(item);
       setLiveAnnouncement('Mensagem enviada');
       textareaRef.current?.focus();
     } catch (error) {
-      setMessages((prev) => prev.map((message) => message.id === messageId ? { ...message, status: 'failed' } : message));
+      applyStatus('failed');
       setSendError(errorMessage(error));
     } finally {
       setRetryingId(null);
     }
-  }, [outbox, deliverOutboxItem, retryingId]);
+  }, [deliverOutboxItem, retryingId]);
 
   const handleSend = useCallback(async () => {
     const text = draft.trim();
     if ((!text && attachments.length === 0) || !selectedChat) return;
+    const origin = selectedChat;
     const now = Date.now();
     const items: OutboxItem[] = [
-      ...(text ? [{ tempId: `temp-${now}-text`, text, attachments: [], quotedReply }] : []),
-      ...attachments.map((file, index) => ({ tempId: `temp-${now}-${index}`, text, attachments: [file], quotedReply })),
+      ...(text
+        ? [{ tempId: `temp-${now}-text`, text, attachments: [], quotedReply, chatId: origin.chatId, connectionId: origin.connectionId, chatName: origin.displayName }]
+        : []),
+      ...attachments.map((file, index) => ({
+        tempId: `temp-${now}-${index}`,
+        text,
+        attachments: [file],
+        quotedReply,
+        chatId: origin.chatId,
+        connectionId: origin.connectionId,
+        chatName: origin.displayName,
+      })),
     ];
     const optimistic: InboxMessageDto[] = items.map((item, index) => ({
       id: item.tempId,
-      instance: selectedChat.instanceName,
-      chatId: selectedChat.chatId,
+      instance: origin.instanceName,
+      chatId: origin.chatId,
       sender: { id: user?.id ?? '', name: user?.name ?? 'Você' },
       fromMe: true,
       type: item.attachments.length > 0 ? 'media' : 'text',
@@ -717,56 +1027,73 @@ export function InboxPage() {
       items.forEach((item) => next.set(item.tempId, item));
       return next;
     });
-    setMessages((prev) => [...prev, ...optimistic].sort((a, b) => a.timestamp - b.timestamp));
+    persistOutbox(origin.chatId, items);
+    const withOptimistic = (list: InboxMessageDto[]) => [...list, ...optimistic].sort((a, b) => a.timestamp - b.timestamp);
+    setMessages(withOptimistic);
+    msgCacheRef.current.set(origin.chatId, withOptimistic(msgCacheRef.current.get(origin.chatId) ?? []));
     stickToBottomRef.current = true;
     // INBOX-199: guarda o rascunho antes de limpar; se todas as tentativas falharem e o
     // compositor ficou vazio, restaura rascunho/anexos/citação sem sobrescrever texto novo do usuário.
     const sendSnapshot = { draft, attachments: [...attachments], quotedReply };
     setDraft('');
     setAttachments([]);
+    filesByChatRef.current.delete(origin.chatId);
     setQuotedReply(null);
+    writeStoredDraft(origin.chatId, { text: '', quoted: null });
     setSendError(null);
     setSending(true);
+    sendingRef.current = true;
+    // INBOX-210: anuncia o voo para a conversa de origem
+    setLiveAnnouncement(`Enviando para ${origin.displayName}…`);
     let allFailed = true;
     for (const item of items) {
       try {
         await deliverOutboxItem(item);
         allFailed = false;
       } catch (error) {
-        setMessages((prev) => prev.map((message) => message.id === item.tempId ? { ...message, status: 'failed' } : message));
-        setSendError(errorMessage(error));
+        const markFailed = (list: InboxMessageDto[]) =>
+          list.map((m) => (m.id === item.tempId ? { ...m, status: 'failed' as const } : m));
+        if (chatIdRef.current === origin.chatId) setMessages(markFailed);
+        const cachedNow = msgCacheRef.current.get(origin.chatId);
+        if (cachedNow) msgCacheRef.current.set(origin.chatId, markFailed(cachedNow));
+        if (chatIdRef.current === origin.chatId) setSendError(errorMessage(error));
       }
     }
     setSending(false);
-    if (!allFailed) setLiveAnnouncement('Mensagem enviada');
+    sendingRef.current = false;
+    if (!allFailed) {
+      if (chatIdRef.current === origin.chatId) setLiveAnnouncement('Mensagem enviada');
+    }
     textareaRef.current?.focus();
-    if (allFailed && composerEmptyRef.current) {
+    if (allFailed && composerEmptyRef.current && chatIdRef.current === origin.chatId) {
       setDraft(sendSnapshot.draft);
       setAttachments(sendSnapshot.attachments);
+      filesByChatRef.current.set(origin.chatId, sendSnapshot.attachments);
       setQuotedReply(sendSnapshot.quotedReply);
     }
-  }, [draft, attachments, quotedReply, selectedChat, user, deliverOutboxItem]);
+  }, [draft, attachments, quotedReply, selectedChat, user, deliverOutboxItem, persistOutbox]);
 
-  const handleTextChange = (event: React.ChangeEvent<HTMLTextAreaElement>) => {
-    setDraft(event.target.value);
-  };
+  // INBOX-174: handlers estáveis (useCallback) para o memo do composer/dialogo.
+  const handleTextChange = useCallback((value: string) => {
+    setDraft(value);
+    const id = chatIdRef.current;
+    if (id) writeStoredDraft(id, { text: value, quoted: quotedReply, attachmentNames: attachments.map((f) => f.name) });
+  }, [quotedReply, attachments]);
 
-  const handleKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+  const handleComposerKeyDown = useCallback((event: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
       void handleSend();
     }
-  };
+  }, [handleSend]);
 
-  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const files = event.target.files;
-    if (!files) return;
-    const all = Array.from(files);
+  const handleFiles = useCallback((files: File[]) => {
+    if (files.length === 0) return;
     // INBOX-114/208: valida tipo/tamanho antes da bolha otimista
     const valid: File[] = [];
     let warning: string | null = null;
     const MAX_BYTES = 16 * 1024 * 1024;
-    for (const f of all) {
+    for (const f of files) {
       if (f.size > MAX_BYTES) {
         warning = `Arquivo maior que ${formatFileSize(MAX_BYTES)}: ${f.name}`;
         continue;
@@ -778,29 +1105,83 @@ export function InboxPage() {
       }
       valid.push(f);
     }
-    const room = Math.max(0, 5 - attachments.length);
-    if (valid.length > room) {
-      warning = 'Máximo de 5 anexos por mensagem';
-      valid.length = room;
-    }
     if (warning) setAttachWarning(warning);
-    if (valid.length > 0) {
-      setAttachments((prev) => [...prev, ...valid]);
-      setLiveAnnouncement(valid.map((f) => `Anexo ${f.name} adicionado`).join('. '));
-    }
-    event.target.value = '';
-  };
+    setAttachments((prev) => {
+      const room = Math.max(0, 5 - prev.length);
+      if (valid.length > room) setAttachWarning('Máximo de 5 anexos por mensagem');
+      const accepted = valid.slice(0, room);
+      const next = [...prev, ...accepted];
+      const id = chatIdRef.current;
+      if (id) {
+        filesByChatRef.current.set(id, next);
+        writeStoredDraft(id, { text: draft, quoted: quotedReply, attachmentNames: next.map((f) => f.name) });
+      }
+      if (accepted.length > 0) setLiveAnnouncement(accepted.map((f) => `Anexo ${f.name} adicionado`).join('. '));
+      return next;
+    });
+  }, [draft, quotedReply]);
 
-  const removeAttachment = (index: number) => {
-    const removed = attachments[index];
-    setAttachments((prev) => prev.filter((_, i) => i !== index));
-    if (removed) setLiveAnnouncement(`Anexo removido: ${removed.name}`);
-  };
+  const removeAttachment = useCallback((index: number) => {
+    setAttachments((prev) => {
+      const removed = prev[index];
+      const next = prev.filter((_, i) => i !== index);
+      const id = chatIdRef.current;
+      if (id) {
+        filesByChatRef.current.set(id, next);
+        writeStoredDraft(id, { text: draft, quoted: quotedReply, attachmentNames: next.map((f) => f.name) });
+      }
+      if (removed) setLiveAnnouncement(`Anexo removido`);
+      return next;
+    });
+  }, [draft, quotedReply]);
 
-  const clearQuotedReply = () => {
+  const restoreAttachment = useCallback((file: File, index: number) => {
+    setAttachments((prev) => {
+      if (prev.length >= 5) return prev;
+      const next = [...prev];
+      next.splice(Math.min(index, next.length), 0, file);
+      const id = chatIdRef.current;
+      if (id) {
+        filesByChatRef.current.set(id, next);
+        writeStoredDraft(id, { text: draft, quoted: quotedReply, attachmentNames: next.map((f) => f.name) });
+      }
+      setLiveAnnouncement(`Anexo restaurado: ${file.name}`);
+      return next;
+    });
+  }, [draft, quotedReply]);
+
+  const clearQuotedReply = useCallback(() => {
     setQuotedReply(null);
+    const id = chatIdRef.current;
+    if (id) writeStoredDraft(id, { text: draft, quoted: null, attachmentNames: attachments.map((f) => f.name) });
     setLiveAnnouncement('Citação removida');
-  };
+  }, [draft, attachments]);
+
+  const dismissAttachWarning = useCallback(() => setAttachWarning(null), []);
+  const handleSendStable = useCallback(() => {
+    void handleSend();
+  }, [handleSend]);
+
+  // INBOX-154/168: lightbox simples com restauração de foco à bolha de origem.
+  const handleZoom = useCallback((media: LightboxMedia, trigger: HTMLElement) => {
+    lightboxTriggerRef.current = trigger;
+    setLightbox(media);
+  }, []);
+
+  const closeLightbox = useCallback(() => {
+    setLightbox(null);
+    lightboxTriggerRef.current?.focus();
+  }, []);
+
+  useEffect(() => {
+    if (!lightbox) return;
+    lightboxCloseRef.current?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeLightbox();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [lightbox, closeLightbox]);
 
   const handleMessagesScroll = () => {
     const container = messagesContainerRef.current;
@@ -856,9 +1237,14 @@ export function InboxPage() {
     }
   }, [sortedMessages.length]);
 
+  // INBOX-181: thread com cap de renderização (>300 rende as últimas 300;
+  // "Carregar mensagens mais antigas" busca o restante). Limite documentado:
+  // scroll-to-top carrega páginas de 50 até o início; sem windowing de thread.
+  const visibleMessages = sortedMessages.length > THREAD_RENDER_CAP ? sortedMessages.slice(-THREAD_RENDER_CAP) : sortedMessages;
+  const hiddenOlderCount = sortedMessages.length - visibleMessages.length;
+
   const charCount = draft.length;
   const MAX_TEXT_LENGTH = 4096;
-  const charCountWarn = charCount > MAX_TEXT_LENGTH * 0.9;
   const exceedsMax = charCount > MAX_TEXT_LENGTH;
   const canSend = (draft.trim() !== '' || attachments.length > 0) && !sending && !exceedsMax && canMessage;
   const sendDisabledReason = !canMessage
@@ -871,6 +1257,24 @@ export function InboxPage() {
           ? 'Escreva uma mensagem ou anexe um arquivo'
           : '';
 
+  const quotedLabel = quotedReply ? (quotedReply.text ?? mediaLabel(quotedReply.mediaKind)) : null;
+
+  const lightboxNode = lightbox ? (
+    <Sheet open onClose={closeLightbox} title={lightbox.caption} width="full">
+      <div className="inbox-lightbox" role="dialog" aria-label={`Ampliar ${lightbox.kind === 'image' ? 'imagem' : 'vídeo'}: ${lightbox.caption}`}>
+        {lightbox.kind === 'image' ? (
+          <img src={lightbox.src} alt={`Imagem enviada por ${lightbox.caption}`} className="inbox-lightbox-media" />
+        ) : (
+          <video src={lightbox.src} controls autoPlay className="inbox-lightbox-media" aria-label={`Vídeo: ${lightbox.caption}`} />
+        )}
+        <button ref={lightboxCloseRef} type="button" className="button-quiet inbox-lightbox-close" onClick={closeLightbox} aria-label="Fechar">
+          <Icon name="close" size={16} aria-hidden="true" />
+          <span>Fechar</span>
+        </button>
+      </div>
+    </Sheet>
+  ) : null;
+
   if (!canMessage) {
     return (
       <section className="inbox-page" aria-label="Caixa de entrada">
@@ -880,6 +1284,7 @@ export function InboxPage() {
           <h2>Sem acesso ao WhatsApp</h2>
           <p>Seu perfil não tem permissão para ler ou enviar mensagens.</p>
         </div>
+        {lightboxNode}
       </section>
     );
   }
@@ -993,10 +1398,7 @@ export function InboxPage() {
                   <div className="inbox-thread-avatar">
                     <span
                       className="avatar"
-                      style={{
-                        backgroundColor: `hsl(${avatarHue(selectedChat.displayName)}, 65%, 60%)`,
-                        ...(threadRingColor ? { boxShadow: `0 0 0 3px ${threadRingColor}` } : {}),
-                      }}
+                      style={avatarStyleFor(selectedChat.displayName, threadRingColor ?? undefined)}
                       aria-hidden="true"
                     >
                       {initials(selectedChat.displayName)}
@@ -1048,16 +1450,18 @@ export function InboxPage() {
                   </div>
                 </header>
 
-                {sendError && (
-                  <div className="inbox-error-banner" role="alert">
-                    <Icon name="warning" size={14} />
-                    <strong>Não foi possível enviar</strong>
-                    <span>{sendError}</span>
-                    <button className="button-quiet" type="button" onClick={() => setSendError(null)}>
-                      Dispensar
-                    </button>
-                  </div>
-                )}
+                <div className="inbox-banner-slot" aria-hidden={!sendError || undefined}>
+                  {sendError && (
+                    <div className="inbox-error-banner" role="alert">
+                      <Icon name="warning" size={14} />
+                      <strong>Não foi possível enviar</strong>
+                      <span>{sendError}</span>
+                      <button className="button-quiet" type="button" onClick={() => setSendError(null)}>
+                        Dispensar
+                      </button>
+                    </div>
+                  )}
+                </div>
 
                 <div
                   className="inbox-messages"
@@ -1069,7 +1473,7 @@ export function InboxPage() {
                   tabIndex={0}
                   onScroll={handleMessagesScroll}
                 >
-                  {hasOlder && messages.length > 0 && (
+                  {(hasOlder || hiddenOlderCount > 0) && messages.length > 0 && (
                     <button type="button" className="button button-secondary button-compact" onClick={handleLoadOlder} disabled={loadingOlder}>
                       {loadingOlder ? 'Carregando…' : 'Carregar mensagens mais antigas'}
                     </button>
@@ -1088,7 +1492,7 @@ export function InboxPage() {
                       <p>Seja o primeiro a enviar uma mensagem nesta conversa.</p>
                     </div>
                   )}
-                  {sortedMessages.map((message) => {
+                  {visibleMessages.map((message, messageIndex) => {
                     const dayLabelText = dayLabels.get(message.id) ?? null;
                     const showAvatar = !message.fromMe && (!message.sender?.name || message.type === 'system');
                     return (
@@ -1107,8 +1511,10 @@ export function InboxPage() {
                           connectionId={selectedChat?.connectionId}
                           showAvatar={showAvatar}
                           isNew={isNewIds.has(message.id)}
-                          onRetry={handleRetry}
+                          onRetry={(id) => { void handleRetry(id); }}
                           retryingId={retryingId}
+                          onZoom={handleZoom}
+                          eager={messageIndex >= visibleMessages.length - 5}
                         />
                       </div>
                     );
@@ -1116,115 +1522,32 @@ export function InboxPage() {
                   <div ref={messagesEndRef} />
                 </div>
 
-                <div className="inbox-composer">
-                  {attachWarning && (
-                    <p className="inbox-attach-warning" role="alert">
-                      {attachWarning}
-                      <button type="button" className="button-quiet" onClick={() => setAttachWarning(null)} aria-label="Dispensar aviso de anexo">
-                        Dispensar
-                      </button>
-                    </p>
-                  )}
-                  {quotedReply && (
-                    <div className="inbox-quoted-bar">
-                      <strong>{quotedReply.senderName ?? 'Mensagem'}</strong>
-                      <span>{quotedReply.text ?? mediaLabel(quotedReply.mediaKind)}</span>
-                      <button className="button-quiet" type="button" onClick={clearQuotedReply} aria-label="Remover citação">
-                        <Icon name="close" size={14} />
-                      </button>
-                    </div>
-                  )}
-                  <div className="inbox-composer-wrap">
-                    <div className="inbox-textarea-wrap">
-                      <label htmlFor="inbox-textarea" className="sr-only">Mensagem</label>
-                      <textarea
-                        id="inbox-textarea"
-                        ref={textareaRef}
-                        name="message"
-                        lang="pt-BR"
-                        spellCheck={true}
-                        autoComplete="off"
-                        className="inbox-textarea"
-                        placeholder="Digite uma mensagem…"
-                        value={draft}
-                        onChange={handleTextChange}
-                        onKeyDown={handleKeyDown}
-                        rows={1}
-                        aria-describedby={sendDisabledReason ? 'inbox-send-reason' : undefined}
-                      />
-                    </div>
-                    <div className="inbox-composer-actions">
-                      <label
-                        className="inbox-attach"
-                        tabIndex={0}
-                        aria-label="Anexar arquivo"
-                        onKeyDown={(event) => {
-                          if (event.key === 'Enter' || event.key === ' ') {
-                            event.preventDefault();
-                            attachInputRef.current?.click();
-                          }
-                        }}
-                      >
-                        <Icon name="copy" size={16} aria-hidden="true" />
-                        <span>Anexar</span>
-                        <input
-                          ref={attachInputRef}
-                          type="file"
-                          accept="image/*,video/*,audio/*,application/pdf"
-                          onChange={handleFileChange}
-                          hidden
-                        />
-                      </label>
-                      {attachments.map((file, idx) => (
-                        <div key={idx} className="inbox-attach-preview">
-                          <span>{file.name}</span>
-                          <button type="button" className="button-quiet" onClick={() => removeAttachment(idx)} disabled={sending} aria-label={`Remover anexo ${file.name}`}>
-                            <Icon name="close" size={14} />
-                          </button>
-                        </div>
-                      ))}
-                      <div
-                        className={`inbox-char-count${charCountWarn ? ' warn' : ''}`}
-                        aria-live="polite"
-                        aria-label={
-                          exceedsMax
-                            ? `Mensagem excede ${intFormatter.format(MAX_TEXT_LENGTH)} caracteres — apague ${intFormatter.format(charCount - MAX_TEXT_LENGTH)}`
-                            : `${intFormatter.format(charCount)} de ${intFormatter.format(MAX_TEXT_LENGTH)} caracteres`
-                        }
-                      >
-                        {charCountWarn || exceedsMax ? (
-                          <>
-                            {intFormatter.format(charCount)} de {intFormatter.format(MAX_TEXT_LENGTH)} caracteres
-                            {exceedsMax ? ` — apague ${intFormatter.format(charCount - MAX_TEXT_LENGTH)}` : ''}
-                          </>
-                        ) : (
-                          <>
-                            {intFormatter.format(charCount)} de {intFormatter.format(MAX_TEXT_LENGTH)} caracteres
-                          </>
-                        )}
-                      </div>
-                      <button
-                        className="button button-primary inbox-send"
-                        type="button"
-                        onClick={() => void handleSend()}
-                        disabled={!canSend}
-                        aria-label="Enviar mensagem"
-                        aria-describedby={sendDisabledReason ? 'inbox-send-reason' : undefined}
-                      >
-                        <Icon name="arrow-right" size={16} aria-hidden="true" />
-                        <span className="inbox-send-text">Enviar</span>
-                      </button>
-                      {sendDisabledReason && (
-                        <span id="inbox-send-reason" className="sr-only">{sendDisabledReason}</span>
-                      )}
-                    </div>
-                  </div>
-                </div>
+                <InboxComposer
+                  draft={draft}
+                  attachments={attachments}
+                  quotedReply={quotedReply}
+                  quotedLabel={quotedLabel}
+                  sending={sending}
+                  canSend={canSend}
+                  canMessage={canMessage}
+                  sendDisabledReason={sendDisabledReason}
+                  attachWarning={attachWarning}
+                  onTextChange={handleTextChange}
+                  onKeyDown={handleComposerKeyDown}
+                  onFiles={handleFiles}
+                  onRemoveAttachment={removeAttachment}
+                  onRestoreAttachment={restoreAttachment}
+                  onClearQuotedReply={clearQuotedReply}
+                  onSend={handleSendStable}
+                  onDismissAttachWarning={dismissAttachWarning}
+                  textareaRef={textareaRef}
+                />
               </>
             )}
           </div>
         </>
       )}
+      {lightboxNode}
     </section>
   );
 }

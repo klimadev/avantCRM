@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import type { UserDto } from '@avantcrm/contracts';
 import { and, count, eq, sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -91,6 +91,46 @@ describe('CampaignsService', () => {
       expect(created).toMatchObject({ ownerId: seller.id, phone: '5511999999999', status: 'connected' });
       await expect(service.listConnections(seller)).resolves.toEqual([created]);
       expect((await service.listConnections(owner)).map((connection) => connection.id)).toContain(created.id);
+    });
+
+    it('soft-deletes: hides from list/get and keeps the row', async () => {
+      const before = (await service.listConnections(owner))[0]!;
+      await service.deleteConnection(owner, connectionId);
+
+      await expect(service.listConnections(owner)).resolves.toEqual([]);
+      await expect(service.getConnection(owner, connectionId)).rejects.toThrow(NotFoundException);
+      // segundo delete da mesma conexão: já está invisível
+      await expect(service.deleteConnection(owner, connectionId)).rejects.toThrow(NotFoundException);
+
+      const row = db.select().from(channelConnections).where(eq(channelConnections.id, connectionId)).get()!;
+      expect(row.deletedAt).toBeTruthy();
+      expect(row).toMatchObject({ id: before.id, name: before.name, instance: before.instance, color: before.color, phone: before.phone, status: before.status, ownerId: before.ownerId, createdAt: before.createdAt });
+    });
+
+    it('restore brings back the same connection (id and all fields)', async () => {
+      const before = (await service.listConnections(owner))[0]!;
+      await service.deleteConnection(owner, connectionId);
+
+      const restored = await service.restoreConnection(owner, connectionId);
+      expect(restored).toEqual(before);
+      expect('deletedAt' in restored).toBe(false);
+
+      const row = db.select().from(channelConnections).where(eq(channelConnections.id, connectionId)).get()!;
+      expect(row.deletedAt).toBeNull();
+      await expect(service.listConnections(owner)).resolves.toEqual([before]);
+    });
+
+    it('restore of a live (non-deleted) connection is 404', async () => {
+      await expect(service.restoreConnection(owner, connectionId)).rejects.toThrow(NotFoundException);
+    });
+
+    it('restore is scoped: seller (OWN scope) cannot restore the owner connection', async () => {
+      await service.deleteConnection(owner, connectionId);
+      await expect(service.restoreConnection(seller, connectionId)).rejects.toThrow(NotFoundException);
+      const row = db.select().from(channelConnections).where(eq(channelConnections.id, connectionId)).get()!;
+      expect(row.deletedAt).toBeTruthy();
+      // o dono consegue restaurar
+      await expect(service.restoreConnection(owner, connectionId)).resolves.toMatchObject({ id: connectionId });
     });
 
     it('creates disconnected with a null encrypted key when the default key is absent', async () => {

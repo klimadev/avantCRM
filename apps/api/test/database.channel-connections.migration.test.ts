@@ -39,7 +39,9 @@ describe('channel_connections legacy migration', () => {
         phone: null,
         color: '#2563EB',
         status: 'error',
+        deletedAt: null,
       });
+      expect(sqlite.pragma('user_version', { simple: true })).toBe(6);
 
       db.insert(channelConnections).values({
         id: 'conn-without-key',

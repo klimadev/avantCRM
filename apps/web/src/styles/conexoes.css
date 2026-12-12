@@ -60,6 +60,16 @@
   flex-shrink: 0;
 }
 
+/* Banner de erro do restore (CONEX-171): nomeia a conexão, tokens de perigo. */
+.conexoes-undo-error {
+  color: var(--danger);
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
+}
+.conexoes-undo-error svg {
+  color: var(--danger);
+}
+
 /* Pílula de status — ponto + label, cor semântica por estado. */
 .conex-status {
   display: inline-flex;
@@ -170,6 +180,31 @@
 
 /* Texto <12px sobre superfícies claras usa --ink-700 nas telas de Conexões. */
 .conexoes-page .field-hint { color: var(--ink-700); }
+
+/* Confirmação inline de descarte no rodapé do Sheet (CONEX-118/119/120/168). */
+.conexoes-discard-confirm {
+  display: grid;
+  flex: 1 1 100%;
+  gap: 10px;
+  padding: 12px;
+  background: var(--orange-100);
+  border: 1px solid var(--orange-200);
+  border-radius: 10px;
+}
+.conexoes-discard-confirm p {
+  margin: 0;
+  color: var(--ink-950);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.conexoes-discard-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
 
 /* Telefone somente-leitura como texto (não input tentando parecer editável). */
 .conexoes-phone {

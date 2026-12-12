@@ -346,6 +346,7 @@ export const channelConnections = sqliteTable('channel_connections', {
   color: text('color').notNull().default('#2563EB'),
   status: text('status', { enum: ['connected', 'disconnected', 'error', 'connecting'] }).notNull().default('connecting'),
   createdAt: text('created_at').notNull(),
+  deletedAt: text('deleted_at'),
 }, (table) => [
   index('channel_connections_tenant_idx').on(table.tenantId),
   index('channel_connections_owner_idx').on(table.ownerId),

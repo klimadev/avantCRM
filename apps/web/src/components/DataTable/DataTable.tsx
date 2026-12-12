@@ -27,6 +27,7 @@ export interface DataTableColumnInternal<T> extends DataTableColumn<T> {
 export interface DataTableRowAction<T> {
   key: string;
   label: string;
+  ariaLabel?: string | ((row: T) => string);
   icon?: IconName;
   variant?: 'primary' | 'secondary' | 'danger' | 'ghost';
   disabled?: (row: T) => boolean;
@@ -262,7 +263,6 @@ export function DataTable<T>({
         <input
           ref={selectAllCheckboxRef}
           type="checkbox"
-          role="checkbox"
           checked={allSelected}
           onChange={(e) => handleSelectAll(e.target.checked)}
         />
@@ -333,7 +333,6 @@ export function DataTable<T>({
             <label className="datatable-row-select" aria-label={selected ? `Desmarcar ${rowId}` : `Marcar ${rowId}`}>
               <input
                 type="checkbox"
-                role="checkbox"
                 checked={selected}
                 onChange={(e) => {
                   e.stopPropagation();
@@ -371,7 +370,7 @@ export function DataTable<T>({
                     key={action.key}
                     type="button"
                     className={`datatable-action-button datatable-action-button--${action.variant || 'secondary'} ${disabled ? 'datatable-action-button--disabled' : ''}`}
-                    aria-label={action.label}
+                    aria-label={typeof action.ariaLabel === 'function' ? action.ariaLabel(row) : action.ariaLabel ?? action.label}
                     aria-disabled={disabled}
                     disabled={disabled}
                     onClick={() => {
@@ -483,7 +482,7 @@ export function DataTable<T>({
     <div className={wrapperClasses} style={style}>
       {renderColumnVisibility()}
       <div className="datatable-scroll" role="region" aria-label={ariaLabel || caption || 'Tabela de dados'} tabIndex={0}>
-        <table className={tableClasses} id={tableId} aria-label={ariaLabel || caption} role="table">
+        <table className={tableClasses} id={tableId} aria-label={ariaLabel || caption}>
           {caption && <caption className="datatable-caption">{caption}</caption>}
           <colgroup>
             {hasSelection && <col className="datatable-col-select" style={{ width: '44px' }} />}

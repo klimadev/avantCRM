@@ -69,6 +69,12 @@ export class ConexoesController {
     await this.campaigns.deleteConnection(actor, id);
   }
 
+  @Post(':id/restore')
+  @RequirePermission('campaigns.manage')
+  async restore(@CurrentUser() actor: UserDto, @Param('id') id: string): Promise<ChannelConnectionDto> {
+    return this.campaigns.restoreConnection(actor, id);
+  }
+
   @Post(':id/sincronizar-telefone')
   @RequirePermission('campaigns.manage')
   async syncPhone(@CurrentUser() actor: UserDto, @Param('id') id: string): Promise<{ phone: string; status: string }> {
