@@ -125,6 +125,8 @@ export function InboxPage() {
   const stickToBottomRef = useRef(true);
   const readMarkedRef = useRef<Set<string>>(new Set());
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const composerEmptyRef = useRef(false);
+  composerEmptyRef.current = draft === '' && attachments.length === 0 && quotedReply === null;
   const paramsRef = useRef({
     connectionId: activeConnectionId,
     searchQuery,
@@ -210,12 +212,13 @@ export function InboxPage() {
         if (append) {
           setChats((prev) => [...prev, ...data.conversations]);
         } else {
-          setChats(data.conversations);
-          if (selectedChat && !data.conversations.some((c) => c.chatId === selectedChat.chatId)) {
-            setSelectedChat(null);
-            setMessages([]);
-
-          }
+          setChats((prev) => {
+            const merged = new Map(prev.map((chat) => [chat.chatId, chat]));
+            for (const item of data.conversations) merged.set(item.chatId, item);
+            return [...merged.values()].sort(
+              (a, b) => (b.lastMessage?.timestamp ?? 0) - (a.lastMessage?.timestamp ?? 0),
+            );
+          });
         }
         setChatsTotal(data.pagination.total);
       } catch (error) {
@@ -246,14 +249,15 @@ export function InboxPage() {
       }));
       if (append) {
         setChats((prev) => [...prev, ...enriched]);
-      } else {
-        setChats(enriched);
-        if (selectedChat && !enriched.some((c) => c.chatId === selectedChat.chatId)) {
-          setSelectedChat(null);
-          setMessages([]);
-
+        } else {
+          setChats((prev) => {
+            const merged = new Map(prev.map((chat) => [chat.chatId, chat]));
+            for (const item of enriched) merged.set(item.chatId, item);
+            return [...merged.values()].sort(
+              (a, b) => (b.lastMessage?.timestamp ?? 0) - (a.lastMessage?.timestamp ?? 0),
+            );
+          });
         }
-      }
       setChatsTotal(data.pagination.total);
     } catch (error) {
       if (!append) setPageError(errorMessage(error));
@@ -423,20 +427,30 @@ export function InboxPage() {
     });
     setMessages((prev) => [...prev, ...optimistic].sort((a, b) => a.timestamp - b.timestamp));
     stickToBottomRef.current = true;
+    // INBOX-199: guarda o rascunho antes de limpar; se todas as tentativas falharem e o
+    // compositor ficou vazio, restaura rascunho/anexos/citação sem sobrescrever texto novo do usuário.
+    const sendSnapshot = { draft, attachments: [...attachments], quotedReply };
     setDraft('');
     setAttachments([]);
     setQuotedReply(null);
     setSendError(null);
     setSending(true);
+    let allFailed = true;
     for (const item of items) {
       try {
         await deliverOutboxItem(item);
+        allFailed = false;
       } catch (error) {
         setMessages((prev) => prev.map((message) => message.id === item.tempId ? { ...message, status: 'failed' } : message));
         setSendError(errorMessage(error));
       }
     }
     setSending(false);
+    if (allFailed && composerEmptyRef.current) {
+      setDraft(sendSnapshot.draft);
+      setAttachments(sendSnapshot.attachments);
+      setQuotedReply(sendSnapshot.quotedReply);
+    }
   }, [draft, attachments, quotedReply, selectedChat, user, deliverOutboxItem]);
 
   const handleTextChange = (event: React.ChangeEvent<HTMLTextAreaElement>) => {
@@ -804,7 +818,6 @@ export function InboxPage() {
                         onKeyDown={handleKeyDown}
                         rows={1}
                         style={{ height: 'auto', minHeight: '44px' }}
-                        disabled={!canSend}
                       />
                     </div>
                     <div className="inbox-composer-actions">

@@ -125,3 +125,12 @@
   background: var(--warning-100);
   border: 1px solid var(--warning-300);
 }
+
+/* Botão destrutivo da confirmação de remoção (tokens, sem hex inline). */
+.conexoes-danger {
+  background: var(--orange-100);
+  color: var(--orange-600);
+}
+.conexoes-danger:hover:not(:disabled) {
+  background: var(--orange-200);
+}

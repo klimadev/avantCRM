@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useId } from 'react';
 import { Icon } from './Icon';
 
 export type SheetWidth = 'sm' | 'md' | 'lg' | 'full';
@@ -39,6 +39,7 @@ export function Sheet({ open, onClose, title, children, footer, testId, width = 
   const [snap, setSnap] = useState<SnapPoint>('half');
   const [dragStart, setDragStart] = useState<{ y: number; snap: SnapPoint } | null>(null);
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const sheetTitleId = useId();
 
   useEffect(() => {
     const update = () => setIsMobile(window.innerWidth <= 900);
@@ -157,7 +158,7 @@ export function Sheet({ open, onClose, title, children, footer, testId, width = 
         tabIndex={-1}
         role="dialog"
         aria-modal="true"
-        aria-labelledby="sheet-title"
+        aria-labelledby={`sheet-title-${sheetTitleId}`}
         className={`fixed z-50 flex flex-col w-full ${WIDTH_STYLES[width]} ${
           isMobile ? 'bottom-0 left-0 right-0 rounded-t-2xl' : 'right-0 top-0'
         } bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-700 shadow-xl`}
@@ -170,7 +171,7 @@ export function Sheet({ open, onClose, title, children, footer, testId, width = 
         }}
       >
         <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-slate-700">
-          <h2 id="sheet-title" className="text-lg font-semibold text-slate-900 dark:text-slate-100">{title}</h2>
+          <h2 id={`sheet-title-${sheetTitleId}`} className="text-lg font-semibold text-slate-900 dark:text-slate-100">{title}</h2>
           <button
             type="button"
             className="icon-button p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"

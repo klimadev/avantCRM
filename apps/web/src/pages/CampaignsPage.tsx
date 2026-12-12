@@ -60,7 +60,7 @@ interface CreateCampaignState {
   connectionId: string | null;
   name: string;
   sourceType: 'csv' | 'contacts';
-  dailyLimit: number;
+  dailyLimit: string;
   timezone: string;
   messageVariants: string[];
   csvFile: File | null;
@@ -81,7 +81,7 @@ interface CampaignDetailState {
   pageSize: number;
   total: number;
   statusFilter: RecipientStatus | 'all';
-  editing: { name?: string; dailyLimit?: number; messageVariants?: string[] } | null;
+  editing: { name?: string; dailyLimit?: string; messageVariants?: string[] } | null;
 }
 
 function interpolatePreview(template: string, csvRow?: Record<string, string>, contact?: ContactDto): string {
@@ -196,7 +196,7 @@ export function CampaignsPage() {
     connectionId: null,
     name: '',
     sourceType: 'csv',
-    dailyLimit: 10,
+    dailyLimit: '10',
     timezone: 'America/Sao_Paulo',
     messageVariants: [''],
     csvFile: null,
@@ -318,7 +318,7 @@ export function CampaignsPage() {
       connectionId: null,
       name: '',
       sourceType: 'csv',
-      dailyLimit: 10,
+      dailyLimit: '10',
       timezone: 'America/Sao_Paulo',
       messageVariants: [''],
       csvFile: null,
@@ -417,14 +417,14 @@ export function CampaignsPage() {
         formData.append('name', name);
         formData.append('sourceType', 'csv');
         formData.append('phoneColumn', phoneColumn!);
-        formData.append('dailyLimit', String(dailyLimit));
+        formData.append('dailyLimit', String(Math.max(1, Math.min(500, parseInt(dailyLimit) || 10))));
         formData.append('timezone', timezone);
         formData.append('messageVariants', JSON.stringify(messageVariants));
         result = await apiRequest<CreateCampaignResult>('/api/campaigns', { method: 'POST', body: formData });
       } else {
         result = await apiRequest<CreateCampaignResult>('/api/campaigns', {
           method: 'POST',
-          body: { connectionId, name, sourceType: 'contacts', contactIds: selectedContactIds, dailyLimit, timezone, messageVariants },
+          body: { connectionId, name, sourceType: 'contacts', contactIds: selectedContactIds, dailyLimit: Math.max(1, Math.min(500, parseInt(dailyLimit) || 10)), timezone, messageVariants },
         });
       }
       setCreateOpen(false);
@@ -526,15 +526,20 @@ export function CampaignsPage() {
     });
   }, [campaigns, sortColumn, sortDirection]);
 
-  const handleUpdateCampaign = useCallback(async (id: string, patch: { name?: string; dailyLimit?: number; messageVariants?: string[] }) => {
+  const handleUpdateCampaign = useCallback(async (id: string, patch: { name?: string; dailyLimit?: string; messageVariants?: string[] }) => {
     try {
-      await apiRequest<CampaignDto>(`/api/campaigns/${id}`, { method: 'PATCH', body: patch });
+      await apiRequest<CampaignDto>(`/api/campaigns/${id}`, {
+        method: 'PATCH',
+        body: { ...patch, dailyLimit: patch.dailyLimit == null ? undefined : Math.max(1, Math.min(500, parseInt(patch.dailyLimit) || 10)) },
+      });
+      detailRef.current = { ...detailRef.current, editing: null };
+      forceDetailUpdate((n) => n + 1);
       reload();
       if (detailId === id) await loadDetail(id);
     } catch (e) {
-      setPageError(errorMessage(e));
+      detailRef.current = { ...detailRef.current, error: errorMessage(e) };
     }
-  }, [reload, detailId, loadDetail, setPageError]);
+  }, [reload, detailId, loadDetail]);
 
   const handleLoadMoreRecipients = useCallback(async () => {
     const { campaign, page, pageSize, statusFilter } = detailRef.current;
@@ -687,10 +692,8 @@ export function CampaignsPage() {
                 type="button"
                 className="button button-primary"
                 onClick={() => {
-                  if (!detailRef.current.editing) return;
-                  void handleUpdateCampaign(detailRef.current.campaign!.id, detailRef.current.editing);
-                  detailRef.current = { ...detailRef.current, editing: null };
-                  forceDetailUpdate((n) => n + 1);
+                  if (!detailRef.current.editing || !detailRef.current.campaign) return;
+                  void handleUpdateCampaign(detailRef.current.campaign.id, detailRef.current.editing);
                 }}
                 disabled={detailRef.current.loading}
               >
@@ -720,6 +723,7 @@ export function CampaignsPage() {
             onLoadMore={handleLoadMoreRecipients}
             editing={detailRef.current.editing}
             setEditing={(v) => { detailRef.current = { ...detailRef.current, editing: v }; forceDetailUpdate((n) => n + 1); }}
+            onDismissError={() => { detailRef.current = { ...detailRef.current, error: null }; forceDetailUpdate((n) => n + 1); }}
             connections={connections ?? []}
             canManage={canManage}
           />
@@ -958,7 +962,11 @@ function CreateCampaignSheet({
           min="1"
           max="500"
           value={dailyLimit}
-          onChange={(e) => setCreateState((s) => ({ ...s, dailyLimit: Math.max(1, Math.min(500, parseInt(e.target.value) || 10)) }))}
+          onChange={(e) => setCreateState((s) => ({ ...s, dailyLimit: e.target.value }))}
+          onBlur={(e) => {
+            const v = Math.max(1, Math.min(500, parseInt(e.target.value) || 10));
+            setCreateState((s) => ({ ...s, dailyLimit: String(v) }));
+          }}
           disabled={busy}
         />
         <span className="field-hint">Máximo 500 envios por dia por campanha</span>
@@ -1030,7 +1038,7 @@ function CreateCampaignSheet({
         <div><dt>Nome</dt><dd>{name || '—'}</dd></div>
         <div><dt>Conexão</dt><dd>{connection?.name ?? '—'}</dd></div>
         <div><dt>Origem</dt><dd>{sourceType === 'csv' ? `CSV (${csvPreview?.rows.length ?? 0} linhas na amostra)` : `Contatos (${selectedContactIds.length} selecionados)`}</dd></div>
-        <div><dt>Limite diário</dt><dd>{dailyLimit} envios/dia</dd></div>
+        <div><dt>Limite diário</dt><dd>{dailyLimit || 10} envios/dia</dd></div>
         <div><dt>Fuso horário</dt><dd>{timezone}</dd></div>
         <div><dt>Variantes</dt><dd>{messageVariants.length}</dd></div>
       </dl>
@@ -1069,8 +1077,9 @@ interface CampaignDetailSheetProps {
   statusFilter: RecipientStatus | 'all';
   setStatusFilter: (v: RecipientStatus | 'all') => void;
   onLoadMore: () => Promise<void>;
-  editing: { name?: string; dailyLimit?: number; messageVariants?: string[] } | null;
-  setEditing: (v: { name?: string; dailyLimit?: number; messageVariants?: string[] } | null) => void;
+  editing: { name?: string; dailyLimit?: string; messageVariants?: string[] } | null;
+  setEditing: (v: { name?: string; dailyLimit?: string; messageVariants?: string[] } | null) => void;
+  onDismissError: () => void;
   connections: ChannelConnectionDto[];
   canManage: boolean;
 }
@@ -1088,6 +1097,7 @@ function CampaignDetailSheet({
   onLoadMore,
   editing,
   setEditing,
+  onDismissError,
   connections,
   canManage,
 }: CampaignDetailSheetProps) {
@@ -1126,7 +1136,14 @@ function CampaignDetailSheet({
 
   return (
     <>
-      {error && <div className="inline-error" role="alert">{error}</div>}
+      {error && (
+        <div className="inline-error" role="alert">
+          {error}
+          <button type="button" className="dismiss-error" onClick={onDismissError}>
+            Dispensar
+          </button>
+        </div>
+      )}
       {loading && campaign && <div className="skeleton-layout skeleton-table" role="status" />}
 
       <div className="detail-meta">
@@ -1152,7 +1169,7 @@ function CampaignDetailSheet({
       {!editing ? (
         <div className="detail-actions">
           {canManage && (
-            <button className="button button-quiet" type="button" onClick={() => setEditing({ name: campaign.name, dailyLimit: campaign.dailyLimit, messageVariants: campaign.messageVariants })}>
+            <button className="button button-quiet" type="button" onClick={() => setEditing({ name: campaign.name, dailyLimit: String(campaign.dailyLimit ?? 10), messageVariants: campaign.messageVariants })}>
               <Icon name="edit" size={14} />Editar
             </button>
           )}
@@ -1165,7 +1182,10 @@ function CampaignDetailSheet({
           </div>
           <div className="field">
             <label htmlFor="edit-limit">Limite diário</label>
-            <input id="edit-limit" className="text-input" type="number" min="1" max="500" value={editing.dailyLimit ?? 10} onChange={(e) => setEditing({ ...editing, dailyLimit: Math.max(1, Math.min(500, parseInt(e.target.value) || 10)) })} />
+            <input id="edit-limit" className="text-input" type="number" min="1" max="500" value={editing.dailyLimit ?? ''} onChange={(e) => setEditing({ ...editing, dailyLimit: e.target.value })} onBlur={(e) => {
+              const v = Math.max(1, Math.min(500, parseInt(e.target.value) || 10));
+              setEditing({ ...editing, dailyLimit: String(v) });
+            }} disabled={loading} />
           </div>
           <div className="field">
             <label>Variantes de mensagem</label>

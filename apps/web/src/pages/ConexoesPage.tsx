@@ -3,6 +3,7 @@ import { NovaConexaoSheet } from '../components/NovaConexaoSheet';
 import { EditarConexaoSheet } from '../components/EditarConexaoSheet';
 import { DataTable, DataTableColumn, DataTableRowAction } from '../components/DataTable/DataTable';
 import { Icon } from '../components/Icon';
+import { Sheet } from '../components/Sheet';
 import '../styles/conexoes.css';
 import { apiRequest, errorMessage } from '../lib/api';
 import { formatPhone } from '../lib/format';
@@ -54,6 +55,9 @@ export function ConexoesPage() {
   const [editarConexaoOpen, setEditarConexaoOpen] = useState(false);
   const [editingConnection, setEditingConnection] = useState<ChannelConnectionDto | null>(null);
   const [undoConnection, setUndoConnection] = useState<ChannelConnectionDto | null>(null);
+  const [removerOpen, setRemoverOpen] = useState(false);
+  const [removerTarget, setRemoverTarget] = useState<ChannelConnectionDto | null>(null);
+  const [recreatedName, setRecreatedName] = useState<string | null>(null);
 
   const fetchConnections = useCallback(async () => {
     setLoading(true);
@@ -100,6 +104,8 @@ export function ConexoesPage() {
       });
       setConnections((prev) => [response, ...prev]);
       setUndoConnection(null);
+      setRecreatedName(undoConnection.name);
+      setTimeout(() => setRecreatedName(null), 5000);
     } catch (error) {
       setError(errorMessage(error));
     }
@@ -191,7 +197,10 @@ export function ConexoesPage() {
       label: 'Remover conexão',
       icon: 'trash',
       variant: 'danger',
-      onClick: (connection) => handleDeleteConnection(connection),
+      onClick: (connection) => {
+        setRemoverTarget(connection);
+        setRemoverOpen(true);
+      },
     },
   ];
 
@@ -236,8 +245,16 @@ export function ConexoesPage() {
               <span>{undoConnection.name}</span>
             </div>
             <button className="button button-secondary button-compact" type="button" onClick={handleUndoDelete}>
-              Desfazer
+              Recriar conexão
             </button>
+          </div>
+        )}
+        {recreatedName && (
+          <div className="conexoes-undo" role="alert">
+            <Icon name="check-check" size={14} />
+            <div>
+              <strong>Conexão {recreatedName} recriada sem a cor anterior.</strong>
+            </div>
           </div>
         )}
 
@@ -291,6 +308,49 @@ export function ConexoesPage() {
         connection={editingConnection}
         onSuccess={handleUpdateConnection}
       />
+
+      <Sheet
+        open={removerOpen}
+        onClose={() => {
+          setRemoverOpen(false);
+          setRemoverTarget(null);
+        }}
+        title="Remover conexão"
+        width="md"
+        testId="remover-conexao-sheet"
+        footer={
+          <>
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={() => {
+                setRemoverOpen(false);
+                setRemoverTarget(null);
+              }}
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              className="button conexoes-danger"
+              onClick={async () => {
+                if (!removerTarget) return;
+                await handleDeleteConnection(removerTarget);
+                setRemoverOpen(false);
+                setRemoverTarget(null);
+              }}
+            >
+              Remover conexão
+            </button>
+          </>
+        }
+      >
+        {removerTarget && (
+          <p>
+            <strong>{removerTarget.name}</strong> será excluída; conversas vinculadas param de sincronizar.
+          </p>
+        )}
+      </Sheet>
     </section>
   );
 }

@@ -31,7 +31,11 @@ export function NovaConexaoSheet({ open, onClose, onSuccess, triggerId }: NovaCo
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validate()) return;
+    if (!validate()) {
+      const firstInvalid = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+      firstInvalid?.focus();
+      return;
+    }
     setBusy(true);
     setSubmitError(null);
     try {
@@ -62,7 +66,7 @@ export function NovaConexaoSheet({ open, onClose, onSuccess, triggerId }: NovaCo
           <button type="button" className="button button-secondary" onClick={onClose} disabled={busy}>
             Cancelar
           </button>
-          <button type="button" className="button button-primary" onClick={() => formRef.current?.requestSubmit()} disabled={busy || Object.keys(errors).length > 0}>
+          <button type="button" className="button button-primary" onClick={() => formRef.current?.requestSubmit()} disabled={busy}>
             {busy ? 'Criando…' : 'Criar conexão'}
           </button>
         </>
@@ -78,7 +82,14 @@ export function NovaConexaoSheet({ open, onClose, onSuccess, triggerId }: NovaCo
             className="text-input"
             type="text"
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => {
+              setName(e.target.value);
+              setErrors((prev) => {
+                const next = { ...prev };
+                delete next.name;
+                return next;
+              });
+            }}
             placeholder="Ex: Comercial, Suporte, Vendas"
             maxLength={120}
             disabled={busy}
@@ -96,7 +107,14 @@ export function NovaConexaoSheet({ open, onClose, onSuccess, triggerId }: NovaCo
             className="text-input font-mono"
             type="text"
             value={instance}
-            onChange={(e) => setInstance(e.target.value)}
+            onChange={(e) => {
+              setInstance(e.target.value);
+              setErrors((prev) => {
+                const next = { ...prev };
+                delete next.instance;
+                return next;
+              });
+            }}
             placeholder="Ex: main, backup, whatsapp-1"
             maxLength={80}
             disabled={busy}

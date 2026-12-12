@@ -69,7 +69,12 @@ export function EditarConexaoSheet({ open, onClose, connection, onSuccess, trigg
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validate() || !hasChanges()) return;
+    if (!validate()) {
+      const firstInvalid = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+      firstInvalid?.focus();
+      return;
+    }
+    if (!hasChanges()) return;
     setBusy(true);
     setSubmitError(null);
     try {
@@ -122,7 +127,7 @@ export function EditarConexaoSheet({ open, onClose, connection, onSuccess, trigg
           <button type="button" className="button button-secondary" onClick={onClose} disabled={busy}>
             Cancelar
           </button>
-          <button type="button" className="button button-primary" onClick={() => formRef.current?.requestSubmit()} disabled={busy || !hasChanges() || Object.keys(errors).length > 0}>
+          <button type="button" className="button button-primary" onClick={() => formRef.current?.requestSubmit()} disabled={busy || !hasChanges()}>
             {busy ? 'Salvando…' : 'Salvar alterações'}
           </button>
         </>
@@ -145,7 +150,14 @@ export function EditarConexaoSheet({ open, onClose, connection, onSuccess, trigg
               className="text-input"
               type="text"
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => {
+                setName(e.target.value);
+                setErrors((prev) => {
+                  const next = { ...prev };
+                  delete next.name;
+                  return next;
+                });
+              }}
               placeholder="Ex: Comercial, Suporte, Vendas"
               maxLength={120}
               disabled={busy}
@@ -163,7 +175,14 @@ export function EditarConexaoSheet({ open, onClose, connection, onSuccess, trigg
               className="text-input font-mono"
               type="text"
               value={instance}
-              onChange={(e) => setInstance(e.target.value)}
+              onChange={(e) => {
+                setInstance(e.target.value);
+                setErrors((prev) => {
+                  const next = { ...prev };
+                  delete next.instance;
+                  return next;
+                });
+              }}
               placeholder="Ex: main, backup, whatsapp-1"
               maxLength={80}
               disabled={busy}
