@@ -1,4 +1,4 @@
-.drawer:has(.create-deal-wizard) { --orange-700: #c2410c; width: min(var(--sheet-width-lg), 100vw); }
+.drawer:has(.create-deal-wizard) { --orange-700: #c2410c; width: min(var(--sheet-width-lg), calc(100vw - 2 * var(--sheet-margin))); }
 .create-deal-wizard { min-height: 100%; }
 .drawer:has(.create-deal-wizard) :is(button, [href], input, select, textarea):focus-visible { outline: 2px solid var(--orange-700); outline-offset: 2px; }
 .create-deal-stepper { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 0 0 20px; padding: 0; list-style: none; }

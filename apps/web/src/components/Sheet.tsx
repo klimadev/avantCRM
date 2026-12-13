@@ -24,7 +24,9 @@ interface SheetProps {
 /* Contrato visual do Sheet (tokens --sheet-* em styles.css; spec em
    design-spec.md "Sistema de Sheets/Gavetas"): larguras por porte via classe
    CSS (nunca Tailwind max-w-*), mobile <768px em bottom-sheet com radius do
-   token, desktop drawer lateral flush — largura sempre ≤ viewport. */
+   token e ALÇA primeiro no topo (header abaixo dela), desktop gaveta
+   FLUTUANTE à direita com margem token, centralizada verticalmente, radius
+   completo — largura sempre ≤ viewport − 2*margem. */
 const WIDTH_CLASSES: Record<SheetWidth, string> = {
   sm: 'sheet-width-sm',
   md: 'sheet-width-md',
@@ -119,7 +121,9 @@ export function Sheet({ open, onClose, title, subtitle, children, footer, testId
         document.body.style.overflow = '';
         const trigger = triggerId ? document.getElementById(triggerId) : null;
         (trigger ?? previousActiveElement.current)?.focus();
-      }, reducedMotionRef.current ? 0 : 200);
+        /* Saída usa --sheet-exit (150ms); 200ms era o --sheet-enter — corrigido
+           junto da gaveta flutuante (entrada desliza da direita + fade). */
+      }, reducedMotionRef.current ? 0 : 150);
     }
 
     return () => {
@@ -236,15 +240,21 @@ export function Sheet({ open, onClose, title, subtitle, children, footer, testId
 
   if (!mounted) return null;
 
+  /* Desktop flutuante (2026-12-13): o painel é top:50% + right:margem — a
+     centralização vertical mora no translateY(-50%) final, composto em TODOS
+     os estados desktop (entrar/sair deslizam da direita sem perder o centro).
+     Mobile não compõe: bottom-sheet sai/cai em translateY puro. */
+  const centeredY = isMobile ? '' : ' translateY(-50%)';
   const transform = !visible
     ? isMobile
       ? 'translateY(100%)'
-      : 'translateX(100%)'
+      : `translateX(calc(100% + var(--sheet-margin)))${centeredY}`
     : dragging && dragOffset !== null
       ? `translateY(${dragOffset}px)`
       : snapOffset !== 0
         ? `translateY(${snapOffset}vh)`
-        : 'translate(0, 0)';
+        : `translate(0, 0)${centeredY}`;
+  const transitionDuration = visible ? 'var(--sheet-enter)' : 'var(--sheet-exit)';
 
   return (
     <>
@@ -274,15 +284,38 @@ export function Sheet({ open, onClose, title, subtitle, children, footer, testId
         data-snap={snap}
         data-testid={testId}
         style={{
-          /* Desktop (12/12): altura do conteúdo até o teto da viewport — Sheets curtos
-             (Nova conexão: 2 campos) encolhem o painel e o rodapé fica junto ao form,
-             nunca ~55% de branco morto segurando o rodapé. Conteúdo longo rola dentro. */
-          maxHeight: isMobile ? undefined : '100dvh',
+          /* Desktop flutuante (2026-12-13): altura do conteúdo com teto
+             calc(100dvh − 2*margem) — Sheets curtos (Nova conexão: 2 campos)
+             encolhem e centralizam verticalmente; longo rola dentro. Porte
+             full usa a margem menor via CSS (--sheet-margin-full). */
+          maxHeight: isMobile ? undefined : width === 'full' ? 'calc(100dvh - 2 * var(--sheet-margin-full))' : 'calc(100dvh - 2 * var(--sheet-margin))',
           height: isMobile ? `${SNAP_HEIGHT[snap]}vh` : 'auto',
           transform,
-          transition: reducedMotion || dragging ? 'none' : 'transform var(--sheet-enter) var(--ease-out-expo)',
+          transition: reducedMotion || dragging ? 'none' : `transform ${transitionDuration} var(--ease-out-expo), opacity ${transitionDuration} var(--ease-out-expo)`,
+          opacity: visible ? 1 : 0,
         }}
       >
+        {/* Mobile bottom-sheet: ALÇA primeiro no topo absoluto, header ABAIXO
+            dela (nunca header acima da alça). Exceção documentada: porte full
+            mobile é full-screen SEM alça — header fica no topo. A alça é
+            decorativa p/ foco (aria-hidden, sem tabIndex); o drag/snap fica
+            nela e o X ≥44px vive no header abaixo. */}
+        {isMobile && width !== 'full' && (
+          <div
+            className="sheet-handle"
+            data-testid="sheet-handle"
+            aria-hidden="true"
+            onTouchStart={handleDragStart}
+            onTouchMove={handleDragMove}
+            onTouchEnd={handleDragEnd}
+            onMouseDown={handleDragStart}
+            onMouseMove={handleDragMove}
+            onMouseUp={handleDragEnd}
+            onMouseLeave={handleDragEnd}
+          >
+            <span className="sheet-handle-bar" />
+          </div>
+        )}
         <div className="sheet-header">
           <div className="sheet-header-copy">
             <h2 id={`sheet-title-${sheetTitleId}`} className="sheet-title">{title}</h2>
@@ -298,23 +331,6 @@ export function Sheet({ open, onClose, title, subtitle, children, footer, testId
             <Icon name="close" size={20} />
           </button>
         </div>
-        {isMobile && (
-          <div
-            className="grid h-11 shrink-0 place-items-center cursor-grab active:cursor-grabbing touch-none"
-            data-testid="sheet-handle"
-            aria-hidden="true"
-            style={{ touchAction: 'none' }}
-            onTouchStart={handleDragStart}
-            onTouchMove={handleDragMove}
-            onTouchEnd={handleDragEnd}
-            onMouseDown={handleDragStart}
-            onMouseMove={handleDragMove}
-            onMouseUp={handleDragEnd}
-            onMouseLeave={handleDragEnd}
-          >
-            <span className="w-12 h-1.5 rounded-full" style={{ background: 'var(--border-strong)' }} />
-          </div>
-        )}
         <div className="sheet-body">{children}</div>
         {footer ? <div className="sheet-footer">{footer}</div> : null}
       </div>
