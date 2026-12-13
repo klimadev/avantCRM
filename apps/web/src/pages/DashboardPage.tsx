@@ -1,46 +1,31 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { CompanyDto, ContactDto, DashboardDto, FunnelDto } from '@avantcrm/contracts';
+import type { DashboardDto, OnboardingProgressDto } from '@avantcrm/contracts';
 import { ChannelsDonut, MonthlyChart, PerformanceHeatmap, ScoreGauge } from '../components/Charts';
 import { Icon } from '../components/Icon';
 import type { IconName } from '../components/Icon';
-import { Spotlight } from '../components/Spotlight';
-import { EmptyState, ErrorState, LoadingSkeleton, OnboardingChecklist } from '../components/Ui';
+import { DashboardOnboarding } from '../components/onboarding/DashboardOnboarding';
+import { EmptyState, ErrorState, LoadingSkeleton } from '../components/Ui';
 import { apiRequest, errorMessage } from '../lib/api';
 import { formatCurrency, formatNumber, formatPercent } from '../lib/format';
 import { useAuth } from '../auth/auth-context';
 import { useAnimatedNumber } from '../lib/useAnimatedNumber';
 
-interface AuxiliaryCounts {
-  funnels: number | null;
-  companies: number | null;
-  contacts: number | null;
-}
-
-const emptyAuxiliaryCounts: AuxiliaryCounts = { funnels: null, companies: null, contacts: null };
 
 export function DashboardPage() {
   const [data, setData] = useState<DashboardDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [auxiliaryCounts, setAuxiliaryCounts] = useState<AuxiliaryCounts>(emptyAuxiliaryCounts);
-  const [auxiliaryResolved, setAuxiliaryResolved] = useState(false);
-  const [spotlightTarget, setSpotlightTarget] = useState<string | null>(null);
+  const [onboardingProgress, setOnboardingProgress] = useState<OnboardingProgressDto | null>(null);
+  const [onboardingResolved, setOnboardingResolved] = useState(false);
   const requestsRef = useRef<{
     attempt: number;
     dashboard: Promise<DashboardDto>;
-    auxiliary: Promise<[
-      PromiseSettledResult<FunnelDto[]>,
-      PromiseSettledResult<CompanyDto[]>,
-      PromiseSettledResult<ContactDto[]>,
-    ]>;
+    onboarding: Promise<OnboardingProgressDto | null>;
   } | null>(null);
   const { user } = useAuth();
   const navigate = useNavigate();
-
-  const showScore = useCallback(() => setSpotlightTarget('score'), []);
-  const closeSpotlight = useCallback(() => setSpotlightTarget(null), []);
 
   useEffect(() => {
     let active = true;
@@ -48,11 +33,10 @@ export function DashboardPage() {
       requestsRef.current = {
         attempt,
         dashboard: apiRequest<DashboardDto>('/api/dashboard'),
-        auxiliary: Promise.allSettled([
-          apiRequest<FunnelDto[]>('/api/funnels'),
-          apiRequest<CompanyDto[]>('/api/companies'),
-          apiRequest<ContactDto[]>('/api/contacts'),
-        ]),
+        // Progresso reavaliado a cada montagem: dado fresco, sem cache mentiroso.
+        // Falha aqui só apaga o card (catch → null), nunca a página.
+        onboarding: apiRequest<OnboardingProgressDto>('/api/onboarding/progress')
+          .catch(() => null),
       };
     }
     const requests = requestsRef.current;
@@ -70,14 +54,10 @@ export function DashboardPage() {
         if (active) setLoading(false);
       });
 
-    void requests.auxiliary.then(([funnels, companies, contacts]) => {
+    void requests.onboarding.then((progress) => {
       if (!active) return;
-      setAuxiliaryCounts({
-        funnels: funnels.status === 'fulfilled' ? funnels.value.length : null,
-        companies: companies.status === 'fulfilled' ? companies.value.length : null,
-        contacts: contacts.status === 'fulfilled' ? contacts.value.length : null,
-      });
-      setAuxiliaryResolved(true);
+      setOnboardingProgress(progress);
+      setOnboardingResolved(true);
     });
 
     return () => { active = false; };
@@ -86,36 +66,29 @@ export function DashboardPage() {
   const reload = useCallback(() => {
     setLoading(true);
     setError(null);
-    setAuxiliaryCounts(emptyAuxiliaryCounts);
-    setAuxiliaryResolved(false);
+    setOnboardingProgress(null);
+    setOnboardingResolved(false);
     setAttempt((value) => value + 1);
   }, []);
-
-  const onboardingItems = useMemo(
-    () => [
-      { key: 'dashboard', label: 'Acompanhe o score e o pipeline do dia', actionLabel: 'Ver score', done: data !== null, onClick: showScore },
-      { key: 'funil', label: 'Configure as etapas do seu funil comercial', actionLabel: 'Configurar', done: (auxiliaryCounts.funnels ?? 0) > 0, to: '/funnel?configure=true' },
-      { key: 'empresa', label: 'Cadastre a primeira empresa (PJ)', actionLabel: 'Cadastrar', done: (auxiliaryCounts.companies ?? 0) > 0, to: '/base?create=company' },
-      { key: 'contato', label: 'Cadastre o primeiro contato', actionLabel: 'Cadastrar', done: (auxiliaryCounts.contacts ?? 0) > 0, to: '/base?create=contact' },
-      { key: 'negocio', label: 'Crie o primeiro negócio', actionLabel: 'Criar negócio', done: (data?.totalDeals ?? 0) > 0, to: '/funnel?create=true' },
-    ],
-    [auxiliaryCounts, data, showScore],
-  );
 
   if (loading && !data) return <LoadingSkeleton />;
   if (error && !data) return <ErrorState message={error} onRetry={reload} />;
   if (!data) return <EmptyState title="Dashboard indisponível" description="Nenhum dado foi retornado para este período." action={<button className="button button-secondary" type="button" onClick={reload}>Recarregar</button>} />;
 
-  const checklist = (!auxiliaryResolved || onboardingItems.some((item) => !item.done))
-    ? <OnboardingChecklist user={user} items={onboardingItems} loading={!auxiliaryResolved} />
-    : null;
+  const onboarding = (
+    <DashboardOnboarding
+      progress={onboardingProgress}
+      user={user}
+      loading={!onboardingResolved}
+    />
+  );
 
   return (
     <div className="dashboard-page">
       <div className="page-toolbar"><div className="period-label"><Icon name="calendar" size={15} /><span>Resumo consolidado do seu escopo</span></div><button className="button button-secondary button-compact" type="button" onClick={reload} disabled={loading}><Icon name="refresh" size={14} />{loading ? 'Atualizando…' : 'Atualizar'}</button></div>
       {data.totalDeals === 0 ? (
         <>
-          {checklist}
+          {onboarding}
           <EmptyState
             title="Você ainda não tem negócios"
             description="Cadastre a primeira empresa e o primeiro contato, depois crie um negócio para começar a acompanhar o pipeline."
@@ -134,11 +107,11 @@ export function DashboardPage() {
             productsSold={data.metrics.productsSold}
             conversionRate={data.metrics.conversionRate}
           />
-          {checklist}
+          {onboarding}
           <section className="analytics-primary">
             <article className="panel score-panel">
               <header className="panel-header"><div><h2>Score comercial</h2><p>Desempenho consolidado</p></div><span className="panel-icon"><Icon name="spark" size={16} /></span></header>
-              <div data-testid="score-gauge" data-spotlight-id="score"><ScoreGauge score={data.score} maxScore={data.maxScore} /></div>
+              <div data-testid="score-gauge"><ScoreGauge score={data.score} maxScore={data.maxScore} /></div>
               <div className="score-note"><Icon name="arrow-right" size={15} /><p>Acompanhe a pontuação junto à receita e à conversão do seu escopo.</p></div>
             </article>
             <article className="panel sales-panel">
@@ -152,11 +125,6 @@ export function DashboardPage() {
           </section>
         </>
       )}
-      <Spotlight
-        targetId={spotlightTarget}
-        message="Aqui você acompanha a saúde da sua operação em tempo real."
-        onClose={closeSpotlight}
-      />
     </div>
   );
 }

@@ -229,6 +229,20 @@ export interface DealDto {
   products: DealProductDto[];
 }
 
+/* Progresso do onboarding derivado dos dados reais da conta (GET /api/onboarding/progress).
+   Cada predicado é escopado por tenant + escopo do ator (ALL/TEAM/OWN) no servidor;
+   o cliente não decide conclusão — só exibe. */
+export interface OnboardingProgressDto {
+  hasFunnel: boolean;
+  hasContact: boolean;
+  hasDeal: boolean;
+  hasDealMoved: boolean;
+  teamInvited: boolean;
+  whatsappConnected: boolean;
+  hasCampaign: boolean;
+  hasInboxReply: boolean;
+}
+
 export interface DashboardDto {
   metrics: {
     activeSalesCents: number;

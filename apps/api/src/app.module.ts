@@ -19,6 +19,7 @@ import { TasksModule } from './tasks/tasks.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { InboxModule } from './inbox/inbox.module.js';
 import { IntegrationsModule } from './integrations/integrations.module.js';
+import { OnboardingModule } from './onboarding/onboarding.module.js';
 
 @Module({
   imports: [
@@ -38,6 +39,7 @@ import { IntegrationsModule } from './integrations/integrations.module.js';
     NotificationsModule,
     IntegrationsModule,
     InboxModule,
+    OnboardingModule,
     ReleasesModule,
   ],
   providers: [

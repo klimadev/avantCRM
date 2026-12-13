@@ -123,8 +123,20 @@ Cada tela abaixo foi visitada logado (limawebvision@gmail.com) em 2026-12-12, co
 
 ### /dashboard — `DashboardPage.tsx` (estado vazio sem negócios, usuário dev sem dados)
 - Ferramenta `Resumo consolidado do seu escopo` + `Atualizar` (secundário): período é fixo (sem seletor) — texto declara o escopo em vez de simular filtro inexistente.
-- `Primeiros passos`: checklist acionável; hint da ação sempre visível (removido: hint só no hover/foco — item clicável sem affordance). `Não mostrar novamente` + recolher = sair do onboarding sem perder o caminho.
+- `Primeiros passos` (removido: checklist estático com 5 ações iguais competindo, conclusão por `len` de lista): substituído pelo guia dinâmico abaixo.
 - Empty `Você ainda não tem negócios` + primário `Criar primeiro negócio` (corrigido: classe `button` nua rendia cinza sem variante). Com dados (código): KPIs (vendas/receita/produtos/conversão) + score gauge + vendas/mês + heatmap + canais — cada painel 1 pergunta; secundários silenciosos para não disputar com o score.
+
+### Onboarding do Dashboard — `components/onboarding/DashboardOnboarding.tsx`, `lib/onboarding.ts` (guia dinâmico parcial)
+- Card no topo do Dashboard (nunca modal/tooltip-tour): o usuário está na tela de entrada; prender a atenção num overlay disputaria com o trabalho real.
+- Título `Comece por aqui` (saldo zero) / `Continue configurando` (saldo parcial): orienta a ação sem fingir que veterano recomeça do zero.
+- Barra fina + `X de Y do caminho principal`: progresso do núcleo, não pontuação — responde "quanto falta do essencial" sem gamificar.
+- Próximo passo único em destaque com trilho laranja (assinatura do item ativo), número, título imperativo, "para que serve" (≤2 linhas) e "agora" concreto: 1 primário por vez porque a ordem é de dependência — dois CTAs simultâneos convidariam a pular etapa que não existe ainda.
+- `Ver tudo`/recolher: a lista inteira fica a um clique, não empurrada na cara de quem acabou de chegar.
+- Lista compacta: concluídos com check (prova do que já foi feito — veterano parcial vê só o que falta à frente), pendentes seguintes atenuados mas visíveis (o caminho continua legível sem competir com o próximo passo).
+- Dispensa (`×`, `Ocultar por agora`, chave `avantcrm:onboarding:<userId>`): sair do guia sem perder o caminho — volta quando houver passo novo? Não: persiste por usuário; conta completa nunca vê o card (sem troféu decorativo ocupando espaço).
+- Passos de expansão (WhatsApp/campanha/inbox) só quando a rota está liberada (dev-route) e a permissão do CTA existe: passo sem acesso é omitido, nunca CTA morto. Campanha/inbox sem conexão = item visível com o motivo ("conecte um WhatsApp primeiro"), sem ação — a dependência fica declarada, não escondida.
+- Loading = skeleton do tamanho do card (sem layout shift); erro da fonte de progresso = card some em silêncio (o Dashboard não quebra por causa do onboarding — DECISÃO registrada).
+- Removido junto: `OnboardingChecklist` (checklist estático de `Ui.tsx`) e `Spotlight` (tour preso ao score, órfão após a troca — o score volta a ser só gauge).
 
 ### /funnel — `FunnelPage.tsx`
 - Toolbar: seletor de funil + busca + situação (Em andamento/Encerrados/Todos) à esquerda; Configurar (secundário) + Novo negócio (primário, desabilitado com motivo `Crie um funil antes…` quando não há funil — corrigido: antes clicável para um beco).

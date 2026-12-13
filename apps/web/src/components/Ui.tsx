@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { Icon } from './Icon';
 
 export function LoadingSkeleton({ variant = 'page' }: { variant?: 'page' | 'board' | 'table' }) {
@@ -166,85 +165,3 @@ export function Tooltip({ children, label }: { children: React.ReactElement; lab
   );
 }
 
-interface OnboardingChecklistItem {
-  key: string;
-  label: string;
-  done: boolean;
-  actionLabel?: string;
-  to?: string;
-  onClick?: () => void;
-}
-
-interface OnboardingChecklistProps {
-  items: OnboardingChecklistItem[];
-  user?: { id: string } | null;
-  title?: string;
-  subtitle?: string;
-  dismissLabel?: string;
-  loading?: boolean;
-}
-
-export function OnboardingChecklist({ items, user, title = 'Primeiros passos', subtitle = 'Tarefas para colocar a operação em dia', dismissLabel = 'Não mostrar novamente', loading = false }: OnboardingChecklistProps) {
-  const navigate = useNavigate();
-  const listId = useId();
-  const [collapsed, setCollapsed] = useState(false);
-  const storageKey = useMemo(() => (user?.id ? `avantcrm:onboarding:${user.id}` : null), [user?.id]);
-  const [dismissed, setDismissed] = useState(() => {
-    if (!storageKey) return false;
-    try {
-      return (JSON.parse(localStorage.getItem(storageKey) ?? 'null') as { dismissed?: boolean } | null)?.dismissed ?? false;
-    } catch { return false; }
-  });
-
-  const dismiss = () => {
-    setDismissed(true);
-    if (!storageKey) return;
-    try { localStorage.setItem(storageKey, JSON.stringify({ dismissed: true })); } catch { /* sem storage disponível */ }
-  };
-
-  if (dismissed) return null;
-
-  return (
-    <section className="onboarding-checklist" data-testid="onboarding-checklist" aria-label="Checklist de primeiros passos">
-      <header className="onboarding-checklist-header">
-        <div>
-          <h3>{title}</h3>
-          <p aria-live="polite">{loading ? 'Verificando seu progresso…' : subtitle}</p>
-        </div>
-        <div className="onboarding-checklist-controls">
-          <button className="button button-secondary button-compact" data-testid="onboarding-dismiss" type="button" onClick={dismiss}>{dismissLabel}</button>
-          <button
-            className="icon-button onboarding-toggle"
-            data-testid="onboarding-toggle"
-            type="button"
-            aria-label={collapsed ? 'Expandir primeiros passos' : 'Recolher primeiros passos'}
-            aria-expanded={!collapsed}
-            aria-controls={listId}
-            title={collapsed ? 'Expandir' : 'Recolher'}
-            onClick={() => setCollapsed((value) => !value)}
-          ><Icon name="chevron-down" size={15} /></button>
-        </div>
-      </header>
-      <ul className="onboarding-checklist-list" id={listId} hidden={collapsed}>
-        {items.map((item) => (
-          <li key={item.key} className={`onboarding-checklist-item${item.done ? ' is-done' : ''}`} data-testid={`onboarding-item:${item.key}`}>
-            <button
-              type="button"
-              className="onboarding-checklist-action"
-              data-testid={`onboarding-action:${item.key}`}
-              aria-label={`${item.label}. ${item.done ? 'Concluído' : 'Pendente'}. ${item.actionLabel ?? 'Abrir'}`}
-              onClick={() => {
-                item.onClick?.();
-                if (item.to) void navigate(item.to);
-              }}
-            >
-              <span className="onboarding-checklist-check" data-testid={`onboarding-checkbox:${item.key}`} aria-hidden="true">{item.done && <Icon name="check" size={13} />}</span>
-              <span className="onboarding-checklist-label">{item.label}</span>
-              <span className="onboarding-checklist-hint" aria-hidden="true">{item.actionLabel ?? 'Abrir'}<Icon name="arrow-right" size={12} /></span>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}

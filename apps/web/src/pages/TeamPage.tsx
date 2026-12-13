@@ -29,6 +29,7 @@ export function TeamPage() {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedMemberId = searchParams.get('member');
+  const requestedInvite = searchParams.get('invite') === 'true';
   const [data, setData] = useState<EquipeOverviewDto | null>(null);
   const [invites, setInvites] = useState<InviteDto[]>([]);
   const [activeTab, setActiveTab] = useState<TeamTab>('members');
@@ -58,6 +59,11 @@ export function TeamPage() {
       } else {
         setEditingMember(null);
       }
+      // Destino do CTA "Convidar membro" do onboarding: abre a aba de convites com o modal.
+      if (!requestedMember && requestedInvite && canManage) {
+        setActiveTab('invites');
+        setInviteModalOpen(true);
+      }
     }).catch((reason: unknown) => {
       if (reason instanceof DOMException && reason.name === 'AbortError') return;
       setError(errorMessage(reason));
@@ -65,7 +71,7 @@ export function TeamPage() {
       if (!controller.signal.aborted) setLoading(false);
     });
     return () => controller.abort();
-  }, [attempt, canManage, requestedMemberId]);
+  }, [attempt, canManage, requestedInvite, requestedMemberId]);
 
   const reload = useCallback(() => {
     setLoading(true);
