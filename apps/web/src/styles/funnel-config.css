@@ -1,6 +1,8 @@
 /* Configuração de funis e detalhes comerciais do negócio */
 /* Porte especial documentado do contrato (design-spec.md): editor de funis é
    a única superfície de trabalho larga — todas as demais gavetas ≤ lg (600px). */
+/* Drawer legado na geometria de gaveta do contrato (altura cheia entre
+   margens no styles.css); porte especial 1240px só aqui. */
 .drawer:has(.funnel-config) { --orange-700: #c2410c; width: min(1240px, calc(100vw - 2 * var(--sheet-margin))); }
 .funnel-config { display: grid; min-width: 0; gap: 16px; }
 .funnel-config * { min-width: 0; }
@@ -102,9 +104,15 @@
 .deal-detail-loading { display: flex; align-items: center; gap: 7px; color: var(--ink-500); font-size: 9px; }
 
 @media (min-width: 768px) {
-  /* Gaveta flutuante (2026-12-13): margem token do contrato — palco do
-     .overlay já dá 24px/lado; aqui só o teto de largura na mesma margem. */
+  /* Gaveta (2026-12-13): margens top/bottom/right no styles.css; aqui só
+     o teto de largura na mesma margem token. */
   .drawer:has(.funnel-config) { width: min(1240px, calc(100vw - 2 * var(--sheet-margin))); }
+}
+
+@media (max-width: 767px) {
+  /* Bottom-sheet 100dvw (especificidade do :has venceria o .drawer do
+     styles.css e deixaria vão lateral de 48px — 2026-12-13). */
+  .drawer:has(.funnel-config) { width: 100dvw; }
 }
 
 @media (max-width: 1180px) {

@@ -330,7 +330,7 @@ export function ParearConexaoSheet({ open, onClose, connection, onConnected, ori
   );
 
   return (
-    <Sheet open={open} onClose={onClose} title={title} width="md" testId="parear-conexao-sheet" footer={footer}>
+    <Sheet open={open} onClose={onClose} title={title} width="md" testId="parear-conexao-sheet" footer={footer} initialSnap="full">
       <div className="parear">
         {stepperVisible && (
           <ol className="parear-stepper" aria-label="Etapas da conexão">

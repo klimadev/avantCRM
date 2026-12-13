@@ -19,14 +19,15 @@ describe('Sheet', () => {
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1280 });
     const { unmount } = render(<Sheet open onClose={() => undefined} title="Conexão"><div>Conteúdo</div></Sheet>);
     expect(screen.queryByTestId('sheet-handle')).toBeNull();
-    /* Desktop FLUTUANTE (2026-12-13, substitui o flush de 12/12): painel
-       encolhe ao conteúdo, teto calc(100dvh − 2*margem), centralizado
-       verticalmente (translateY(-50%) composto no transform final) e
-       ancorado à direita com margem via CSS (.sheet-panel-desktop).
-       Mobile segue em snap vh. */
-    expect(screen.getByRole('dialog').style.height).toBe('auto');
-    expect(screen.getByRole('dialog').style.maxHeight).toBe('calc(100dvh - 2 * var(--sheet-margin))');
-    expect(screen.getByRole('dialog').style.transform).toContain('translateY(-50%)');
+    /* Desktop GAVETA LATERAL de altura cheia (2026-12-13, substitui a
+       flutuante curta): sem height/maxHeight inline — top/bottom/right =
+       --sheet-margin na classe .sheet-panel-desktop fixam a altura entre
+       margens (conteúdo curto = respiro no corpo, nunca painel encolhido);
+       entrada translateX(28px)+fade. Motivo da troca: painel curto centrado
+       lia como modal deslocado e o rodapé flutuava no meio da tela. */
+    expect(screen.getByRole('dialog').style.height).toBe('');
+    expect(screen.getByRole('dialog').style.maxHeight).toBe('');
+    expect(screen.getByRole('dialog').style.transform).not.toContain('translateY(-50%)');
     expect(screen.getByRole('dialog').className).toContain('sheet-panel-desktop');
     unmount();
     /* Contrato mobile único <768px (2026-12-13): 800px já é desktop — o Sheet
@@ -71,19 +72,21 @@ describe('Sheet', () => {
     render(<Sheet open onClose={() => undefined} title="Conexão"><div>Conteúdo</div></Sheet>);
     const dialog = screen.getByRole('dialog');
     const handle = screen.getByTestId('sheet-handle');
-    expect(dialog.style.height).toBe('70vh');
+    /* Snap em dvh (2026-12-13): vh ignorava a chrome móvel e deixava o
+       bottom-sheet curto/vazando; dvh = viewport dinâmico real. */
+    expect(dialog.style.height).toBe('70dvh');
 
     fireEvent.touchStart(handle, { touches: [{ clientY: 500 }] });
     fireEvent.touchMove(handle, { touches: [{ clientY: 400 }] });
-    expect(dialog.style.height).toBe('100vh');
+    expect(dialog.style.height).toBe('100dvh');
 
     fireEvent.touchStart(handle, { touches: [{ clientY: 400 }] });
     fireEvent.touchMove(handle, { touches: [{ clientY: 500 }] });
-    expect(dialog.style.height).toBe('70vh');
+    expect(dialog.style.height).toBe('70dvh');
 
     fireEvent.touchStart(handle, { touches: [{ clientY: 500 }] });
     fireEvent.touchMove(handle, { touches: [{ clientY: 600 }] });
-    expect(dialog.style.height).toBe('40vh');
+    expect(dialog.style.height).toBe('40dvh');
   });
 
   it('animates out before unmounting', async () => {

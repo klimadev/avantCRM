@@ -19,14 +19,18 @@ interface SheetProps {
   initialFocusRef?: React.RefObject<HTMLElement | null> | undefined;
   /** Trava Esc/overlay/X enquanto uma mutação está em andamento (submit). */
   dismissDisabled?: boolean | undefined;
+  /** Snap inicial mobile (default 'half'); tarefas focadas (parear QR) abrem em 'full'. */
+  initialSnap?: SnapPoint | undefined;
 }
 
 /* Contrato visual do Sheet (tokens --sheet-* em styles.css; spec em
    design-spec.md "Sistema de Sheets/Gavetas"): larguras por porte via classe
-   CSS (nunca Tailwind max-w-*), mobile <768px em bottom-sheet com radius do
-   token e ALÇA primeiro no topo (header abaixo dela), desktop gaveta
-   FLUTUANTE à direita com margem token, centralizada verticalmente, radius
-   completo — largura sempre ≤ viewport − 2*margem. */
+   CSS (nunca Tailwind max-w-*). Desktop: GAVETA LATERAL DIREITA de altura
+   cheia entre margens token (top/bottom/right = --sheet-margin; altura
+   determinada pelas margens, nunca pelo conteúdo — conteúdo curto vira
+   respiro no corpo, header/rodapé fixos). Mobile <768px: bottom-sheet
+   100dvw colado embaixo (margens/paddings do desktop zerados), altura por
+   snap (collapsed/half/full em dvh), ALÇA primeiro no topo (header abaixo). */
 const WIDTH_CLASSES: Record<SheetWidth, string> = {
   sm: 'sheet-width-sm',
   md: 'sheet-width-md',
@@ -43,7 +47,7 @@ const SNAP_HEIGHT: Record<SnapPoint, number> = {
 const SNAP_ORDER: SnapPoint[] = ['collapsed', 'half', 'full'];
 const SNAP_THRESHOLD_PX = 60;
 
-export function Sheet({ open, onClose, title, subtitle, children, footer, testId, width = 'md', triggerId, initialFocusRef, dismissDisabled = false }: SheetProps) {
+export function Sheet({ open, onClose, title, subtitle, children, footer, testId, width = 'md', triggerId, initialFocusRef, dismissDisabled = false, initialSnap = 'half' }: SheetProps) {
   const dismissDisabledRef = useRef(dismissDisabled);
   useEffect(() => {
     dismissDisabledRef.current = dismissDisabled;
@@ -57,8 +61,8 @@ export function Sheet({ open, onClose, title, subtitle, children, footer, testId
   const [mounted, setMounted] = useState(open);
   const [visible, setVisible] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
-  const [snap, setSnap] = useState<SnapPoint>('half');
-  const snapRef = useRef<SnapPoint>('half');
+  const [snap, setSnap] = useState<SnapPoint>(initialSnap);
+  const snapRef = useRef<SnapPoint>(initialSnap);
   const [dragStart, setDragStart] = useState<{ y: number; snap: SnapPoint } | null>(null);
   const [dragOffset, setDragOffset] = useState<number | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -100,8 +104,8 @@ export function Sheet({ open, onClose, title, subtitle, children, footer, testId
       wasOpen.current = true;
       previousActiveElement.current = document.activeElement as HTMLElement;
       setMounted(true);
-      snapRef.current = 'half';
-      setSnap('half');
+      snapRef.current = initialSnap;
+      setSnap(initialSnap);
       setSnapOffset(0);
       setDragOffset(null);
       setDragging(false);
@@ -130,7 +134,7 @@ export function Sheet({ open, onClose, title, subtitle, children, footer, testId
       if (frame !== undefined) cancelAnimationFrame(frame);
       clearTimeout(timer);
     };
-  }, [open, triggerId, initialFocusRef]);
+  }, [open, triggerId, initialFocusRef, initialSnap]);
 
   useEffect(() => () => {
     document.body.style.overflow = '';
@@ -240,20 +244,20 @@ export function Sheet({ open, onClose, title, subtitle, children, footer, testId
 
   if (!mounted) return null;
 
-  /* Desktop flutuante (2026-12-13): o painel é top:50% + right:margem — a
-     centralização vertical mora no translateY(-50%) final, composto em TODOS
-     os estados desktop (entrar/sair deslizam da direita sem perder o centro).
-     Mobile não compõe: bottom-sheet sai/cai em translateY puro. */
-  const centeredY = isMobile ? '' : ' translateY(-50%)';
+  /* Desktop (2026-12-13): gaveta lateral de altura cheia entre margens —
+     entrada translateX(28px) + fade (200ms), saída 150ms; só transform/
+     opacity. Mobile: bottom-sheet sai/cai em translateY puro. */
   const transform = !visible
     ? isMobile
       ? 'translateY(100%)'
-      : `translateX(calc(100% + var(--sheet-margin)))${centeredY}`
+      : 'translateX(28px)'
     : dragging && dragOffset !== null
       ? `translateY(${dragOffset}px)`
       : snapOffset !== 0
-        ? `translateY(${snapOffset}vh)`
-        : `translate(0, 0)${centeredY}`;
+        ? `translateY(${snapOffset}dvh)`
+        : isMobile
+          ? 'translateY(0px)'
+          : 'translateX(0px)';
   const transitionDuration = visible ? 'var(--sheet-enter)' : 'var(--sheet-exit)';
 
   return (
@@ -284,12 +288,11 @@ export function Sheet({ open, onClose, title, subtitle, children, footer, testId
         data-snap={snap}
         data-testid={testId}
         style={{
-          /* Desktop flutuante (2026-12-13): altura do conteúdo com teto
-             calc(100dvh − 2*margem) — Sheets curtos (Nova conexão: 2 campos)
-             encolhem e centralizam verticalmente; longo rola dentro. Porte
-             full usa a margem menor via CSS (--sheet-margin-full). */
-          maxHeight: isMobile ? undefined : width === 'full' ? 'calc(100dvh - 2 * var(--sheet-margin-full))' : 'calc(100dvh - 2 * var(--sheet-margin))',
-          height: isMobile ? `${SNAP_HEIGHT[snap]}vh` : 'auto',
+          /* Desktop: sem height/maxHeight inline — top/bottom/right da
+             classe .sheet-panel-desktop fixam a altura entre as margens
+             token (nunca a altura do conteúdo). Mobile: altura do snap em
+             dvh (full = 100dvh sempre; demais via data-snap + classe). */
+          height: isMobile ? (width === 'full' ? '100dvh' : `${SNAP_HEIGHT[snap]}dvh`) : undefined,
           transform,
           transition: reducedMotion || dragging ? 'none' : `transform ${transitionDuration} var(--ease-out-expo), opacity ${transitionDuration} var(--ease-out-expo)`,
           opacity: visible ? 1 : 0,

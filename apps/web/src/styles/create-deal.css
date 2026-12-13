@@ -1,3 +1,5 @@
+/* Drawer legado na geometria de gaveta do contrato: altura cheia entre
+   margens (top/bottom/right no styles.css); aqui só o porte lg. */
 .drawer:has(.create-deal-wizard) { --orange-700: #c2410c; width: min(var(--sheet-width-lg), calc(100vw - 2 * var(--sheet-margin))); }
 .create-deal-wizard { min-height: 100%; }
 .drawer:has(.create-deal-wizard) :is(button, [href], input, select, textarea):focus-visible { outline: 2px solid var(--orange-700); outline-offset: 2px; }
@@ -42,9 +44,12 @@
 
 @keyframes createDealSheetIn { from { transform: translateY(24px); opacity: 0.4; } to { transform: translateY(0); opacity: 1; } }
 
-/* Mobile do wizard: regra ÚNICA em styles.css (.overlay:has(.drawer) →
-   bottom-sheet 94dvh, radius --sheet-radius). Aqui só o miolo da tela. */
+/* Mobile do wizard: regra ÚNICA em styles.css (.drawer → bottom-sheet
+   100dvw, 60–92dvh, radius superior). Aqui só o miolo da tela. */
 @media (max-width: 767px) {
+  /* Bottom-sheet 100dvw (o :has de largura venceria o .drawer e gravaria
+     vão lateral — 2026-12-13). */
+  .drawer:has(.create-deal-wizard) { width: 100dvw; }
   .create-deal-choices { max-height: 32dvh; }
 }
 

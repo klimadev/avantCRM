@@ -74,9 +74,9 @@
   --sheet-width-full: 896px;
   --sheet-scrim: rgba(17, 19, 21, 0.32);
   --sheet-radius: 16px;
-  /* Gaveta desktop flutuante (2026-12-13): margem token das bordas — vertical
-     com painel centralizado e horizontal à direita; full quase-tela usa a
-     menor. Desktop nunca flush; mobile bottom-sheet ignora (flush). */
+  /* Gaveta desktop (2026-12-13): margem token das bordas — painel lateral
+     direito com altura cheia entre top/bottom/right = margem; full usa a
+     menor. Mobile bottom-sheet ignora (100dvw colado, margens zeradas). */
   --sheet-margin: 24px;
   --sheet-margin-full: 12px;
   --sheet-enter: var(--motion-base);
@@ -355,17 +355,20 @@ table.sr-only { display: block; max-width: 1px; max-height: 1px; overflow: hidde
 /* Drawer e modal legados — REDESENHADOS nos tokens do contrato de Sheets
    (mesma anatomia: header/corpo/shadow/radius). Superfícies novas usam
    <Sheet>; estes seguem só para telas existentes fora do escopo da migração.
-   Desktop: gaveta FLUTUANTE como o Sheet (2026-12-13) — overlay vira palco
-   com margem token (padding), painel à direita e centralizado verticalmente
-   pelo align-items:center do palco, radius completo nos 4 cantos, altura
-   do conteúdo com teto calc(100dvh - 2*margin) e scroll interno. Largura
-   min(token, 100vw-2*margin) p/ nunca vazar da margem em telas estreitas.
-   Mobile (<768px): bottom-sheet full-width com radius superior do token,
-   94dvh com teto, safe-area no corpo. */
-.overlay { position: fixed; inset: 0; z-index: var(--z-overlay); display: flex; align-items: center; justify-content: flex-end; padding: var(--sheet-margin); background: var(--sheet-scrim); animation: fadeIn var(--motion-fast) var(--ease-out-expo) forwards; }
+   Desktop: MESMA gaveta lateral do Sheet (2026-12-13) — overlay/scrim com
+   padding ZERADO (margens são do painel via inset), painel fixo right +
+   top/bottom = --sheet-margin (alt. cheia entre margens, nunca conteúdo),
+   radius completo nos 4 cantos, header fixo + corpo scroll único. O palco
+   .overlay é só o scrim clicável; o painel sai do fluxo flex. O Modal
+   legado (sem usos) segue como modal centralizado curto — exceção ao
+   invariante de gaveta, documentada no design-spec (não é gaveta).
+   Mobile (<768px): bottom-sheet 100dvw colado embaixo (margin/padding do
+   palco zerados), altura min(92dvh, conteúdo) ≥60dvh p/ formulário, radius
+   superior, safe-area no rodapé/corpo. */
+.overlay { position: fixed; inset: 0; z-index: var(--z-overlay); padding: 0; margin: 0; background: var(--sheet-scrim); animation: fadeIn var(--motion-fast) var(--ease-out-expo) forwards; }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-.drawer { display: flex; width: min(var(--sheet-width-md), calc(100vw - 2 * var(--sheet-margin))); height: auto; max-height: calc(100dvh - 2 * var(--sheet-margin)); overflow: hidden; border-radius: var(--sheet-radius); flex-direction: column; background: var(--bg-surface); box-shadow: var(--shadow-raised); animation: drawerIn var(--sheet-enter) var(--ease-out-expo) forwards; }
-@keyframes drawerIn { from { transform: translateX(24px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+.drawer { position: fixed; top: var(--sheet-margin); bottom: var(--sheet-margin); right: var(--sheet-margin); display: flex; width: min(var(--sheet-width-md), calc(100vw - 2 * var(--sheet-margin))); overflow: hidden; border-radius: var(--sheet-radius); flex-direction: column; background: var(--bg-surface); box-shadow: var(--shadow-raised); animation: drawerIn var(--sheet-enter) var(--ease-out-expo) forwards; }
+@keyframes drawerIn { from { transform: translateX(28px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
 .drawer-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: var(--sheet-pad-block) var(--sheet-pad-inline); border-bottom: 1px solid var(--border); flex-shrink: 0; }
 .drawer-header > div { min-width: 0; }
 .drawer-header h2 { overflow-wrap: anywhere; font-size: 18px; font-weight: 700; line-height: 1.3; letter-spacing: -0.01em; text-wrap: balance; }
@@ -452,25 +455,25 @@ table.sr-only { display: block; max-width: 1px; max-height: 1px; overflow: hidde
 .history-actor { color: var(--ink-500); font-size: 9px; }
 .history-section { border-bottom: 0; }
 .section-empty { padding: 12px; color: var(--ink-500); background: var(--bg-sidebar); border-radius: 8px; font-size: 10px; line-height: 1.5; }
-/* Modal legado: mesmo contrato visual do Sheet (scrim, shadow raised,
-   header padronizado, radius do token) — formulário curto centralizado.
-   Largura --sheet-width-sm (400px) por padrão; overrides por :has(painel do
-   wizard) usam --sheet-width-lg (560-600px). Mobile <768px: full-width com
-   radius superior (botton-sheet), nunca encosta nas bordas. */
-.modal-overlay { align-items: center; justify-content: center; padding: 20px; }
-.modal { display: flex; flex-direction: column; width: min(var(--sheet-width-sm), 100%); max-height: calc(100dvh - 40px); overflow: hidden; background: var(--bg-surface); border-radius: var(--sheet-radius); box-shadow: var(--shadow-raised); animation: modalIn var(--sheet-enter) var(--ease-out-expo) forwards; }
+/* Modal legado (sem usos em telas; mantido p/ compat.): modal CENTRALIZADO
+   curto — NÃO é gaveta, por isso fica fora do invariante de altura cheia
+   (exceção documentada). Scrim/radius/shadow nos tokens do contrato.
+   Largura --sheet-width-sm (400px); override task-create usa lg. */
+.modal-overlay { display: flex; align-items: center; justify-content: center; padding: 20px; }
+.modal { display: flex; flex-direction: column; width: min(var(--sheet-width-sm), calc(100vw - 40px)); max-height: calc(100dvh - 40px); overflow: hidden; background: var(--bg-surface); border-radius: var(--sheet-radius); box-shadow: var(--shadow-raised); animation: modalIn var(--sheet-enter) var(--ease-out-expo) forwards; }
 @keyframes modalIn { from { transform: translateY(10px) scale(0.985); opacity: 0; } to { transform: none; opacity: 1; } }
 .modal-body { min-height: 0; overflow-y: auto; padding: var(--sheet-pad-block) var(--sheet-pad-inline) calc(18px + env(safe-area-inset-bottom)); overscroll-behavior: contain; }
 .modal .modal-actions { margin-inline: calc(-1 * var(--sheet-pad-inline)); margin-bottom: calc(-18px - env(safe-area-inset-bottom)); padding: 12px var(--sheet-pad-inline) calc(12px + env(safe-area-inset-bottom)); background: var(--bg-surface); border-top: 1px solid var(--border); }
 @media (max-width: 767px) {
-  /* Palco desktop flutuante vira flush no mobile: bottom-sheet encosta nas
-     bordas laterais/inferior — padding da margem só vale ≥768px. */
-  .overlay:has(.drawer) { align-items: flex-end; padding: 0; }
-  .drawer { width: 100%; height: min(94dvh, 780px); max-height: 94dvh; border-radius: var(--sheet-radius) var(--sheet-radius) 0 0; box-shadow: var(--shadow-raised); animation: drawerUp var(--sheet-enter) var(--ease-out-expo) forwards; }
+  /* Bottom-sheet que PREENCHE: palco e painel zerados (sem margem/padding
+     vazando do desktop), 100dvw colado embaixo, altura intencional entre
+     60dvh..92dvh — nunca painel curto flutuando no meio da tela. */
+  .overlay:has(.drawer) { padding: 0; margin: 0; }
+  .drawer { top: auto; bottom: 0; right: 0; left: 0; margin: 0; padding: 0; width: 100dvw; height: min(92dvh, max(60dvh, 100%)); max-height: 92dvh; min-height: 60dvh; border-radius: var(--sheet-radius) var(--sheet-radius) 0 0; box-shadow: var(--shadow-raised); animation: drawerUp var(--sheet-enter) var(--ease-out-expo) forwards; }
   @keyframes drawerUp { from { transform: translateY(24px); opacity: 0.4; } to { transform: translateY(0); opacity: 1; } }
   .drawer-header, .drawer-body { padding-inline: 14px; }
-  .modal-overlay { align-items: flex-end; padding: 0; }
-  .modal { width: 100%; max-height: 94dvh; border-radius: var(--sheet-radius) var(--sheet-radius) 0 0; }
+  .modal-overlay { align-items: flex-end; padding: 0; margin: 0; }
+  .modal { width: 100dvw; margin: 0; max-height: 92dvh; border-radius: var(--sheet-radius) var(--sheet-radius) 0 0; }
 }
 .create-deal-form { display: grid; gap: 11px; }
 .modal-intro { color: var(--ink-500); font-size: 10px; }
@@ -646,35 +649,37 @@ table.sr-only { display: block; max-width: 1px; max-height: 1px; overflow: hidde
    - Corpo: padding --sheet-pad-*, único scroll vertical, overscroll contain.
    * Rodapé de ações: hairline superior, FORA do scroll (colado no fim),
      safe-area-inset-bottom, primário à direita, secundário à esquerda.
-   - Desktop (regra final 2026-12-13, substitui o flush): gaveta FLUTUANTE
-     ancorada à DIREITA com margem token --sheet-margin (24px; full 12px),
-     CENTRALIZADA VERTICALMENTE (top:50% + translateY(-50%) no painel),
-     radius COMPLETO --sheet-radius nos 4 cantos, --shadow-raised, altura
-     do conteúdo com teto calc(100dvh - 2*margin) e scroll interno. Larguras
-     por porte --sheet-width-* (sm confirmações/form curto, md formulário
-     padrão, lg wizard/detalhe rico, full lightbox/quase-tela) — sempre
-     min(token, 100vw - 2*margin), nunca encosta na borda. Horizontal à
-     direita (não centralizado) p/ não desperdiçar espaço no wizard lg —
-     a centralização exigida é a vertical.
-   - Mobile (<768px, breakpoint único do app): bottom-sheet full-width com
-     radius superior arredondado do token (sm/md/lg) ou full-screen p/ full
-     (única exceção sem alça: header no topo); ALÇA PRIMEIRO no topo absoluto
-     e header (título/X ≥44px) ABAIXO dela — nunca header acima da alça;
-     handle de arrasto (snap do Sheet.tsx), corpo rolável único, targets ≥44px.
-   - Motion: entrada --sheet-enter ease-out-expo, saída mais rápida
-     --sheet-exit; só transform/opacity; reduced-motion no bloco global. */
-.sheet-scrim { position: fixed; inset: 0; z-index: var(--z-overlay); background: var(--sheet-scrim); }
-.sheet-panel { position: fixed; z-index: var(--z-sheet); display: flex; flex-direction: column; width: 100%; overflow: hidden; background: var(--bg-surface); color: var(--ink-950); border-left: 1px solid var(--border); border-radius: var(--sheet-radius); box-shadow: var(--shadow-raised); }
+   - Desktop (regra fechada 2026-12-13): GAVETA LATERAL DIREITA de altura
+     cheia — top/bottom/right = --sheet-margin (24px; full 12px), altura
+     = espaço entre as margens (nunca a do conteúdo: conteúdo curto = respiro
+     no corpo ancorado no topo, rodapé sempre colado no fim do painel),
+     radius COMPLETO --sheet-radius nos 4 cantos, --shadow-raised. Larguras
+     por porte --sheet-width-* — sempre min(token, 100vw - 2*margem).
+   - Mobile (<768px, breakpoint único do app): bottom-sheet 100dvw colado
+     embaixo (left/right/bottom:0 + margin/padding zerados — zero vão
+     lateral), radius só nos cantos superiores, ou full-screen p/ full
+     (exceção sem alça: header no topo). Altura por snap dvh do Sheet.tsx
+     (collapsed 40 / half 70 / full 100; Parear abre em full p/ o QR caber);
+     Drawer legado sem snap: min-height 60dvh, max 92dvh. ALÇA PRIMEIRO no
+     topo absoluto e header (título/X ≥44px) ABAIXO dela; handle de arrasto,
+     corpo rolável único, rodapé com safe-area, targets ≥44px.
+   - Motion: entrada translateX(28px)+fade --sheet-enter (200ms) /
+     translateY no mobile, saída --sheet-exit (150ms) ease-out-expo; só
+     transform/opacity; reduced-motion no bloco global. */
+.sheet-scrim { position: fixed; inset: 0; z-index: var(--z-overlay); padding: 0; margin: 0; background: var(--sheet-scrim); }
+.sheet-panel { position: fixed; z-index: var(--z-sheet); display: flex; flex-direction: column; margin: 0; padding: 0; width: 100%; overflow: hidden; background: var(--bg-surface); color: var(--ink-950); border-left: 1px solid var(--border); border-radius: var(--sheet-radius); box-shadow: var(--shadow-raised); }
 .sheet-width-sm { width: min(var(--sheet-width-sm), calc(100vw - 2 * var(--sheet-margin))); }
 .sheet-width-md { width: min(var(--sheet-width-md), calc(100vw - 2 * var(--sheet-margin))); }
 .sheet-width-lg { width: min(var(--sheet-width-lg), calc(100vw - 2 * var(--sheet-margin))); }
 .sheet-width-full { width: min(var(--sheet-width-full), calc(100vw - 2 * var(--sheet-margin-full))); }
-/* Desktop flutuante: right=margem, top:50% + translateY(-50%) centralizam
-   verticalmente (o transform final do Sheet.tsx compõe o -50% — ver lá). */
-.sheet-panel-desktop { top: 50%; right: var(--sheet-margin); }
-.sheet-panel-desktop.sheet-width-full { right: var(--sheet-margin-full); }
-.sheet-panel-mobile { left: 0; right: 0; bottom: 0; border-left: 0; border-top: 1px solid var(--border); border-radius: var(--sheet-radius) var(--sheet-radius) 0 0; }
-.sheet-panel-mobile.sheet-width-full { top: 0; border-top: 0; border-radius: 0; }
+/* Desktop: altura cheia entre margens (top+bottom fixam a altura; o
+   conteúdo curto vira respiro no .sheet-body, nunca painel encolhido). */
+.sheet-panel-desktop { top: var(--sheet-margin); bottom: var(--sheet-margin); right: var(--sheet-margin); }
+.sheet-panel-desktop.sheet-width-full { top: var(--sheet-margin-full); bottom: var(--sheet-margin-full); right: var(--sheet-margin-full); }
+/* Mobile: 100dvw colado (zera margem/padding herdados); altura vem do
+   inline do Sheet.tsx (snap em dvh). */
+.sheet-panel-mobile { left: 0; right: 0; bottom: 0; width: 100dvw; margin: 0; padding: 0; border-left: 0; border-top: 1px solid var(--border); border-radius: var(--sheet-radius) var(--sheet-radius) 0 0; }
+.sheet-panel-mobile.sheet-width-full { top: 0; width: 100dvw; height: 100dvh; border-top: 0; border-radius: 0; }
 /* Alça mobile: primeiro elemento do painel (topo absoluto), decorativa p/
    foco (aria-hidden no Sheet.tsx); o header vem ABAIXO dela. */
 .sheet-handle { display: grid; height: 44px; flex-shrink: 0; place-items: center; cursor: grab; touch-action: none; }
@@ -691,6 +696,8 @@ table.sr-only { display: block; max-width: 1px; max-height: 1px; overflow: hidde
 .sheet-footer .button-secondary, .sheet-footer .conexoes-danger { min-height: 44px; }
 .sheet-footer-missing { margin-right: auto; color: var(--ink-500); font-size: 11px; line-height: 1.45; }
 @media (max-width: 767px) {
+  .sheet-scrim { padding: 0; margin: 0; }
+  .sheet-panel-mobile { margin: 0; padding: 0; }
   .sheet-header, .sheet-body, .sheet-footer { padding-inline: 14px; }
 }
 
