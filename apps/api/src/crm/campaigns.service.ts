@@ -17,10 +17,23 @@ import type {
   CreateChannelConnectionInput,
   RecipientPage,
   UpdateCampaignInput,
+  PairingCodeDto,
+  PairingQrDto,
+  PairingStatusDto,
   UserDto,
 } from '@avantcrm/contracts';
 import { newId } from '../common/ids.js';
 import { decryptApiKey, encryptApiKey } from '../common/crypto.js';
+import {
+  fetchPairingCode,
+  fetchPairingQr,
+  fetchPairingStatus,
+  formatPairingCode,
+  type BaileygateTransport,
+  type GateInstance,
+  type GateResult,
+} from './baileygate-pairing.js';
+
 
 function toConnectionDto(row: typeof channelConnections.$inferSelect): ChannelConnectionDto {
   return {
@@ -274,6 +287,123 @@ export class CampaignsService {
     } catch {
       return keepStatus();
     }
+  }
+
+  // ── Pareamento (passo "Parear" da jornada Criar -> Parear) ──────────────────
+  // A chave sai só do servidor (cofre da conexão ou env de conexões antigas);
+  // o cliente nunca a vê. Transport é resolvido por conexão (baseUrl própria).
+  private pairingCodeIssued = new Set<string>();
+
+  private resolveApiKey(conn: typeof channelConnections.$inferSelect): string | null {
+    if (conn.apiKeyEncrypted) {
+      try { return decryptApiKey(conn.apiKeyEncrypted); } catch { return process.env.BAILEYGATE_DEFAULT_API_KEY ?? null; }
+    }
+    return process.env.BAILEYGATE_DEFAULT_API_KEY ?? null;
+  }
+
+  private pairingTransport(conn: typeof channelConnections.$inferSelect, apiKey: string): BaileygateTransport {
+    const baseUrl = conn.baseUrl.replace(/\/+$/, '');
+    const headers = { 'x-api-key': apiKey };
+    const raw = async (path: string, accept: string): Promise<GateResult<string>> => {
+      const response = await fetch(`${baseUrl}${path}`, { headers: { ...headers, Accept: accept }, signal: AbortSignal.timeout(20_000) });
+      if (!response.ok) return { ok: false, httpStatus: response.status };
+      return { ok: true, value: await response.text() };
+    };
+    return {
+      getInstance: async (instance) => {
+        const response = await fetch(`${baseUrl}/v1/instances/${encodeURIComponent(instance)}`, { headers, signal: AbortSignal.timeout(20_000) });
+        if (!response.ok) return { ok: false, httpStatus: response.status };
+        return { ok: true, value: (await response.json().catch(() => ({}))) as GateInstance };
+      },
+      getQrSvg: (instance, timeoutMs) => raw(`/v1/instances/${encodeURIComponent(instance)}/qr?format=svg&timeout=${timeoutMs}`, 'image/svg+xml'),
+      requestPairingCode: async (instance, phoneDigits) => {
+        const response = await fetch(`${baseUrl}/v1/instances/${encodeURIComponent(instance)}/pairing-code`, {
+          method: 'POST',
+          headers: { ...headers, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phone: phoneDigits }),
+          signal: AbortSignal.timeout(20_000),
+        });
+        if (!response.ok) return { ok: false, httpStatus: response.status };
+        return { ok: true, value: (await response.json().catch(() => ({}))) as { code?: unknown } };
+      },
+    };
+  }
+
+  private async connectionRowOrThrow(actor: UserDto, id: string) {
+    const row = this.db
+      .select()
+      .from(channelConnections)
+      .where(and(
+        eq(channelConnections.id, id),
+        eq(channelConnections.tenantId, actor.tenantId),
+        scopeCondition(actor, channelConnections.ownerId),
+        isNull(channelConnections.deletedAt),
+      ))
+      .get();
+    if (!row) throw new NotFoundException({ statusCode: 404, message: 'Conexão não encontrada' });
+    return row;
+  }
+
+  private applyPairingStatus(id: string, status: PairingStatusDto['status'], phone?: string | null): void {
+    if (status === 'connected') {
+      this.db.update(channelConnections)
+        .set({ status: 'connected', ...(phone ? { phone } : {}) })
+        .where(eq(channelConnections.id, id))
+        .run();
+      this.pairingCodeIssued.delete(id);
+    } else if (status === 'qr' || status === 'pairing') {
+      this.db.update(channelConnections).set({ status: 'connecting' }).where(eq(channelConnections.id, id)).run();
+    }
+  }
+
+  /** POST /api/conexoes/:id/qr — pede o QR atual (nunca recria a instância). */
+  async getPairingQr(actor: UserDto, id: string): Promise<PairingQrDto> {
+    const conn = await this.connectionRowOrThrow(actor, id);
+    const apiKey = this.resolveApiKey(conn);
+    if (!apiKey) return fetchPairingQr({ getInstance: async () => { throw new Error('no-key'); }, getQrSvg: async () => { throw new Error('no-key'); }, requestPairingCode: async () => { throw new Error('no-key'); } }, conn.instance, { hasKey: false, codeIssued: false });
+    const result = await fetchPairingQr(this.pairingTransport(conn, apiKey), conn.instance, {
+      hasKey: true,
+      codeIssued: this.pairingCodeIssued.has(id),
+    });
+    this.applyPairingStatus(id, result.status, result.phone ?? null);
+    if (result.status === 'connected' && !result.phone) {
+      const row = this.db.select().from(channelConnections).where(eq(channelConnections.id, id)).get();
+      return { ...result, phone: row?.phone ?? null };
+    }
+    return result;
+  }
+
+  /** GET /api/conexoes/:id/status — polling leve (só status, sem pedir QR). */
+  async getPairingStatus(actor: UserDto, id: string): Promise<PairingStatusDto> {
+    const conn = await this.connectionRowOrThrow(actor, id);
+    const apiKey = this.resolveApiKey(conn);
+    if (!apiKey) return { status: 'error', message: 'Esta conexão ainda não tem credencial configurada. Edite a conexão ou peça ao responsável do time para configurá-la.', phone: null };
+    const result = await fetchPairingStatus(this.pairingTransport(conn, apiKey), conn.instance, {
+      hasKey: true,
+      codeIssued: this.pairingCodeIssued.has(id),
+    });
+    this.applyPairingStatus(id, result.status, result.phone ?? null);
+    if (result.status === 'connected' && !result.phone) {
+      const row = this.db.select().from(channelConnections).where(eq(channelConnections.id, id)).get();
+      return { ...result, phone: row?.phone ?? null };
+    }
+    return result;
+  }
+
+  /** POST /api/conexoes/:id/pairing-code — emite código para o número informado. */
+  async getPairingCode(actor: UserDto, id: string, phone: string): Promise<PairingCodeDto> {
+    const conn = await this.connectionRowOrThrow(actor, id);
+    const apiKey = this.resolveApiKey(conn);
+    const digits = phone.replace(/\D/g, '');
+    const withDdi = digits.length === 10 || digits.length === 11 ? `55${digits}` : digits;
+    if (!apiKey) return { status: 'error', message: 'Esta conexão ainda não tem credencial configurada. Edite a conexão ou peça ao responsável do time para configurá-la.' };
+    const result = await fetchPairingCode(this.pairingTransport(conn, apiKey), conn.instance, phone, { hasKey: true });
+    if (result.status === 'pairing' && result.code) {
+      this.pairingCodeIssued.add(id);
+      this.db.update(channelConnections).set({ status: 'connecting' }).where(eq(channelConnections.id, id)).run();
+      return { ...result, code: formatPairingCode(result.code), phone: result.phone ?? withDdi };
+    }
+    return result;
   }
 
   async getConnection(actor: UserDto, id: string): Promise<ChannelConnectionDto> {

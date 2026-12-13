@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { Sheet } from './Sheet';
+import { ParearConexaoSheet } from './ParearConexaoSheet';
 import '../styles/conexoes.css';
 import { apiRequest, errorMessage } from '../lib/api';
 import type { ChannelConnectionDto } from '@avantcrm/contracts';
@@ -8,9 +9,11 @@ interface NovaConexaoSheetProps {
   open: boolean;
   onClose: () => void;
   onSuccess: (connection: ChannelConnectionDto) => void;
+  /** Recebe a conexão já conectada (passo 2 concluído) para a lista refletir na hora. */
+  onConnected?: (connection: ChannelConnectionDto) => void;
   triggerId?: string;
 }
-export function NovaConexaoSheet({ open, onClose, onSuccess, triggerId }: NovaConexaoSheetProps) {
+export function NovaConexaoSheet({ open, onClose, onSuccess, onConnected, triggerId }: NovaConexaoSheetProps) {
   const formRef = useRef<HTMLFormElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState('');
@@ -19,6 +22,10 @@ export function NovaConexaoSheet({ open, onClose, onSuccess, triggerId }: NovaCo
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  // Passo 2 da jornada: após o 201, a MESMA jornada continua no pareamento
+  // (Sheet própria por cima, sem remontar o formulário). Fechar ali volta
+  // ao silêncio da lista — a conexão já existe e fica com a ação "Parear".
+  const [createdConnection, setCreatedConnection] = useState<ChannelConnectionDto | null>(null);
 
   const isDirty = name.trim() !== '' || instance.trim() !== '';
   const discardObjectName = name.trim() || instance.trim();
@@ -45,6 +52,13 @@ export function NovaConexaoSheet({ open, onClose, onSuccess, triggerId }: NovaCo
   };
 
   const handleDiscard = () => {
+    resetForm();
+    setCreatedConnection(null);
+    onClose();
+  };
+
+  const handleParearClose = () => {
+    setCreatedConnection(null);
     resetForm();
     onClose();
   };
@@ -74,10 +88,12 @@ export function NovaConexaoSheet({ open, onClose, onSuccess, triggerId }: NovaCo
         method: 'POST',
         body: { name: name.trim(), instance: instance.trim() },
       });
-      // Sempre propaga a conexão criada (mesmo sem telefone ainda) para que ela apareça na lista
+      // Sempre propaga a conexão criada (mesmo sem telefone ainda) para que ela apareça na lista.
+      // Não fecha: transiciona para o passo 2 "Parear" mantendo o contexto.
       onSuccess(response);
+      setCreatedConnection(response.status === 'connected' ? null : response);
       resetForm();
-      onClose();
+      if (response.status === 'connected') onClose();
     } catch (error) {
       setSubmitError(`Não foi possível criar a conexão. ${errorMessage(error)}`);
     } finally {
@@ -90,8 +106,9 @@ export function NovaConexaoSheet({ open, onClose, onSuccess, triggerId }: NovaCo
      Uma ação primária no rodapé ("Criar conexão"); Cancelar é secundário. Placeholders
      são exemplos de formato, não repetição do label. */
   return (
+    <>
     <Sheet
-      open={open}
+      open={open && !createdConnection}
       onClose={handleCloseRequest}
       title="Nova conexão"
       width="md"
@@ -127,6 +144,18 @@ export function NovaConexaoSheet({ open, onClose, onSuccess, triggerId }: NovaCo
       }
     >
       <form ref={formRef} onSubmit={handleSubmit} className="space-y-5">
+        <ol className="parear-stepper" aria-label="Etapas da conexão">
+          <li className="parear-step parear-step-active" aria-current="step">
+            <span className="parear-step-rail" aria-hidden="true" />
+            <span className="parear-step-num" aria-hidden="true">1</span>
+            <span>Criar</span>
+          </li>
+          <li className="parear-step">
+            <span className="parear-step-rail parear-step-rail-done" aria-hidden="true" />
+            <span className="parear-step-num" aria-hidden="true">2</span>
+            <span>Parear</span>
+          </li>
+        </ol>
         <div className="field">
           <label htmlFor="conexao-name" className="field-label">
             Nome da conexão
@@ -197,5 +226,16 @@ export function NovaConexaoSheet({ open, onClose, onSuccess, triggerId }: NovaCo
         )}
       </form>
     </Sheet>
+    <ParearConexaoSheet
+      open={open && createdConnection !== null}
+      onClose={handleParearClose}
+      connection={createdConnection}
+      origin="criar"
+      onConnected={(connected) => {
+        onConnected?.(connected);
+        setCreatedConnection(null);
+      }}
+    />
+    </>
   );
 }

@@ -791,6 +791,46 @@ export const campaignRecipientsQuerySchema = z.object({
 });
 
 export type CreateChannelConnectionInput = z.infer<typeof createChannelConnectionSchema>;
+
+/* Pareamento WhatsApp (passo "Parear" da jornada Criar -> Parear).
+   Contrato interno único: a UI consome só isto; o formato real do Baileygate
+   (GET /v1/instances/:instance[/qr], POST .../pairing-code) fica atrás do
+   adaptador no backend (apps/api/src/crm/baileygate-pairing.ts).
+   `qrSvg` é o SVG renderizado pelo gate (fundo claro garantido pelo servidor);
+   o cliente nunca recebe a api key nem o qr bruto com estrutura do fornecedor. */
+export type PairingStatus = 'disconnected' | 'qr' | 'pairing' | 'connected' | 'error';
+
+export interface PairingQrDto {
+  status: PairingStatus;
+  /** SVG do QR (viewBox quadrado), pronto para <img>/inline. Ausente quando conectado/erro. */
+  qrSvg?: string;
+  /** ISO quando o QR atual expira (gate não informa: estimado em +60s da emissão — ver adaptador). */
+  expiresAt?: string | null;
+  /** Telefone conectado (dígitos) quando status==='connected' e o gate informar. */
+  phone?: string | null;
+  /** Mensagem pt-BR pronta para o usuário (erro/precondição), nunca stack nem payload do fornecedor cru. */
+  message?: string;
+}
+
+export interface PairingStatusDto {
+  status: PairingStatus;
+  phone?: string | null;
+  message?: string;
+}
+
+export const pairingCodeRequestSchema = z.object({
+  phone: z.string().trim().min(8).max(20).regex(/^[0-9+()\- ]+$/, 'Informe um número válido com DDD, ex.: 11 99999-9999.'),
+});
+export type PairingCodeRequestInput = z.infer<typeof pairingCodeRequestSchema>;
+
+export interface PairingCodeDto {
+  status: PairingStatus;
+  /** Código agrupado para exibição (ex.: ABCD-1234); copiar usa o mesmo valor. */
+  code?: string;
+  /** Telefone usado no código (dígitos com DDI), para a instrução "digite no aparelho +55…". */
+  phone?: string | null;
+  message?: string;
+}
 export type CampaignCsvPreview = z.infer<typeof campaignCsvPreviewSchema>;
 export type CreateCampaignFromContactsInput = z.input<typeof createCampaignFromContactsSchema>;
 export type CreateCampaignFromCsvInput = z.input<typeof createCampaignFromCsvSchema>;

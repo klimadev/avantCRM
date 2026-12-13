@@ -1684,7 +1684,12 @@ function CreateCampaignSheet({
         onSuccess={(connection) => {
           onConnectionCreated(connection);
           setCreateState((s) => ({ ...s, connectionId: connection.id, error: null }));
-          setNovaConexaoOpen(false);
+          // Não fecha aqui: o passo 2 (Parear) continua dentro do NovaConexaoSheet;
+          // o fechamento vem de onClose dele (Parear depois) ou do sucesso.
+        }}
+        onConnected={(connection) => {
+          onConnectionCreated(connection);
+          setCreateState((s) => ({ ...s, connectionId: connection.id, error: null }));
         }}
         triggerId="nova-conexao-button"
       />

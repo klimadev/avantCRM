@@ -235,3 +235,89 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
 }
+
+/* ── Pareamento WhatsApp (passo 2) ───────────────────────────────────────────
+   Inventário de intenção (design-spec):
+   - [PAIR-001] QR sobre --qr-bg branco forçado: a câmera lê mesmo com SO em
+     modo escuro; contraste do código é a prioridade absoluta desta tela.
+   - [PAIR-002] Moldura de cantos em trilho-rail laranja 3px (assinatura do
+     app) + borda nítida; sem glow, sem sombra colorida.
+   - [PAIR-003] Stepper 1 Criar -> 2 Parear legível: ativo com rail laranja,
+     concluído com check; é navegação de contexto, não decoração.
+   - [PAIR-004] Expirado esmaece o QR (opacity) com overlay rotulado + ação,
+     nunca some sem explicação. Pulso do "Aguardando QR" e entrada do check
+     param sob reduced-motion (bloco único global já reduz durações; aqui
+     desligamos a iteração explicitamente).
+   - [PAIR-005] Motion 150-250ms ease-out-expo, só transform/opacity. */
+:root {
+  --qr-bg: #fff;
+}
+
+.parear { display: grid; gap: 14px; justify-items: center; }
+.parear-stepper { display: flex; gap: 16px; width: 100%; margin: 0; padding: 0 0 12px; list-style: none; border-bottom: 1px solid var(--border); }
+.parear-step { position: relative; display: inline-flex; align-items: center; gap: 7px; padding-left: 10px; font-size: 12px; font-weight: 700; color: var(--ink-700); }
+.parear-step-rail { position: absolute; left: 0; top: 50%; width: var(--signature-rail-width); height: 18px; border-radius: 0 3px 3px 0; background: var(--bg-subtle); transform: translateY(-50%); }
+.parear-step-active .parear-step-rail { background: var(--orange-500); }
+.parear-step-done { color: var(--ink-500); font-weight: 600; }
+.parear-step-num { display: grid; width: 22px; height: 22px; place-items: center; border-radius: 50%; background: var(--bg-subtle); color: var(--ink-700); font-size: 11px; font-weight: 800; }
+.parear-step-active .parear-step-num { background: var(--orange-500); color: #fff; }
+
+.parear-instruction { margin: 0; text-align: center; font-size: 13px; font-weight: 600; color: var(--ink-950); line-height: 1.45; }
+.parear-live { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: var(--ink-700); }
+.parear-live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warning); box-shadow: 0 0 0 2px var(--bg-surface); animation: parearPulse 1.6s var(--ease-out-expo) infinite; }
+.parear-live-dot-on { background: var(--success); animation: none; }
+@keyframes parearPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+.parear-tabs { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--bg-subtle); border: 1px solid var(--border); }
+.parear-tab { min-height: 32px; padding: 6px 14px; border: 0; border-radius: 999px; background: transparent; color: var(--ink-700); font-size: 12px; font-weight: 700; cursor: pointer; transition: background var(--motion-fast) var(--ease-out-expo), color var(--motion-fast) var(--ease-out-expo); }
+.parear-tab:hover { color: var(--ink-950); }
+.parear-tab-active { background: var(--bg-surface); color: var(--ink-950); box-shadow: inset 0 0 0 1px var(--border-strong), var(--shadow-rest); }
+
+.parear-qr-zone, .parear-code-zone { display: grid; gap: 10px; justify-items: center; width: 100%; }
+.parear-qr-frame { position: relative; width: min(320px, 100%); aspect-ratio: 1; display: grid; place-items: center; background: var(--qr-bg); border: 1px solid var(--border-strong); border-radius: 12px; box-shadow: var(--shadow-rest); overflow: hidden; }
+.parear-qr-img { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+.parear-qr-frame-expired .parear-qr-img, .parear-qr-frame-expired .parear-qr-empty { opacity: 0.25; }
+.parear-corner { position: absolute; width: 22px; height: 22px; border-color: var(--orange-500); border-style: solid; z-index: 2; }
+.parear-corner-tl { top: 8px; left: 8px; border-width: 3px 0 0 3px; border-radius: 6px 0 0 0; }
+.parear-corner-tr { top: 8px; right: 8px; border-width: 3px 3px 0 0; border-radius: 0 6px 0 0; }
+.parear-corner-bl { bottom: 8px; left: 8px; border-width: 0 0 3px 3px; border-radius: 0 0 0 6px; }
+.parear-corner-br { bottom: 8px; right: 8px; border-width: 0 3px 3px 0; border-radius: 0 0 6px 0; }
+.parear-qr-overlay { position: absolute; inset: 0; z-index: 3; display: grid; place-content: center; justify-items: center; gap: 6px; padding: 16px; text-align: center; background: rgba(255, 255, 255, 0.72); animation: parearFadeIn var(--motion-base) var(--ease-out-expo); }
+.parear-qr-overlay strong { font-size: 18px; font-weight: 800; letter-spacing: -0.01em; color: var(--ink-950); }
+.parear-qr-overlay span { font-size: 12px; color: var(--ink-700); line-height: 1.45; }
+@keyframes parearFadeIn { from { opacity: 0; } to { opacity: 1; } }
+.parear-qr-loading, .parear-qr-empty { display: grid; justify-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: var(--ink-700); text-align: center; padding: 16px; }
+.parear-countdown { margin: 0; font-size: 12px; color: var(--ink-700); }
+.parear-countdown strong { color: var(--ink-950); font-family: var(--font-mono); }
+.parear-hint { margin: 0; font-size: 11px; color: var(--ink-500); text-align: center; line-height: 1.45; }
+
+.parear-code-instruction { margin: 0; text-align: center; font-size: 12px; color: var(--ink-700); line-height: 1.5; }
+.parear-code-zone .field { width: 100%; }
+.parear-code-submit { margin-top: 4px; min-height: 40px; }
+.parear-code-box { display: grid; gap: 10px; justify-items: center; width: 100%; padding: 16px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--qr-bg); box-shadow: var(--shadow-rest); }
+.parear-code-value { font-family: var(--font-mono); font-size: 28px; font-weight: 700; letter-spacing: 0.08em; color: var(--ink-950); text-align: center; }
+
+.parear-success { display: grid; justify-items: center; gap: 8px; text-align: center; animation: parearFadeIn var(--motion-base) var(--ease-out-expo); }
+.parear-success strong { font-size: 16px; font-weight: 800; letter-spacing: -0.01em; color: var(--ink-950); }
+.parear-success-phone { font-family: var(--font-mono); font-size: 13px; color: var(--success-strong); }
+.parear-success-check { color: var(--success); }
+.parear-success-circle { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-dasharray: 151; stroke-dashoffset: 151; animation: parearDraw 280ms var(--ease-out-expo) forwards; }
+.parear-success-mark { fill: none; stroke: currentColor; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 36; stroke-dashoffset: 36; animation: parearDraw 220ms var(--ease-out-expo) 120ms forwards; }
+@keyframes parearDraw { to { stroke-dashoffset: 0; } }
+
+.parear-error { width: 100%; flex-wrap: wrap; }
+.parear-back { justify-self: start; font-size: 12px; font-weight: 700; }
+
+/* Pílula "Aguardando QR" (connecting): pulso sutil no ponto; reduced-motion desliga. */
+.conex-status.connecting .conex-dot { animation: parearPulse 1.6s var(--ease-out-expo) infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .parear-live-dot, .conex-status.connecting .conex-dot { animation: none !important; }
+  .parear-success-circle, .parear-success-mark { animation: none !important; stroke-dashoffset: 0 !important; }
+  .parear-qr-overlay { animation: none !important; }
+}
+
+/* Botão "Parear" visível na célula de status — texto sempre visível no desktop
+   (os rótulos das ações-ícone da tabela são display:none fora do mobile). */
+.conex-status-cell { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.conex-parear-button { white-space: nowrap; }

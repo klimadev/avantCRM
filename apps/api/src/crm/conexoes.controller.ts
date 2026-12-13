@@ -11,8 +11,12 @@ import {
 } from '@nestjs/common';
 import {
   createChannelConnectionSchema,
+  pairingCodeRequestSchema,
   type ChannelConnectionDto,
   type CreateChannelConnectionInput,
+  type PairingCodeDto,
+  type PairingQrDto,
+  type PairingStatusDto,
   type UserDto,
 } from '@avantcrm/contracts';
 import { AuthGuard } from '../auth/auth.guard.js';
@@ -79,5 +83,28 @@ export class ConexoesController {
   @RequirePermission('campaigns.manage')
   async syncPhone(@CurrentUser() actor: UserDto, @Param('id') id: string): Promise<{ phone: string; status: string }> {
     return this.campaigns.syncPhone(actor, id);
+  }
+
+  // Pareamento: QR/pairing/status normalizados; a api key nunca sai do servidor.
+  @Post(':id/qr')
+  @RequirePermission('campaigns.manage')
+  async pairingQr(@CurrentUser() actor: UserDto, @Param('id') id: string): Promise<PairingQrDto> {
+    return this.campaigns.getPairingQr(actor, id);
+  }
+
+  @Get(':id/status')
+  @RequirePermission('campaigns.view')
+  async pairingStatus(@CurrentUser() actor: UserDto, @Param('id') id: string): Promise<PairingStatusDto> {
+    return this.campaigns.getPairingStatus(actor, id);
+  }
+
+  @Post(':id/pairing-code')
+  @RequirePermission('campaigns.manage')
+  async pairingCode(
+    @CurrentUser() actor: UserDto,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(pairingCodeRequestSchema)) input: { phone: string },
+  ): Promise<PairingCodeDto> {
+    return this.campaigns.getPairingCode(actor, id, input.phone);
   }
 }

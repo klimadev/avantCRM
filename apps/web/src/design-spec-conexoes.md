@@ -204,3 +204,14 @@ Calma operacional: densidade existente, ícones autorais, motion causal de 150�
 - [CONEX-170] Faça toda variante danger abrir confirmação, nunca executar na primeira ativação | Atual: "Remover conexão" variant danger dispara a remoção imediata — ConexoesPage.tsx:173-195 | Severidade: P0
 - [CONEX-171] Se o restore do undo falhar, mostre erro nomeando a conexão + ação `Tentar novamente`, sem perder o undo | Atual: undo só tem caminho de sucesso com prepend na lista — ConexoesPage.tsx:96-102 | Severidade: P1
 - [CONEX-172] Mantenha o anúncio da remoção como `role="alert"` com o nome do objeto e a ação de desfazer no mesmo banner | Atual: ✓ undo anunciado com nome + botão Desfazer — ConexoesPage.tsx:232-241 | Severidade: P1
+
+## 13 Pareamento WhatsApp (passo 2 da jornada Criar -> Parear)
+
+- [PAIR-001] Force fundo branco do QR via token `--qr-bg` (#fff) na moldura, mesmo com o SO em modo escuro | Atual: ✓ `.parear-qr-frame` usa `var(--qr-bg)` — conexoes.css (parear) | Severidade: P0
+- [PAIR-002] Enquadre o QR com cantos do trilho-rail (3px laranja `--signature-rail-width`/orange-500) + borda nítida, sem glow/sombra colorida | Atual: ✓ `.parear-corner-*` 3px `--orange-500` — conexoes.css | Severidade: P1
+- [PAIR-003] Mostre o stepper Criar -> Parear com o passo ativo em rail laranja e o concluído com check, mantendo o contexto pós-201 | Atual: ✓ `.parear-stepper` nos dois Sheets da jornada | Severidade: P1
+- [PAIR-004] Ao expirar, esmaecer o QR (não sumir) com overlay "Expirou" + ação evidente "Gerar novo QR" que só repete o pedido do QR | Atual: ✓ `.parear-qr-frame-expired` + overlay com botão | Severidade: P0
+- [PAIR-005] Pulsar só o ponto de "Aguardando QR"/status ao vivo, e desligar pulso e desenho do check sob `prefers-reduced-motion` | Atual: ✓ bloco local reduced-motion desliga `parearPulse`/draw | Severidade: P1
+- [PAIR-006] Nunca chamar o fornecedor de WhatsApp pelo nome no passo de pareamento; copy sentence-case com instrução de 1 linha | Atual: ✓ "Escaneie com o WhatsApp do número que vai atender." — ParearConexaoSheet.tsx | Severidade: P2
+- [PAIR-007] Exibir código de pareamento grande em mono agrupado com copiar em 1 clique e confirmação "Copiado" + check | Atual: ✓ `.parear-code-value` 28px mono + estado copied | Severidade: P1
+- [PAIR-008] Manter a ação primária "Parear" (botão texto) evidente na linha desconectada, não só ícone na lista de ações | Atual: ✓ botão texto primário na célula de status, oculto quando connected — ConexoesPage.tsx | Severidade: P1

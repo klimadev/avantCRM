@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { NovaConexaoSheet } from '../components/NovaConexaoSheet';
 import { EditarConexaoSheet } from '../components/EditarConexaoSheet';
+import { ParearConexaoSheet } from '../components/ParearConexaoSheet';
 import { DataTable, DataTableColumn, DataTableRowAction } from '../components/DataTable/DataTable';
 import { Icon } from '../components/Icon';
 import { Sheet } from '../components/Sheet';
@@ -34,7 +35,7 @@ function getStatusLabel(status: ChannelConnectionDto['status']): string {
     case 'error':
       return 'Erro';
     case 'connecting':
-      return 'Conectando';
+      return 'Aguardando QR';
     default:
       return 'Desconhecido';
   }
@@ -53,6 +54,7 @@ export function ConexoesPage() {
   const [novaConexaoOpen, setNovaConexaoOpen] = useState(false);
   const [editarConexaoOpen, setEditarConexaoOpen] = useState(false);
   const [editingConnection, setEditingConnection] = useState<ChannelConnectionDto | null>(null);
+  const [parearConnection, setParearConnection] = useState<ChannelConnectionDto | null>(null);
   const [undones, setUndones] = useState<ChannelConnectionDto[]>([]);
   const [removerOpen, setRemoverOpen] = useState(false);
   const [removerTarget, setRemoverTarget] = useState<ChannelConnectionDto | null>(null);
@@ -103,7 +105,11 @@ export function ConexoesPage() {
   }, [fetchConnections]);
 
   const handleCreateConnection = async (newConnection: ChannelConnectionDto) => {
-    setConnections((prev) => [newConnection, ...prev]);
+    setConnections((prev) => (prev.some((c) => c.id === newConnection.id) ? prev : [newConnection, ...prev]));
+  };
+
+  const handleConnectedConnection = async (connectedConnection: ChannelConnectionDto) => {
+    setConnections((prev) => prev.map((c) => (c.id === connectedConnection.id ? connectedConnection : c)));
   };
 
   const handleUpdateConnection = async (updatedConnection: ChannelConnectionDto) => {
@@ -205,9 +211,22 @@ export function ConexoesPage() {
       key: 'status',
       header: 'Status',
       render: (_, connection) => (
-        <span className={getStatusClass(connection.status)}>
-          <span className="conex-dot" aria-hidden="true" />
-          {getStatusLabel(connection.status)}
+        <span className="conex-status-cell">
+          <span className={getStatusClass(connection.status)}>
+            <span className="conex-dot" aria-hidden="true" />
+            {getStatusLabel(connection.status)}
+          </span>
+          {connection.status !== 'connected' && (
+            <button
+              type="button"
+              className="button button-primary button-compact conex-parear-button"
+              onClick={() => setParearConnection(connection)}
+              aria-label={`Parear WhatsApp de ${connection.name}`}
+            >
+              <Icon name="phone" size={13} aria-hidden="true" />
+              Parear
+            </button>
+          )}
         </span>
       ),
     },
@@ -352,7 +371,16 @@ export function ConexoesPage() {
         open={novaConexaoOpen}
         onClose={() => setNovaConexaoOpen(false)}
         onSuccess={handleCreateConnection}
+        onConnected={handleConnectedConnection}
         triggerId="nova-conexao-button"
+      />
+
+      <ParearConexaoSheet
+        open={parearConnection !== null}
+        onClose={() => setParearConnection(null)}
+        connection={parearConnection}
+        origin="lista"
+        onConnected={handleConnectedConnection}
       />
 
       <EditarConexaoSheet
