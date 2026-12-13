@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  isPlan,
   type CreateInviteInput,
   type InviteDto,
   type PlatformAuditPageDto,
@@ -92,6 +93,10 @@ export class PlatformService {
     requireSuperAdmin(actor);
     const tenant = this.db.select().from(tenants).where(eq(tenants.id, id)).get();
     if (!tenant) throw new NotFoundException({ statusCode: 404, message: 'Tenant não encontrado' });
+
+    if (input.plan !== undefined && !isPlan(input.plan)) {
+      throw new BadRequestException({ statusCode: 400, message: 'Plano inválido. Informe um plano válido.' });
+    }
 
     const changes = {
       ...(input.plan !== undefined ? { plan: input.plan } : {}),
@@ -204,6 +209,9 @@ export class PlatformService {
     }
     if (!input.companyName || !input.document) {
       throw new BadRequestException({ statusCode: 400, message: 'Nome da empresa e documento são obrigatórios' });
+    }
+    if (input.plan !== undefined && !isPlan(input.plan)) {
+      throw new BadRequestException({ statusCode: 400, message: 'Plano inválido. Informe um plano válido.' });
     }
 
     const trialDays = input.trialDays ?? 14;

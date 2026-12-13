@@ -7,6 +7,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  isPlan,
   type AcceptInviteInput,
   type InvitePreviewDto,
   type InviteValidationDto,
@@ -185,7 +186,7 @@ export class RegistrationService {
         cnpj,
         cpf,
         ownerName: input.name,
-        plan: invite.plan ?? 'Starter',
+        plan: isPlan(invite.plan) ? invite.plan : 'Starter',
         mrrCents: 0,
         status: 'TRIAL',
         trialDays,

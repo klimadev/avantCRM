@@ -16,7 +16,7 @@ import { verifyPassword } from '../src/auth/password.js';
 import { AuditService } from '../src/common/audit.service.js';
 import { QuotaService } from '../src/common/quota.service.js';
 import { createDatabase, type AppDatabase } from '../src/database/database.js';
-import { invites, roles, users } from '../src/database/schema.js';
+import { invites, roles, tenants, users } from '../src/database/schema.js';
 import { seedDatabase } from '../src/database/seed.js';
 import { InvitesController } from '../src/registration/invites.controller.js';
 import { RegistrationController } from '../src/registration/registration.controller.js';
@@ -67,6 +67,15 @@ describe('RegistrationService — aceite de convite', () => {
     const session = await auth.login({ email: invite.email ?? '', password });
     expect(session.user).toMatchObject({ email: invite.email ?? '', name: 'Responsável Empresa', tenantId: result.tenantId });
     expect(auth.authenticate(session.token).id).toBe(session.user.id);
+  });
+
+  it('convite legado com plano fora do enum cria tenant no plano padrão válido', async () => {
+    const invite = seedInvite('demo-convite-empresa');
+    dbFixture.update(invites).set({ plan: '90' as never }).where(eq(invites.id, invite.id)).run();
+
+    const result = await registration.accept(invite.token, { name: 'Responsável Empresa', password });
+
+    expect(dbFixture.select().from(tenants).where(eq(tenants.id, result.tenantId!)).get()!.plan).toBe('Starter');
   });
 
   it('retorna 404 para token inválido e 410 para expirado ou já utilizado', async () => {

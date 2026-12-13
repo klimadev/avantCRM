@@ -1,4 +1,4 @@
-import type { DataScope, DealStatus, FinancialStatus, Permission } from '@avantcrm/contracts';
+import type { DataScope, DealStatus, FinancialStatus, Permission, Plan } from '@avantcrm/contracts';
 import { relations } from 'drizzle-orm';
 import {
   index,
@@ -16,7 +16,7 @@ export const tenants = sqliteTable('tenants', {
   cnpj: text('cnpj'),
   cpf: text('cpf'),
   ownerName: text('owner_name').notNull().default(''),
-  plan: text('plan').notNull().default('Enterprise'),
+  plan: text('plan').$type<Plan>().notNull().default('Enterprise'),
   mrrCents: integer('mrr_cents').notNull().default(0),
   status: text('status').$type<'EM DIA' | 'TRIAL' | 'ATRASADO'>().notNull().default('EM DIA'),
   trialDays: integer('trial_days').notNull().default(0),
@@ -261,7 +261,7 @@ export const invites = sqliteTable('invites', {
   email: text('email'),
   roleId: text('role_id'),
   teamId: text('team_id'),
-  plan: text('plan'),
+  plan: text('plan').$type<Plan>(),
   maxUsers: integer('max_users'),
   maxDeals: integer('max_deals'),
   maxFunnels: integer('max_funnels'),

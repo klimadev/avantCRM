@@ -25,6 +25,8 @@ export const taskGroups = ['Em Execução Hoje', 'Liderança e SLA', 'Backlog da
 export const platformTenantStatuses = ['EM DIA', 'TRIAL', 'ATRASADO'] as const;
 export const invoiceStatuses = ['PAGA', 'PENDENTE', 'ATRASADA'] as const;
 export const inviteKinds = ['INTERNAL', 'COMPANY'] as const;
+export const plans = ['Starter', 'Enterprise'] as const;
+export const planSchema = z.enum(plans, { message: 'Plano inválido. Informe um plano válido.' });
 export const memberStatuses = ['Online', 'Ativo', 'Em tarefa', 'Inativo'] as const;
 
 export type DataScope = (typeof dataScopes)[number];
@@ -33,6 +35,9 @@ export type TaskGroup = (typeof taskGroups)[number];
 export type PlatformTenantStatus = (typeof platformTenantStatuses)[number];
 export type InvoiceStatus = (typeof invoiceStatuses)[number];
 export type InviteKind = (typeof inviteKinds)[number];
+export type Plan = z.infer<typeof planSchema>;
+export const isPlan = (value: string | null | undefined): value is Plan =>
+  value != null && (plans as readonly string[]).includes(value);
 export type MemberStatus = (typeof memberStatuses)[number];
 export type DealStatus = (typeof dealStatuses)[number];
 export type DealChannel = (typeof dealChannels)[number];
@@ -894,7 +899,7 @@ export const createInviteSchema = z.preprocess(legacyDocumentPreprocess, z.objec
   email: z.string().trim().email().max(254).transform((value) => value.toLowerCase()).optional(),
   roleId: z.string().min(1).optional(),
   teamId: z.string().min(1).optional(),
-  plan: z.string().trim().min(2).max(40).optional(),
+  plan: planSchema.optional(),
   maxUsers: z.number().int().min(1).max(10_000).optional(),
   maxDeals: z.number().int().min(1).max(1_000_000).optional(),
   maxFunnels: z.number().int().min(1).max(1_000).optional(),
@@ -999,7 +1004,7 @@ export const createChecklistKeySchema = z.object({
 });
 
 export const updatePlatformTenantSchema = z.object({
-  plan: z.string().trim().min(2).max(40).optional(),
+  plan: planSchema.optional(),
   status: z.enum(platformTenantStatuses).optional(),
   mrrCents: z.number().int().nonnegative().max(1_000_000_000_000).optional(),
   trialDays: z.number().int().min(0).max(365).optional(),

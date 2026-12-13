@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
-import type { PlatformTenantDto, PlatformTenantStatus, UpdatePlatformTenantInput } from '@avantcrm/contracts';
+import { isPlan, plans, type PlatformTenantDto, type PlatformTenantStatus, type UpdatePlatformTenantInput } from '@avantcrm/contracts';
 import { Icon } from '../Icon';
 import { EmptyState, ErrorState, LoadingSkeleton, Modal } from '../Ui';
 import { DataTable, type DataTableColumn, type DataTableRowAction, type SortDirection } from '../DataTable';
@@ -151,10 +151,12 @@ function TenantEditModal({ tenant, onClose, onSave }: { tenant: PlatformTenantDt
     event.preventDefault();
     const mrrCents = parseCurrencyToCents(form.mrr);
     if (mrrCents === null || mrrCents > 1_000_000_000_000) { setError('Informe um MRR válido de até R$ 10 bilhões.'); return; }
+    const plan = form.plan.trim();
+    if (!isPlan(plan)) { setError('Selecione um plano válido para salvar.'); return; }
     setSaving(true);
     setError(null);
     try {
-      await onSave({ plan: form.plan.trim(), status: form.status, mrrCents, trialDays: Number(form.trialDays), maxUsers: Number(form.maxUsers), maxDeals: Number(form.maxDeals), maxFunnels: Number(form.maxFunnels), maxApiCalls: Number(form.maxApiCalls) });
+      await onSave({ plan, status: form.status, mrrCents, trialDays: Number(form.trialDays), maxUsers: Number(form.maxUsers), maxDeals: Number(form.maxDeals), maxFunnels: Number(form.maxFunnels), maxApiCalls: Number(form.maxApiCalls) });
     } catch (reason) {
       setError(errorMessage(reason));
       setSaving(false);
@@ -167,7 +169,7 @@ function TenantEditModal({ tenant, onClose, onSave }: { tenant: PlatformTenantDt
         <p className="modal-intro">Atualize o plano, a situação, o MRR e os limites deste workspace.</p>
         {error && <div className="form-error" role="alert"><Icon name="warning" size={16} /><span>{error}</span></div>}
         <div className="platform-form-grid">
-          <label className="field"><span>Plano</span><input className="text-input" required minLength={2} maxLength={40} value={form.plan} onChange={(event) => update('plan', event.target.value)} disabled={saving} /></label>
+          <label className="field"><span>Plano</span><select className="text-input" required value={form.plan} onChange={(event) => update('plan', event.target.value)} disabled={saving}>{!isPlan(form.plan) ? <option value={form.plan}>{form.plan}</option> : null}{plans.map((plan) => <option key={plan} value={plan}>{plan}</option>)}</select>{!isPlan(form.plan) ? <span className="field-hint">Plano atual fora dos planos válidos; escolha um plano para salvar.</span> : null}</label>
           <label className="field"><span>Status</span><select className="text-input" value={form.status} onChange={(event) => update('status', event.target.value as PlatformTenantStatus)} disabled={saving}><option value="EM DIA">EM DIA</option><option value="TRIAL">TRIAL</option><option value="ATRASADO">ATRASADO</option></select></label>
           <label className="field"><span>MRR mensal (R$)</span><input className="text-input" required inputMode="decimal" placeholder="0,00" value={form.mrr} onChange={(event) => update('mrr', event.target.value)} disabled={saving} /></label>
           <NumberField label="Dias de trial restantes" value={form.trialDays} min={0} max={365} onChange={(value) => update('trialDays', value)} disabled={saving} />

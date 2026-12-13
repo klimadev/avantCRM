@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
-import type { CreateInviteInput, InviteDto } from '@avantcrm/contracts';
+import { plans, type CreateInviteInput, type InviteDto, type Plan } from '@avantcrm/contracts';
 import { Icon } from '../Icon';
 import { EmptyState, ErrorState, LoadingSkeleton, Modal } from '../Ui';
 import { DataTable, type DataTableColumn, type DataTableRowAction, type SortDirection } from '../DataTable';
@@ -137,7 +137,7 @@ interface InviteForm {
   documentType: 'CNPJ' | 'CPF';
   document: string;
   email: string;
-  plan: string;
+  plan: Plan | '';
   maxUsers: string;
   maxDeals: string;
   maxFunnels: string;
@@ -160,11 +160,12 @@ function InviteModal({ onClose, onCreate }: { onClose: () => void; onCreate: (in
     setSaving(true);
     setError(null);
     try {
+      const plan = form.plan;
       const payload: CreateInviteInput = {
         kind: 'COMPANY',
         companyName: form.companyName.trim(),
         document: { type: form.documentType, value: form.document.trim() },
-        plan: form.plan.trim(),
+        ...(plan ? { plan } : {}),
         maxUsers: Number(form.maxUsers),
         maxDeals: Number(form.maxDeals),
         maxFunnels: Number(form.maxFunnels),
@@ -209,7 +210,7 @@ function InviteModal({ onClose, onCreate }: { onClose: () => void; onCreate: (in
             </label>
           </div>
           <label className="field"><span>E-mail do responsável <span className="optional-badge">(opcional)</span></span><input className="text-input" type="email" maxLength={254} autoComplete="email" value={form.email} onChange={(event) => update('email', event.target.value)} disabled={saving} placeholder="Deixe em branco para link genérico" /></label>
-          <label className="field"><span>Plano</span><input className="text-input" required minLength={2} maxLength={40} value={form.plan} onChange={(event) => update('plan', event.target.value)} disabled={saving} /></label>
+          <label className="field"><span>Plano</span><select className="text-input" required value={form.plan} onChange={(event) => update('plan', event.target.value)} disabled={saving}><option value="" disabled>Selecione um plano</option>{plans.map((plan) => <option key={plan} value={plan}>{plan}</option>)}</select></label>
           <InviteNumber label="Dias de trial" value={form.trialDays} min={0} max={365} onChange={(value) => update('trialDays', value)} disabled={saving} />
           <InviteNumber label="Máximo de usuários" value={form.maxUsers} min={1} max={10000} onChange={(value) => update('maxUsers', value)} disabled={saving} />
           <InviteNumber label="Máximo de negócios" value={form.maxDeals} min={1} max={1000000} onChange={(value) => update('maxDeals', value)} disabled={saving} />

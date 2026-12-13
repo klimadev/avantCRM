@@ -126,6 +126,29 @@ describe('Platform administration regressions', () => {
     expect(new Set(ids).size).toBe(8);
   });
 
+  it('rejeita plano fora do enum ao atualizar tenant e criar convite, mesmo fora do schema', () => {
+    const invalid = '90' as never;
+    const base = {
+      kind: 'COMPANY' as const,
+      email: 'plano.invalido@example.com',
+      companyName: 'Empresa Inválida Ltda',
+      document: { type: 'CNPJ' as const, value: '12.345.678/0001-90' },
+    };
+
+    expect(() => platform.updateTenant(actor(), 'tenant-beta', { plan: invalid }))
+      .toThrow(/Plano inválido/);
+    expect(db.select().from(tenants).where(eq(tenants.id, 'tenant-beta')).get()!.plan).toBe('Starter');
+
+    expect(() => platform.createCompanyInvite(actor(), { ...base, plan: invalid }))
+      .toThrow(/Plano inválido/);
+    expect(() => platform.createCompanyInvite(actor(), { ...base, plan: 'starter' as never }))
+      .toThrow(/Plano inválido/);
+
+    const invite = platform.createCompanyInvite(actor(), { ...base, plan: 'Enterprise' });
+    expect(invite.plan).toBe('Enterprise');
+    expect(platform.updateTenant(actor(), 'tenant-beta', { plan: 'Enterprise' }).plan).toBe('Enterprise');
+  });
+
   it('neutraliza fórmulas de planilha mesmo após espaços ou controles', () => {
     for (const value of ['=1+1', '+1+1', '-1+1', '@cmd', ' \t=1+1', '\u0000=1+1', '\u001f@cmd']) {
       db.update(contacts).set({ name: value }).where(eq(contacts.id, 'c-1')).run();
