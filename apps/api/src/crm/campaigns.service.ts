@@ -194,40 +194,49 @@ export class CampaignsService {
       createdAt: now,
     }).run();
 
-    // Try to fetch phone from Baileygate if we have an API key
-    if (defaultApiKey) {
+    /* Provisiona a instância no gate já na criação (POST /v1/instances): sem
+       isto o pareamento nunca encontraria o nome lá (404 eterno). Falha aqui
+       NÃO derruba a criação — o pareamento recupera (404 → provisiona) e o
+       status local só reflete o que o gate de fato respondeu. */
+    let gateStatus: 'connected' | 'connecting' | null = null;
+    let gatePhone: string | null = null;
+    if (defaultApiKey && (input.provider ?? 'baileygate') === 'baileygate') {
       try {
-        const response = await fetch(`${baseUrl.replace(/\/+$/, '')}/v1/instances/${encodeURIComponent(input.instance)}/`, {
+        const base = baseUrl.replace(/\/+$/, '');
+        const headers = { 'x-api-key': defaultApiKey };
+        let probe = await fetch(`${base}/v1/instances/${encodeURIComponent(input.instance)}`, {
           method: 'GET',
-          headers: { 'x-api-key': defaultApiKey },
+          headers,
           signal: AbortSignal.timeout(20000),
         });
-        if (response.ok) {
-          const data = await response.json().catch(() => ({})) as { phone?: string; number?: string };
-          const phone = data.phone ?? data.number ?? null;
-          if (phone) {
-            this.db.update(channelConnections)
-              .set({ phone, status: 'connected' })
-              .where(eq(channelConnections.id, id))
-              .run();
-          } else {
-            this.db.update(channelConnections)
-              .set({ status: 'disconnected' })
-              .where(eq(channelConnections.id, id))
-              .run();
-          }
-        } else {
-          this.db.update(channelConnections)
-            .set({ status: 'disconnected' })
-            .where(eq(channelConnections.id, id))
-            .run();
+        if (probe.status === 404) {
+          const created = await fetch(`${base}/v1/instances`, {
+            method: 'POST',
+            headers: { ...headers, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ instance: input.instance }),
+            signal: AbortSignal.timeout(20000),
+          }).catch(() => null);
+          // 201 criada ou 409 (já existe, inclusive de outro dono): relê o estado real.
+          probe = created && (created.status === 201 || created.status === 409)
+            ? await fetch(`${base}/v1/instances/${encodeURIComponent(input.instance)}`, {
+                method: 'GET',
+                headers,
+                signal: AbortSignal.timeout(20000),
+              })
+            : probe;
         }
-      } catch {
-        this.db.update(channelConnections)
-          .set({ status: 'disconnected' })
-          .where(eq(channelConnections.id, id))
-          .run();
-      }
+        if (probe.ok) {
+          const data = await probe.json().catch(() => ({})) as { status?: string; phone?: string; number?: string };
+          gatePhone = data.phone ?? data.number ?? null;
+          gateStatus = data.status === 'connected' ? 'connected' : 'connecting';
+        }
+      } catch { /* gate inalcançável agora: o pareamento tentará de novo */ }
+    }
+    if (gateStatus) {
+      this.db.update(channelConnections)
+        .set({ status: gateStatus, ...(gatePhone ? { phone: gatePhone } : {}) })
+        .where(eq(channelConnections.id, id))
+        .run();
     }
 
     return this.getConnection(actor, id);
@@ -375,6 +384,16 @@ export class CampaignsService {
       return { ok: true, value: await response.text() };
     };
     return {
+      createInstance: async (instance) => {
+        const response = await fetch(`${baseUrl}/v1/instances`, {
+          method: 'POST',
+          headers: { ...headers, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ instance }),
+          signal: AbortSignal.timeout(20_000),
+        });
+        if (!response.ok) return { ok: false, httpStatus: response.status };
+        return { ok: true, value: (await response.json().catch(() => ({}))) as GateInstance };
+      },
       getInstance: async (instance) => {
         const response = await fetch(`${baseUrl}/v1/instances/${encodeURIComponent(instance)}`, { headers, signal: AbortSignal.timeout(20_000) });
         if (!response.ok) return { ok: false, httpStatus: response.status };
@@ -421,11 +440,11 @@ export class CampaignsService {
     }
   }
 
-  /** POST /api/conexoes/:id/qr — pede o QR atual (nunca recria a instância). */
+  /** POST /api/conexoes/:id/qr — pede o QR atual (provisiona a instância se o gate ainda não a conhece). */
   async getPairingQr(actor: UserDto, id: string): Promise<PairingQrDto> {
     const conn = await this.connectionRowOrThrow(actor, id);
     const apiKey = this.resolveApiKey(conn);
-    if (!apiKey) return fetchPairingQr({ getInstance: async () => { throw new Error('no-key'); }, getQrSvg: async () => { throw new Error('no-key'); }, requestPairingCode: async () => { throw new Error('no-key'); } }, conn.instance, { hasKey: false, codeIssued: false });
+    if (!apiKey) return fetchPairingQr({ getInstance: async () => { throw new Error('no-key'); }, createInstance: async () => { throw new Error('no-key'); }, getQrSvg: async () => { throw new Error('no-key'); }, requestPairingCode: async () => { throw new Error('no-key'); } }, conn.instance, { hasKey: false, codeIssued: false });
     return this.dedupedPairingQr(id, conn, apiKey);
   }
 

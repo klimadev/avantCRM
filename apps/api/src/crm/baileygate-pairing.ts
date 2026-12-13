@@ -13,6 +13,10 @@ import type { PairingCodeDto, PairingQrDto, PairingStatus, PairingStatusDto } fr
  *                                              404 instância desconhecida/de outro dono
  *   POST /v1/instances/:instance/pairing-code { phone } -> { code }
  *                                              (phone: dígitos com DDI, sem +, espaços ou pontuação)
+ *   POST /v1/instances { instance }           -> 201 connecting (provisiona a instância;
+ *                                              409 quando o nome já existe no gate — nomes
+ *                                              são globais). Sem este POST, GET/QR de uma
+ *                                              instância nova respondem 404 para sempre.
  *
  * Divergências/ausências do gate que este adaptador absorve (a UI nunca vê):
  * - O gate NÃO informa validade do QR. O WhatsApp gira o QR a cada ~20s (o frame
@@ -74,6 +78,8 @@ export type GateResult<T> =
 /** Transporte mínimo do gate — injetável nos testes (fakes nomeados dos endpoints). */
 export interface BaileygateTransport {
   getInstance(instance: string): Promise<GateResult<GateInstance>>;
+  /** Provisiona a instância no gate (POST /v1/instances): 201 criada, 409 nome em uso. */
+  createInstance(instance: string): Promise<GateResult<GateInstance>>;
   /** SVG já renderizado pelo gate (format=svg). */
   getQrSvg(instance: string, timeoutMs: number): Promise<GateResult<string>>;
   requestPairingCode(instance: string, phoneDigits: string): Promise<GateResult<{ code?: unknown }>>;
@@ -97,7 +103,9 @@ export function normalizeInstance(data: GateInstance): { status: PairingStatus; 
 
 const MSG = {
   noKey: 'Esta conexão ainda não tem credencial configurada. Edite a conexão ou peça ao responsável do time para configurá-la.',
-  notFound: 'Esta instância ainda não existe no WhatsApp. Tente gerar o QR de novo em alguns segundos.',
+  notFound: 'Não foi possível preparar esta conexão no WhatsApp agora. Tente de novo em alguns segundos.',
+  nameTaken: 'Este nome de instância já está em uso no WhatsApp. Troque o nome da conexão em Conexões e tente parear de novo.',
+  creating: 'Preparando sua conexão no WhatsApp. Toque em "Gerar novo QR" em alguns segundos.',
   invalidKey: 'A credencial desta conexão foi recusada. Verifique a conexão em Conexões e tente de novo.',
   unavailable: 'O WhatsApp não respondeu agora. Aguarde alguns segundos e tente de novo.',
   noQrYet: 'O QR ainda não ficou pronto. Toque em "Gerar novo QR" para tentar de novo.',
@@ -122,9 +130,39 @@ function qrReady(qrSvg: string, rawQr: string | null, phone: string | null, now:
 }
 
 /**
+ * Provisiona a instância quando o gate ainda não a conhece (404 no GET):
+ * POST /v1/instances a cria já conectando. 409 = nome global em uso por outro
+ * dono/tenant → erro imediato legível (nunca sequestra a instância alheia).
+ * Retorna o resultado do GET pós-criação, ou null quando o erro já foi mapeado
+ * no DTO `failure`.
+ */
+async function ensureInstance(
+  transport: BaileygateTransport,
+  instance: string,
+): Promise<{ info: GateResult<GateInstance>; failure?: null } | { info: null; failure: PairingQrDto }> {
+  let created: GateResult<GateInstance>;
+  try {
+    created = await transport.createInstance(instance);
+  } catch {
+    return { info: null, failure: unavailableQr(MSG.unavailable, true) };
+  }
+  if (!created.ok) {
+    if (created.httpStatus === 409) return { info: null, failure: unavailableQr(MSG.nameTaken) };
+    if (created.httpStatus === 401 || created.httpStatus === 403) return { info: null, failure: unavailableQr(MSG.invalidKey) };
+    return { info: null, failure: unavailableQr(MSG.unavailable, true) };
+  }
+  try {
+    return { info: await transport.getInstance(instance) };
+  } catch {
+    return { info: null, failure: unavailableQr(MSG.unavailable, true) };
+  }
+}
+
+/**
  * Pede o QR atual da instância. Se o gate ainda não tiver um QR emitido,
  * pede `format=svg` (que aguarda até `timeoutMs` e revive a sessão) e só
- * então normaliza. Nunca cria instância: instância desconhecida => 404 do gate.
+ * então normaliza. Instância desconhecida (404) é provisionada aqui mesmo —
+ * sem o POST /v1/instances ela nunca passaria a existir no gate.
  */
 export async function fetchPairingQr(
   transport: BaileygateTransport,
@@ -139,6 +177,11 @@ export async function fetchPairingQr(
     info = await transport.getInstance(instance);
   } catch {
     return unavailableQr(MSG.unavailable, true);
+  }
+  if (!info.ok && info.httpStatus === 404) {
+    const ensured = await ensureInstance(transport, instance);
+    if (ensured.failure) return ensured.failure;
+    info = ensured.info;
   }
   if (!info.ok) return qrFromGateError(info);
   const base = normalizeInstance(info.value);
@@ -182,9 +225,30 @@ async function readSvg(
 }
 
 function qrFromGateError(res: { httpStatus: number }): PairingQrDto {
-  if (res.httpStatus === 404) return unavailableQr(MSG.notFound);
+  if (res.httpStatus === 404) return unavailableQr(MSG.notFound, true);
   if (res.httpStatus === 401 || res.httpStatus === 403) return unavailableQr(MSG.invalidKey);
   if (res.httpStatus === 409) return { status: 'disconnected', message: MSG.noQrYet, retryable: true, expiresAt: null, phone: null };
+  return unavailableQr(MSG.unavailable, true);
+}
+
+/**
+ * Provisiona a instância no pareamento por código: sem ela o gate responde 404
+ * e nenhum código jamais seria emitido. Nome em uso (409) vira o erro legível
+ * de sempre; o restante segue para o pedido do código.
+ */
+async function ensureForCode(
+  transport: BaileygateTransport,
+  instance: string,
+): Promise<PairingQrDto | null> {
+  let created: GateResult<GateInstance>;
+  try {
+    created = await transport.createInstance(instance);
+  } catch {
+    return unavailableQr(MSG.unavailable, true);
+  }
+  if (created.ok) return null;
+  if (created.httpStatus === 409) return unavailableQr(MSG.nameTaken);
+  if (created.httpStatus === 401 || created.httpStatus === 403) return unavailableQr(MSG.invalidKey);
   return unavailableQr(MSG.unavailable, true);
 }
 
@@ -200,6 +264,11 @@ export async function fetchPairingStatus(
     info = await transport.getInstance(instance);
   } catch {
     return { status: 'error', message: MSG.unavailable, retryable: true, phone: null };
+  }
+  if (!info.ok && info.httpStatus === 404) {
+    // Polling não provisiona: quem pediu o QR já preparou (ou falhou com a
+    // mensagem certa). Aqui só dizemos "preparando" — retryable, sem 404 cru.
+    return { status: 'error', message: MSG.creating, retryable: true, phone: null };
   }
   if (!info.ok) {
     if (info.httpStatus === 404) return { status: 'error', message: MSG.notFound, phone: null };
@@ -227,6 +296,11 @@ export async function fetchPairingCode(
     res = await transport.requestPairingCode(instance, withDdi);
   } catch {
     return { status: 'error', message: MSG.unavailable };
+  }
+  if (!res.ok && res.httpStatus === 404) {
+    const failure = await ensureForCode(transport, instance);
+    if (failure) return { status: 'error', message: failure.message ?? MSG.unavailable, ...(failure.retryable === true ? { retryable: true } : {}) };
+    return { status: 'error', message: MSG.creating, retryable: true };
   }
   if (!res.ok) {
     if (res.httpStatus === 404) return { status: 'error', message: MSG.notFound };

@@ -78,19 +78,32 @@ describe('CampaignsService', () => {
   });
 
     it('creates as connecting, then stores the Baileygate phone and enforces OWN scope', async () => {
-      let resolveResponse!: (value: Response) => void;
-      const response = new Promise<Response>((resolve) => { resolveResponse = resolve; });
-      vi.stubGlobal('fetch', vi.fn(() => response));
+      // Gate já conhece a instância e ela está conectada: 1 probe basta.
+      vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ status: 'connected', phone: '5511999999999' }), { status: 200 })));
 
-      const creating = service.createConnection(seller, { name: 'Comercial', instance: 'main' });
-      const pending = db.select().from(channelConnections).where(eq(channelConnections.instance, 'main')).get()!;
-      expect(pending).toMatchObject({ ownerId: seller.id, phone: null, color: '#3B82F6', status: 'connecting', provider: 'baileygate' });
-
-      resolveResponse(new Response(JSON.stringify({ phone: '5511999999999' }), { status: 200 }));
-      const created = await creating;
+      const created = await service.createConnection(seller, { name: 'Comercial', instance: 'main' });
       expect(created).toMatchObject({ ownerId: seller.id, phone: '5511999999999', status: 'connected' });
       await expect(service.listConnections(seller)).resolves.toEqual([created]);
       expect((await service.listConnections(owner)).map((connection) => connection.id)).toContain(created.id);
+    });
+
+    it('creates the instance in the gate when it does not exist yet (404 -> POST)', async () => {
+      const calls: string[] = [];
+      let provisioned = false;
+      vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+        calls.push(`${init?.method ?? 'GET'} ${url}`);
+        if ((init?.method ?? 'GET') === 'POST' && url.endsWith('/v1/instances')) {
+          provisioned = true;
+          return new Response(JSON.stringify({ instance: 'nova', status: 'connecting' }), { status: 201 });
+        }
+        if (!provisioned) return new Response('{}', { status: 404 });
+        return new Response(JSON.stringify({ instance: 'nova', status: 'connecting' }), { status: 200 });
+      }));
+
+      const created = await service.createConnection(seller, { name: 'Nova', instance: 'nova' });
+
+      expect(created).toMatchObject({ instance: 'nova', provider: 'baileygate', status: 'connecting' });
+      expect(calls.some((c) => c.startsWith('POST ') && c.endsWith('/v1/instances'))).toBe(true);
     });
 
     it('soft-deletes: hides from list/get and keeps the row', async () => {

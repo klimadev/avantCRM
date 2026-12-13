@@ -871,6 +871,8 @@ export interface PairingCodeDto {
   /** Telefone usado no código (dígitos com DDI), para a instrução "digite no aparelho +55…". */
   phone?: string | null;
   message?: string;
+  /** Mesmo significado de PairingQrDto.retryable: erro transitório pede nova tentativa. */
+  retryable?: boolean;
 }
 export type CampaignCsvPreview = z.infer<typeof campaignCsvPreviewSchema>;
 export type CreateCampaignFromContactsInput = z.input<typeof createCampaignFromContactsSchema>;

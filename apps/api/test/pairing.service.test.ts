@@ -17,11 +17,20 @@ function fakeGate(overrides: {
   qrStatus?: number;
   pairingCode?: { code?: unknown };
   pairingStatus?: number;
+  /** GET vira 404 na 1ª leitura e existe após o POST (provisionamento). */
+  missingUntilCreated?: boolean;
+  createStatus?: number;
 }) {
   const calls: string[] = [];
+  let created = false;
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET';
     calls.push(`${method} ${url}`);
+    if (method === 'POST' && url.endsWith('/v1/instances')) {
+      created = true;
+      const status = overrides.createStatus ?? 201;
+      return new Response(JSON.stringify({ instance: 'main', status: 'connecting' }), { status });
+    }
     if (url.includes('/pairing-code')) {
       const status = overrides.pairingStatus ?? 200;
       return new Response(JSON.stringify(overrides.pairingCode ?? { code: 'FBAJ4LBZ' }), { status });
@@ -34,6 +43,9 @@ function fakeGate(overrides: {
       });
     }
     if (url.includes('/v1/instances/')) {
+      if (overrides.missingUntilCreated && !created) {
+        return new Response(JSON.stringify({ error: 'not found' }), { status: 404 });
+      }
       return new Response(JSON.stringify(overrides.instance ?? { instance: 'main', status: 'connecting' }), { status: 200 });
     }
     return new Response('{}', { status: 404 });
@@ -83,6 +95,42 @@ describe('Pairing (Baileygate adapter via CampaignsService)', () => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
     db.$client.close();
+  });
+
+  it('provisiona a instância no gate quando ela ainda não existe (404 -> POST -> QR)', async () => {
+    const { fetchMock, calls } = fakeGate({
+      missingUntilCreated: true,
+      instance: { instance: 'main', status: 'connecting', qr: '2@raw-qr-text' },
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await service.getPairingQr(owner, connId);
+
+    expect(result.status).toBe('qr');
+    expect(result.qrSvg).toContain('<svg');
+    expect(calls.some((c) => c.startsWith('POST ') && c.endsWith('/v1/instances'))).toBe(true);
+  });
+
+  it('nome de instância em uso no gate (POST 409) -> erro legível imediato, sem QR', async () => {
+    const { fetchMock } = fakeGate({ missingUntilCreated: true, createStatus: 409 });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await service.getPairingQr(owner, connId);
+
+    expect(result.status).toBe('error');
+    expect(result.retryable).toBe(false);
+    expect(result.message).toMatch(/já está em uso/i);
+  });
+
+  it('status de instância ainda não provisionada -> preparando (retryable), sem 404 cru', async () => {
+    const { fetchMock } = fakeGate({ missingUntilCreated: true });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await service.getPairingStatus(owner, connId);
+
+    expect(result.status).toBe('error');
+    expect(result.retryable).toBe(true);
+    expect(result.message).toMatch(/Preparando/i);
   });
 
   it('normaliza gate connecting+qr bruto -> contrato interno qr com SVG e expiração', async () => {
