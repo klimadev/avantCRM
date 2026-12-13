@@ -9,6 +9,7 @@ import { EmptyState, ErrorState, LoadingSkeleton, OnboardingChecklist } from '..
 import { apiRequest, errorMessage } from '../lib/api';
 import { formatCurrency, formatNumber, formatPercent } from '../lib/format';
 import { useAuth } from '../auth/auth-context';
+import { useAnimatedNumber } from '../lib/useAnimatedNumber';
 
 interface AuxiliaryCounts {
   funnels: number | null;
@@ -127,12 +128,12 @@ export function DashboardPage() {
         </>
       ) : (
         <>
-          <section className="metrics-grid" aria-label="Métricas comerciais">
-            <MetricCard label="Vendas ativas" value={formatCurrency(data.metrics.activeSalesCents)} icon="deal" detail="Negócios em andamento" />
-            <MetricCard label="Receita" value={formatCurrency(data.metrics.revenueCents)} icon="analytics" detail="Receita registrada" />
-            <MetricCard label="Produtos vendidos" value={formatNumber(data.metrics.productsSold)} icon="archive" detail="Itens comercializados" />
-            <MetricCard label="Taxa de conversão" value={formatPercent(data.metrics.conversionRate)} icon="funnel" detail="Conversão no período" />
-          </section>
+          <MetricsGrid
+            activeSalesCents={data.metrics.activeSalesCents}
+            revenueCents={data.metrics.revenueCents}
+            productsSold={data.metrics.productsSold}
+            conversionRate={data.metrics.conversionRate}
+          />
           {checklist}
           <section className="analytics-primary">
             <article className="panel score-panel">
@@ -160,11 +161,28 @@ export function DashboardPage() {
   );
 }
 
-function MetricCard({ label, value, detail, icon }: { label: string; value: string; detail: string; icon: IconName }) {
+/* KPIs com count-up (600ms máx, só montagem/mudança de valor; reduced-motion
+   resolve para o valor final no hook). Moeda anima em centavos e formata igual. */
+function MetricsGrid({ activeSalesCents, revenueCents, productsSold, conversionRate }: { activeSalesCents: number; revenueCents: number; productsSold: number; conversionRate: number }) {
+  const animatedActive = useAnimatedNumber(activeSalesCents);
+  const animatedRevenue = useAnimatedNumber(revenueCents);
+  const animatedProducts = useAnimatedNumber(productsSold);
+  const animatedConversion = useAnimatedNumber(conversionRate);
+  return (
+    <section className="metrics-grid" aria-label="Métricas comerciais">
+      <MetricCard label="Vendas ativas" value={formatCurrency(activeSalesCents)} animatedValue={formatCurrency(animatedActive)} icon="deal" detail="Negócios em andamento" />
+      <MetricCard label="Receita" value={formatCurrency(revenueCents)} animatedValue={formatCurrency(animatedRevenue)} icon="analytics" detail="Receita registrada" />
+      <MetricCard label="Produtos vendidos" value={formatNumber(productsSold)} animatedValue={formatNumber(animatedProducts)} icon="archive" detail="Itens comercializados" />
+      <MetricCard label="Taxa de conversão" value={formatPercent(conversionRate)} animatedValue={formatPercent(animatedConversion)} icon="funnel" detail="Conversão no período" />
+    </section>
+  );
+}
+
+function MetricCard({ label, value, detail, icon, animatedValue }: { label: string; value: string; detail: string; icon: IconName; animatedValue?: string }) {
   return (
     <article className="metric-card">
       <header><span>{label}</span><span className="metric-icon"><Icon name={icon} size={16} /></span></header>
-      <strong>{value}</strong>
+      <strong>{animatedValue ?? value}</strong>
       <footer><span>{detail}</span><span className="metric-detail-arrow"><Icon name="arrow-right" size={13} /></span></footer>
     </article>
   );

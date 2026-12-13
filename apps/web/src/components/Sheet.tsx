@@ -256,7 +256,7 @@ export function Sheet({ open, onClose, title, children, footer, testId, width = 
         aria-labelledby={`sheet-title-${sheetTitleId}`}
         className={`fixed flex flex-col w-full ${WIDTH_STYLES[width]} ${
           isMobile ? 'bottom-0 left-0 right-0 rounded-t-2xl' : 'right-0 top-0'
-        } border-l shadow-xl`}
+        } border-l sheet-panel`}
         data-snap={snap}
         data-testid={testId}
         style={{

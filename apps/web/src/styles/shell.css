@@ -13,7 +13,7 @@ body { background: var(--bg-canvas); }
    opacidade reduzida + not-allowed + aria-disabled — visivelmente inerte, com tooltip. */
 .nav-item { gap: 10px; padding: 8px 12px; font-size: 13px; }
 .nav-item-label { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nav-rail { left: -14px; height: 20px; }
+.nav-rail { left: calc(-1 * var(--signature-rail-width)); height: 20px; }
 .nav-item-dev { color: var(--ink-700); background: var(--bg-subtle); border: 1px solid var(--border); }
 .nav-item-dev:hover { color: var(--ink-950); background: var(--bg-hover); }
 .nav-item-dev.active { color: var(--ink-950); background: #fff; border-color: var(--border-strong); box-shadow: inset 0 0 0 1px var(--border); }
@@ -47,7 +47,8 @@ button.nav-item-dev-locked:hover { color: var(--ink-500); background: var(--bg-s
 .shell-user-trigger:hover { background: var(--bg-sidebar); }
 .shell-popover-anchor { position: relative; }
 .shell-popover-scrim { position: fixed; inset: 0; z-index: 44; padding: 0; background: transparent; border: 0; cursor: default; }
-.shell-popover { position: absolute; top: calc(100% + 8px); right: 0; z-index: 45; width: 330px; overflow: hidden; background: #fff; border: 1px solid var(--border); border-radius: 13px; box-shadow: 0 16px 36px -20px rgba(17, 19, 21, 0.32); }
+.shell-popover { position: absolute; top: calc(100% + 8px); right: 0; z-index: 45; width: 330px; overflow: hidden; background: #fff; border: 1px solid var(--border); border-radius: 13px; box-shadow: var(--shadow-floating); animation: popoverIn var(--motion-fast) var(--ease-out-expo); }
+@keyframes popoverIn { from { opacity: 0; transform: translateY(-4px) scale(0.98); } to { opacity: 1; transform: none; } }
 .shell-popover > header { display: flex; align-items: center; justify-content: space-between; padding: 11px 13px; border-bottom: 1px solid var(--border); font-size: 12px; }
 .shell-popover-message { padding: 20px 14px; color: var(--ink-500); font-size: 11px; text-align: center; }
 .shell-error { color: var(--orange-600); }
@@ -104,7 +105,7 @@ button.nav-item-dev-locked:hover { color: var(--ink-500); background: var(--bg-s
 .shell-task-switcher > button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .shell-command-overlay { position: fixed; inset: 0; z-index: 100; display: flex; align-items: flex-start; justify-content: center; padding: 12vh 20px 20px; background: rgba(17, 19, 21, 0.32); }
-.shell-command { width: min(560px, 100%); overflow: hidden; background: #fff; border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 24px 64px -24px rgba(17, 19, 21, 0.4); }
+.shell-command { width: min(560px, 100%); overflow: hidden; background: #fff; border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow-floating); animation: popoverIn var(--motion-fast) var(--ease-out-expo); }
 .shell-command-input { display: flex; align-items: center; gap: 10px; padding: 13px 15px; color: var(--ink-500); border-bottom: 1px solid var(--border); }
 .shell-command-input input { min-width: 0; flex: 1; color: var(--ink-950); background: transparent; border: 0; outline: 0; font-size: 13px; }
 /* Foco da busca global: o painel inteiro recebe o anel (input sem outline próprio). */

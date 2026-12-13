@@ -3,7 +3,9 @@
 .campaigns-summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; background: var(--bg-surface); border: 1px solid var(--border); border-radius: 12px; }
 .campaigns-summary > div:first-child { display: flex; align-items: center; gap: 10px; }
 .campaigns-summary > div:first-child > div { display: grid; }
-.campaigns-summary strong { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.campaigns-summary { box-shadow: var(--shadow-rest); }
+.campaigns-summary strong { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.campaigns-panel { box-shadow: var(--shadow-rest); }
 .campaigns-summary span { color: var(--ink-500); font-size: 11px; }
 .summary-icon { display: grid; width: 34px; height: 34px; place-items: center; color: var(--orange-600); background: var(--orange-100); border-radius: 9px; }
 .campaign-status-counts { display: flex; gap: 10px; }
@@ -43,6 +45,14 @@
 .step.completed .step-number { background: var(--orange-500); color: #fff; }
 .step.active .step-number { background: var(--orange-500); color: #fff; }
 .step.completed .step-number { display: none; }
+/* Entrada física da etapa: o círculo novo "assenta" (scale .92→1, 200ms
+   ease-out-expo) quando vira ativa/concluída — progresso se lê no corpo. */
+.step .step-number, .step .step-check { transition: background var(--motion-base) var(--ease-out-expo), transform var(--motion-base) var(--ease-out-expo); }
+.step.active .step-number, .step.completed .step-check { animation: stepSettle var(--motion-base) var(--ease-out-expo); }
+@keyframes stepSettle { from { transform: scale(0.92); } to { transform: scale(1); } }
+/* Assinatura aplicada: trilho laranja curto sob o rótulo da etapa ativa —
+   mesma geometria do .nav-rail da sidebar. */
+.step.active .step-label { box-shadow: inset 0 -3px 0 var(--orange-500); padding-bottom: 2px; }
 .step.check-step .step-number, .step.completed .step-check { display: grid; }
 .step .step-check { display: grid; width: 26px; height: 26px; place-items: center; border-radius: 50%; background: var(--orange-500); color: #fff; font-size: 12px; font-weight: 800; z-index: 1; }
 .step-label { font-size: 11px; font-weight: 700; color: var(--ink-500); text-align: center; }

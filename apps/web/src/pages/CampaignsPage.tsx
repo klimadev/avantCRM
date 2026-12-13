@@ -15,6 +15,7 @@ import { EmptyState, ErrorState, LoadingSkeleton } from '../components/Ui';
 import { NovaConexaoSheet } from '../components/NovaConexaoSheet';
 import { apiRequest, errorMessage } from '../lib/api';
 import { formatDate, formatNumber } from '../lib/format';
+import { useAnimatedNumber } from '../lib/useAnimatedNumber';
 import { DataTable } from '../components/DataTable';
 import type { DataTableColumn, DataTableRowAction } from '../components/DataTable';
 import '../styles/campaigns.css';
@@ -989,6 +990,9 @@ export function CampaignsPage() {
     return counts;
   }, [campaigns]);
 
+  // Count-up do resumo (600ms máx, só montagem/mudança; reduced-motion = direto).
+  const animatedTotal = useAnimatedNumber(campaigns?.length ?? 0);
+
   if (loading && !campaigns) return <LoadingSkeleton variant="table" />;
   if (error && !campaigns) return <ErrorState message={error} onRetry={reload} />;
 
@@ -997,7 +1001,7 @@ export function CampaignsPage() {
       <section className="campaigns-summary" aria-label="Resumo de campanhas">
         <div>
           <div>
-            <strong>{formatNumber(campaigns?.length ?? 0)}</strong>
+            <strong>{formatNumber(animatedTotal)}</strong>
             <span>{(campaigns?.length ?? 0) === 1 ? '1 campanha' : 'campanhas'}</span>
           </div>
         </div>

@@ -439,10 +439,27 @@
     color 150ms var(--ease-snappy);
 }
 
+/* Assinatura aplicada ao switcher: trilho laranja ancorado à esquerda do chip
+   ativo (mesma geometria da sidebar). O indicador é um span posicionado pelo
+   ChannelSwitcher — desliza 200ms ease-out-expo entre chips. */
+.inbox-chip { position: relative; }
+.inbox-chip-indicator {
+  position: absolute;
+  top: 50%;
+  width: var(--signature-rail-width);
+  border-radius: 0 3px 3px 0;
+  background: var(--orange-500);
+  transform: translateY(-50%);
+  transition: left 200ms var(--ease-out-expo), height 200ms var(--ease-out-expo), opacity 150ms var(--ease-out-expo);
+  pointer-events: none;
+  z-index: 1;
+}
+.inbox-channel-switcher { position: relative; }
 .inbox-chip.is-active {
   background: color-mix(in srgb, var(--conn-color, var(--orange-500)) 18%, white);
   border-color: var(--conn-color, var(--orange-500));
   color: var(--ink-950);
+  box-shadow: var(--shadow-rest);
 }
 
 .inbox-chip:hover {
@@ -566,6 +583,11 @@
   position: relative;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+}
+.inbox-bubble {
+  /* Profundidade sutil de repouso: só o nível --shadow-rest (contato leve),
+     nunca sombra decorativa — a bolha está na mesma camada do thread. */
+  box-shadow: var(--shadow-rest);
 }
 .inbox-bubble.outgoing {
   /* --bubble definido inline como cor sólida da conexão; fundo é um tom sóbrio (18%) */
@@ -877,7 +899,10 @@
 .inbox-send {
   min-height: 44px;
   min-width: 44px;
+  transition: background var(--motion-fast) var(--ease-out-expo), transform var(--motion-fast) var(--ease-out-expo), opacity var(--motion-fast) var(--ease-out-expo);
 }
+/* Press do composer: mesma física do .button (scale .97, 150ms ease-out-expo). */
+.inbox-send:active:not(:disabled) { transform: scale(0.97); }
 
 .inbox-send:disabled {
   opacity: 0.55;

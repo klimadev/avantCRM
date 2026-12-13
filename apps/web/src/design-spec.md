@@ -52,6 +52,16 @@ Convergência com a crítica cega anterior (Gestalt/Emil/Norman/Nielsen/Rams): *
 - **Detalhe por tela:** `design-spec-conexoes.md`, `design-spec-campanhas.md`, `design-spec-inbox.md` (este arquivo é o índice + matriz).
 - **Verificação:** cada spec traz `Atual:` com `arquivo:linha` — re-auditar = re-grepar a linha, não re-ler a tela inteira.
 
+## Assinatura visual + sistema de elevação/motion (elevação 12/12)
+
+**Assinatura única escolhida: trilho laranja ancorado à esquerda do item ativo** (`--signature-rail-width: 3px`, `--orange-500`). Motivo: já era a geometria da sidebar (`.nav-rail`, DESIGN.md §5 "indicador laranja de 3px no item ativo") — elevar = repetir a mesma geometria com disciplina, não inventar gesto novo. Aplicada em: `.nav-rail` (sidebar, scaleY .6→1, 150ms), `.inbox-chip-indicator` (ChannelSwitcher, desliza 200ms ease-out-expo ao trocar de canal) e `.step.active .step-label` (wizard de Campanhas, trilho sob o rótulo). Um gesto repetido = identidade; trinta gestos = ruído. Candidatos rejeitados: ponto de status como anel duplo (já é linguagem de estado, não de seleção — misturar confundiria) e notch do Sheet (só mobile, invisível no desktop onde o usuário trabalha).
+
+**Sistema (tokens em `styles.css:root`, estendidos — não duplicados):**
+- Profundidade em 3 níveis derivada de luz quente (`rgba(60,38,20,…)`), multi-camada curta+longa: `--shadow-rest` (cards/painéis em repouso: `.metric-card`, `.panel`, `.conexoes-panel`, `.campaigns-summary/panel`, bolhas `.inbox-bubble`, chip ativo), `--shadow-raised` (Sheet `.sheet-panel`, `.drawer`, `.modal`, hover de card), `--shadow-floating` (`.shell-popover`, `.shell-command`, `.tooltip`, `.chart-selection`). Nada de sombra decorativa em elemento estático além do repouso.
+- Motion com física 150–250ms `cubic-bezier(0.16,1,0.3,1)`: press `.button:active` scale .97 (150ms), `.inbox-send:active` idem, entrada do Sheet já era 200ms ease-out-expo (mantida), indicador do ChannelSwitcher 200ms, count-up de KPI/resumo 600ms máx (`lib/useAnimatedNumber.ts`, só montagem/mudança), etapa do wizard assenta scale .92→1 em 200ms, popovers entram translateY(-4px) scale .98 em 150ms, banners de sucesso `successIn` 200ms. Tudo sob o ponto único `@media (prefers-reduced-motion: reduce)` em `styles.css` (estado final direto; o hook também checa a media query).
+- Tipografia com tensão: título de página 20px/800 −0.02em, KPI 26px/800 −0.02em tabular, resumo de Campanhas 28px, cabeçalhos de painel 15px/800 −0.02em. Escala rem aprovada mantida (sem fluid clamp); uma família (Jakarta/JetBrains).
+- Cor com papel: superfícies aquecidas (`--bg-canvas #fdfcfb`, `--bg-sidebar #f7f4f0`, `--border #eae3da`…) coerentes com o laranja; laranja segue só em ação/seleção/estado, nunca decoração.
+
 ## Intenção por componente (rodada 12/12 — limpeza/herança)
 
 Cada elemento visível tem 1 motivo declarado: o que o usuário decide/faz graças a ele e por que está naquela posição. Comentários equivalentes junto ao código: `Sheet.tsx`, `NovaConexaoSheet.tsx`, `EditarConexaoSheet.tsx`, `InboxComposer.tsx`, `Ui.tsx` (EmptyState/ErrorState), `Layout.tsx` + `styles/shell.css` (sidebar DEV), `styles/inbox.css` (vazios), `ConexoesPage.tsx`/`CampaignsPage.tsx` (cortes), `InboxPage.tsx` (empty/busca).

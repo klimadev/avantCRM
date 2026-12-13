@@ -180,8 +180,8 @@ export function ConexoesPage() {
       header: 'Nome',
       render: (_, connection) => (
         <div>
-          <div className="font-semibold" title={connection.name}>{connection.name}</div>
-          <div className="conexoes-muted" style={{ fontSize: 11 }}>Dono: {getOwnerLabel(user, connection)}</div>
+          <div className="conexoes-cell-name" title={connection.name}>{connection.name}</div>
+          <div className="conexoes-cell-owner">Dono: {getOwnerLabel(user, connection)}</div>
         </div>
       ),
     },
