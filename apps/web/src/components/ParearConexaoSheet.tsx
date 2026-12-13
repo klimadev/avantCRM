@@ -305,16 +305,24 @@ export function ParearConexaoSheet({ open, onClose, connection, onConnected, ori
   const stepperVisible = origin === 'criar';
   const title = phase === 'connected' ? 'WhatsApp conectado' : 'Parear WhatsApp';
 
+  /* Rodapé no contrato: secundário à esquerda, ação primária à direita
+     (a mesma memória muscular dos demais Sheets). "Gerar novo QR" é a ação
+     desta tela — primário; em conectado, "Começar a usar" segue primário. */
   const footer = phase === 'connected' ? (
-    <button type="button" className="button button-primary" onClick={handleStartUsing} autoFocus>
-      Começar a usar
-    </button>
+    <>
+      <button type="button" className="button button-secondary" onClick={onClose}>
+        Fechar
+      </button>
+      <button type="button" className="button button-primary" onClick={handleStartUsing} autoFocus>
+        Começar a usar
+      </button>
+    </>
   ) : (
     <>
       <button type="button" className="button button-secondary" onClick={onClose}>
         Parear depois
       </button>
-      <button type="button" className="button button-secondary" onClick={handleGenerateQr} disabled={busyQr}>
+      <button type="button" className="button button-primary" onClick={handleGenerateQr} disabled={busyQr}>
         <Icon name="refresh" size={14} aria-hidden="true" />
         {busyQr ? 'Gerando…' : 'Gerar novo QR'}
       </button>

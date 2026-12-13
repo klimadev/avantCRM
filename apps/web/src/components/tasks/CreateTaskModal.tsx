@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { CreateTaskInput, DealDto, TaskAssigneeDto, TaskPriority, UserDto } from '@avantcrm/contracts';
 import { taskGroups, taskPriorities } from '@avantcrm/contracts';
 import { apiRequest, errorMessage } from '../../lib/api';
 import { Icon } from '../Icon';
-import { Modal } from '../Ui';
+import { Sheet } from '../Sheet';
 
 interface CreateTaskModalProps {
   user: UserDto;
@@ -32,6 +32,7 @@ export function CreateTaskModal({ user, canManage, initialDate, onClose, onCreat
   const [metadataAttempt, setMetadataAttempt] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const formId = useId();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -96,9 +97,21 @@ export function CreateTaskModal({ user, canManage, initialDate, onClose, onCreat
   }
 
   return (
-    <Modal title="Agendar nova tarefa" onClose={onClose} dismissDisabled={submitting}>
-      <form className="task-create-form" onSubmit={(event) => { void handleSubmit(event); }}>
-        <p className="modal-intro">Planeje a atividade e acompanhe a execução no cronograma.</p>
+    <Sheet
+      open
+      onClose={onClose}
+      title="Agendar nova tarefa"
+      subtitle="Planeje a atividade e acompanhe a execução no cronograma."
+      width="lg"
+      dismissDisabled={submitting}
+      footer={(
+        <>
+          <button type="button" className="button button-secondary" onClick={onClose} disabled={submitting}>Cancelar</button>
+          <button type="submit" form={formId} className="button button-primary" disabled={submitting || metadataLoading}>{submitting ? <><span className="button-spinner" aria-hidden="true" />Agendando…</> : <><Icon name="plus" size={15} aria-hidden="true" />Agendar tarefa</>}</button>
+        </>
+      )}
+    >
+      <form id={formId} className="task-create-form" onSubmit={(event) => { void handleSubmit(event); }}>
         {metadataLoading && <p className="task-form-status" role="status"><span className="button-spinner dark" />Carregando responsáveis e negócios…</p>}
         {metadataError && <div className="inline-error" role="alert"><span>{metadataError} Você ainda pode criar uma tarefa sem vínculo.</span><button type="button" onClick={() => setMetadataAttempt((value) => value + 1)}>Tentar novamente</button></div>}
         {error && <div className="form-error" role="alert"><Icon name="warning" size={17} /><span>{error}</span></div>}
@@ -120,8 +133,7 @@ export function CreateTaskModal({ user, canManage, initialDate, onClose, onCreat
         <label className="field"><span>Negócio vinculado (opcional)</span><select className="text-input" value={dealId} disabled={submitting || metadataLoading || !deals.length} onChange={(event) => setDealId(event.target.value)}><option value="">Sem negócio vinculado</option>{deals.map((deal) => <option key={deal.id} value={deal.id}>{deal.title}</option>)}</select>{!metadataLoading && !deals.length && !metadataError && <span className="field-hint">Nenhum negócio disponível no seu escopo.</span>}</label>
         <label className="field"><span>Subtarefas iniciais (opcional)</span><textarea className="text-input" rows={3} value={subtasksText} disabled={submitting} onChange={(event) => setSubtasksText(event.target.value)} placeholder={'Uma subtarefa por linha'} /><span className="field-hint">Até 20 itens, com 200 caracteres cada.</span></label>
 
-        <div className="modal-actions"><button className="button button-secondary" type="button" onClick={onClose} disabled={submitting}>Cancelar</button><button className="button button-primary" type="submit" disabled={submitting || metadataLoading}>{submitting ? <><span className="button-spinner" />Agendando…</> : <><Icon name="plus" size={15} />Agendar tarefa</>}</button></div>
       </form>
-    </Modal>
+    </Sheet>
   );
 }

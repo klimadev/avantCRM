@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { isPlan, plans, type PlatformTenantDto, type PlatformTenantStatus, type UpdatePlatformTenantInput } from '@avantcrm/contracts';
 import { Icon } from '../Icon';
-import { EmptyState, ErrorState, LoadingSkeleton, Modal } from '../Ui';
+import { EmptyState, ErrorState, LoadingSkeleton } from '../Ui';
+import { Sheet } from '../Sheet';
 import { DataTable, type DataTableColumn, type DataTableRowAction, type SortDirection } from '../DataTable';
 import { apiRequest, errorMessage } from '../../lib/api';
 import { formatCurrency, formatNumber, parseCurrencyToCents } from '../../lib/format';
@@ -142,6 +143,7 @@ function TenantEditModal({ tenant, onClose, onSave }: { tenant: PlatformTenantDt
   const [form, setForm] = useState<TenantForm>({ plan: tenant.plan, status: tenant.status, mrr: (tenant.mrrCents / 100).toFixed(2).replace('.', ','), trialDays: String(tenant.trialDays), maxUsers: String(tenant.maxUsers), maxDeals: String(tenant.maxDeals), maxFunnels: String(tenant.maxFunnels), maxApiCalls: String(tenant.maxApiCalls) });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const formId = useId();
 
   function update<Key extends keyof TenantForm>(key: Key, value: TenantForm[Key]) {
     setForm((current) => ({ ...current, [key]: value }));
@@ -164,9 +166,21 @@ function TenantEditModal({ tenant, onClose, onSave }: { tenant: PlatformTenantDt
   }
 
   return (
-    <Modal title={`Editar ${tenant.name}`} onClose={onClose} dismissDisabled={saving}>
-      <form className="platform-form" onSubmit={(event) => { void submit(event); }}>
-        <p className="modal-intro">Atualize o plano, a situação, o MRR e os limites deste workspace.</p>
+    <Sheet
+      open
+      onClose={onClose}
+      title={`Editar ${tenant.name}`}
+      subtitle="Atualize o plano, a situação, o MRR e os limites deste workspace."
+      width="lg"
+      dismissDisabled={saving}
+      footer={(
+        <>
+          <button type="button" className="button button-secondary" onClick={onClose} disabled={saving}>Cancelar</button>
+          <button type="submit" form={formId} className="button button-primary" disabled={saving}>{saving ? <><span className="button-spinner" aria-hidden="true" />Salvando…</> : <><Icon name="check" size={15} aria-hidden="true" />Salvar alterações</>}</button>
+        </>
+      )}
+    >
+      <form id={formId} className="platform-form" onSubmit={(event) => { void submit(event); }}>
         {error && <div className="form-error" role="alert"><Icon name="warning" size={16} /><span>{error}</span></div>}
         <div className="platform-form-grid">
           <label className="field"><span>Plano</span><select className="text-input" required value={form.plan} onChange={(event) => update('plan', event.target.value)} disabled={saving}>{!isPlan(form.plan) ? <option value={form.plan}>{form.plan}</option> : null}{plans.map((plan) => <option key={plan} value={plan}>{plan}</option>)}</select>{!isPlan(form.plan) ? <span className="field-hint">Plano atual fora dos planos válidos; escolha um plano para salvar.</span> : null}</label>
@@ -178,9 +192,8 @@ function TenantEditModal({ tenant, onClose, onSave }: { tenant: PlatformTenantDt
           <NumberField label="Máximo de funis" value={form.maxFunnels} min={1} max={1000} onChange={(value) => update('maxFunnels', value)} disabled={saving} />
           <NumberField label="Chamadas de API por dia" value={form.maxApiCalls} min={1} max={100000000} onChange={(value) => update('maxApiCalls', value)} disabled={saving} />
         </div>
-        <div className="modal-actions"><button className="button button-secondary" type="button" onClick={onClose} disabled={saving}>Cancelar</button><button className="button button-primary" type="submit" disabled={saving}>{saving ? <span className="button-spinner" /> : <Icon name="check" size={15} />}{saving ? 'Salvando…' : 'Salvar alterações'}</button></div>
       </form>
-    </Modal>
+    </Sheet>
   );
 }
 

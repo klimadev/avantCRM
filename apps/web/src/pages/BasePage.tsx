@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { CompanyDto, ContactDto, CreateContactInput, DealDto, FunnelDto, ProductDto } from '@avantcrm/contracts';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -8,7 +8,8 @@ import { ContactProfileDrawer } from '../components/base/ContactProfileDrawer';
 import { DataTable, type DataTableColumn, type DataTableRowAction, type SortDirection } from '../components/DataTable';
 import { ProductFormModal } from '../components/base/ProductFormModal';
 import { Icon } from '../components/Icon';
-import { EmptyState, ErrorState, LoadingSkeleton, Modal } from '../components/Ui';
+import { EmptyState, ErrorState, LoadingSkeleton } from '../components/Ui';
+import { Sheet } from '../components/Sheet';
 import { apiRequest, errorMessage } from '../lib/api';
 import { formatCurrency } from '../lib/format';
 import '../styles/base.css';
@@ -507,6 +508,7 @@ function ContactFormModal({ companies, onClose, onSaved }: { companies: CompanyD
   const [companyPjId, setCompanyPjId] = useState(companies[0]?.id ?? '');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const formId = useId();
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -530,9 +532,21 @@ function ContactFormModal({ companies, onClose, onSaved }: { companies: CompanyD
   }
 
   return (
-    <Modal title="Novo contato" onClose={onClose} dismissDisabled={submitting}>
-      <form className="create-deal-form" onSubmit={(event) => { void handleSubmit(event); }}>
-        <p className="modal-intro">Cadastre a pessoa e vincule-a a uma empresa PJ.</p>
+    <Sheet
+      open
+      onClose={onClose}
+      title="Novo contato"
+      subtitle="Cadastre a pessoa e vincule-a a uma empresa PJ."
+      width="md"
+      dismissDisabled={submitting}
+      footer={(
+        <>
+          <button type="button" className="button button-secondary" onClick={onClose} disabled={submitting}>Cancelar</button>
+          <button type="submit" form={formId} className="button button-primary" disabled={submitting || !companies.length}>{submitting ? <><span className="button-spinner" aria-hidden="true" />Criando…</> : <><Icon name="plus" size={15} aria-hidden="true" />Criar contato</>}</button>
+        </>
+      )}
+    >
+      <form id={formId} className="create-deal-form" onSubmit={(event) => { void handleSubmit(event); }}>
         {error && <div className="form-error" role="alert"><Icon name="warning" size={17} /><span>{error}</span></div>}
         <label className="field"><span>Nome completo</span><input className="text-input" required minLength={2} maxLength={160} value={name} onChange={(event) => setName(event.target.value)} disabled={submitting} /></label>
         <label className="field"><span>Cargo</span><input className="text-input" required minLength={2} maxLength={120} value={roleTitle} onChange={(event) => setRoleTitle(event.target.value)} disabled={submitting} /></label>
@@ -541,9 +555,8 @@ function ContactFormModal({ companies, onClose, onSaved }: { companies: CompanyD
         <label className="field"><span>Empresa PJ</span><select className="text-input" required value={companyPjId} onChange={(event) => setCompanyPjId(event.target.value)} disabled={submitting || !companies.length}>{companies.map((company) => <option key={company.id} value={company.id}>{company.razao}</option>)}</select></label>
         <label className="field"><span>Tipo</span><select className="text-input" required value={type} onChange={(event) => setType(event.target.value as ContactDto['type'])} disabled={submitting}><option value="Lead">Lead</option><option value="Cliente">Cliente</option></select></label>
         {!companies.length && <p className="field-hint">Cadastre uma empresa PJ antes de criar um contato.</p>}
-        <div className="modal-actions"><button className="button button-secondary" type="button" onClick={onClose} disabled={submitting}>Cancelar</button><button className="button button-primary" type="submit" disabled={submitting || !companies.length}>{submitting ? <><span className="button-spinner" /> Criando…</> : <><Icon name="plus" size={15} /> Criar contato</>}</button></div>
       </form>
-    </Modal>
+    </Sheet>
   );
 }
 

@@ -24,13 +24,20 @@ describe('Sheet', () => {
     expect(screen.getByRole('dialog').style.height).toBe('auto');
     expect(screen.getByRole('dialog').style.maxHeight).toBe('100dvh');
     unmount();
+    /* Contrato mobile único <768px (2026-12-13): 800px já é desktop — o Sheet
+       legado usava ≤900px e virava bottom-sheet entre 768-900px enquanto o
+       resto da UI já era desktop. Pin corrigido legitimamente pelo contrato. */
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 800 });
+    const { unmount: unmount800 } = render(<Sheet open onClose={() => undefined} title="Conexão"><div>Conteúdo</div></Sheet>);
+    expect(screen.queryByTestId('sheet-handle')).toBeNull();
+    unmount800();
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 375 });
     render(<Sheet open onClose={() => undefined} title="Conexão"><div>Conteúdo</div></Sheet>);
     expect(screen.getByTestId('sheet-handle')).toBeTruthy();
   });
 
   it('expands upward and collapses downward through mobile snap points', () => {
-    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 800 });
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 375 });
     render(<Sheet open onClose={() => undefined} title="Conexão"><div>Conteúdo</div></Sheet>);
     const dialog = screen.getByRole('dialog');
     const handle = screen.getByTestId('sheet-handle');
@@ -50,7 +57,7 @@ describe('Sheet', () => {
   });
 
   it('animates out before unmounting', async () => {
-    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 800 });
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 375 });
     const { rerender } = render(<Sheet open onClose={() => undefined} title="Conexão"><div>Conteúdo</div></Sheet>);
     rerender(<Sheet open={false} onClose={() => undefined} title="Conexão"><div>Conteúdo</div></Sheet>);
     expect(screen.getByRole('dialog').style.transform).toBe('translateY(100%)');

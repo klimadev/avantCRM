@@ -1,4 +1,6 @@
 /* Configuração de funis e detalhes comerciais do negócio */
+/* Porte especial documentado do contrato (design-spec.md): editor de funis é
+   a única superfície de trabalho larga — todas as demais gavetas ≤ lg (600px). */
 .drawer:has(.funnel-config) { --orange-700: #c2410c; width: min(1240px, 100vw); }
 .funnel-config { display: grid; min-width: 0; gap: 16px; }
 .funnel-config * { min-width: 0; }
@@ -99,7 +101,7 @@
 .deal-note p { color: var(--ink-700); font-size: 11px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .deal-detail-loading { display: flex; align-items: center; gap: 7px; color: var(--ink-500); font-size: 9px; }
 
-@media (min-width: 761px) {
+@media (min-width: 768px) {
   .drawer:has(.funnel-config) { width: min(1240px, calc(100vw - 48px)); }
 }
 

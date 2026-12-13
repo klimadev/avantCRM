@@ -166,7 +166,10 @@ export class CampaignsService {
   async createConnection(actor: UserDto, input: CreateChannelConnectionInput): Promise<ChannelConnectionDto> {
     const id = newId('conn');
     const now = new Date().toISOString();
-    const baseUrl = input.baseUrl ?? (process.env.BAILEYGATE_BASE_URL ?? 'https://api.baileygate.com');
+    /* O gate roda na MESMA VPS que o backend (PM2 :3000): loopback é a base
+       padrão alcançável server-side. `api.baileygate.com` não resolve DNS
+       neste host — nunca usar como default. Sobrescrevível por env. */
+    const baseUrl = input.baseUrl ?? (process.env.BAILEYGATE_BASE_URL ?? 'http://127.0.0.1:3000');
     const defaultApiKey = process.env.BAILEYGATE_DEFAULT_API_KEY;
     const apiKeyEncrypted = defaultApiKey ? encryptApiKey(defaultApiKey) : null;
     const color = this.corPorNome(input.name);

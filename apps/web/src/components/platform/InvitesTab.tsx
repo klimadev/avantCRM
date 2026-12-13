@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { plans, type CreateInviteInput, type InviteDto, type Plan } from '@avantcrm/contracts';
 import { Icon } from '../Icon';
-import { EmptyState, ErrorState, LoadingSkeleton, Modal } from '../Ui';
+import { EmptyState, ErrorState, LoadingSkeleton } from '../Ui';
+import { Sheet } from '../Sheet';
 import { DataTable, type DataTableColumn, type DataTableRowAction, type SortDirection } from '../DataTable';
 import { apiRequest, errorMessage } from '../../lib/api';
 import { formatDate, formatNumber } from '../../lib/format';
@@ -150,6 +151,7 @@ function InviteModal({ onClose, onCreate }: { onClose: () => void; onCreate: (in
   const [form, setForm] = useState<InviteForm>(initialInviteForm);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const formId = useId();
 
   function update(key: keyof InviteForm, value: string) {
     setForm((current) => ({ ...current, [key]: value }));
@@ -182,9 +184,21 @@ function InviteModal({ onClose, onCreate }: { onClose: () => void; onCreate: (in
   }
 
   return (
-    <Modal title="Gerar convite de empresa" onClose={onClose} dismissDisabled={saving}>
-      <form className="platform-form" onSubmit={(event) => { void submit(event); }}>
-        <p className="modal-intro">O responsável usará o link gerado para criar o primeiro acesso da empresa.</p>
+    <Sheet
+      open
+      onClose={onClose}
+      title="Gerar convite de empresa"
+      subtitle="O responsável usará o link gerado para criar o primeiro acesso da empresa."
+      width="lg"
+      dismissDisabled={saving}
+      footer={(
+        <>
+          <button type="button" className="button button-secondary" onClick={onClose} disabled={saving}>Cancelar</button>
+          <button type="submit" form={formId} className="button button-primary" disabled={saving}>{saving ? <><span className="button-spinner" aria-hidden="true" />Gerando…</> : <><Icon name="plus" size={15} aria-hidden="true" />Gerar link de registro</>}</button>
+        </>
+      )}
+    >
+      <form id={formId} className="platform-form" onSubmit={(event) => { void submit(event); }}>
         {error && <div className="form-error" role="alert"><Icon name="warning" size={16} /><span>{error}</span></div>}
         <label className="field"><span>Empresa</span><input className="text-input" required minLength={2} maxLength={160} autoComplete="organization" value={form.companyName} onChange={(event) => update('companyName', event.target.value)} disabled={saving} /></label>
         <div className="platform-form-grid">
@@ -216,9 +230,8 @@ function InviteModal({ onClose, onCreate }: { onClose: () => void; onCreate: (in
           <InviteNumber label="Máximo de negócios" value={form.maxDeals} min={1} max={1000000} onChange={(value) => update('maxDeals', value)} disabled={saving} />
           <InviteNumber label="Máximo de funis" value={form.maxFunnels} min={1} max={1000} onChange={(value) => update('maxFunnels', value)} disabled={saving} />
         </div>
-        <div className="modal-actions"><button className="button button-secondary" type="button" onClick={onClose} disabled={saving}>Cancelar</button><button className="button button-primary" type="submit" disabled={saving}>{saving ? <span className="button-spinner" /> : <Icon name="plus" size={15} />}{saving ? 'Gerando…' : 'Gerar link de registro'}</button></div>
       </form>
-    </Modal>
+    </Sheet>
   );
 }
 

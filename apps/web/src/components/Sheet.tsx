@@ -9,19 +9,27 @@ interface SheetProps {
   open: boolean;
   onClose: () => void;
   title: string;
+  /** Subtítulo/eyebrow sob o título (contrato único de header do Sheet). */
+  subtitle?: string | undefined;
   children: React.ReactNode;
   footer?: React.ReactNode;
   testId?: string;
   width?: SheetWidth;
   triggerId?: string | undefined;
   initialFocusRef?: React.RefObject<HTMLElement | null> | undefined;
+  /** Trava Esc/overlay/X enquanto uma mutação está em andamento (submit). */
+  dismissDisabled?: boolean | undefined;
 }
 
-const WIDTH_STYLES: Record<SheetWidth, string> = {
-  sm: 'max-w-sm',
-  md: 'max-w-md',
-  lg: 'max-w-lg',
-  full: 'max-w-4xl',
+/* Contrato visual do Sheet (tokens --sheet-* em styles.css; spec em
+   design-spec.md "Sistema de Sheets/Gavetas"): larguras por porte via classe
+   CSS (nunca Tailwind max-w-*), mobile <768px em bottom-sheet com radius do
+   token, desktop drawer lateral flush — largura sempre ≤ viewport. */
+const WIDTH_CLASSES: Record<SheetWidth, string> = {
+  sm: 'sheet-width-sm',
+  md: 'sheet-width-md',
+  lg: 'sheet-width-lg',
+  full: 'sheet-width-full',
 };
 
 const SNAP_HEIGHT: Record<SnapPoint, number> = {
@@ -33,7 +41,14 @@ const SNAP_HEIGHT: Record<SnapPoint, number> = {
 const SNAP_ORDER: SnapPoint[] = ['collapsed', 'half', 'full'];
 const SNAP_THRESHOLD_PX = 60;
 
-export function Sheet({ open, onClose, title, children, footer, testId, width = 'md', triggerId, initialFocusRef }: SheetProps) {
+export function Sheet({ open, onClose, title, subtitle, children, footer, testId, width = 'md', triggerId, initialFocusRef, dismissDisabled = false }: SheetProps) {
+  const dismissDisabledRef = useRef(dismissDisabled);
+  useEffect(() => {
+    dismissDisabledRef.current = dismissDisabled;
+  }, [dismissDisabled]);
+  const requestClose = () => {
+    if (!dismissDisabledRef.current) onClose();
+  };
   const panelRef = useRef<HTMLDivElement>(null);
   const previousActiveElement = useRef<HTMLElement | null>(null);
   const wasOpen = useRef(false);
@@ -66,7 +81,10 @@ export function Sheet({ open, onClose, title, children, footer, testId, width = 
   }, []);
 
   useEffect(() => {
-    const update = () => setIsMobile(window.innerWidth <= 900);
+    /* Contrato mobile único do app: <768px (mesmo breakpoint do restante da
+       UI). Antes era 900px só aqui — Sheet virava bottom-sheet entre 768-900px
+       enquanto o resto já era layout desktop, quebrando a paridade. */
+    const update = () => setIsMobile(window.innerWidth < 768);
     update();
     window.addEventListener('resize', update);
     return () => window.removeEventListener('resize', update);
@@ -119,7 +137,7 @@ export function Sheet({ open, onClose, title, children, footer, testId, width = 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        onClose();
+        if (!dismissDisabledRef.current) onClose();
         return;
       }
       if (event.key !== 'Tab') return;
@@ -231,16 +249,14 @@ export function Sheet({ open, onClose, title, children, footer, testId, width = 
   return (
     <>
       <div
-        className="fixed inset-0"
+        className="sheet-scrim"
         aria-hidden="true"
         onClick={(event) => {
-          if (event.target === event.currentTarget) onClose();
+          if (event.target === event.currentTarget && !dismissDisabledRef.current) onClose();
         }}
         style={{
-          zIndex: 'var(--z-overlay)',
-          background: 'rgba(17, 19, 21, 0.32)',
           opacity: visible ? 1 : 0,
-          transition: reducedMotion ? 'none' : 'opacity 200ms var(--ease-out-expo)',
+          transition: reducedMotion ? 'none' : 'opacity var(--sheet-enter) var(--ease-out-expo)',
         }}
       />
       {/* Intenção do painel: superfície clara única do app (--bg-surface + --ink-*).
@@ -254,31 +270,29 @@ export function Sheet({ open, onClose, title, children, footer, testId, width = 
         role="dialog"
         aria-modal="true"
         aria-labelledby={`sheet-title-${sheetTitleId}`}
-        className={`fixed flex flex-col w-full ${WIDTH_STYLES[width]} ${
-          isMobile ? 'bottom-0 left-0 right-0 rounded-t-2xl' : 'right-0 top-0'
-        } border-l sheet-panel`}
+        className={`sheet-panel ${WIDTH_CLASSES[width]} ${isMobile ? 'sheet-panel-mobile' : 'sheet-panel-desktop'}`}
         data-snap={snap}
         data-testid={testId}
         style={{
-          zIndex: 'var(--z-sheet)',
-          background: 'var(--bg-surface)',
-          color: 'var(--ink-950)',
-          borderColor: 'var(--border)',
           /* Desktop (12/12): altura do conteúdo até o teto da viewport — Sheets curtos
              (Nova conexão: 2 campos) encolhem o painel e o rodapé fica junto ao form,
              nunca ~55% de branco morto segurando o rodapé. Conteúdo longo rola dentro. */
           maxHeight: isMobile ? undefined : '100dvh',
           height: isMobile ? `${SNAP_HEIGHT[snap]}vh` : 'auto',
           transform,
-          transition: reducedMotion || dragging ? 'none' : 'transform 200ms var(--ease-out-expo)',
+          transition: reducedMotion || dragging ? 'none' : 'transform var(--sheet-enter) var(--ease-out-expo)',
         }}
       >
-        <div className="flex items-center justify-between px-4 py-3 border-b" style={{ borderColor: 'var(--border)' }}>
-          <h2 id={`sheet-title-${sheetTitleId}`} className="text-[18px] font-bold leading-[1.3] tracking-[-0.01em]" style={{ color: 'var(--ink-950)' }}>{title}</h2>
+        <div className="sheet-header">
+          <div className="sheet-header-copy">
+            <h2 id={`sheet-title-${sheetTitleId}`} className="sheet-title">{title}</h2>
+            {subtitle && <p className="sheet-subtitle">{subtitle}</p>}
+          </div>
           <button
             type="button"
-            className="icon-button min-h-10 min-w-10 p-1 rounded-lg"
-            onClick={onClose}
+            className="icon-button sheet-close"
+            onClick={requestClose}
+            disabled={dismissDisabled}
             aria-label="Fechar"
           >
             <Icon name="close" size={20} />
@@ -301,7 +315,7 @@ export function Sheet({ open, onClose, title, children, footer, testId, width = 
             <span className="w-12 h-1.5 rounded-full" style={{ background: 'var(--border-strong)' }} />
           </div>
         )}
-        <div className="flex-1 overflow-y-auto p-4" style={{ overscrollBehavior: 'contain' }}>{children}</div>
+        <div className="sheet-body">{children}</div>
         {footer ? <div className="sheet-footer">{footer}</div> : null}
       </div>
     </>

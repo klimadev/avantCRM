@@ -400,7 +400,7 @@ export function ConexoesPage() {
           setRemoverTarget(null);
         }}
         title="Remover conexão"
-        width="md"
+        width="sm"
         testId="remover-conexao-sheet"
         footer={
           <>

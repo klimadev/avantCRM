@@ -196,3 +196,60 @@ Resolução dos 5 itens `DECIDIR` acima, aplicada com a opção mais simples de 
 4. **Responsável real em Contatos.** `ownerName: string | null` no `ContactDto` (contracts), populado no backend a partir do usuário dono no mesmo tenant (`contacts.service.ts` list/profile/create; `deals.service.ts` hydrate). A coluna Responsável usa o nome real; sem dono (usuário removido/outro tenant) cai para o rótulo genérico `Responsável` — nunca UUID nem string vazia.
 5. **Login sem OAuth.** Método único e-mail/senha até haver demanda enterprise de SSO. Sem botão social, sem placeholder desabilitado na UI. Nenhuma mudança visual no login.
 
+## Sistema de Sheets/Gavetas — contrato visual único (2026-12-13)
+
+Toda superfície flutuante sobre a página segue UM contrato. Tokens em `styles.css:root` (`--sheet-*`); anatomia em `Sheet.tsx` + classes `.sheet-*`. Superfície nova = `<Sheet>`; Drawer/Modal legados foram redesenhados nos mesmos tokens (ou migrados para Sheet conforme o inventário abaixo). Blur/backdrop-filter proibido em qualquer scrim — só cor.
+
+### Tokens e portes (desktop)
+| Token | Valor | Porte | Usos |
+|---|---|---|---|
+| `--sheet-width-sm` | 400px | confirmação / form curto | Remover conexão |
+| `--sheet-width-md` | 480px | formulário padrão | Nova/Editar/Parear conexão, Nova empresa/produto/contato, Nova equipe, Editar membro, Convidar membro |
+| `--sheet-width-lg` | 600px | wizard / detalhe rico / form longo | Wizard + detalhe de Campanhas, Agendar tarefa, Editar empresa (Console), Gerar convite de empresa |
+| `--sheet-width-full` | 896px | mídia / grade larga | Lightbox do Inbox |
+| `--sheet-scrim` | `rgba(17,19,21,.32)` | scrim único | Sheet, Drawer, Modal legado, CommandPalette |
+| `--sheet-radius` | 16px | painéis | Sheet/Modal/CommandPalette |
+| `--sheet-enter` / `--sheet-exit` | 200ms / 150ms | motion ease-out-expo | entrada transform/opacity; saída mais rápida |
+| `--sheet-pad-inline` / `--sheet-pad-block` | 18px / 16px | header, corpo, rodapé | todos os portes (14px <768px) |
+
+- Largura sempre `min(token, 100vw)` — painel flush à direita no desktop, nunca encosta na borda esquerda em telas largas nem sobra em telas estreitas. **Exceção documentada:** editor de funis (`FunnelConfigDrawer`, legado redesenhado) a 1240px — é superfície de trabalho, não gaveta de formulário; é a única acima de `lg`.
+- Altura desktop: conteúdo (`height:auto; max-height:100dvh`) com scroll interno único no corpo; conteúdo longo rola dentro, nunca atrás do rodapé.
+- Sombra: `--shadow-raised` (Sheet/Drawer/Modal); `--shadow-floating` só para popover flutuante (CommandPalette).
+
+### Mobile <768px (breakpoint único do app)
+Uma só regra por porte, aplicada a todos: Sheet `sm/md/lg` vira bottom-sheet full-width com radius superior `var(--sheet-radius)` e handle de arrasto (snap existente do `Sheet.tsx`, sem gesto novo); Sheet `full` (lightbox) vira full-screen. Drawer/Modal legados seguem a mesma geometria (94dvh, radius superior). Corpo rolável único com `overscroll-behavior: contain`; rodapé de ações fixo fora do scroll com `env(safe-area-inset-bottom)`; alvos ≥44px. O breakpoint do Sheet era ≤900px (único no app) — entre 768-900px o painel virava bottom-sheet enquanto o resto já era layout desktop; `Sheet.test.tsx` foi corrigido legitimamente (800px = desktop).
+
+### Anatomia (idêntica em todas)
+- **Header:** título 18px/700 (tracking −0.01em, `text-wrap: balance`), subtítulo opcional 11px `--ink-500` (`subtitle` do Sheet; `eyebrow` do Drawer legado perde o uppercase laranja), hairline inferior, X de 44px no canto com `aria-label="Fechar"` (Drawer/Modal usavam "Fechar painel"/"Fechar janela" — unificados).
+- **Corpo:** padding `--sheet-pad-*`, um único scroll, gap de campos único (`.drawer-section` 12px — duplicata em `campaigns.css` removida; cascata de import não muda o ritmo entre telas).
+- **Rodapé:** hairline superior, fora do scroll, primário à direita (`.button-primary`, flex 1), secundário à esquerda; "Falta:" (`.wizard-missing`) à esquerda junto ao primário que habilita. Formulários migrados submetem pelo rodapé via `type="submit" form={id}` (primário visível mesmo com form longo).
+- **Foco:** entrada no 1º campo (`initialFocusRef`) ou painel; trap por Tab; Esc fecha — exceto com `dismissDisabled` (submit em andamento trava Esc/overlay/X) e exceto com confirmação de descarte pendente (Nova/Editar conexão, wizard de Campanhas interceptam o fechamento e pedem confirmação); foco restaurado ao gatilho (`triggerId`/elemento anterior) em todos os caminhos. `aria-labelledby` com `useId()` por instância (sem colisão em Sheets aninhados), `aria-modal="true"` em todos.
+- **Overlay:** clique-fora fecha (salvo `dismissDisabled`/confirmação pendente); botão X nomeado "Fechar" em toda superfície.
+
+### Inventário (arquivo · porte antes → depois)
+| Superfície | Antes | Depois |
+|---|---|---|
+| `NovaConexaoSheet` | Sheet md Tailwind (`max-w-md`=448) | Sheet md token 480px ✓ migrado |
+| `EditarConexaoSheet` | Sheet md Tailwind | Sheet md token 480px ✓ migrado |
+| `ParearConexaoSheet` | Sheet md Tailwind, rodapé só secundários | Sheet md token 480px; rodapé: secundário esq. + primário dir. ("Gerar novo QR"/"Começar a usar") ✓ |
+| Remover conexão (`ConexoesPage`) | Sheet md Tailwind | Sheet **sm 400px** (confirmação) ✓ |
+| Wizard + detalhe Campanhas | Sheet lg Tailwind (`max-w-lg`=512), "Falta:" sobre a linha de ações | Sheet lg token 600px; "Falta:" à esquerda junto ao primário ✓ |
+| Lightbox Inbox | Sheet full + `role=dialog` aninhado + botão Fechar duplicado | Sheet full (único dialog, `<figure>` sem role); full-screen <768px ✓ |
+| `FunnelConfigDrawer` (legado) | Drawer 480px (1240 via `:has`), altura cheia, título 16/800, X 30px | Drawer redesenhado nos tokens (18/700, X 44px, scrim único); porte especial 1240px mantido e documentado |
+| `CreateDealDrawer` (legado) | Drawer 560px via `:has` + bottom-sheet próprio ≤760px | Drawer redesenhado; largura `var(--sheet-width-lg)`; mobile = regra única do styles.css |
+| `DealDrawer` (pipeline) | Drawer 480px altura cheia | Drawer redesenhado nos tokens (conteúdo+100dvh, bottom-sheet <768px) |
+| `ContactProfileDrawer` | Drawer 480px altura cheia | idem |
+| `TaskDrawer` | Drawer 480px altura cheia | idem |
+| `ReleaseAnnouncement` (drawer de releases) | Drawer 480px altura cheia | idem |
+| `EditMemberDrawer` | Drawer 480px | **migrado para Sheet md** (subtítulo "Editar membro", rodapé fixo) |
+| Company/Product/Contato (Base) | Modal 430px centrado, ações dentro do scroll | **migrados para Sheet md** (subtítulo = intro antiga, rodapé fixo) |
+| `CreateTaskModal` | Modal 560px via `:has` (duplicado) | **migrado para Sheet lg** (override duplicado removido) |
+| `CreateTeamModal` / `InviteMemberModal` | Modal 430px | **migrados para Sheet md** |
+| `TenantEditModal` / `InviteModal` (Console) | Modal 430px | **migrados para Sheet lg** (form longo) |
+| `Modal` (Ui.tsx) | 430px, radius 12px, "Fechar janela" | redesenhado nos tokens (sm=400px, radius 16px, "Fechar"); sem usos restantes — mantido só p/ compat., preferir Sheet |
+| `CommandPalette` | overlay próprio 560px, scrim hex cru | tokens do contrato (scrim/radius), shadow floating; largura via `var(--sheet-width-lg)` |
+
+### Baileygate local (mesma sessão, 2026-12-13)
+- Default de criação: `process.env.BAILEYGATE_BASE_URL ?? 'http://127.0.0.1:3000'` (`campaigns.service.ts`). O antigo `https://api.baileygate.com` não resolve DNS nesta VPS — causa raiz do "não resolve DNS" no Parear. Env documentada em `.env.example`; chamadas são server-side (loopback basta).
+- Espera de QR no gate: 20s (era 8s) — socket do gate pode levar alguns segundos para abrir e emitir o 1º QR (probe: 409 em 5s/em seguida QR emitido).
+

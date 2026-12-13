@@ -47,7 +47,10 @@ interface DrawerProps {
 }
 
 export function Drawer({ title, eyebrow, onClose, children, testId, dismissDisabled = false }: DrawerProps) {
-/* Drawer legado: não usar em telas novas — preferir Sheet (gaveta). Mantido só para telas existentes fora do escopo. */
+/* Drawer legado REDESENHADO no contrato de Sheets (tokens --sheet-* em
+   styles.css): mesma anatomia do Sheet (header 18px/700, X 44px, scrim
+   único, shadow raised, entrada --sheet-enter). Não usar em telas novas —
+   preferir Sheet (gaveta). Mantido só para telas existentes. */
   const titleId = useId();
   const panelRef = useRef<HTMLElement>(null);
   const dismissDisabledRef = useRef(dismissDisabled);
@@ -98,7 +101,7 @@ export function Drawer({ title, eyebrow, onClose, children, testId, dismissDisab
       <aside className="drawer" ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} {...(testId ? { 'data-testid': testId } : {})}>
         <header className="drawer-header">
           <div>{eyebrow && <p className="eyebrow">{eyebrow}</p>}<h2 id={titleId}>{title}</h2></div>
-          <button className="icon-button" type="button" onClick={onClose} disabled={dismissDisabled} aria-label="Fechar painel"><Icon name="close" /></button>
+          <button className="icon-button" type="button" onClick={onClose} disabled={dismissDisabled} aria-label="Fechar"><Icon name="close" size={20} /></button>
         </header>
         <div className="drawer-body">{children}</div>
       </aside>
@@ -131,7 +134,7 @@ export function Modal({ title, onClose, children, dismissDisabled = false }: { t
   return (
     <div className="overlay modal-overlay" onMouseDown={(event) => { if (!dismissDisabled && event.target === event.currentTarget) onClose(); }}>
       <div className="modal" role="dialog" aria-modal="true" aria-labelledby={titleId} ref={panelRef}>
-        <header className="drawer-header"><h2 id={titleId}>{title}</h2><button type="button" className="icon-button" onClick={onClose} disabled={dismissDisabled} aria-label="Fechar janela"><Icon name="close" /></button></header>
+        <header className="drawer-header"><div><h2 id={titleId}>{title}</h2></div><button type="button" className="icon-button" onClick={onClose} disabled={dismissDisabled} aria-label="Fechar"><Icon name="close" size={20} /></button></header>
         <div className="modal-body">{children}</div>
       </div>
     </div>

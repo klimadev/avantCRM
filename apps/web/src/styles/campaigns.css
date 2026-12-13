@@ -59,7 +59,9 @@
 .step.active .step-label { color: var(--ink-950); }
 .step.completed .step-label { color: var(--ink-700); }
 
-.drawer-section { display: grid; gap: 12px; padding: 16px 0; border-bottom: 1px solid var(--border); }
+/* .drawer-section/.section-heading: regra ÚNICA em styles.css (contrato de
+   Sheets, gap 12px). Duplicatas locais removidas — cascata por ordem de
+   import não pode mudar o ritmo de campos por tela. */
 .section-heading > div { display: grid; min-width: 0; gap: 3px; }
 .section-heading h3 { font-size: 12px; font-weight: 700; }
 .section-heading p { max-width: 48ch; color: var(--ink-500); font-size: 11px; line-height: 1.45; text-wrap: pretty; }
@@ -109,9 +111,13 @@
 .field-error { display: flex; align-items: center; gap: 4px; margin: 0; color: #b3261e; font-size: 11px; font-weight: 600; line-height: 1.45; }
 .field-error svg { flex-shrink: 0; }
 .text-input[aria-invalid="true"], .select-field select[aria-invalid="true"] { border-color: var(--orange-600); box-shadow: 0 0 0 2px rgba(224, 67, 14, 0.15); }
-.wizard-missing { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; color: var(--ink-700); font-size: 11px; font-weight: 600; line-height: 1.5; }
+/* "Falta:" do rodapé do Sheet (contrato): bloco à ESQUERDA, junto ao primário
+   que ele habilita — nunca acima da linha de ações. flex-base 100% na
+   primeira linha em telas estreitas mantém a leitura antes dos botões. */
+.wizard-missing { display: grid; gap: 2px; margin: 0 auto 0 0; padding: 0; list-style: none; color: var(--ink-700); font-size: 11px; font-weight: 600; line-height: 1.5; }
 .wizard-missing li { display: flex; align-items: center; gap: 6px; }
 .wizard-missing svg { flex-shrink: 0; color: var(--orange-600); }
+.sheet-footer .wizard-missing { flex: 1 1 220px; }
 .selection-hint { margin: 0; color: var(--ink-500); font-size: 11px; font-variant-numeric: tabular-nums; }
 .selection-hint.error { color: #b3261e; font-weight: 600; }
 .unsaved-confirm { display: grid; gap: 10px; padding: 12px; background: var(--orange-50); border: 1px solid var(--orange-200); border-radius: 10px; }

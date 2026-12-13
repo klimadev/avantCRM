@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import type { FocusEvent, FormEvent } from 'react';
 import type { CompanyDto, CreateCompanyInput, DocumentType } from '@avantcrm/contracts';
 import { apiRequest, errorMessage } from '../../lib/api';
 import { Icon } from '../Icon';
-import { Modal } from '../Ui';
+import { Sheet } from '../Sheet';
 
 interface CompanyFormModalProps {
   onClose: () => void;
@@ -48,6 +48,8 @@ export function CompanyFormModal({ onClose, onSaved }: CompanyFormModalProps) {
   const [submitting, setSubmitting] = useState(false);
   const [lookuping, setLookuping] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const formId = useId();
 
   async function handleDocumentBlur(event: FocusEvent<HTMLInputElement>) {
     const digits = event.target.value.replace(/\D/g, '');
@@ -91,9 +93,21 @@ export function CompanyFormModal({ onClose, onSaved }: CompanyFormModalProps) {
   const formattedDocument = formatDocument(documentType, document);
 
   return (
-    <Modal title="Nova empresa" onClose={onClose} dismissDisabled={submitting}>
-      <form className="create-deal-form" onSubmit={(event) => { void handleSubmit(event); }}>
-        <p className="modal-intro">Cadastre os dados fiscais e o segmento da empresa.</p>
+    <Sheet
+      open
+      onClose={onClose}
+      title="Nova empresa"
+      subtitle="Cadastre os dados fiscais e o segmento da empresa."
+      width="md"
+      dismissDisabled={submitting}
+      footer={(
+        <>
+          <button type="button" className="button button-secondary" onClick={onClose} disabled={submitting}>Cancelar</button>
+          <button type="submit" form={formId} className="button button-primary" disabled={submitting}>{submitting ? <><span className="button-spinner" aria-hidden="true" />Salvando…</> : <><Icon name="plus" size={15} aria-hidden="true" />Criar empresa</>}</button>
+        </>
+      )}
+    >
+      <form ref={formRef} id={formId} className="create-deal-form" onSubmit={(event) => { void handleSubmit(event); }}>
         {error && <div className="form-error" role="alert"><Icon name="warning" size={17} /><span>{error}</span></div>}
         <label className="field"><span>Razão social</span><input className="text-input" required minLength={2} maxLength={160} value={razao} onChange={(event) => setRazao(event.target.value)} disabled={submitting} /></label>
         <div className="field-row">
@@ -121,8 +135,7 @@ export function CompanyFormModal({ onClose, onSaved }: CompanyFormModalProps) {
           </label>
         </div>
         <label className="field"><span>Segmento</span><input className="text-input" required minLength={2} maxLength={80} value={segment} onChange={(event) => setSegment(event.target.value)} disabled={submitting} /></label>
-        <div className="modal-actions"><button className="button button-secondary" type="button" onClick={onClose} disabled={submitting}>Cancelar</button><button className="button button-primary" type="submit" disabled={submitting}>{submitting ? <><span className="button-spinner" /> Salvando…</> : <><Icon name="plus" size={15} /> Criar empresa</>}</button></div>
       </form>
-    </Modal>
+    </Sheet>
   );
 }

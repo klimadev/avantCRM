@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { CreateProductInput, ProductDto } from '@avantcrm/contracts';
 import { apiRequest, errorMessage } from '../../lib/api';
 import { parseCurrencyToCents } from '../../lib/format';
 import { Icon } from '../Icon';
-import { Modal } from '../Ui';
+import { Sheet } from '../Sheet';
 
 interface ProductFormModalProps {
   product?: ProductDto | undefined;
@@ -18,6 +18,7 @@ export function ProductFormModal({ product, onClose, onSaved }: ProductFormModal
   const [active, setActive] = useState(product?.active ?? true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const formId = useId();
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -42,15 +43,26 @@ export function ProductFormModal({ product, onClose, onSaved }: ProductFormModal
   }
 
   return (
-    <Modal title={product ? 'Editar produto' : 'Novo produto'} onClose={onClose} dismissDisabled={submitting}>
-      <form className="create-deal-form" onSubmit={(event) => { void handleSubmit(event); }}>
-        <p className="modal-intro">Defina o nome, o preço base e a disponibilidade no catálogo.</p>
+    <Sheet
+      open
+      onClose={onClose}
+      title={product ? 'Editar produto' : 'Novo produto'}
+      subtitle="Defina o nome, o preço base e a disponibilidade no catálogo."
+      width="md"
+      dismissDisabled={submitting}
+      footer={(
+        <>
+          <button type="button" className="button button-secondary" onClick={onClose} disabled={submitting}>Cancelar</button>
+          <button type="submit" form={formId} className="button button-primary" disabled={submitting}>{submitting ? <><span className="button-spinner" aria-hidden="true" />Salvando…</> : <><Icon name="check" size={15} aria-hidden="true" />Salvar produto</>}</button>
+        </>
+      )}
+    >
+      <form id={formId} className="create-deal-form" onSubmit={(event) => { void handleSubmit(event); }}>
         {error && <div className="form-error" role="alert"><Icon name="warning" size={17} /><span>{error}</span></div>}
         <label className="field"><span>Nome do produto ou serviço</span><input className="text-input" required minLength={2} maxLength={120} value={name} onChange={(event) => setName(event.target.value)} disabled={submitting} /></label>
         <label className="field"><span>Preço base (R$)</span><input className="text-input" required inputMode="decimal" value={price} onChange={(event) => setPrice(event.target.value)} disabled={submitting} placeholder="0,00" /></label>
         <label className="base-active-field"><input type="checkbox" checked={active} onChange={(event) => setActive(event.target.checked)} disabled={submitting} /><span><strong>Produto ativo</strong><small>Disponível para ser associado a novos negócios.</small></span></label>
-        <div className="modal-actions"><button className="button button-secondary" type="button" onClick={onClose} disabled={submitting}>Cancelar</button><button className="button button-primary" type="submit" disabled={submitting}>{submitting ? <><span className="button-spinner" /> Salvando…</> : <><Icon name="check" size={15} /> Salvar produto</>}</button></div>
       </form>
-    </Modal>
+    </Sheet>
   );
 }

@@ -104,8 +104,11 @@ button.nav-item-dev-locked:hover { color: var(--ink-500); background: var(--bg-s
 .shell-task-switcher > button:hover { color: var(--orange-600); background: var(--orange-100); }
 .shell-task-switcher > button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.shell-command-overlay { position: fixed; inset: 0; z-index: 100; display: flex; align-items: flex-start; justify-content: center; padding: 12vh 20px 20px; background: rgba(17, 19, 21, 0.32); }
-.shell-command { width: min(560px, 100%); overflow: hidden; background: #fff; border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow-floating); animation: popoverIn var(--motion-fast) var(--ease-out-expo); }
+/* Superfície flutuante (não-Sheet): mesmo scrim/radius do contrato, mas
+   shadow floating (popover) — ver design-spec.md. Largura 560px = porte lg
+   aproximado do contrato para busca global; nunca encosta nas bordas. */
+.shell-command-overlay { position: fixed; inset: 0; z-index: 100; display: flex; align-items: flex-start; justify-content: center; padding: 12vh 20px 20px; background: var(--sheet-scrim); }
+.shell-command { width: min(var(--sheet-width-lg), calc(100vw - 24px)); max-width: var(--sheet-width-lg); overflow: hidden; background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--sheet-radius); box-shadow: var(--shadow-floating); animation: popoverIn var(--motion-fast) var(--ease-out-expo); }
 .shell-command-input { display: flex; align-items: center; gap: 10px; padding: 13px 15px; color: var(--ink-500); border-bottom: 1px solid var(--border); }
 .shell-command-input input { min-width: 0; flex: 1; color: var(--ink-950); background: transparent; border: 0; outline: 0; font-size: 13px; }
 /* Foco da busca global: o painel inteiro recebe o anel (input sem outline próprio). */

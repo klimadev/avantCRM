@@ -35,7 +35,11 @@ import type { PairingCodeDto, PairingQrDto, PairingStatus, PairingStatusDto } fr
  */
 
 const QR_FRESH_MS = 60_000;
-const QR_WAIT_MS = 8_000;
+/* 20s: o socket do gate pode levar alguns segundos para abrir e emitir o
+   primeiro QR (revive a sessão e espera). 8s era curto para cold-open real
+   (probe HTTP 2026-12-13: 409 em 5s/8s, QR emitido em seguida). O teto do
+   gate é 30s; 20s deixa margem sobre a abertura sem segurar a UI. */
+const QR_WAIT_MS = 20_000;
 
 export interface GateInstance {
   status?: unknown;

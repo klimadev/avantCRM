@@ -1259,9 +1259,12 @@ export function InboxPage() {
 
   const quotedLabel = quotedReply ? (quotedReply.text ?? mediaLabel(quotedReply.mediaKind)) : null;
 
+  /* Lightbox = Sheet full (exceção documentada do contrato): mídia ampliada
+     sem perder a conversa. O Sheet já é o dialog (role/aria-modal/trap/foco);
+     aria-label de ampliação vai no <figure>, nunca um segundo dialog aninhado. */
   const lightboxNode = lightbox ? (
     <Sheet open onClose={closeLightbox} title={lightbox.caption} width="full">
-      <div className="inbox-lightbox" role="dialog" aria-label={`Ampliar ${lightbox.kind === 'image' ? 'imagem' : 'vídeo'}: ${lightbox.caption}`}>
+      <figure className="inbox-lightbox" aria-label={`Ampliar ${lightbox.kind === 'image' ? 'imagem' : 'vídeo'}: ${lightbox.caption}`}>
         {lightbox.kind === 'image' ? (
           <img src={lightbox.src} alt={`Imagem enviada por ${lightbox.caption}`} className="inbox-lightbox-media" />
         ) : (
@@ -1271,7 +1274,7 @@ export function InboxPage() {
           <Icon name="close" size={16} aria-hidden="true" />
           <span>Fechar</span>
         </button>
-      </div>
+      </figure>
     </Sheet>
   ) : null;
 
