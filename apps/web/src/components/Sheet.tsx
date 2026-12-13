@@ -25,11 +25,10 @@ interface SheetProps {
 
 /* Contrato visual do Sheet (tokens --sheet-* em styles.css; spec em
    design-spec.md "Sistema de Sheets/Gavetas"): larguras por porte via classe
-   CSS (nunca Tailwind max-w-*). Desktop: GAVETA LATERAL DIREITA de altura
-   cheia entre margens token (top/bottom/right = --sheet-margin; altura
-   determinada pelas margens, nunca pelo conteúdo — conteúdo curto vira
-   respiro no corpo, header/rodapé fixos). Mobile <768px: bottom-sheet
-   100dvw colado embaixo (margens/paddings do desktop zerados), altura por
+   CSS (nunca Tailwind max-w-*). Desktop A/B: gaveta ancorada à direita FLUSH
+   (top/bottom/right 0, altura 100dvh, radius só à esquerda — conectada à
+   viewport, nunca ilha flutuante); C (full): flush total 100dvw×100dvh,
+   radius 0. Mobile <768px: bottom-sheet 100dvw colado embaixo, altura por
    snap (collapsed/half/full em dvh), ALÇA primeiro no topo (header abaixo). */
 const WIDTH_CLASSES: Record<SheetWidth, string> = {
   sm: 'sheet-width-sm',
@@ -244,7 +243,7 @@ export function Sheet({ open, onClose, title, subtitle, children, footer, testId
 
   if (!mounted) return null;
 
-  /* Desktop (2026-12-13): gaveta lateral de altura cheia entre margens —
+  /* Desktop (2026-12-13): gaveta flush à direita altura-cheia —
      entrada translateX(28px) + fade (200ms), saída 150ms; só transform/
      opacity. Mobile: bottom-sheet sai/cai em translateY puro. */
   const transform = !visible
@@ -288,10 +287,9 @@ export function Sheet({ open, onClose, title, subtitle, children, footer, testId
         data-snap={snap}
         data-testid={testId}
         style={{
-          /* Desktop: sem height/maxHeight inline — top/bottom/right da
-             classe .sheet-panel-desktop fixam a altura entre as margens
-             token (nunca a altura do conteúdo). Mobile: altura do snap em
-             dvh (full = 100dvh sempre; demais via data-snap + classe). */
+          /* Desktop: sem height/maxHeight inline — .sheet-panel-desktop
+             fixa top/bottom/right 0 (flush, altura 100dvh, nunca a do
+             conteúdo). Mobile: altura do snap em dvh (full = 100dvh sempre). */
           height: isMobile ? (width === 'full' ? '100dvh' : `${SNAP_HEIGHT[snap]}dvh`) : undefined,
           transform,
           transition: reducedMotion || dragging ? 'none' : `transform ${transitionDuration} var(--ease-out-expo), opacity ${transitionDuration} var(--ease-out-expo)`,

@@ -126,8 +126,8 @@
 .strength-note { margin: 0; color: var(--ink-700); font-size: 11px; line-height: 1.45; }
 .strength-note .tabular-nums, .review-consequence .tabular-nums { font-variant-numeric: tabular-nums; }
 .review-consequence { margin: 0; color: var(--ink-950); font-size: 11px; font-weight: 600; line-height: 1.5; }
-.step-content { animation: stepFadeIn 150ms var(--ease-out-expo); }
-@keyframes stepFadeIn { from { opacity: 0; } to { opacity: 1; } }
+/* Transição de etapa (variante B): .sheet-step-enter em styles.css (180ms
+   direcional); .step-content antiga (fade 150ms) removida p/ não empilhar anims. */
 .field > .select-field { width: 100%; }
 .field > .select-field > select { width: 100%; }
 .chevron-left { transform: rotate(90deg); }
@@ -201,5 +201,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .radio-option, .csv-dropzone, .step-indicator, .stat-card, .recipient-item, .campaigns-summary, .status-count, .status-badge, .blocked-badge { transition: none; animation: none; }
-  .step-content { animation: none; }
+  /* .step-content removida (variante B usa .sheet-step-enter global). */
 }

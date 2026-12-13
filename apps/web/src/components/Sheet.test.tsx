@@ -19,16 +19,17 @@ describe('Sheet', () => {
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1280 });
     const { unmount } = render(<Sheet open onClose={() => undefined} title="Conexão"><div>Conteúdo</div></Sheet>);
     expect(screen.queryByTestId('sheet-handle')).toBeNull();
-    /* Desktop GAVETA LATERAL de altura cheia (2026-12-13, substitui a
-       flutuante curta): sem height/maxHeight inline — top/bottom/right =
-       --sheet-margin na classe .sheet-panel-desktop fixam a altura entre
-       margens (conteúdo curto = respiro no corpo, nunca painel encolhido);
-       entrada translateX(28px)+fade. Motivo da troca: painel curto centrado
-       lia como modal deslocado e o rodapé flutuava no meio da tela. */
+    /* Desktop A flush (2026-12-13, substitui a ilha entre margens
+       --sheet-margin): sem height/maxHeight inline — .sheet-panel-desktop
+       fixa top/bottom/right 0 + altura 100dvh (radius só à esquerda,
+       sombra p/ a esquerda). Motivo: a ilha com margem nos 4 lados lia
+       como modal desconexo solto no meio da direita. */
     expect(screen.getByRole('dialog').style.height).toBe('');
     expect(screen.getByRole('dialog').style.maxHeight).toBe('');
     expect(screen.getByRole('dialog').style.transform).not.toContain('translateY(-50%)');
+    expect(screen.getByRole('dialog').style.transform).not.toContain('translateY(');
     expect(screen.getByRole('dialog').className).toContain('sheet-panel-desktop');
+    expect(screen.getByRole('dialog').className).not.toContain('sheet-panel-mobile');
     unmount();
     /* Contrato mobile único <768px (2026-12-13): 800px já é desktop — o Sheet
        legado usava ≤900px e virava bottom-sheet entre 768-900px enquanto o

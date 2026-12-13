@@ -112,6 +112,13 @@ export function CreateDealDrawer({
   const initialStages = selectedFunnel ? sortedStages(selectedFunnel) : [];
   const selectedStageId = initialStages.some((stage) => stage.id === stageId) ? stageId : initialStages[0]?.id ?? '';
   const stepIndex = steps.findIndex((item) => item.id === step);
+  /* Variante B: direção da troca de etapa, posta nos handlers de
+     avançar/voltar (sem ler ref no render — react-hooks/refs). */
+  const [stepDir, setStepDir] = useState<'next' | 'back'>('next');
+  const goStep = (next: Step) => {
+    setStepDir(steps.findIndex((s) => s.id === next) < stepIndex ? 'back' : 'next');
+    setStep(next);
+  };
   const formId = useId();
   const stepIntroRef = useRef<HTMLParagraphElement>(null);
   const hasMounted = useRef(false);
@@ -167,7 +174,7 @@ export function CreateDealDrawer({
           setContactId('');
           setContactMode(companyContacts.length ? 'existing' : 'create');
         }
-        setStep('contact');
+        goStep('contact');
         return;
       }
       const input: CreateCompanyInput = {
@@ -184,7 +191,7 @@ export function CreateDealDrawer({
         setContactId('');
         setContactMode('create');
         onCompanyCreated?.(company);
-        setStep('contact');
+        goStep('contact');
       } catch (reason) {
         setError(errorMessage(reason));
       } finally {
@@ -199,7 +206,7 @@ export function CreateDealDrawer({
           setError('Selecione um contato da empresa.');
           return;
         }
-        setStep('deal');
+        goStep('deal');
         return;
       }
       if (!companyId) { setError('Selecione uma empresa antes de cadastrar o contato.'); return; }
@@ -219,7 +226,7 @@ export function CreateDealDrawer({
         setContactId(contact.id);
         setContactMode('existing');
         onContactCreated?.(contact);
-        setStep('deal');
+        goStep('deal');
       } catch (reason) {
         setError(errorMessage(reason));
       } finally {
@@ -298,7 +305,7 @@ export function CreateDealDrawer({
   const submitLabel = step === 'company' ? 'Avançar para Contato →' : step === 'contact' ? 'Avançar para Negócio →' : 'Criar negócio';
 
   return (
-    <Sheet open onClose={requestClose} title="Novo negócio" testId="create-deal-drawer" width="lg" dismissDisabled={submitting} initialSnap="full" footer={<>{step === 'company' ? <button className="button button-secondary" type="button" onClick={requestClose} disabled={submitting}>Cancelar</button> : <button className="button button-secondary" type="button" onClick={() => { setError(null); setStep(step === 'deal' ? 'contact' : 'company'); }} disabled={submitting}>← Voltar</button>}<button className="button button-primary create-deal-primary" type="submit" form={formId} disabled={submitting}>{submitting ? loadingLabel : submitLabel}</button></>}>
+    <Sheet open onClose={requestClose} title="Novo negócio" testId="create-deal-drawer" width="lg" dismissDisabled={submitting} initialSnap="full" footer={<>{step === 'company' ? <button className="button button-secondary" type="button" onClick={requestClose} disabled={submitting}>Cancelar</button> : <button className="button button-secondary" type="button" onClick={() => { setError(null); goStep(step === 'deal' ? 'contact' : 'company'); }} disabled={submitting}>← Voltar</button>}<button className="button button-primary create-deal-primary" type="submit" form={formId} disabled={submitting}>{submitting ? loadingLabel : submitLabel}</button></>}>
       <span className="sr-only" role="status" aria-live="polite">{submitting ? loadingLabel : ''}</span>
       <div className="create-deal-wizard">
         <ol className="create-deal-stepper" aria-label="Etapas do novo negócio">
@@ -315,7 +322,7 @@ export function CreateDealDrawer({
         </ol>
         <form id={formId} className="create-deal-form" aria-busy={submitting} onSubmit={(event) => { void handleSubmit(event); }}>
           {error && <div className="form-error" role="alert"><Icon name="warning" size={17} /><span>{error}</span></div>}
-          <fieldset className="create-deal-step-fields" disabled={submitting}>
+          <fieldset key={step} className={`create-deal-step-fields sheet-step-enter${stepDir === 'back' ? ' sheet-step-enter--back' : ''}`} disabled={submitting}>
             {step === 'company' && (
               <>
                 <p className="create-deal-intro" ref={stepIntroRef} tabIndex={-1}>Passo 1 de 3 · Quem é a empresa contratante?</p>

@@ -413,6 +413,8 @@ export function CampaignsPage() {
   const [createOpen, setCreateOpen] = useState(false);
   // CAMP-185: estado dividido por passo — digitar variante não re-renderiza tabelas.
   const [createStep, setCreateStep] = useState<CreateStepKey>('connection');
+  /* Variante B: direção da troca de etapa do wizard (posta em goCreateStep). */
+  const [createStepDir, setCreateStepDir] = useState<'next' | 'back'>('next');
   const [connectionStep, setConnectionStep] = useState<ConnectionStepState>({ connectionId: null, name: '' });
   const [sourceStep, setSourceStep] = useState<SourceStepState>({ sourceType: 'csv', csvFile: null, csvPreview: null, phoneColumn: null, selectedContactIds: [], contacts: [] });
   const [messageStep, setMessageStep] = useState<MessageStepState>({ messageVariants: [''] });
@@ -615,6 +617,11 @@ export function CampaignsPage() {
   }, [searchParams, setSearchParams]);
 
   const goCreateStep = useCallback((nextStep: CreateStepKey) => {
+    setCreateStepDir(() => {
+      const from = createSteps.findIndex((s) => s.key === createStateRef.current.step);
+      const to = createSteps.findIndex((s) => s.key === nextStep);
+      return to < from ? 'back' : 'next';
+    });
     setCreateState((s) => ({ ...s, step: nextStep, error: null }));
     const next = new URLSearchParams(searchParams);
     next.set('step', STEP_URL_VALUES[nextStep]);
@@ -1132,6 +1139,7 @@ export function CampaignsPage() {
             canManage={canManage}
             onConnectionCreated={handleConnectionCreated}
             onNavigateStep={(nextStep) => goCreateStep(nextStep)}
+            stepDir={createStepDir}
             draftRestored={draftRestored}
             onDismissDraftRestored={() => setDraftRestored(false)}
             variantUndo={variantUndo}
@@ -1215,6 +1223,7 @@ interface CreateCampaignSheetProps {
   canManage: boolean;
   onConnectionCreated: (connection: ChannelConnectionDto) => void;
   onNavigateStep: (step: CreateStepKey) => void;
+  stepDir: 'next' | 'back';
   draftRestored: boolean;
   onDismissDraftRestored: () => void;
   variantUndo: { text: string; index: number; label: string } | null;
@@ -1243,6 +1252,7 @@ function CreateCampaignSheet({
   canManage,
   onConnectionCreated,
   onNavigateStep,
+  stepDir,
   draftRestored,
   onDismissDraftRestored,
   variantUndo,
@@ -1674,10 +1684,14 @@ function CreateCampaignSheet({
         </div>
       )}
       {renderStepIndicator()}
-      {step === 'connection' && renderConnectionStep()}
-      {step === 'source' && renderSourceStep()}
-      {step === 'message' && renderMessageStep()}
-      {step === 'review' && renderReviewStep()}
+      {/* Variante B: key por etapa re-anima a troca; direção vem de
+          createState.step vs. o índice anterior (180ms ease-out-expo). */}
+      <div key={step} className={`sheet-step-enter${stepDir === 'back' ? ' sheet-step-enter--back' : ''}`}>
+        {step === 'connection' && renderConnectionStep()}
+        {step === 'source' && renderSourceStep()}
+        {step === 'message' && renderMessageStep()}
+        {step === 'review' && renderReviewStep()}
+      </div>
       <NovaConexaoSheet
         open={novaConexaoOpen}
         onClose={() => setNovaConexaoOpen(false)}

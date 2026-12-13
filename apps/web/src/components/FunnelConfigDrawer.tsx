@@ -42,6 +42,10 @@ export function FunnelConfigDrawer({ initialFunnelId, onClose, onChanged }: Funn
   const [catalog, setCatalog] = useState<ChecklistCatalogDto[]>([]);
   const [selectedFunnelId, setSelectedFunnelId] = useState(initialFunnelId);
   const [selectedStageId, setSelectedStageId] = useState('');
+  /* Variante B: troca de funil/etapa re-anima o painel da direita por key
+     (.sheet-step-enter no styles.css; direção por posição no handler —
+     reduced-motion global zera). */
+  const [workspaceDir, setWorkspaceDir] = useState<'next' | 'back'>('next');
   const [checklistLabel, setChecklistLabel] = useState('');
   const [checklistKey, setChecklistKey] = useState('');
   const [checklistKeyEdited, setChecklistKeyEdited] = useState(false);
@@ -264,7 +268,7 @@ export function FunnelConfigDrawer({ initialFunnelId, onClose, onChanged }: Funn
     <Sheet open onClose={onClose} title="Configurar funis" subtitle="Vendas" testId="funnel-config-drawer" width="lg" dismissDisabled={busy !== null}>
       {/* Porte especial documentado (design-spec.md): editor de funis é superfície
           de trabalho a 1240px — única acima de lg (600px). Aqui só o teto de
-          largura; top/bottom/right = --sheet-margin vêm do .sheet-panel-desktop. */}
+          largura; âncora flush à direita vem do .sheet-panel-desktop (variante B). */}
       <span className="funnel-config-workbench" aria-hidden="true" />
       <div className="funnel-config">
         <p className="funnel-config-intro">Desenhe o processo comercial em três passos: escolha um funil, organize suas etapas e defina o que é obrigatório para cada avanço.</p>
@@ -289,7 +293,7 @@ export function FunnelConfigDrawer({ initialFunnelId, onClose, onChanged }: Funn
                     key={funnel.id}
                     aria-pressed={selected}
                     disabled={busy !== null}
-                    onClick={() => { setSelectedFunnelId(funnel.id); setSelectedStageId(''); setSuccess(null); setMutationError(null); setRefreshError(null); }}
+                    onClick={() => { setWorkspaceDir('next'); setSelectedFunnelId(funnel.id); setSelectedStageId(''); setSuccess(null); setMutationError(null); setRefreshError(null); }}
                   >
                     <span className="funnel-config-dot" style={{ backgroundColor: funnel.dot }} aria-hidden="true" />
                     <span className="funnel-config-funnel-copy"><strong title={funnel.name}>{funnel.name}</strong><small>{funnel.openDeals} {funnel.openDeals === 1 ? 'negócio aberto' : 'negócios abertos'}</small></span>
@@ -328,7 +332,7 @@ export function FunnelConfigDrawer({ initialFunnelId, onClose, onChanged }: Funn
                         const selected = stage.id === selectedStage?.id;
                         return (
                           <div className={`funnel-stage-row${selected ? ' selected' : ''}`} key={stage.id}>
-                            <button type="button" className="funnel-stage-select" aria-pressed={selected} disabled={busy !== null} onClick={() => setSelectedStageId(stage.id)}>
+                            <button type="button" className="funnel-stage-select" aria-pressed={selected} disabled={busy !== null} onClick={() => { const prevIndex = orderedStages.findIndex((s) => s.id === selectedStage?.id); setWorkspaceDir(index >= prevIndex ? 'next' : 'back'); setSelectedStageId(stage.id); }}>
                               <span className="funnel-stage-position">{index + 1}</span>
                               <span className="funnel-stage-copy"><strong title={stage.name}>{stage.name}</strong><small>Posição {index + 1} · {stage.reqs.length} {stage.reqs.length === 1 ? 'condição' : 'condições'}</small></span>
                               {selected && <span className="funnel-stage-current"><Icon name="check" size={12} />Editando</span>}
@@ -353,7 +357,7 @@ export function FunnelConfigDrawer({ initialFunnelId, onClose, onChanged }: Funn
                       </form>
                     </section>
 
-                    <section className="funnel-guard-panel" aria-label="Regras de avanço da etapa">
+                    <section key={`${selectedFunnel?.id ?? ''}:${selectedStage?.id ?? ''}`} className={`funnel-guard-panel sheet-step-enter${workspaceDir === 'back' ? ' sheet-step-enter--back' : ''}`} aria-label="Regras de avanço da etapa">
                       {!selectedStage ? <EmptyState title="Crie uma etapa" description="Depois defina os requisitos necessários para entrar nela." action={<button className="button button-primary" type="button" onClick={() => { const form = createStageRef.current; if (form) { form.scrollIntoView({ block: 'start' }); form.querySelector<HTMLInputElement>('.text-input')?.focus(); } }}><Icon name="plus" size={15} />Adicionar primeira etapa</button>} /> : (
                         <>
                           <div className="funnel-guard-heading">

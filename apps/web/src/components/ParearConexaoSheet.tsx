@@ -331,7 +331,9 @@ export function ParearConexaoSheet({ open, onClose, connection, onConnected, ori
 
   return (
     <Sheet open={open} onClose={onClose} title={title} width="md" testId="parear-conexao-sheet" footer={footer} initialSnap="full">
-      <div className="parear">
+      {/* Variante B: key só por aba re-anima QR↔código sem remontar no
+          polling (phase no key zerava o input do código — regressão). */}
+      <div key={tab} className={`parear sheet-step-enter${tab === 'codigo' ? ' sheet-step-enter--back' : ''}`}>
         {stepperVisible && (
           <ol className="parear-stepper" aria-label="Etapas da conexão">
             <li className="parear-step parear-step-done">
