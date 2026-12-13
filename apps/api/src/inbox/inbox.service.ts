@@ -33,6 +33,7 @@ function toConnectionDto(row: ConnectionRow): ChannelConnectionDto {
     id: row.id,
     name: row.name,
     instance: row.instance,
+    provider: row.provider,
     baseUrl: row.baseUrl,
     ownerId: row.ownerId,
     phone: row.phone ?? null,

@@ -21,8 +21,8 @@ const user: UserDto = {
 vi.mock('../auth/auth-context', () => ({ useAuth: () => ({ user }) }));
 
 const connections: ChannelConnectionDto[] = [
-  { id: 'conn-1', name: 'Comercial', instance: 'main', baseUrl: 'https://baileygate.test', ownerId: user.id, phone: '5511999999999', color: '#2563EB', status: 'connected', createdAt: '2025-01-01' },
-  { id: 'conn-2', name: 'Suporte', instance: 'support', baseUrl: 'https://baileygate.test', ownerId: user.id, phone: null, color: '#EF4444', status: 'disconnected', createdAt: '2025-01-02' },
+  { id: 'conn-1', name: 'Comercial', instance: 'main', provider: 'baileygate', baseUrl: 'https://baileygate.test', ownerId: user.id, phone: '5511999999999', color: '#2563EB', status: 'connected', createdAt: '2025-01-01' },
+  { id: 'conn-2', name: 'Suporte', instance: 'support', provider: 'baileygate', baseUrl: 'https://baileygate.test', ownerId: user.id, phone: null, color: '#EF4444', status: 'disconnected', createdAt: '2025-01-02' },
 ];
 
 const incoming: InboxMessageDto = {

@@ -202,6 +202,13 @@ export function ConexoesPage() {
       ),
     },
     {
+      key: 'provider',
+      header: 'Provedor',
+      render: (_, connection) => (
+        <span className="conexoes-muted">{connection.provider === 'instagram' ? 'Instagram' : 'Baileygate'}</span>
+      ),
+    },
+    {
       key: 'instance',
       header: 'Instância',
       render: (_, connection) => (

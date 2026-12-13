@@ -3,7 +3,7 @@ import { Sheet } from './Sheet';
 import { ParearConexaoSheet } from './ParearConexaoSheet';
 import '../styles/conexoes.css';
 import { apiRequest, errorMessage } from '../lib/api';
-import type { ChannelConnectionDto } from '@avantcrm/contracts';
+import { channelConnectionProviderCatalog, type ChannelConnectionDto, type ChannelConnectionProvider } from '@avantcrm/contracts';
 
 interface NovaConexaoSheetProps {
   open: boolean;
@@ -17,6 +17,7 @@ export function NovaConexaoSheet({ open, onClose, onSuccess, onConnected, trigge
   const formRef = useRef<HTMLFormElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState('');
+  const [provider, setProvider] = useState<ChannelConnectionProvider>('baileygate');
   const [instance, setInstance] = useState('');
   const [errors, setErrors] = useState<{ name?: string; instance?: string }>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -32,6 +33,7 @@ export function NovaConexaoSheet({ open, onClose, onSuccess, onConnected, trigge
 
   const resetForm = () => {
     setName('');
+    setProvider('baileygate');
     setInstance('');
     setErrors({});
     setSubmitError(null);
@@ -86,7 +88,7 @@ export function NovaConexaoSheet({ open, onClose, onSuccess, onConnected, trigge
     try {
       const response = await apiRequest<ChannelConnectionDto>('/api/conexoes', {
         method: 'POST',
-        body: { name: name.trim(), instance: instance.trim() },
+        body: { name: name.trim(), instance: instance.trim(), provider },
       });
       // Sempre propaga a conexão criada (mesmo sem telefone ainda) para que ela apareça na lista.
       // Não fecha: transiciona para o passo 2 "Parear" mantendo o contexto.
@@ -156,6 +158,29 @@ export function NovaConexaoSheet({ open, onClose, onSuccess, onConnected, trigge
             <span>Parear</span>
           </li>
         </ol>
+        <div className="field">
+          <label htmlFor="conexao-provider" className="field-label">
+            Provedor
+          </label>
+          <select
+            id="conexao-provider"
+            name="provider"
+            className="text-input"
+            value={provider}
+            onChange={(e) => setProvider(e.target.value as ChannelConnectionProvider)}
+            disabled={busy}
+            aria-describedby="conexao-provider-hint"
+          >
+            {channelConnectionProviderCatalog.map((item) => (
+              <option key={item.id} value={item.id} disabled={!item.available}>
+                {item.label}{item.available ? '' : ' (em breve)'}
+              </option>
+            ))}
+          </select>
+          <p id="conexao-provider-hint" className="field-hint">
+            {channelConnectionProviderCatalog.find((item) => item.id === provider)?.description}
+          </p>
+        </div>
         <div className="field">
           <label htmlFor="conexao-name" className="field-label">
             Nome da conexão

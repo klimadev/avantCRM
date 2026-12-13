@@ -657,10 +657,27 @@ export type CampaignStatus = (typeof campaignStatuses)[number];
 export type CampaignSourceType = (typeof campaignSourceTypes)[number];
 export type RecipientStatus = (typeof recipientStatuses)[number];
 
+/** Provedores de canal suportados na criação de conexões. Só `baileygate` está
+    ativo; os demais entram no catálogo como "em breve" para a seleção já nascer
+    extensível (ex.: Instagram) sem retrabalhar o formulário. */
+export const channelConnectionProviders = ['baileygate', 'instagram'] as const;
+export type ChannelConnectionProvider = (typeof channelConnectionProviders)[number];
+
+export const channelConnectionProviderCatalog: Array<{
+  id: ChannelConnectionProvider;
+  label: string;
+  description: string;
+  available: boolean;
+}> = [
+  { id: 'baileygate', label: 'Baileygate (WhatsApp)', description: 'Conexão WhatsApp via Baileygate. A chave de acesso é configurada automaticamente no primeiro uso.', available: true },
+  { id: 'instagram', label: 'Instagram', description: 'Conexão via Instagram.', available: false },
+];
+
 export interface ChannelConnectionDto {
   id: string;
   name: string;
   instance: string;
+  provider: ChannelConnectionProvider;
   baseUrl: string;
   ownerId: string;
   phone: string | null;
@@ -734,11 +751,20 @@ export interface CreateCampaignResult {
   };
 }
 
-export const createChannelConnectionSchema = z.object({
+export const channelConnectionBaseSchema = z.object({
   name: z.string().trim().min(1).max(120),
   instance: z.string().trim().min(1).max(80).regex(/^[a-zA-Z0-9_-]+$/, 'Instância deve conter apenas letras, números, _ e -'),
+  provider: z.enum(channelConnectionProviders).default('baileygate'),
   baseUrl: z.string().url().max(512).optional(),
   apiKey: z.string().trim().min(1).max(512).optional(),
+});
+
+export const createChannelConnectionSchema = channelConnectionBaseSchema.superRefine((data, ctx) => {
+  /* Refinamento só na criação: o schema base segue objeto puro para .pick()
+     (schema de edição no controller) — refine/superRefine bloqueiam .pick() no Zod v4. */
+  if (data.provider !== 'baileygate') {
+    ctx.addIssue({ code: 'custom', path: ['provider'], message: 'Este provedor ainda não está disponível.' });
+  }
 });
 
 export const campaignCsvPreviewSchema = z.object({
@@ -790,7 +816,8 @@ export const campaignRecipientsQuerySchema = z.object({
   pageSize: z.coerce.number().int().min(1).max(200).default(50),
 });
 
-export type CreateChannelConnectionInput = z.infer<typeof createChannelConnectionSchema>;
+/** Entrada (pré-default do schema): `provider` omitido = Baileygate, aplicado no serviço. */
+export type CreateChannelConnectionInput = z.input<typeof createChannelConnectionSchema>;
 
 /* Pareamento WhatsApp (passo "Parear" da jornada Criar -> Parear).
    Contrato interno único: a UI consome só isto; o formato real do Baileygate

@@ -84,7 +84,7 @@ describe('CampaignsService', () => {
 
       const creating = service.createConnection(seller, { name: 'Comercial', instance: 'main' });
       const pending = db.select().from(channelConnections).where(eq(channelConnections.instance, 'main')).get()!;
-      expect(pending).toMatchObject({ ownerId: seller.id, phone: null, color: '#3B82F6', status: 'connecting' });
+      expect(pending).toMatchObject({ ownerId: seller.id, phone: null, color: '#3B82F6', status: 'connecting', provider: 'baileygate' });
 
       resolveResponse(new Response(JSON.stringify({ phone: '5511999999999' }), { status: 200 }));
       const created = await creating;
@@ -133,8 +133,10 @@ describe('CampaignsService', () => {
       await expect(service.restoreConnection(owner, connectionId)).resolves.toMatchObject({ id: connectionId });
     });
 
-    it('creates disconnected with a null encrypted key when the default key is absent', async () => {
+    it('creates disconnected with a null encrypted key when no server key exists anywhere', async () => {
       delete process.env.BAILEYGATE_DEFAULT_API_KEY;
+      // Nem env nem chave salva em outra conexão: só então não há o que auto-configurar.
+      db.update(channelConnections).set({ apiKeyEncrypted: null }).run();
       const fetchMock = vi.fn();
       vi.stubGlobal('fetch', fetchMock);
 

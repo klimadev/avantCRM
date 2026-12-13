@@ -22,7 +22,7 @@ vi.mock('../auth/auth-context', () => ({ useAuth: () => ({ user }) }));
 
 const conn: ChannelConnectionDto = {
   id: 'conn-1', name: 'Comercial', instance: 'main', baseUrl: 'https://baileygate.test',
-  ownerId: user.id, phone: null, color: '#2563EB', status: 'disconnected', createdAt: '2025-01-01',
+  ownerId: user.id, phone: null, color: '#2563EB', status: 'disconnected', createdAt: '2025-01-01', provider: 'baileygate',
 };
 
 // Fakes nomeados dos endpoints internos novos (nunca o Baileygate real).

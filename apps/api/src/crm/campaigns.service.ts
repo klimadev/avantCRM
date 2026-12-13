@@ -40,6 +40,7 @@ function toConnectionDto(row: typeof channelConnections.$inferSelect): ChannelCo
     id: row.id,
     name: row.name,
     instance: row.instance,
+    provider: row.provider,
     baseUrl: row.baseUrl,
     ownerId: row.ownerId,
     phone: row.phone ?? null,
@@ -170,7 +171,10 @@ export class CampaignsService {
        padrão alcançável server-side. `api.baileygate.com` não resolve DNS
        neste host — nunca usar como default. Sobrescrevível por env. */
     const baseUrl = input.baseUrl ?? (process.env.BAILEYGATE_BASE_URL ?? 'http://127.0.0.1:3000');
-    const defaultApiKey = process.env.BAILEYGATE_DEFAULT_API_KEY;
+    /* Auto-configuração no primeiro uso: a chave do provedor vem da configuração
+       do servidor (env ou chave já salva em qualquer conexão do mesmo provedor) —
+       o cliente nunca precisa digitá-la. Uma apiKey explícita na criação vence. */
+    const defaultApiKey = input.apiKey ?? this.serverBaileygateKey();
     const apiKeyEncrypted = defaultApiKey ? encryptApiKey(defaultApiKey) : null;
     const color = this.corPorNome(input.name);
     const initialStatus = defaultApiKey ? 'connecting' : 'disconnected';
@@ -181,6 +185,7 @@ export class CampaignsService {
       ownerId: actor.id,
       name: input.name,
       instance: input.instance,
+      provider: input.provider ?? 'baileygate',
       baseUrl,
       apiKeyEncrypted,
       phone: null,
@@ -247,11 +252,8 @@ export class CampaignsService {
     if (!conn) throw new NotFoundException({ statusCode: 404, message: 'Conexão não encontrada' });
 
 
-    // Usa a chave por conexão (mesma do restante do app); a env global é só fallback
-    // para conexões antigas sem chave armazenada.
-    const apiKey = conn.apiKeyEncrypted
-      ? (() => { try { return decryptApiKey(conn.apiKeyEncrypted); } catch { return process.env.BAILEYGATE_DEFAULT_API_KEY; } })()
-      : process.env.BAILEYGATE_DEFAULT_API_KEY;
+    // Mesma resolução do pareamento: chave salva ou auto-configuração no 1º uso.
+    const apiKey = this.resolveApiKey(conn);
     const keepStatus = () => ({ phone: conn.phone ?? '', status: conn.status });
 
     if (!apiKey) {
@@ -324,11 +326,44 @@ export class CampaignsService {
     return task;
   }
 
+  /** Chave Baileygate já configurada no servidor: env primeiro; senão, a chave
+      salva (criptografada) em qualquer conexão Baileygate existente — é a mesma
+      credencial do gate hoje. Retorna null quando nada foi configurado. */
+  private serverBaileygateKey(): string | null {
+    const fromEnv = process.env.BAILEYGATE_DEFAULT_API_KEY;
+    if (fromEnv) return fromEnv;
+    const rows = this.db
+      .select({ apiKeyEncrypted: channelConnections.apiKeyEncrypted })
+      .from(channelConnections)
+      .where(and(
+        eq(channelConnections.provider, 'baileygate'),
+        isNotNull(channelConnections.apiKeyEncrypted),
+      ))
+      .all();
+    for (const row of rows) {
+      if (!row.apiKeyEncrypted) continue;
+      try { return decryptApiKey(row.apiKeyEncrypted); } catch { /* chave ilegível: tenta a próxima */ }
+    }
+    return null;
+  }
+
+  /** Resolve a chave efetiva da conexão. No primeiro uso de uma conexão sem
+      credencial salva (legado ou criada antes da auto-configuração), copia a
+      chave do servidor para a própria linha — daí em diante ela se sustenta sozinha. */
   private resolveApiKey(conn: typeof channelConnections.$inferSelect): string | null {
     if (conn.apiKeyEncrypted) {
-      try { return decryptApiKey(conn.apiKeyEncrypted); } catch { return process.env.BAILEYGATE_DEFAULT_API_KEY ?? null; }
+      try { return decryptApiKey(conn.apiKeyEncrypted); } catch { return this.serverBaileygateKey(); }
     }
-    return process.env.BAILEYGATE_DEFAULT_API_KEY ?? null;
+    if (conn.provider !== 'baileygate') return null;
+    const serverKey = this.serverBaileygateKey();
+    if (!serverKey) return null;
+    try {
+      this.db.update(channelConnections)
+        .set({ apiKeyEncrypted: encryptApiKey(serverKey) })
+        .where(eq(channelConnections.id, conn.id))
+        .run();
+    } catch { /* persistência falhou: a chave em memória ainda destrava este pareamento */ }
+    return serverKey;
   }
 
   private pairingTransport(conn: typeof channelConnections.$inferSelect, apiKey: string): BaileygateTransport {

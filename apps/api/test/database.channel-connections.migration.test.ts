@@ -40,8 +40,9 @@ describe('channel_connections legacy migration', () => {
         color: '#2563EB',
         status: 'error',
         deletedAt: null,
+        provider: 'baileygate',
       });
-      expect(sqlite.pragma('user_version', { simple: true })).toBe(6);
+      expect(sqlite.pragma('user_version', { simple: true })).toBe(7);
 
       db.insert(channelConnections).values({
         id: 'conn-without-key',

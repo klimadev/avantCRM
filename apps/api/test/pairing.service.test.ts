@@ -189,8 +189,9 @@ describe('Pairing (Baileygate adapter via CampaignsService)', () => {
     expect(status.status).toBe('pairing');
   });
 
-  it('sem credencial configurada -> erro legível sem chamar o gate', async () => {
-    db.update(channelConnections).set({ apiKeyEncrypted: null }).where(eq(channelConnections.id, connId)).run();
+  it('sem credencial em lugar nenhum do servidor -> erro legível sem chamar o gate', async () => {
+    // Único cenário de erro: nem a conexão, nem outra conexão, nem a env têm chave.
+    db.update(channelConnections).set({ apiKeyEncrypted: null }).run();
     const fetchMock = vi.fn(async () => new Response('{}', { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);
 
@@ -199,6 +200,34 @@ describe('Pairing (Baileygate adapter via CampaignsService)', () => {
     expect(result.status).toBe('error');
     expect(result.message).toMatch(/credencial/i);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('auto-configuração no 1º uso: conexão sem chave herda a chave do servidor e persiste', async () => {
+    // Conexão legada sem credencial (o caso real do print); outra conexão do
+    // mesmo tenant já tem a chave do gate salva — nada na env.
+    db.insert(channelConnections).values({
+      id: 'conn-legacy',
+      tenantId: owner.tenantId,
+      ownerId: owner.id,
+      name: 'Legada sem chave',
+      instance: 'legacy',
+      baseUrl: 'https://baileygate.test',
+      apiKeyEncrypted: null,
+      phone: null,
+      color: '#2563EB',
+      status: 'disconnected',
+      createdAt: '2025-01-01T00:00:00.000Z',
+    }).run();
+    const { fetchMock } = fakeGate({ instance: { instance: 'legacy', status: 'connected', phone: '5511888888888' } });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await service.getPairingQr(owner, 'conn-legacy');
+
+    expect(result).toMatchObject({ status: 'connected', phone: '5511888888888' });
+    expect(JSON.stringify(result)).not.toContain('gate-secret-key');
+    const row = db.select().from(channelConnections).where(eq(channelConnections.id, 'conn-legacy')).get()!;
+    expect(row.apiKeyEncrypted).toBeTruthy();
+    expect(encryptApiKey('gate-secret-key')).not.toBe(row.apiKeyEncrypted);
   });
 
   it('retryable: 409 sem QR e 5xx são transitórios; credencial/instância são erro imediato', async () => {
@@ -217,8 +246,8 @@ describe('Pairing (Baileygate adapter via CampaignsService)', () => {
     const rDown = await service.getPairingQr(owner, connId);
     expect(rDown).toMatchObject({ status: 'error', retryable: true });
 
-    // Sem credencial: erro imediato, não-retryable, sem chamar o gate.
-    db.update(channelConnections).set({ apiKeyEncrypted: null }).where(eq(channelConnections.id, connId)).run();
+    // Sem credencial em lugar nenhum: erro imediato, não-retryable, sem chamar o gate.
+    db.update(channelConnections).set({ apiKeyEncrypted: null }).run();
     const noFetch = vi.fn(async () => new Response('{}', { status: 200 }));
     vi.stubGlobal('fetch', noFetch);
     const rKey = await service.getPairingQr(owner, connId);

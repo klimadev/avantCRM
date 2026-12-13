@@ -10,6 +10,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import {
+  channelConnectionBaseSchema,
   createChannelConnectionSchema,
   pairingCodeRequestSchema,
   type ChannelConnectionDto,
@@ -26,7 +27,7 @@ import { CurrentUser } from '../auth/current-user.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { CampaignsService } from './campaigns.service.js';
 
-const updateConnectionSchema = createChannelConnectionSchema
+const updateConnectionSchema = channelConnectionBaseSchema
   .pick({ name: true, instance: true })
   .extend({ color: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional() })
   .partial();

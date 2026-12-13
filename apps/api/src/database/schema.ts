@@ -340,6 +340,7 @@ export const channelConnections = sqliteTable('channel_connections', {
   ownerId: text('owner_id').notNull().references(() => users.id),
   name: text('name').notNull(),
   instance: text('instance').notNull(),
+  provider: text('provider', { enum: ['baileygate', 'instagram'] }).notNull().default('baileygate'),
   baseUrl: text('base_url').notNull(),
   apiKeyEncrypted: text('api_key_encrypted'),
   phone: text('phone'),
