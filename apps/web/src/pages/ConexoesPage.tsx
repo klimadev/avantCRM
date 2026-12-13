@@ -59,14 +59,17 @@ export function ConexoesPage() {
   const [removerOpen, setRemoverOpen] = useState(false);
   const [removerTarget, setRemoverTarget] = useState<ChannelConnectionDto | null>(null);
   const [restoredNames, setRestoredNames] = useState<{ id: string; name: string }[]>([]);
+  const [connectedNames, setConnectedNames] = useState<{ id: string; name: string; phone: string | null }[]>([]);
   const [restoreErrors, setRestoreErrors] = useState<{ id: string; name: string; message: string }[]>([]);
   const [restoringIds, setRestoringIds] = useState<string[]>([]);
   const undoTimers = useRef(new Map<string, number>());
   const restoredTimers = useRef<number[]>([]);
+  const connectedTimers = useRef<number[]>([]);
 
   useEffect(() => () => {
     undoTimers.current.forEach((timer) => window.clearTimeout(timer));
     restoredTimers.current.forEach((timer) => window.clearTimeout(timer));
+    connectedTimers.current.forEach((timer) => window.clearTimeout(timer));
   }, []);
 
   const clearUndoTimer = (id: string) => {
@@ -110,6 +113,13 @@ export function ConexoesPage() {
 
   const handleConnectedConnection = async (connectedConnection: ChannelConnectionDto) => {
     setConnections((prev) => prev.map((c) => (c.id === connectedConnection.id ? connectedConnection : c)));
+    setError(null);
+    const banner = { id: connectedConnection.id, name: connectedConnection.name, phone: connectedConnection.phone ?? null };
+    setConnectedNames((prev) => [...prev.filter((b) => b.id !== banner.id), banner]);
+    const timer = window.setTimeout(() => {
+      setConnectedNames((prev) => prev.filter((b) => b.id !== banner.id));
+    }, 8_000);
+    connectedTimers.current.push(timer);
   };
 
   const handleUpdateConnection = async (updatedConnection: ChannelConnectionDto) => {
@@ -294,6 +304,15 @@ export function ConexoesPage() {
           </div>
         )}
 
+        {connectedNames.map((item) => (
+          <div key={item.id} className="conexoes-undo conexoes-banner-success" role="status">
+            <Icon name="check-check" size={14} aria-hidden="true" />
+            <div>
+              <strong>WhatsApp conectado{item.phone ? ` — ${formatPhone(item.phone)}` : ''}.</strong>{' '}
+              <span>{item.name} já pode atender.</span>
+            </div>
+          </div>
+        ))}
         {undones.map((connection) => {
           const restoreError = restoreErrors.find((item) => item.id === connection.id);
           const restoring = restoringIds.includes(connection.id);

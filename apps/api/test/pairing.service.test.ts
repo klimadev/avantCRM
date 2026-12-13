@@ -201,6 +201,75 @@ describe('Pairing (Baileygate adapter via CampaignsService)', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('retryable: 409 sem QR e 5xx são transitórios; credencial/instância são erro imediato', async () => {
+    const gate409 = fakeGate({ instance: { instance: 'main', status: 'disconnected' }, qrStatus: 409 });
+    vi.stubGlobal('fetch', gate409.fetchMock);
+    const r409 = await service.getPairingQr(owner, connId);
+    expect(r409).toMatchObject({ status: 'disconnected', retryable: true });
+
+    const gate500 = fakeGate({ instance: { instance: 'main', status: 'connecting', qr: '2@x' }, qrStatus: 500 });
+    vi.stubGlobal('fetch', gate500.fetchMock);
+    const r500 = await service.getPairingQr(owner, connId);
+    expect(r500).toMatchObject({ status: 'error', retryable: true });
+
+    const down = vi.fn(async () => { throw new Error('ECONNREFUSED'); });
+    vi.stubGlobal('fetch', down);
+    const rDown = await service.getPairingQr(owner, connId);
+    expect(rDown).toMatchObject({ status: 'error', retryable: true });
+
+    // Sem credencial: erro imediato, não-retryable, sem chamar o gate.
+    db.update(channelConnections).set({ apiKeyEncrypted: null }).where(eq(channelConnections.id, connId)).run();
+    const noFetch = vi.fn(async () => new Response('{}', { status: 200 }));
+    vi.stubGlobal('fetch', noFetch);
+    const rKey = await service.getPairingQr(owner, connId);
+    expect(rKey).toMatchObject({ status: 'error', retryable: false });
+    expect(noFetch).not.toHaveBeenCalled();
+  });
+
+  it('dedupe: pedidos simultâneos ao mesmo QR compartilham 1 chamada ao gate', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const calls: string[] = [];
+    const fetchMock = vi.fn(async (url: string) => {
+      calls.push(url);
+      if (url.includes('/qr?')) {
+        await gate;
+        return new Response('<svg viewBox="0 0 10 10"></svg>', { status: 200, headers: { 'Content-Type': 'image/svg+xml' } });
+      }
+      return new Response(JSON.stringify({ instance: 'main', status: 'connecting', qr: '2@raw' }), { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const p1 = service.getPairingQr(owner, connId);
+    const p2 = service.getPairingQr(owner, connId);
+    const p3 = service.getPairingQr(owner, connId);
+    release();
+    const [a, b, c] = await Promise.all([p1, p2, p3]);
+
+    expect(a.status).toBe('qr');
+    expect(b).toEqual(a);
+    expect(c).toEqual(a);
+    expect(calls.filter((u) => u.includes('/qr?'))).toHaveLength(1);
+    expect(calls.filter((u) => u.endsWith('/v1/instances/main'))).toHaveLength(1);
+  });
+
+  it('versão/rotação: version muda quando o payload do QR muda; rotatedAt presente', async () => {
+    vi.stubGlobal('fetch', fakeGate({ instance: { instance: 'main', status: 'connecting', qr: '2@raw-A' } }).fetchMock);
+    const first = await service.getPairingQr(owner, connId);
+    expect(first.status).toBe('qr');
+    expect(first.version).toBeTruthy();
+    expect(first.rotatedAt).toBeTruthy();
+    expect(new Date(first.expiresAt!).getTime() - new Date(first.rotatedAt!).getTime()).toBe(25_000);
+
+    vi.stubGlobal('fetch', fakeGate({ instance: { instance: 'main', status: 'connecting', qr: '2@raw-B' } }).fetchMock);
+    const second = await service.getPairingQr(owner, connId);
+    expect(second.version).toBeTruthy();
+    expect(second.version).not.toBe(first.version);
+    // Mesmo payload de novo: mesma versão (estável).
+    const third = await service.getPairingQr(owner, connId);
+    expect(third.version).toBe(second.version);
+  });
+
   it('expirado pede novo QR: repetir a chamada apenas busca o QR de novo (nunca cria instância)', async () => {
     const { fetchMock, calls } = fakeGate({
       instance: { instance: 'main', status: 'connecting', qr: '2@raw' },

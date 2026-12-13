@@ -804,10 +804,22 @@ export interface PairingQrDto {
   status: PairingStatus;
   /** SVG do QR (viewBox quadrado), pronto para <img>/inline. Ausente quando conectado/erro. */
   qrSvg?: string;
-  /** ISO quando o QR atual expira (gate não informa: estimado em +60s da emissão — ver adaptador). */
+  /** Hash curto do payload do QR (calculado no backend a partir do QR bruto do gate,
+      nunca o payload cru). Muda a cada rotação do WhatsApp (~20s): a UI troca o QR
+      exibido assim que `version` muda, sem clique. Ausente sem QR. */
+  version?: string | null;
+  /** ISO do instante em que o backend observou esta versão do QR pela primeira vez.
+      Âncora honesta do countdown: a UI mostra 'atualiza sozinho' em vez de um número
+      quando não há ciclo medido confiável. */
+  rotatedAt?: string | null;
+  /** ISO do teto de frescor estimado (gate não informa validade; ver adaptador). */
   expiresAt?: string | null;
   /** Telefone conectado (dígitos) quando status==='connected' e o gate informar. */
   phone?: string | null;
+  /** Erro transitório do gate (sem QR ainda, connecting, indisponibilidade, timeout de
+      rede): true = a UI tenta de novo sozinha com backoff antes de virar banner final.
+      Erros de credencial/escopo/instância são false (erro imediato legível). */
+  retryable?: boolean;
   /** Mensagem pt-BR pronta para o usuário (erro/precondição), nunca stack nem payload do fornecedor cru. */
   message?: string;
 }
@@ -815,6 +827,8 @@ export interface PairingQrDto {
 export interface PairingStatusDto {
   status: PairingStatus;
   phone?: string | null;
+  /** Mesmo significado de PairingQrDto.retryable, para o polling de status. */
+  retryable?: boolean;
   message?: string;
 }
 

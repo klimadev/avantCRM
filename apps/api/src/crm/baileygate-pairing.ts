@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { PairingCodeDto, PairingQrDto, PairingStatus, PairingStatusDto } from '@avantcrm/contracts';
 
 /**
@@ -15,10 +16,18 @@ import type { PairingCodeDto, PairingQrDto, PairingStatus, PairingStatusDto } fr
  *
  * Divergências/ausências do gate que este adaptador absorve (a UI nunca vê):
  * - O gate NÃO informa validade do QR. O WhatsApp gira o QR a cada ~20s (o frame
- *   SSE `session.qr` do gate diz isso), mas o QR continua escaneável enquanto a
- *   sessão o emite de novo; o valor exibido aqui (+60s) é uma ESTIMATIVA de
- *   frescor para a contagem regressiva — ao zerar, a UI pede um QR novo, que é
- *   pedir o mesmo endpoint (nunca recriar a instância).
+ *   SSE `session.qr` do gate diz isso). Este adaptador expõe `version` (hash do
+ *   QR bruto) + `rotatedAt` (1ª observação backend desta versão): a UI troca o
+ *   QR exibido quando a versão muda e usa rotatedAt como teto de frescor —
+ *   nunca um countdown fixo de 60s dessincronizado da rotação real.
+ * - SSE do gate (GET /v1/instances/:instance/events) NÃO é usado server-side:
+ *   o frame `session.qr` não é filtrado por instância no servidor do gate
+ *   (qualquer cliente receberia QR de outra instância) e streams longas por
+ *   conexão pesam num host sem RAM. Polling com dedupe (ver CampaignsService)
+ *   + troca por `version` entrega a mesma latência (~poll) sem stream aberto.
+ * - Erros transitórios (409 sem QR, 5xx, timeout/rede) saem com
+ *   `retryable: true` para a UI tentar de novo com backoff; credencial/escopo/
+ *   instância continuam erro imediato legível.
  * - O gate NÃO devolve o telefone da instância conectada em nenhum destes
  *   endpoints (só `status`/`lastConnectedAt`). `phone` fica null aqui; o
  *   número exibido na lista continua vindo do sync existente
@@ -34,12 +43,21 @@ import type { PairingCodeDto, PairingQrDto, PairingStatus, PairingStatusDto } fr
  * passo; nenhum payload/stack do fornecedor atravessa esta fronteira.
  */
 
-const QR_FRESH_MS = 60_000;
+/* Teto de frescor por versão observada: o WhatsApp gira o QR a cada ~20s, mas
+   a rotação real varia; 25s dá folga sem mentir um countdown de 60s. A troca
+   real vem de `version` mudando no próximo pedido — este teto só evita exibir
+   QR visivelmente velho como se fosse fresco. */
+const QR_FRESH_MS = 25_000;
 /* 20s: o socket do gate pode levar alguns segundos para abrir e emitir o
    primeiro QR (revive a sessão e espera). 8s era curto para cold-open real
    (probe HTTP 2026-12-13: 409 em 5s/8s, QR emitido em seguida). O teto do
    gate é 30s; 20s deixa margem sobre a abertura sem segurar a UI. */
 const QR_WAIT_MS = 20_000;
+
+/** Hash curto e estável do QR bruto — identidade da versão exibida, sem vazar o payload. */
+export function qrVersion(rawQr: string): string {
+  return createHash('sha256').update(rawQr.trim()).digest('hex').slice(0, 16);
+}
 
 export interface GateInstance {
   status?: unknown;
@@ -88,8 +106,19 @@ const MSG = {
   generic: 'Não foi possível concluir o pareamento agora. Tente de novo.',
 } as const;
 
-function unavailableQr(message: string): PairingQrDto {
-  return { status: 'error', message, expiresAt: null, phone: null };
+function unavailableQr(message: string, retryable = false): PairingQrDto {
+  return { status: 'error', message, expiresAt: null, phone: null, retryable };
+}
+
+function qrReady(qrSvg: string, rawQr: string | null, phone: string | null, now: Date): PairingQrDto {
+  return {
+    status: 'qr',
+    qrSvg,
+    version: rawQr ? qrVersion(rawQr) : null,
+    rotatedAt: now.toISOString(),
+    expiresAt: new Date(now.getTime() + QR_FRESH_MS).toISOString(),
+    phone,
+  };
 }
 
 /**
@@ -109,7 +138,7 @@ export async function fetchPairingQr(
   try {
     info = await transport.getInstance(instance);
   } catch {
-    return unavailableQr(MSG.unavailable);
+    return unavailableQr(MSG.unavailable, true);
   }
   if (!info.ok) return qrFromGateError(info);
   const base = normalizeInstance(info.value);
@@ -120,20 +149,20 @@ export async function fetchPairingQr(
     // Já há QR pendente: renderiza via endpoint de QR mesmo assim (é ele que
     // devolve o SVG); se ele disser que acabou, cai para o estado desconectado.
     const svg = await readSvg(transport, instance);
-    if (svg.ok) return { status: 'qr', qrSvg: svg.value, expiresAt: new Date(now.getTime() + QR_FRESH_MS).toISOString(), phone: base.phone };
-    if (svg.httpStatus === 409) return { status: 'disconnected', phone: base.phone, expiresAt: null };
+    if (svg.ok) return qrReady(svg.value, base.qrRaw, base.phone, now);
+    if (svg.httpStatus === 409) return { status: 'disconnected', message: MSG.noQrYet, retryable: true, phone: base.phone, expiresAt: null };
     return qrFromGateError(svg);
   }
 
   const svg = await readSvg(transport, instance, QR_WAIT_MS);
-  if (svg.ok) return { status: 'qr', qrSvg: svg.value, expiresAt: new Date(now.getTime() + QR_FRESH_MS).toISOString(), phone: base.phone };
+  if (svg.ok) return qrReady(svg.value, base.qrRaw, base.phone, now);
   if (svg.httpStatus === 409) {
     // Sem QR no timeout: pode ter conectado no meio — confirma antes de desistir.
     const again = await transport.getInstance(instance).catch(() => null);
     if (again?.ok && normalizeInstance(again.value).status === 'connected') {
       return { status: 'connected', phone: normalizeInstance(again.value).phone, expiresAt: null };
     }
-    return { status: 'disconnected', message: MSG.noQrYet, expiresAt: null, phone: base.phone };
+    return { status: 'disconnected', message: MSG.noQrYet, retryable: true, expiresAt: null, phone: base.phone };
   }
   return qrFromGateError(svg);
 }
@@ -155,8 +184,8 @@ async function readSvg(
 function qrFromGateError(res: { httpStatus: number }): PairingQrDto {
   if (res.httpStatus === 404) return unavailableQr(MSG.notFound);
   if (res.httpStatus === 401 || res.httpStatus === 403) return unavailableQr(MSG.invalidKey);
-  if (res.httpStatus === 409) return { status: 'disconnected', message: MSG.noQrYet, expiresAt: null, phone: null };
-  return unavailableQr(MSG.unavailable);
+  if (res.httpStatus === 409) return { status: 'disconnected', message: MSG.noQrYet, retryable: true, expiresAt: null, phone: null };
+  return unavailableQr(MSG.unavailable, true);
 }
 
 /** Polling leve: só o status da instância (sem pedir QR), + telefone quando houver. */
@@ -170,12 +199,12 @@ export async function fetchPairingStatus(
   try {
     info = await transport.getInstance(instance);
   } catch {
-    return { status: 'error', message: MSG.unavailable, phone: null };
+    return { status: 'error', message: MSG.unavailable, retryable: true, phone: null };
   }
   if (!info.ok) {
     if (info.httpStatus === 404) return { status: 'error', message: MSG.notFound, phone: null };
     if (info.httpStatus === 401 || info.httpStatus === 403) return { status: 'error', message: MSG.invalidKey, phone: null };
-    return { status: 'error', message: MSG.unavailable, phone: null };
+    return { status: 'error', message: MSG.unavailable, retryable: true, phone: null };
   }
   const n = normalizeInstance(info.value);
   if (n.status === 'qr' && !n.qrRaw && opts.codeIssued) return { status: 'pairing', phone: n.phone };

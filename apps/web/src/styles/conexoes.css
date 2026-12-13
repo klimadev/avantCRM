@@ -307,6 +307,8 @@
 
 .parear-error { width: 100%; flex-wrap: wrap; }
 .parear-back { justify-self: start; font-size: 12px; font-weight: 700; }
+.parear-retry { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: 12px; font-weight: 700; color: var(--ink-700); }
+.parear-qr-skeleton-box { display: block; width: 120px; height: 120px; border-radius: 8px; background: var(--bg-subtle); border: 1px solid var(--border); animation: parearFadeIn var(--motion-base) var(--ease-out-expo); }
 
 /* Pílula "Aguardando QR" (connecting): pulso sutil no ponto; reduced-motion desliga. */
 .conex-status.connecting .conex-dot { animation: parearPulse 1.6s var(--ease-out-expo) infinite; }
@@ -314,7 +316,7 @@
 @media (prefers-reduced-motion: reduce) {
   .parear-live-dot, .conex-status.connecting .conex-dot { animation: none !important; }
   .parear-success-circle, .parear-success-mark { animation: none !important; stroke-dashoffset: 0 !important; }
-  .parear-qr-overlay { animation: none !important; }
+  .parear-qr-overlay, .parear-qr-skeleton-box { animation: none !important; }
 }
 
 /* Botão "Parear" visível na célula de status — texto sempre visível no desktop

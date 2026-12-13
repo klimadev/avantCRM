@@ -296,6 +296,33 @@ export class CampaignsService {
   // A chave sai só do servidor (cofre da conexão ou env de conexões antigas);
   // o cliente nunca a vê. Transport é resolvido por conexão (baseUrl própria).
   private pairingCodeIssued = new Set<string>();
+  /* Dedupe em voo do QR: pedidos simultâneos à mesma conexão (várias abas,
+     polling + refresh) compartilham UMA chamada ao gate. Entradas expiram
+     sozinhas (o finally limpa); sem cache de resultado entre janelas. */
+  private pairingQrInflight = new Map<string, Promise<PairingQrDto>>();
+
+  private dedupedPairingQr(id: string, conn: typeof channelConnections.$inferSelect, apiKey: string): Promise<PairingQrDto> {
+    const existing = this.pairingQrInflight.get(id);
+    if (existing) return existing;
+    const task = (async () => {
+      const result = await fetchPairingQr(this.pairingTransport(conn, apiKey), conn.instance, {
+        hasKey: true,
+        codeIssued: this.pairingCodeIssued.has(id),
+      });
+      this.applyPairingStatus(id, result.status, result.phone ?? null);
+      if (result.status === 'connected' && !result.phone) {
+        const row = this.db.select().from(channelConnections).where(eq(channelConnections.id, id)).get();
+        return { ...result, phone: row?.phone ?? null };
+      }
+      return result;
+    })();
+    this.pairingQrInflight.set(id, task);
+    void task.then(
+      () => { if (this.pairingQrInflight.get(id) === task) this.pairingQrInflight.delete(id); },
+      () => { if (this.pairingQrInflight.get(id) === task) this.pairingQrInflight.delete(id); },
+    );
+    return task;
+  }
 
   private resolveApiKey(conn: typeof channelConnections.$inferSelect): string | null {
     if (conn.apiKeyEncrypted) {
@@ -364,16 +391,7 @@ export class CampaignsService {
     const conn = await this.connectionRowOrThrow(actor, id);
     const apiKey = this.resolveApiKey(conn);
     if (!apiKey) return fetchPairingQr({ getInstance: async () => { throw new Error('no-key'); }, getQrSvg: async () => { throw new Error('no-key'); }, requestPairingCode: async () => { throw new Error('no-key'); } }, conn.instance, { hasKey: false, codeIssued: false });
-    const result = await fetchPairingQr(this.pairingTransport(conn, apiKey), conn.instance, {
-      hasKey: true,
-      codeIssued: this.pairingCodeIssued.has(id),
-    });
-    this.applyPairingStatus(id, result.status, result.phone ?? null);
-    if (result.status === 'connected' && !result.phone) {
-      const row = this.db.select().from(channelConnections).where(eq(channelConnections.id, id)).get();
-      return { ...result, phone: row?.phone ?? null };
-    }
-    return result;
+    return this.dedupedPairingQr(id, conn, apiKey);
   }
 
   /** GET /api/conexoes/:id/status — polling leve (só status, sem pedir QR). */
