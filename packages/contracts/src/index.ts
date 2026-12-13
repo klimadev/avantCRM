@@ -166,6 +166,7 @@ export interface ContactDto {
   phone: string;
   type: 'Lead' | 'Cliente';
   ownerId: string;
+  ownerName: string | null;
   documentType: DocumentType | null;
   cnpj: string | null;
   cpf: string | null;

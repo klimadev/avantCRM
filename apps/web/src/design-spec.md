@@ -164,3 +164,13 @@ Cada tela abaixo foi visitada logado (limawebvision@gmail.com) em 2026-12-12, co
 4. Contacts/Bases: `ownerId` sem nome no DTO — expor `ownerName` no contrato (backend) para a coluna Responsável mostrar pessoa, não cargo genérico.
 5. Login/OAuth: nenhum botão social existe — se entrar no roadmap, primário social ao lado de Entrar (hoje: sem motivo).
 
+## Decisões fechadas — varredura visual total (12/12)
+
+Resolução dos 5 itens `DECIDIR` acima, aplicada com a opção mais simples de manter:
+
+1. **Logout único — sidebar.** Um só caminho: o botão-ícone junto à identidade no rodapé da sidebar (`handleLogout` em `Layout.tsx`). Removido `Sair da conta` do menu do avatar, que hoje só mostra identidade/papel/escopo/versão. Sem confirmação nova — o handler existente é o único.
+2. **Escopo único — topbar.** Mantida a pill `Todos os dados/Sua equipe/Seus registros` da topbar (fonte única `formatDataScope()` de `lib/format.ts`); removido o card `Escopo de acesso` da sidebar. A informação exclusiva do card (o rótulo Escopo de acesso) foi para o `title`/`aria-label` da pill — nada se perde.
+3. **Plano `90` — BLOQUEADO (dado, não UI).** Plano é texto livre do tenant/convite (`schema.ts` `tenants.plan`, `invites.plan`; `seed.ts` só tem `Enterprise`/`Starter`). Em produção só `OLJ CESTAS` (`tenant-9e3e57e9a43f3b9a`, convite `inv-1615e34918e93fc8` criado por Marcelo em 2026-12-08) está com `plan='90'`, `trial_days=30`, `max_users=5`, `max_deals=1`. Não dá para saber se `90` é nome abreviado, preço (R$ 90) ou erro de digitação — as 3 fontes (schema/seed/banco+auditoria) não trazem o nome canônico desse tenant. Não inventar rótulo na UI nem mapear no frontend. Correção exige decisão humana sobre o plano dessa empresa (renomear o cadastro via Console SaaS ou dado) e, se virar regra, validação no cadastro do convite.
+4. **Responsável real em Contatos.** `ownerName: string | null` no `ContactDto` (contracts), populado no backend a partir do usuário dono no mesmo tenant (`contacts.service.ts` list/profile/create; `deals.service.ts` hydrate). A coluna Responsável usa o nome real; sem dono (usuário removido/outro tenant) cai para o rótulo genérico `Responsável` — nunca UUID nem string vazia.
+5. **Login sem OAuth.** Método único e-mail/senha até haver demanda enterprise de SSO. Sem botão social, sem placeholder desabilitado na UI. Nenhuma mudança visual no login.
+

@@ -95,7 +95,7 @@ export function ContactsPage() {
       key: 'owner',
       header: 'Responsável',
       align: 'numeric',
-      render: () => <span className="owner-id"><Icon name="user" size={14} />Responsável</span>,
+      render: (_, contact) => <span className="owner-id"><Icon name="user" size={14} />{contact.ownerName?.trim() ? contact.ownerName : 'Responsável'}</span>,
     },
   ];
 

@@ -434,6 +434,12 @@ export class DealsService {
       productsByDeal.set(product.dealId, list);
     }
 
+    const contactOwnerRows = this.db.select({ id: users.id, name: users.name })
+      .from(users)
+      .where(and(eq(users.tenantId, actor.tenantId), inArray(users.id, rows.map((row) => row.contact.ownerId))))
+      .all();
+    const contactOwnerNames = new Map(contactOwnerRows.map((row) => [row.id, row.name]));
+
     const now = Date.now();
     return rows.map((row) => {
       const history = historyByDeal.get(row.deal.id) ?? [];
@@ -444,7 +450,7 @@ export class DealsService {
         stageId: row.deal.stageId,
         title: row.deal.title,
         contactId: row.deal.contactId,
-        contact: toContactDto(row.contact, row.company),
+        contact: toContactDto(row.contact, row.company, contactOwnerNames.get(row.contact.ownerId) ?? null),
         valueCents: row.deal.valueCents,
         ownerId: row.deal.ownerId,
         ownerName: row.ownerName,

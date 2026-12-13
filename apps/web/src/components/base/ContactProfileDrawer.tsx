@@ -66,7 +66,7 @@ export function ContactProfileDrawer({ contact, funnels, onClose }: ContactProfi
         <section className="drawer-section base-profile-identity" aria-label="Dados do contato">
           <div className="base-profile-person"><span className="base-avatar base-avatar-large">{initials(profile.contact.name)}</span><div><strong>{profile.contact.name}</strong><span>{profile.contact.roleTitle}</span><span className={`base-badge ${profile.contact.type === 'Cliente' ? 'base-badge-client' : 'base-badge-lead'}`}>{profile.contact.type}</span></div></div>
           <div className="base-profile-links"><a href={`mailto:${profile.contact.email}`}><Icon name="mail" size={14} />{profile.contact.email}</a><a href={`tel:${profile.contact.phone.replace(/\D/g, '')}`}><Icon name="phone" size={14} />{profile.contact.phone}</a></div>
-          <span className="base-profile-owner"><Icon name="user" size={14} /> Responsável: {profile.contact.ownerId}</span>
+          <span className="base-profile-owner"><Icon name="user" size={14} /> Responsável: {profile.contact.ownerName?.trim() ? profile.contact.ownerName : '—'}</span>
         </section>
         <section className="drawer-section" aria-labelledby="base-profile-company">
           <div className="section-heading"><h3 id="base-profile-company">Empresa</h3><Icon name="building" size={17} /></div>

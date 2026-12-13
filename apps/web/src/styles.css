@@ -93,11 +93,7 @@ table.sr-only { display: block; max-width: 1px; max-height: 1px; overflow: hidde
 .nav-rail { position: absolute; left: -10px; width: 3px; height: 18px; border-radius: 0 3px 3px 0; background: var(--orange-500); opacity: 0; transition: opacity 150ms var(--ease-snappy); }
 .nav-item.active .nav-rail { opacity: 1; }
 .sidebar-spacer { flex: 1; }
-.scope-card { display: flex; align-items: center; gap: 8px; margin: 8px 2px; padding: 8px; background: #fff; border: 1px solid var(--border); border-radius: 9px; }
-.scope-card-icon { display: grid; width: 26px; height: 26px; place-items: center; color: var(--orange-600); background: var(--orange-100); border-radius: 7px; }
-.scope-card > div { display: grid; min-width: 0; }
-.scope-card span { color: var(--ink-500); font-size: 9px; }
-.scope-card strong { font-size: 11px; }
+
 .sidebar-user { display: flex; align-items: center; gap: 8px; padding: 9px 4px 3px; border-top: 1px solid var(--border); }
 .avatar { display: grid; flex: 0 0 auto; width: 28px; height: 28px; place-items: center; border-radius: 50%; color: #fff; font-size: 11px; font-weight: 700; }
 .avatar-small { width: 24px; height: 24px; font-size: 11px; font-weight: 600; }
@@ -503,7 +499,7 @@ table.sr-only { display: block; max-width: 1px; max-height: 1px; overflow: hidde
   .sidebar { flex-basis: 140px; padding-inline: 8px; }
   .brand span, .nav-section-label { display: none; }
   .nav-item { font-size: 11px; }
-  .scope-card { display: none; }
+
   .topbar { min-height: 44px; padding: 6px 12px; }
   .topbar-title h1 { font-size: 15px; }
   .topbar-title p { display: none; }
@@ -529,9 +525,9 @@ table.sr-only { display: block; max-width: 1px; max-height: 1px; overflow: hidde
   .sidebar.is-open { visibility: visible; transform: translateX(0); }
   .nav-scrim { position: fixed; inset: 0; z-index: 50; display: block; background: rgba(17, 19, 21, 0.35); border: 0; }
   .icon-button.mobile-menu { display: inline-grid; }
-  .brand span, .nav-section-label, .scope-card { display: initial; }
+  .brand span, .nav-section-label { display: initial; }
   .nav-section-label { display: block; }
-  .scope-card { display: flex; }
+
   .topbar { position: sticky; top: 0; z-index: 20; background: #fff; }
   .topbar-user > div { display: none; }
   .page-content { overflow: visible; }

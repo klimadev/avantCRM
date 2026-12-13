@@ -204,7 +204,7 @@ export function BasePage() {
     {
       key: 'owner',
       header: 'Responsável',
-      render: (_, contact) => <span className="base-owner" title={`ID do responsável: ${contact.ownerId}`}>{ownerNames.get(contact.ownerId) ?? contact.ownerId}</span>,
+      render: (_, contact) => <span className="base-owner">{contact.ownerName?.trim() ? contact.ownerName : ownerNames.get(contact.ownerId) ?? 'Responsável'}</span>,
     },
     {
       key: 'type',

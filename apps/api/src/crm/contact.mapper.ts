@@ -4,7 +4,7 @@ import type { companies, contacts } from '../database/schema.js';
 type ContactRow = typeof contacts.$inferSelect;
 type CompanyRow = typeof companies.$inferSelect;
 
-export function toContactDto(contact: ContactRow, company: CompanyRow): ContactDto {
+export function toContactDto(contact: ContactRow, company: CompanyRow, ownerName: string | null = null): ContactDto {
   return {
     id: contact.id,
     name: contact.name,
@@ -13,6 +13,7 @@ export function toContactDto(contact: ContactRow, company: CompanyRow): ContactD
     phone: contact.phone,
     type: contact.type,
     ownerId: contact.ownerId,
+    ownerName: ownerName?.trim() ? ownerName.trim() : null,
     documentType: contact.documentType,
     cnpj: contact.cnpj,
     cpf: contact.cpf,

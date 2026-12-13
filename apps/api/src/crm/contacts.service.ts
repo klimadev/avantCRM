@@ -4,7 +4,7 @@ import { and, asc, eq } from 'drizzle-orm';
 import { requirePermission } from '../common/authorization.js';
 import { newId } from '../common/ids.js';
 import { DATABASE, type AppDatabase } from '../database/database.js';
-import { companies, contacts } from '../database/schema.js';
+import { companies, contacts, users } from '../database/schema.js';
 import { toContactDto } from './contact.mapper.js';
 import { scopeCondition } from './data-scope.js';
 import { DealsService } from './deals.service.js';
@@ -27,7 +27,7 @@ export class ContactsService {
       .orderBy(asc(contacts.name))
       .all();
 
-    return rows.map((row) => toContactDto(row.contact, row.company!));
+    return rows.map((row) => toContactDto(row.contact, row.company!, this.ownerName(actor, row.contact.ownerId)));
   }
 
   async create(actor: UserDto, input: CreateContactInput): Promise<ContactDto> {
@@ -85,7 +85,7 @@ export class ContactsService {
       tenantId: actor.tenantId,
     };
 
-    return toContactDto(contact, companyForDto);
+    return toContactDto(contact, companyForDto, this.ownerName(actor, contact.ownerId));
   }
 
   async profile(actor: UserDto, id: string): Promise<ContactProfileDto> {
@@ -104,9 +104,17 @@ export class ContactsService {
     if (!row) throw new NotFoundException({ statusCode: 404, message: 'Contato não encontrado' });
     const deals = this.deals.listByContact(actor, id);
     return {
-      contact: toContactDto(row.contact, row.company!),
+      contact: toContactDto(row.contact, row.company!, this.ownerName(actor, row.contact.ownerId)),
       deals,
       totalCents: deals.reduce((total, deal) => total + deal.valueCents, 0),
     };
+  }
+
+  private ownerName(actor: UserDto, ownerId: string): string | null {
+    const owner = this.db.select({ name: users.name })
+      .from(users)
+      .where(and(eq(users.id, ownerId), eq(users.tenantId, actor.tenantId)))
+      .get();
+    return owner?.name?.trim() ? owner.name.trim() : null;
   }
 }

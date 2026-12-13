@@ -11,6 +11,7 @@ import { NotificationsBell } from './shell/NotificationsBell';
 import { ReleaseAnnouncement } from './shell/ReleaseAnnouncement';
 import { TaskDock } from './shell/TaskDock';
 import { useReleases } from '../releases/releases-context';
+import { formatDataScope } from '../lib/format';
 import '../styles/shell.css';
 
 interface NavigationItem {
@@ -51,8 +52,11 @@ const pageTitles: Record<string, { title: string; subtitle: string }> = {
   '/platform': { title: 'Console SaaS', subtitle: 'Empresas, receita, convites e auditoria global' },
 };
 
-const scopeLabels = { ALL: 'Todos os dados', TEAM: 'Sua equipe', OWN: 'Seus negócios' } as const;
-
+const scopeTooltips: Record<UserDto['role']['dataScope'], string> = {
+  ALL: 'Escopo de acesso: Todos os dados',
+  TEAM: 'Escopo de acesso: Sua equipe',
+  OWN: 'Escopo de acesso: Seus registros',
+};
 export function AppLayout() {
   const { user, logout, retry } = useAuth();
   const { feed: releaseFeed, loading: releasesLoading } = useReleases();
@@ -138,7 +142,6 @@ export function AppLayout() {
             })}
           </nav>
           <div className="sidebar-spacer" />
-          <div className="scope-card"><span className="scope-card-icon"><Icon name="user" size={16} /></span><div><span>Escopo de acesso</span><strong>{scopeLabels[user.role.dataScope]}</strong></div></div>
           <div className="sidebar-user"><span className="avatar" style={{ backgroundColor: user.color }}>{user.initials}</span><div className="user-copy"><strong>{user.name}</strong><span>{user.role.name}</span></div><button className="icon-button logout-button" type="button" data-testid="logout-button" onClick={() => { void handleLogout(); }} disabled={loggingOut} aria-label={loggingOut ? 'Saindo…' : 'Sair da conta'} title="Sair da conta"><Icon name="logout" size={17} /></button></div>
         </aside>
         <div className="workspace">
@@ -147,8 +150,8 @@ export function AppLayout() {
             <div className="shell-topbar-actions">
               {(user.role.permissions.includes('tarefas.self') || user.role.permissions.includes('tarefas.manage')) && <TaskDock />}
               <NotificationsBell />
-              <span className="scope-pill">{scopeLabels[user.role.dataScope]}</span>
-              <div className="shell-popover-anchor"><button className="shell-user-trigger" type="button" aria-expanded={userOpen} onClick={() => setUserOpen((open) => !open)}><span className="avatar avatar-small" style={{ backgroundColor: user.color }}>{user.initials}</span><span>{user.name.split(' ')[0]}</span><Icon name="chevron-down" size={12} /></button>{userOpen && <><button className="shell-popover-scrim" type="button" aria-label="Fechar menu da conta" onClick={() => setUserOpen(false)} /><section className="shell-popover shell-user-menu"><div><strong>{user.name}</strong><span>{user.email}</span><small>{user.role.name} · {scopeLabels[user.role.dataScope]}</small><small className="shell-user-version">{releasesLoading ? 'Verificando versão…' : releaseFeed ? `Versão ${releaseFeed.currentVersion}` : 'Versão indisponível'}</small></div><button type="button" disabled={loggingOut} onClick={() => { void handleLogout(); }}><Icon name="logout" size={15} />{loggingOut ? 'Saindo…' : 'Sair da conta'}</button></section></>}</div>
+              <span className="scope-pill" title={scopeTooltips[user.role.dataScope]} aria-label={scopeTooltips[user.role.dataScope]}>{formatDataScope(user.role.dataScope)}</span>
+              <div className="shell-popover-anchor"><button className="shell-user-trigger" type="button" aria-expanded={userOpen} onClick={() => setUserOpen((open) => !open)}><span className="avatar avatar-small" style={{ backgroundColor: user.color }}>{user.initials}</span><span>{user.name.split(' ')[0]}</span><Icon name="chevron-down" size={12} /></button>{userOpen && <><button className="shell-popover-scrim" type="button" aria-label="Fechar menu da conta" onClick={() => setUserOpen(false)} /><section className="shell-popover shell-user-menu"><div><strong>{user.name}</strong><span>{user.email}</span><small>{user.role.name} · {formatDataScope(user.role.dataScope)}</small><small className="shell-user-version">{releasesLoading ? 'Verificando versão…' : releaseFeed ? `Versão ${releaseFeed.currentVersion}` : 'Versão indisponível'}</small></div></section></>}</div>
             </div>
           </header>
           {logoutError && <p className="shell-error-banner" role="alert">{logoutError}</p>}
