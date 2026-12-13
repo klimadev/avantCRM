@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Drawer } from '../Ui';
+import { Sheet } from '../Sheet';
 import { Icon } from '../Icon';
 import { useReleases } from '../../releases/releases-context';
 import { formatReleaseDate, releaseCategories } from '../../releases/release-meta';
@@ -28,7 +28,7 @@ export function ReleaseAnnouncement() {
 
   const remaining = Math.max(0, latest.items.length - 3);
   return (
-    <Drawer title={`Versão ${latest.version}`} eyebrow="Novidades no seu CRM" onClose={close} testId="release-announcement">
+    <Sheet open onClose={close} title={`Versão ${latest.version}`} subtitle="Novidades no seu CRM" testId="release-announcement" width="md" initialSnap="full" footer={<><button className="button button-secondary" type="button" onClick={close}>Continuar trabalhando</button><Link className="button button-primary" to={`/novidades?release=${encodeURIComponent(latest.version)}`} onClick={close}>Ver todas as novidades<Icon name="arrow-right" size={15} /></Link></>}>
       <div className="release-announcement">
         <div className="release-announcement-intro">
           <time dateTime={latest.releasedAt}>Publicada em {formatReleaseDate(latest.releasedAt)}</time>
@@ -44,11 +44,8 @@ export function ReleaseAnnouncement() {
           })}
         </ul>
         {remaining > 0 && <p className="release-announcement-more">Mais {remaining} {remaining === 1 ? 'mudança' : 'mudanças'} no histórico</p>}
-        <div className="release-announcement-actions">
-          <button className="button button-secondary" type="button" onClick={close}>Continuar trabalhando</button>
-          <Link className="button button-primary" to={`/novidades?release=${encodeURIComponent(latest.version)}`} onClick={close}>Ver todas as novidades<Icon name="arrow-right" size={15} /></Link>
-        </div>
+        {/* Ações no rodapé fixo do Sheet (contrato único) — fora do scroll. */}
       </div>
-    </Drawer>
+    </Sheet>
   );
 }

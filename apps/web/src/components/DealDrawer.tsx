@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import type { ChecklistItemDto, DealDto, FunnelDto, ProductDto } from '@avantcrm/contracts';
 import { apiRequest, errorMessage } from '../lib/api';
 import { formatCurrency, formatDate } from '../lib/format';
-import { Drawer } from './Ui';
+import { Sheet } from './Sheet';
 import { Icon } from './Icon';
 
 function formatCompanyDocument(company: { documentType: string | null; cnpj: string | null; cpf: string | null; segment?: string }): string {
@@ -141,7 +141,7 @@ export function DealDrawer({ deal, funnel, busy, guard, mutationError, canArchiv
   }
 
   return (
-    <Drawer title={deal.title} eyebrow={`${deal.id} · ${funnel.name}`} onClose={onClose} testId="deal-drawer">
+    <Sheet open onClose={onClose} title={deal.title} subtitle={`${deal.id} · ${funnel.name}`} testId="deal-drawer" width="md" dismissDisabled={mutationBusy}>
       <div className="deal-drawer-status"><span className={`status-badge status-${deal.status.toLowerCase()}`}><i />{outcomeLabels[deal.status]}</span><span>{currentStage?.name ?? 'Etapa não encontrada'}</span></div>
       {activeGuard && (
         <div className="guard-error guard-shake" data-testid="guard-error" role="alert" tabIndex={-1} ref={guardRef}>
@@ -217,6 +217,6 @@ export function DealDrawer({ deal, funnel, busy, guard, mutationError, canArchiv
       </section>}
       {deal.status === 'OPEN' && <section className="drawer-section outcome-section" aria-labelledby="deal-outcome-title"><div className="section-heading"><div><h3 id="deal-outcome-title">Encerrar negócio</h3><p>O resultado será adicionado ao histórico.</p></div></div><div className="outcome-actions"><button type="button" className="button outcome-won" disabled={mutationBusy} onClick={() => { void onOutcome(deal, 'WON'); }}><Icon name="trophy" size={15} />{busy === 'outcome:WON' ? 'Registrando…' : 'Marcar como ganho'}</button><button type="button" className="button button-secondary outcome-lost" disabled={mutationBusy} onClick={() => { void onOutcome(deal, 'LOST'); }}><Icon name="x-circle" size={15} />{busy === 'outcome:LOST' ? 'Registrando…' : 'Marcar como perdido'}</button>{canArchive && <button type="button" className="button button-quiet outcome-archive" disabled={mutationBusy} onClick={() => { void onOutcome(deal, 'ARCHIVED'); }}><Icon name="archive" size={15} />{busy === 'outcome:ARCHIVED' ? 'Arquivando…' : 'Arquivar'}</button>}</div></section>}
       <section className="drawer-section history-section" aria-labelledby="deal-history-title"><div className="section-heading"><div><h3 id="deal-history-title">Histórico</h3><p>Registro de atividades em ordem cronológica.</p></div><span className="history-count">{deal.history.length}</span></div>{deal.history.length ? <ol className="deal-history" data-testid="deal-history">{[...deal.history].reverse().map((entry) => <li key={entry.id}><span className="history-marker" aria-hidden="true" /><div className="history-entry"><div className="history-meta"><strong>{entry.summary}</strong><time dateTime={entry.at}>{formatDate(entry.at)}</time></div><p>{entry.detail}</p><span className="history-actor">{entry.actor} · {entry.actorRole}</span></div></li>)}</ol> : <p className="section-empty">Nenhuma atividade registrada.</p>}</section>
-    </Drawer>
+    </Sheet>
   );
 }

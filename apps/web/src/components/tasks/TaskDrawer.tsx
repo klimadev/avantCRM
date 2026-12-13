@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { FormEvent, KeyboardEvent } from 'react';
 import type { TaskDto, TaskSubtaskDto } from '@avantcrm/contracts';
-import { Drawer } from '../Ui';
+import { Sheet } from '../Sheet';
 import { Icon } from '../Icon';
 import { TaskTimerButton } from './TaskTimerButton';
 import { elapsedSeconds, formatDuration, formatHour, formatStopwatch } from './task-utils';
@@ -47,7 +47,7 @@ export function TaskDrawer({ task, now, busy, canEdit, error, onClose, onToggleD
   }
 
   return (
-    <Drawer title={task.title} eyebrow={`Tarefa · ${task.group}`} onClose={onClose} testId="task-drawer">
+    <Sheet open onClose={onClose} title={task.title} subtitle={`Tarefa · ${task.group}`} testId="task-drawer" width="md" initialSnap="full">
       {error && <div className="form-error" role="alert"><Icon name="warning" size={17} /><span>{error}</span></div>}
       <section className="task-detail-status" aria-label="Situação da tarefa">
         <span className={`task-status${task.done ? ' is-done' : task.runningSince ? ' is-running' : ''}`}><i />{task.done ? 'Concluída' : task.runningSince ? 'Em execução' : 'Pendente'}</span>
@@ -90,7 +90,7 @@ export function TaskDrawer({ task, now, busy, canEdit, error, onClose, onToggleD
         <div className="section-heading"><div><h3 id="task-notes-title">Descrição e notas</h3><p>Registre o contexto e o andamento da atividade.</p></div></div>
         {canEdit ? <div className="task-notes-editor"><label className="field"><span className="sr-only">Descrição e notas da tarefa</span><textarea className="text-input" rows={5} maxLength={2000} value={notes} disabled={busy !== null || savingNotes} onChange={(event) => setNotes(event.target.value)} placeholder="Descreva a tarefa e registre atualizações" /></label><div><span>{notes.length}/2000</span><button className="button button-secondary button-compact" type="button" disabled={notes.trim() === task.notes || busy !== null || savingNotes} onClick={() => { void saveNotes(); }}>{savingNotes ? <span className="button-spinner dark" /> : <Icon name="check" size={14} />}Salvar notas</button></div></div> : <p className="task-readonly-notes">{task.notes || 'Nenhuma descrição registrada.'}</p>}
       </section>
-    </Drawer>
+    </Sheet>
   );
 }
 

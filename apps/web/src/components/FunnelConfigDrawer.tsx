@@ -8,7 +8,8 @@ import type {
 } from '@avantcrm/contracts';
 import { apiRequest, errorMessage } from '../lib/api';
 import { Icon } from './Icon';
-import { Drawer, EmptyState, ErrorState, LoadingSkeleton } from './Ui';
+import { EmptyState, ErrorState, LoadingSkeleton } from './Ui';
+import { Sheet } from './Sheet';
 
 interface FunnelConfigDrawerProps {
   initialFunnelId: string;
@@ -260,7 +261,11 @@ export function FunnelConfigDrawer({ initialFunnelId, onClose, onChanged }: Funn
   }
 
   return (
-    <Drawer title="Configurar funis" eyebrow="Vendas" onClose={onClose} testId="funnel-config-drawer">
+    <Sheet open onClose={onClose} title="Configurar funis" subtitle="Vendas" testId="funnel-config-drawer" width="lg" dismissDisabled={busy !== null}>
+      {/* Porte especial documentado (design-spec.md): editor de funis é superfície
+          de trabalho a 1240px — única acima de lg (600px). Aqui só o teto de
+          largura; top/bottom/right = --sheet-margin vêm do .sheet-panel-desktop. */}
+      <span className="funnel-config-workbench" aria-hidden="true" />
       <div className="funnel-config">
         <p className="funnel-config-intro">Desenhe o processo comercial em três passos: escolha um funil, organize suas etapas e defina o que é obrigatório para cada avanço.</p>
         {mutationError && <div className="form-error" role="alert"><Icon name="warning" size={17} /><span>{mutationError}</span></div>}
@@ -400,6 +405,6 @@ export function FunnelConfigDrawer({ initialFunnelId, onClose, onChanged }: Funn
           </div>
         )}
       </div>
-    </Drawer>
+    </Sheet>
   );
 }

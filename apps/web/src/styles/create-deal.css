@@ -1,8 +1,7 @@
-/* Drawer legado na geometria de gaveta do contrato: altura cheia entre
-   margens (top/bottom/right no styles.css); aqui só o porte lg. */
-.drawer:has(.create-deal-wizard) { --orange-700: #c2410c; width: min(var(--sheet-width-lg), calc(100vw - 2 * var(--sheet-margin))); }
-.create-deal-wizard { min-height: 100%; }
-.drawer:has(.create-deal-wizard) :is(button, [href], input, select, textarea):focus-visible { outline: 2px solid var(--orange-700); outline-offset: 2px; }
+/* Wizard do novo negócio dentro do <Sheet> lg (contrato único): altura
+   cheia entre margens e alça mobile vêm do Sheet; aqui só o miolo. */
+.create-deal-wizard { --orange-700: #c2410c; min-height: 100%; }
+.create-deal-wizard :is(button, [href], input, select, textarea):focus-visible { outline: 2px solid var(--orange-700); outline-offset: 2px; }
 .create-deal-stepper { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 0 0 20px; padding: 0; list-style: none; }
 .create-deal-stepper li { position: relative; display: flex; min-width: 0; align-items: center; gap: 7px; padding: 7px 8px; color: var(--ink-500); border-bottom: 2px solid var(--border); font-size: 10px; font-weight: 700; transition: color 180ms, border-color 180ms; }
 .create-deal-stepper li.current { color: var(--orange-700); border-color: var(--orange-500); }
@@ -39,28 +38,20 @@
 .create-deal-summary span { display: inline-flex; min-width: 0; align-items: center; gap: 6px; }
 .create-deal-summary svg { flex: 0 0 auto; color: var(--ink-500); }
 .create-deal-currency { font-variant-numeric: tabular-nums; }
-.create-deal-actions { display: flex; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 16px; border-top: 1px solid var(--border); }
-.create-deal-actions .button-primary { min-width: 180px; }
+.create-deal-primary { min-width: 180px; }
 
-@keyframes createDealSheetIn { from { transform: translateY(24px); opacity: 0.4; } to { transform: translateY(0); opacity: 1; } }
-
-/* Mobile do wizard: regra ÚNICA em styles.css (.drawer → bottom-sheet
-   100dvw, 60–92dvh, radius superior). Aqui só o miolo da tela. */
+/* Mobile do wizard: bottom-sheet 100dvw/alça/snap vêm do Sheet; aqui só
+   o miolo da tela (lista rolável mais curta p/ caber no snap). */
 @media (max-width: 767px) {
-  /* Bottom-sheet 100dvw (o :has de largura venceria o .drawer e gravaria
-     vão lateral — 2026-12-13). */
-  .drawer:has(.create-deal-wizard) { width: 100dvw; }
   .create-deal-choices { max-height: 32dvh; }
 }
 
 @media (max-width: 480px) {
   .create-deal-stepper li { gap: 5px; padding-inline: 3px; font-size: 9px; }
   .create-deal-mode button { padding-inline: 5px; font-size: 9px; }
-  .create-deal-actions .button { flex: 1; }
-  .create-deal-actions .button-primary { min-width: 0; }
+  .create-deal-primary { min-width: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .drawer:has(.create-deal-wizard) { animation: none; }
   .create-deal-stepper li, .create-deal-mode button, .create-deal-choices li > button { transition: none; }
 }

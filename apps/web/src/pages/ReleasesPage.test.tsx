@@ -74,7 +74,12 @@ describe('ReleaseAnnouncement', () => {
       </MemoryRouter>,
     );
 
+    /* Migrado p/ <Sheet> (2026-12-13): o role="dialog" continua, agora único
+       (Sheet); o pin novo é o data-testid + subtítulo do contrato — o
+       Drawer legado (Ui.tsx) foi removido, sem re-export. */
     expect(markup).toContain('role="dialog"');
+    expect(markup).toContain('data-testid="release-announcement"');
+    expect(markup).toContain('Novidades no seu CRM');
     expect(markup).toContain('Versão 1.2.0');
     expect(markup).toContain('Nova visão do funil');
     expect(markup).toContain('Contatos mais rápidos');
@@ -82,6 +87,10 @@ describe('ReleaseAnnouncement', () => {
     expect(markup).not.toContain('Sessão protegida');
     expect(markup).toContain('Mais 1 mudança no histórico');
     expect(markup).toContain('href="/novidades?release=1.2.0"');
+    /* Ações no rodapé fixo do Sheet (fora do scroll), primário à direita:
+       Continuar trabalhando (secundário) antes de Ver todas (primário). */
+    expect(markup).toContain('class="sheet-footer"');
+    expect(markup.indexOf('Continuar trabalhando')).toBeLessThan(markup.indexOf('Ver todas as novidades'));
   });
 
   it('não abre drawer para patch nem busca uma minor mais antiga', () => {

@@ -3,7 +3,8 @@ import type { ContactDto, ContactProfileDto, FunnelDto } from '@avantcrm/contrac
 import { apiRequest, errorMessage } from '../../lib/api';
 import { formatCurrency } from '../../lib/format';
 import { Icon } from '../Icon';
-import { Drawer, ErrorState } from '../Ui';
+import { ErrorState } from '../Ui';
+import { Sheet } from '../Sheet';
 
 const statusLabels = { OPEN: 'Em andamento', WON: 'Ganho', LOST: 'Perdido', ARCHIVED: 'Arquivado' } as const;
 
@@ -59,7 +60,7 @@ export function ContactProfileDrawer({ contact, funnels, onClose }: ContactProfi
   }
 
   return (
-    <Drawer title={contact.name} eyebrow="Perfil do contato" onClose={onClose} testId="contact-profile-drawer">
+    <Sheet open onClose={onClose} title={contact.name} subtitle="Perfil do contato" testId="contact-profile-drawer" width="md">
       {loading && <div className="base-profile-loading" role="status"><span className="button-spinner dark" /><span>Carregando perfil…</span></div>}
       {!loading && error && <ErrorState message={error} onRetry={retry} />}
       {!loading && !error && profile && <>
@@ -87,7 +88,7 @@ export function ContactProfileDrawer({ contact, funnels, onClose }: ContactProfi
           {profile.deals.length ? <ul className="base-profile-deals">{profile.deals.map((deal) => <li key={deal.id}><div className="base-profile-deal-top"><strong>{deal.title}</strong><span className={`base-badge base-status-${deal.status.toLowerCase()}`}>{statusLabels[deal.status]}</span></div><div className="base-profile-deal-meta"><span>{stageName(deal.stageId)}</span><strong>{formatCurrency(deal.valueCents, true)}</strong></div></li>)}</ul> : <p className="section-empty">Nenhum negócio vinculado a este contato.</p>}
         </section>
       </>}
-    </Drawer>
+    </Sheet>
   );
 }
 

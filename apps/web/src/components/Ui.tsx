@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Icon } from './Icon';
 
@@ -37,109 +37,6 @@ export function EmptyState({ title, description, action, className }: { title: s
   );
 }
 
-interface DrawerProps {
-  title: string;
-  eyebrow?: string;
-  onClose: () => void;
-  children: ReactNode;
-  testId?: string;
-  dismissDisabled?: boolean;
-}
-
-export function Drawer({ title, eyebrow, onClose, children, testId, dismissDisabled = false }: DrawerProps) {
-/* Drawer legado REDESENHADO no contrato de Sheets (tokens --sheet-* em
-   styles.css): mesma anatomia do Sheet (header 18px/700, X 44px, scrim
-   único, shadow raised, entrada --sheet-enter). Não usar em telas novas —
-   preferir Sheet (gaveta). Mantido só para telas existentes. */
-  const titleId = useId();
-  const panelRef = useRef<HTMLElement>(null);
-  const dismissDisabledRef = useRef(dismissDisabled);
-
-  useEffect(() => {
-    dismissDisabledRef.current = dismissDisabled;
-  }, [dismissDisabled]);
-
-  useEffect(() => {
-    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    const panel = panelRef.current;
-    panel?.querySelector<HTMLElement>('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')?.focus();
-
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        if (!dismissDisabledRef.current) onClose();
-        return;
-      }
-      if (event.key !== 'Tab' || !panel) return;
-      const focusable = Array.from(panel.querySelectorAll<HTMLElement>('button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'));
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (!first || !last) {
-        event.preventDefault();
-        panel.focus();
-        return;
-      }
-      if (!panel.contains(document.activeElement)) {
-        event.preventDefault();
-        (event.shiftKey ? last : first).focus();
-      } else if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-    }
-
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('keydown', onKeyDown);
-      document.body.style.overflow = previousOverflow;
-      previousFocus?.focus();
-    };
-  }, [onClose]);
-
-  return (
-    <div className="overlay" onMouseDown={(event) => { if (!dismissDisabled && event.target === event.currentTarget) onClose(); }}>
-      <aside className="drawer" ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} {...(testId ? { 'data-testid': testId } : {})}>
-        <header className="drawer-header">
-          <div>{eyebrow && <p className="eyebrow">{eyebrow}</p>}<h2 id={titleId}>{title}</h2></div>
-          <button className="icon-button" type="button" onClick={onClose} disabled={dismissDisabled} aria-label="Fechar"><Icon name="close" size={20} /></button>
-        </header>
-        <div className="drawer-body">{children}</div>
-      </aside>
-    </div>
-  );
-}
-
-export function Modal({ title, onClose, children, dismissDisabled = false }: { title: string; onClose: () => void; children: ReactNode; dismissDisabled?: boolean }) {
-  const titleId = useId();
-  const panelRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const panel = panelRef.current;
-    panel?.querySelector<HTMLElement>('input, select, button')?.focus();
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') { event.preventDefault(); if (!dismissDisabled) onClose(); }
-      if (event.key !== 'Tab' || !panel) return;
-      const focusable = Array.from(panel.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), [href]'));
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (!first || !last) return;
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-    }
-    document.addEventListener('keydown', onKeyDown);
-    return () => { document.removeEventListener('keydown', onKeyDown); previousFocus?.focus(); };
-  }, [onClose, dismissDisabled]);
-
-  return (
-    <div className="overlay modal-overlay" onMouseDown={(event) => { if (!dismissDisabled && event.target === event.currentTarget) onClose(); }}>
-      <div className="modal" role="dialog" aria-modal="true" aria-labelledby={titleId} ref={panelRef}>
-        <header className="drawer-header"><div><h2 id={titleId}>{title}</h2></div><button type="button" className="icon-button" onClick={onClose} disabled={dismissDisabled} aria-label="Fechar"><Icon name="close" size={20} /></button></header>
-        <div className="modal-body">{children}</div>
-      </div>
-    </div>
-  );
-}
 export function Tooltip({ children, label }: { children: React.ReactElement; label: string }) {
   const [open, setOpen] = useState(false);
   const [place, setPlace] = useState({ top: 0, left: 0 });

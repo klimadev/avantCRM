@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import type {
   CompanyDto,
@@ -15,7 +15,7 @@ import { apiRequest, errorMessage } from '../lib/api';
 import { formatCurrency, parseCurrencyToCents } from '../lib/format';
 import '../styles/create-deal.css';
 import { Icon } from './Icon';
-import { Drawer } from './Ui';
+import { Sheet } from './Sheet';
 type Step = 'company' | 'contact' | 'deal';
 type Mode = 'existing' | 'create';
 type DealChannel = NonNullable<CreateDealInput['channel']>;
@@ -112,6 +112,7 @@ export function CreateDealDrawer({
   const initialStages = selectedFunnel ? sortedStages(selectedFunnel) : [];
   const selectedStageId = initialStages.some((stage) => stage.id === stageId) ? stageId : initialStages[0]?.id ?? '';
   const stepIndex = steps.findIndex((item) => item.id === step);
+  const formId = useId();
   const stepIntroRef = useRef<HTMLParagraphElement>(null);
   const hasMounted = useRef(false);
 
@@ -297,7 +298,7 @@ export function CreateDealDrawer({
   const submitLabel = step === 'company' ? 'Avançar para Contato →' : step === 'contact' ? 'Avançar para Negócio →' : 'Criar negócio';
 
   return (
-    <Drawer title="Novo negócio" onClose={requestClose} testId="create-deal-drawer" dismissDisabled={submitting}>
+    <Sheet open onClose={requestClose} title="Novo negócio" testId="create-deal-drawer" width="lg" dismissDisabled={submitting} initialSnap="full" footer={<>{step === 'company' ? <button className="button button-secondary" type="button" onClick={requestClose} disabled={submitting}>Cancelar</button> : <button className="button button-secondary" type="button" onClick={() => { setError(null); setStep(step === 'deal' ? 'contact' : 'company'); }} disabled={submitting}>← Voltar</button>}<button className="button button-primary create-deal-primary" type="submit" form={formId} disabled={submitting}>{submitting ? loadingLabel : submitLabel}</button></>}>
       <span className="sr-only" role="status" aria-live="polite">{submitting ? loadingLabel : ''}</span>
       <div className="create-deal-wizard">
         <ol className="create-deal-stepper" aria-label="Etapas do novo negócio">
@@ -312,7 +313,7 @@ export function CreateDealDrawer({
             );
           })}
         </ol>
-        <form className="create-deal-form" aria-busy={submitting} onSubmit={(event) => { void handleSubmit(event); }}>
+        <form id={formId} className="create-deal-form" aria-busy={submitting} onSubmit={(event) => { void handleSubmit(event); }}>
           {error && <div className="form-error" role="alert"><Icon name="warning" size={17} /><span>{error}</span></div>}
           <fieldset className="create-deal-step-fields" disabled={submitting}>
             {step === 'company' && (
@@ -443,12 +444,8 @@ export function CreateDealDrawer({
               </>
             )}
           </fieldset>
-          <div className="create-deal-actions">
-            {step === 'company' ? <button className="button button-secondary" type="button" onClick={requestClose} disabled={submitting}>Cancelar</button> : <button className="button button-secondary" type="button" onClick={() => { setError(null); setStep(step === 'deal' ? 'contact' : 'company'); }} disabled={submitting}>← Voltar</button>}
-            <button className="button button-primary" type="submit" disabled={submitting}>{submitting ? loadingLabel : submitLabel}</button>
-          </div>
         </form>
       </div>
-    </Drawer>
+    </Sheet>
   );
 }
