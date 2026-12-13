@@ -27,12 +27,23 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
   );
 }
 
-export function EmptyState({ title, description, action, className }: { title: string; description: string; action: ReactNode; className?: string }) {
+export function EmptyState({ title, description, action, className, eyebrow, steps }: { title: string; description: string; action: ReactNode; className?: string; eyebrow?: string; steps?: string[] }) {
   /* Intenção: dizer o que falta + a única ação de saída. Sem ícone decorativo fixo:
-     um "deal" genérico em todo vazio do app não informava nada (cortado, limpeza 12/12). */
+     um "deal" genérico em todo vazio do app não informava nada (cortado, limpeza 12/12).
+     eyebrow/steps opcionais ensinam a sequência real quando o vazio é de onboarding —
+     nunca decorativos: só aparecem quando há ordem de verdade a mostrar. */
   return (
     <div className={`state-panel empty-state${className ? ` ${className}` : ''}`}>
-      <h2>{title}</h2><p>{description}</p>{action}
+      {eyebrow && <p className="empty-eyebrow">{eyebrow}</p>}
+      <h2>{title}</h2><p>{description}</p>
+      {steps && steps.length > 0 && (
+        <ol className="empty-steps" aria-label="Sequência para começar">
+          {steps.map((step, index) => (
+            <li key={step}><span className="empty-step-index" aria-hidden="true">{index + 1}</span><span>{step}</span>{index < steps.length - 1 && <span className="empty-step-arrow" aria-hidden="true">→</span>}</li>
+          ))}
+        </ol>
+      )}
+      {action}
     </div>
   );
 }

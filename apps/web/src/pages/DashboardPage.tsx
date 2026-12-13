@@ -85,13 +85,21 @@ export function DashboardPage() {
 
   return (
     <div className="dashboard-page">
-      <div className="page-toolbar"><div className="period-label"><Icon name="calendar" size={15} /><span>Resumo consolidado do seu escopo</span></div><button className="button button-secondary button-compact" type="button" onClick={reload} disabled={loading}><Icon name="refresh" size={14} />{loading ? 'Atualizando…' : 'Atualizar'}</button></div>
+      <div className="page-toolbar">
+        <div className="period-label">
+          <span className="period-label-icon"><Icon name="calendar" size={15} /></span>
+          <span className="period-label-copy"><strong>Resumo consolidado do seu escopo</strong><small>{formatNumber(data.totalDeals)} {data.totalDeals === 1 ? 'negócio registrado' : 'negócios registrados'} · {user ? (user.role.dataScope === 'ALL' ? 'todos os dados do tenant' : user.role.dataScope === 'TEAM' ? 'dados da sua equipe' : 'seu pipeline pessoal') : 'seu escopo de acesso'}</small></span>
+        </div>
+        <button className="button button-secondary button-compact" type="button" onClick={reload} disabled={loading}><Icon name="refresh" size={14} />{loading ? 'Atualizando…' : 'Atualizar'}</button>
+      </div>
       {data.totalDeals === 0 ? (
         <>
           {onboarding}
           <EmptyState
             title="Você ainda não tem negócios"
-            description="Cadastre a primeira empresa e o primeiro contato, depois crie um negócio para começar a acompanhar o pipeline."
+            description="Cadastre a primeira empresa e o primeiro contato, depois crie um negócio para começar a acompanhar o pipeline. Assim que ele nascer na primeira etapa, este painel ganha receita, conversão e score."
+            eyebrow="Pipeline vazio"
+            steps={['Empresa PJ', 'Contato', 'Primeiro negócio']}
             action={
               <button className="button button-primary" type="button" onClick={() => { void navigate('/funnel?create=true'); }}>
                 Criar primeiro negócio

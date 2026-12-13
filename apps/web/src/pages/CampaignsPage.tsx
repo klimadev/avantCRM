@@ -931,7 +931,7 @@ export function CampaignsPage() {
       header: 'Hoje',
       align: 'numeric',
       render: (_, campaign) => (
-        <span className="tabular-nums" style={{ color: campaign.today.sent >= campaign.dailyLimit ? '#b3261e' : 'inherit', fontWeight: campaign.today.sent >= campaign.dailyLimit ? 700 : 400 }}>
+        <span className="tabular-nums" style={{ color: campaign.today.sent >= campaign.dailyLimit ? 'var(--danger)' : 'inherit', fontWeight: campaign.today.sent >= campaign.dailyLimit ? 700 : 400 }}>
           {formatNumber(campaign.today.sent)} / {formatNumber(campaign.dailyLimit)}
         </span>
       ),

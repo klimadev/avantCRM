@@ -68,7 +68,7 @@ export function DashboardOnboarding({
       </header>
       {/* Barra fina do núcleo: progresso, não pontuação. */}
       <div className="dashboard-onboarding-progress" role="progressbar" aria-valuenow={coreDone} aria-valuemin={0} aria-valuemax={coreTotal} aria-label="Progresso do caminho principal">
-        <span style={{ width: `${progressPercent}%` }} />
+        <span style={{ transform: `scaleX(${progressPercent / 100})` }} />
       </div>
       <div className="dashboard-onboarding-next" data-testid={`onboarding-next:${next.key}`}>
         <span className="dashboard-onboarding-rail" aria-hidden="true" />
