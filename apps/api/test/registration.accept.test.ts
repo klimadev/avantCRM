@@ -210,7 +210,8 @@ describe('HTTP — validação e aceite de convites', () => {
       .send({ token: invite.token, password, confirmPassword: `${password}x` })
       .expect(400);
     const mismatchBody = mismatch.body as ApiErrorDto;
-    expect(mismatchBody.message).toBe('Dados inválidos');
+    expect(mismatchBody.message).not.toBe('Dados inválidos');
+    expect(mismatchBody.message.trim().length).toBeGreaterThan(0);
 
     await request(httpServer)
       .post('/api/invites/accept')

@@ -42,7 +42,7 @@ type QueryDatabase = Pick<AppDatabase, 'select' | 'insert' | 'update'>;
 type DealRow = {
   deal: typeof deals.$inferSelect;
   contact: typeof contacts.$inferSelect;
-  company: typeof companies.$inferSelect;
+  company: typeof companies.$inferSelect | null;
   ownerName: string;
 };
 
@@ -357,7 +357,7 @@ export class DealsService {
     return db.select({ deal: deals, contact: contacts, company: companies, ownerName: users.name })
       .from(deals)
       .innerJoin(contacts, and(eq(deals.contactId, contacts.id), eq(deals.tenantId, contacts.tenantId)))
-      .innerJoin(companies, and(
+      .leftJoin(companies, and(
         eq(contacts.companyPjId, companies.id),
         eq(contacts.tenantId, companies.tenantId),
       ))

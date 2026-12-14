@@ -604,7 +604,10 @@ export class CampaignsService {
         companyName: companies.razao,
       })
       .from(contacts)
-      .innerJoin(companies, eq(contacts.companyPjId, companies.id))
+      .leftJoin(companies, and(
+        eq(contacts.companyPjId, companies.id),
+        eq(contacts.tenantId, companies.tenantId),
+      ))
       .where(and(
         eq(contacts.tenantId, actor.tenantId),
         inArray(contacts.id, input.contactIds),
@@ -633,7 +636,7 @@ export class CampaignsService {
           nome: contact.name,
           email: contact.email,
           telefone: normalized,
-          empresa: contact.companyName,
+          empresa: contact.companyName ?? '',
         },
         status: 'pending',
         attempts: 0,

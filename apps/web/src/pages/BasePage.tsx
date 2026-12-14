@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
-import type { CompanyDto, ContactDto, CreateContactInput, DealDto, FunnelDto, ProductDto } from '@avantcrm/contracts';
+import type { CompanyDto, ContactDto, CreateContactInput, DealDto, DocumentType, FunnelDto, ProductDto } from '@avantcrm/contracts';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/auth-context';
 import { CompanyFormModal } from '../components/base/CompanyFormModal';
@@ -401,7 +401,7 @@ export function BasePage() {
               {(['ALL', 'Lead', 'Cliente'] as const).map((filter) => <button key={filter} type="button" aria-pressed={contactFilter === filter} className={contactFilter === filter ? 'active' : ''} onClick={() => setContactFilter(filter)}>{filter === 'ALL' ? 'Todos' : `${filter}s`}</button>)}
             </div>
           </>}
-          {activeTab === 'CONTATOS' && canCreate && <button className="button button-secondary" type="button" onClick={() => setContactOpen(true)} disabled={!data.companies.length}><Icon name="plus" size={15} />Novo contato</button>}
+          {activeTab === 'CONTATOS' && canCreate && <button className="button button-secondary" type="button" onClick={() => setContactOpen(true)}><Icon name="plus" size={15} />Novo contato</button>}
           {activeTab === 'PJ' && canCreate && <button className="button button-secondary" type="button" onClick={() => setCompanyOpen(true)}><Icon name="plus" size={15} />Nova empresa PJ</button>}
           {activeTab === 'PRODUTOS' && canCreate && <button className="button button-secondary" type="button" onClick={() => setProductEditor({ product: null })}><Icon name="plus" size={15} />Novo produto</button>}
           {canExport && (activeTab === 'CONTATOS' || activeTab === 'NEGOCIOS') && (() => {
@@ -420,7 +420,7 @@ export function BasePage() {
 
         <section id="base-tab-panel" className="base-table-panel" role="tabpanel" aria-labelledby={`base-tab-${activeTab}`}>
           {activeTab === 'CONTATOS' && (
-            !data.contacts.length ? <EmptyState title="Nenhum contato cadastrado" description={data.companies.length ? 'Cadastre o primeiro contato para vincular negócios.' : 'Cadastre uma empresa PJ antes de criar o primeiro contato.'} action={data.companies.length ? <button className="button button-primary" type="button" disabled={!canCreate} title={!canCreate ? 'Seu perfil não tem permissão para criar.' : undefined} onClick={() => setContactOpen(true)}><Icon name="plus" size={15} />Novo contato</button> : <button className="button button-primary" type="button" disabled={!canCreate} title={!canCreate ? 'Seu perfil não tem permissão para criar.' : undefined} onClick={() => setCompanyOpen(true)}><Icon name="plus" size={15} />Nova empresa PJ</button>} /> : !filteredContacts.length ? <EmptyState title="Nenhum contato encontrado" description="Ajuste a busca ou o filtro de tipo para ver outros contatos." action={<button className="button button-secondary" type="button" onClick={() => { setQuery(''); setContactFilter('ALL'); }}>Limpar filtros</button>} /> : (
+            !data.contacts.length ? <EmptyState title="Nenhum contato cadastrado" description="Cadastre o primeiro contato para vincular negócios." action={<button className="button button-primary" type="button" disabled={!canCreate} title={!canCreate ? 'Seu perfil não tem permissão para criar.' : undefined} onClick={() => setContactOpen(true)}><Icon name="plus" size={15} />Novo contato</button>} /> : !filteredContacts.length ? <EmptyState title="Nenhum contato encontrado" description="Ajuste a busca ou o filtro de tipo para ver outros contatos." action={<button className="button button-secondary" type="button" onClick={() => { setQuery(''); setContactFilter('ALL'); }}>Limpar filtros</button>} /> : (
               <DataTable<ContactDto>
                 columns={contactColumns}
                 rows={sortedContacts}
@@ -505,10 +505,20 @@ function ContactFormModal({ companies, onClose, onSaved }: { companies: CompanyD
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [type, setType] = useState<ContactDto['type']>('Lead');
-  const [companyPjId, setCompanyPjId] = useState(companies[0]?.id ?? '');
+  const [kind, setKind] = useState<'PF' | 'PF_EMPRESA' | 'PJ_EMPRESA'>('PF');
+  const [companyPjId, setCompanyPjId] = useState('');
+  const [document, setDocument] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const formId = useId();
+
+  const hasCompanies = companies.length > 0;
+  const companyRequired = kind !== 'PF';
+  const documentType: DocumentType = kind === 'PJ_EMPRESA' ? 'CNPJ' : 'CPF';
+  const documentLabel = kind === 'PJ_EMPRESA'
+    ? (companyRequired ? 'CNPJ' : 'CNPJ (opcional)')
+    : (companyRequired ? 'CPF' : 'CPF (opcional)');
+  const submitDisabled = submitting || (companyRequired && !hasCompanies);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -518,8 +528,10 @@ function ContactFormModal({ companies, onClose, onSaved }: { companies: CompanyD
       email: email.trim(),
       phone: phone.trim(),
       type,
-      companyPjId,
     };
+    const value = document.trim();
+    if (value) input.document = { type: documentType, value };
+    if (companyRequired && companyPjId) input.companyPjId = companyPjId;
     setSubmitting(true);
     setError(null);
     try {
@@ -536,13 +548,13 @@ function ContactFormModal({ companies, onClose, onSaved }: { companies: CompanyD
       open
       onClose={onClose}
       title="Novo contato"
-      subtitle="Cadastre a pessoa e vincule-a a uma empresa PJ."
+      subtitle="Cadastre pessoa física, empresa ou pessoa vinculada a uma empresa."
       width="md"
       dismissDisabled={submitting}
       footer={(
         <>
           <button type="button" className="button button-secondary" onClick={onClose} disabled={submitting}>Cancelar</button>
-          <button type="submit" form={formId} className="button button-primary" disabled={submitting || !companies.length}>{submitting ? <><span className="button-spinner" aria-hidden="true" />Criando…</> : <><Icon name="plus" size={15} aria-hidden="true" />Criar contato</>}</button>
+          <button type="submit" form={formId} className="button button-primary" disabled={submitDisabled}>{submitting ? <><span className="button-spinner" aria-hidden="true" />Criando…</> : <><Icon name="plus" size={15} aria-hidden="true" />Criar contato</>}</button>
         </>
       )}
     >
@@ -552,9 +564,24 @@ function ContactFormModal({ companies, onClose, onSaved }: { companies: CompanyD
         <label className="field"><span>Cargo</span><input className="text-input" required minLength={2} maxLength={120} value={roleTitle} onChange={(event) => setRoleTitle(event.target.value)} disabled={submitting} /></label>
         <label className="field"><span>E-mail (opcional)</span><input className="text-input" type="email" maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} disabled={submitting} /></label>
         <label className="field"><span>Telefone</span><input className="text-input" required type="tel" minLength={8} maxLength={32} value={phone} onChange={(event) => setPhone(event.target.value)} disabled={submitting} /></label>
-        <label className="field"><span>Empresa PJ</span><select className="text-input" required value={companyPjId} onChange={(event) => setCompanyPjId(event.target.value)} disabled={submitting || !companies.length}>{companies.map((company) => <option key={company.id} value={company.id}>{company.razao}</option>)}</select></label>
+        <div className="field">
+          <span>Tipo de contato</span>
+          <div className="tasks-segmented" role="radiogroup" aria-label="Tipo de contato">
+            {(['PF', 'PF_EMPRESA', 'PJ_EMPRESA'] as const).map((value) => (
+              <button key={value} type="button" role="radio" aria-checked={kind === value} aria-pressed={kind === value} onClick={() => { setKind(value); setCompanyPjId(''); setDocument(''); }}>
+                {value === 'PF' ? 'Pessoa física' : value === 'PJ_EMPRESA' ? 'Empresa (PJ)' : 'Pessoa física vinculada a empresa'}
+              </button>
+            ))}
+          </div>
+        </div>
+        <label className="field"><span>{documentLabel}</span><input className="text-input" type="tel" {...(companyRequired ? { required: true } : {})} maxLength={18} value={document} onChange={(event) => setDocument(event.target.value)} disabled={submitting} /></label>
+        {companyRequired && (
+          <>
+            <label className="field"><span>Empresa</span><select className="text-input" required value={companyPjId} onChange={(event) => setCompanyPjId(event.target.value)} disabled={submitting || !hasCompanies}><option value="">Selecione uma empresa</option>{companies.map((company) => <option key={company.id} value={company.id}>{company.razao}</option>)}</select></label>
+            {!hasCompanies && <p className="field-hint">Cadastre uma empresa PJ antes.</p>}
+          </>
+        )}
         <label className="field"><span>Tipo</span><select className="text-input" required value={type} onChange={(event) => setType(event.target.value as ContactDto['type'])} disabled={submitting}><option value="Lead">Lead</option><option value="Cliente">Cliente</option></select></label>
-        {!companies.length && <p className="field-hint">Cadastre uma empresa PJ antes de criar um contato.</p>}
       </form>
     </Sheet>
   );

@@ -9,7 +9,7 @@ export class ZodValidationPipe<T> implements PipeTransform<unknown, T> {
     if (result.success) return result.data;
     throw new BadRequestException({
       statusCode: 400,
-      message: 'Dados inválidos',
+      message: result.error.issues[0]?.message ?? 'Dados inválidos',
       issues: result.error.issues,
     });
   }

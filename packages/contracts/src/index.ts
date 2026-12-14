@@ -916,6 +916,15 @@ export const createContactSchema = z.object({
 }, {
   message: 'companyPjId é obrigatório para contato PJ (CNPJ)',
   path: ['companyPjId'],
+}).refine((data) => {
+  // companyPjId informado exige documento (CPF ou CNPJ)
+  if (data.companyPjId && !data.document) {
+    return false;
+  }
+  return true;
+}, {
+  message: 'Informe o documento (CPF ou CNPJ) ao vincular o contato a uma empresa.',
+  path: ['document'],
 });
 
 export const moveDealSchema = z.object({ targetStageId: z.string().min(1) });

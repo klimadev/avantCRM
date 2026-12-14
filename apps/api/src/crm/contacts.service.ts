@@ -27,7 +27,7 @@ export class ContactsService {
       .orderBy(asc(contacts.name))
       .all();
 
-    return rows.map((row) => toContactDto(row.contact, row.company!, this.ownerName(actor, row.contact.ownerId)));
+    return rows.map((row) => toContactDto(row.contact, row.company ?? null, this.ownerName(actor, row.contact.ownerId)));
   }
 
   async create(actor: UserDto, input: CreateContactInput): Promise<ContactDto> {
@@ -37,26 +37,24 @@ export class ContactsService {
     let documentType: 'CNPJ' | 'CPF' | null = null;
     let cnpj: string | null = null;
     let cpf: string | null = null;
-    if (input.document !== undefined) {
-      const normalized = normalizeDocument(input.document.value);
-      documentType = normalized.type;
-      if (normalized.type === 'CNPJ') cnpj = normalized.digits;
-      else cpf = normalized.digits;
-
-      if (normalized.type === 'CNPJ') {
-        if (!input.companyPjId) {
-          throw new BadRequestException({ statusCode: 400, message: 'companyPjId é obrigatório para contato PJ (CNPJ)' });
-        }
-        company = this.db.select().from(companies)
-          .where(and(eq(companies.id, input.companyPjId), eq(companies.tenantId, actor.tenantId)))
-          .get();
-        if (!company) throw new BadRequestException({ statusCode: 400, message: 'Empresa PJ inválida' });
-      }
-    } else if (input.companyPjId) {
+    if (input.companyPjId) {
       company = this.db.select().from(companies)
         .where(and(eq(companies.id, input.companyPjId), eq(companies.tenantId, actor.tenantId)))
         .get();
       if (!company) throw new BadRequestException({ statusCode: 400, message: 'Empresa PJ inválida' });
+    }
+
+    if (input.document !== undefined) {
+      const normalized = normalizeDocument(input.document.value);
+      documentType = normalized.type;
+      if (normalized.type === 'CNPJ') {
+        cnpj = normalized.digits;
+        if (!input.companyPjId) {
+          throw new BadRequestException({ statusCode: 400, message: 'companyPjId é obrigatório para contato PJ (CNPJ)' });
+        }
+      } else {
+        cpf = normalized.digits;
+      }
     }
     const contact = {
       id: newId('contact'),
@@ -74,18 +72,7 @@ export class ContactsService {
     };
     this.db.insert(contacts).values(contact).run();
 
-    // For PF contacts without company, create a minimal company object for the DTO
-    const companyForDto = company ?? {
-      id: '',
-      razao: '',
-      documentType: documentType!,
-      cnpj: cnpj,
-      cpf: cpf,
-      segment: '',
-      tenantId: actor.tenantId,
-    };
-
-    return toContactDto(contact, companyForDto, this.ownerName(actor, contact.ownerId));
+    return toContactDto(contact, company ?? null, this.ownerName(actor, contact.ownerId));
   }
 
   async profile(actor: UserDto, id: string): Promise<ContactProfileDto> {
@@ -104,7 +91,7 @@ export class ContactsService {
     if (!row) throw new NotFoundException({ statusCode: 404, message: 'Contato não encontrado' });
     const deals = this.deals.listByContact(actor, id);
     return {
-      contact: toContactDto(row.contact, row.company!, this.ownerName(actor, row.contact.ownerId)),
+      contact: toContactDto(row.contact, row.company ?? null, this.ownerName(actor, row.contact.ownerId)),
       deals,
       totalCents: deals.reduce((total, deal) => total + deal.valueCents, 0),
     };
