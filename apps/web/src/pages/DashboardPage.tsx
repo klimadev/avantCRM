@@ -97,9 +97,9 @@ export function DashboardPage() {
           {onboarding}
           <EmptyState
             title="Você ainda não tem negócios"
-            description="Cadastre a primeira empresa e o primeiro contato, depois crie um negócio para começar a acompanhar o pipeline. Assim que ele nascer na primeira etapa, este painel ganha receita, conversão e score."
+            description="Cadastre contatos (pessoa física ou vinculada a uma empresa), crie um negócio para começar a acompanhar o pipeline. Assim que ele nascer na primeira etapa, este painel ganha receita, conversão e score."
             eyebrow="Pipeline vazio"
-            steps={['Empresa PJ', 'Contato', 'Primeiro negócio']}
+            steps={['Empresa', 'Contato', 'Primeiro negócio']}
             action={
               <button className="button button-primary" type="button" onClick={() => { void navigate('/funnel?create=true'); }}>
                 Criar primeiro negócio

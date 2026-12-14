@@ -41,7 +41,7 @@ export class ContactsService {
       company = this.db.select().from(companies)
         .where(and(eq(companies.id, input.companyPjId), eq(companies.tenantId, actor.tenantId)))
         .get();
-      if (!company) throw new BadRequestException({ statusCode: 400, message: 'Empresa PJ inválida' });
+      if (!company) throw new BadRequestException({ statusCode: 400, message: 'Empresa inválida' });
     }
 
     if (input.document !== undefined) {
@@ -50,7 +50,7 @@ export class ContactsService {
       if (normalized.type === 'CNPJ') {
         cnpj = normalized.digits;
         if (!input.companyPjId) {
-          throw new BadRequestException({ statusCode: 400, message: 'companyPjId é obrigatório para contato PJ (CNPJ)' });
+          throw new BadRequestException({ statusCode: 400, message: 'companyPjId é obrigatório para contato com CNPJ' });
         }
       } else {
         cpf = normalized.digits;

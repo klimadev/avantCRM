@@ -44,7 +44,7 @@ const pageTitles: Record<string, { title: string; subtitle: string }> = {
   '/finance': { title: 'Meu Financeiro', subtitle: 'Pipeline, receita e prontidão dos negócios' },
   '/team': { title: 'Minha Equipe & Governança', subtitle: 'Pessoas, hierarquia, carga e permissões' },
   '/contacts': { title: 'Contatos', subtitle: 'Pessoas e empresas dentro do seu escopo' },
-  '/base': { title: 'Contatos, PJ & Base', subtitle: 'Cadastro comercial, produtos e exportação' },
+  '/base': { title: 'Contatos, Empresas & Base', subtitle: 'Cadastro comercial, produtos e exportação' },
   '/campanhas': { title: 'Campanhas', subtitle: 'Disparos em massa via Baileygate' },
   '/conexoes': { title: 'Conexões', subtitle: 'Gerencie suas conexões WhatsApp via Baileygate' },
   '/inbox': { title: 'Caixa de entrada', subtitle: 'Atendimento e histórico de conversas WhatsApp' },

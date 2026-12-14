@@ -332,7 +332,7 @@ export function CreateDealDrawer({
                 </div>
                 {companyMode === 'existing' ? (
                   <>
-                    <label className="create-deal-search"><span className="sr-only">Buscar empresa</span><Icon name="search" size={16} /><input className="text-input" type="search" value={companyQuery} onChange={(event) => setCompanyQuery(event.target.value)} placeholder="Buscar por razão social, CNPJ ou segmento" /></label>
+                    <label className="create-deal-search"><span className="sr-only">Buscar empresa</span><Icon name="search" size={16} /><input className="text-input" type="search" value={companyQuery} onChange={(event) => setCompanyQuery(event.target.value)} placeholder="Buscar por razão social, documento ou segmento" /></label>
                     <ul className="create-deal-choices" aria-label="Empresas encontradas">
                       {filteredCompanies.map((company) => (
                         <li key={company.id}><button type="button" className={company.id === companyId ? 'selected' : ''} aria-pressed={company.id === companyId} onClick={() => selectCompany(company.id)}><span><strong>{company.razao}</strong><small>{company.segment} · {formatCompanyDocument(company)}</small></span>{company.id === companyId && <Icon name="check" size={17} />}</button></li>
@@ -416,12 +416,15 @@ export function CreateDealDrawer({
                       </label>
                     </div>
                     {contactForm.documentType === 'CNPJ' ? (
-                      <label className="field"><span>Empresa PJ (obrigatório para CNPJ)</span>
-                        <select className="text-input" required value={contactForm.companyPjId ?? ''} onChange={(event) => setContactForm((current) => ({ ...current, companyPjId: event.target.value }))}>
-                          <option value="">Selecione a empresa PJ</option>
-                          {companyList.filter((c) => c.documentType === 'CNPJ').map((c) => <option key={c.id} value={c.id}>{c.razao}</option>)}
-                        </select>
-                      </label>
+                      <>
+                        <label className="field"><span>Empresa (obrigatório para CNPJ)</span>
+                          <select className="text-input" required value={contactForm.companyPjId ?? ''} onChange={(event) => setContactForm((current) => ({ ...current, companyPjId: event.target.value }))}>
+                            <option value="">Selecione a empresa</option>
+                            {companyList.filter((c) => c.documentType === 'CNPJ').map((c) => <option key={c.id} value={c.id}>{c.razao}</option>)}
+                          </select>
+                        </label>
+                        <p className="field-hint">Cadastre a empresa com CNPJ para vincular; cadastros por CPF ficam disponíveis em Contatos.</p>
+                      </>
                     ) : (
                       <input type="hidden" value={contactForm.companyPjId ?? ''} onChange={(event) => setContactForm((current) => ({ ...current, companyPjId: event.target.value }))} />
                     )}

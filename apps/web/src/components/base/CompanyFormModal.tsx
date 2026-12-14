@@ -96,14 +96,14 @@ export function CompanyFormModal({ onClose, onSaved }: CompanyFormModalProps) {
     <Sheet
       open
       onClose={onClose}
-      title="Nova empresa"
-      subtitle="Cadastre os dados fiscais e o segmento da empresa."
+      title={documentType === 'CPF' ? 'Novo cadastro PF' : 'Nova empresa'}
+      subtitle={documentType === 'CPF' ? 'Cadastre a pessoa física (autônomo) e o segmento.' : 'Cadastre os dados fiscais e o segmento da empresa.'}
       width="md"
       dismissDisabled={submitting}
       footer={(
         <>
           <button type="button" className="button button-secondary" onClick={onClose} disabled={submitting}>Cancelar</button>
-          <button type="submit" form={formId} className="button button-primary" disabled={submitting}>{submitting ? <><span className="button-spinner" aria-hidden="true" />Salvando…</> : <><Icon name="plus" size={15} aria-hidden="true" />Criar empresa</>}</button>
+          <button type="submit" form={formId} className="button button-primary" disabled={submitting}>{submitting ? <><span className="button-spinner" aria-hidden="true" />Salvando…</> : <><Icon name="plus" size={15} aria-hidden="true" />{documentType === 'CPF' ? 'Criar cadastro PF' : 'Criar empresa'}</>}</button>
         </>
       )}
     >

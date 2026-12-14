@@ -10,7 +10,7 @@ import {
 } from '@avantcrm/contracts';
 import { and, asc, desc, eq } from 'drizzle-orm';
 import { requirePermission } from '../common/authorization.js';
-import { assertUniqueDocument, normalizeDocument } from '../common/document.utils.js';
+import { assertUniqueDocument, formatDocument, getDocumentValue, normalizeDocument } from '../common/document.utils.js';
 import { newId } from '../common/ids.js';
 import { DATABASE, type AppDatabase } from '../database/database.js';
 import { companies, contacts, deals, products, stages, users } from '../database/schema.js';
@@ -158,7 +158,7 @@ export class BaseService {
         .orderBy(asc(contacts.name))
         .all();
       const lines = [
-        ['nome', 'email', 'telefone', 'tipo', 'empresa', 'responsável'],
+        ['nome', 'email', 'telefone', 'tipo', 'empresa', 'responsável', 'documento_tipo', 'documento', 'empresa_documento'],
         ...rows.map((row) => [
           row.contact.name,
           row.contact.email,
@@ -166,6 +166,13 @@ export class BaseService {
           row.contact.type,
           row.company?.razao ?? '',
           row.ownerName,
+          row.contact.documentType ?? '',
+          row.contact.documentType && (row.contact.documentType === 'CNPJ' ? row.contact.cnpj : row.contact.cpf)
+            ? formatDocument(row.contact.documentType, (row.contact.documentType === 'CNPJ' ? row.contact.cnpj : row.contact.cpf)!)
+            : '',
+          row.company?.documentType && getDocumentValue(row.company)
+            ? formatDocument(row.company.documentType, getDocumentValue(row.company)!)
+            : '',
         ]),
       ];
       return { content: this.toCsv(lines), filename: 'contatos.csv' };

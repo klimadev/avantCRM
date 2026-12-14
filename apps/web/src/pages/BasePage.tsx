@@ -40,7 +40,7 @@ interface BaseData {
 
 const tabs: Array<{ id: BaseTab; label: string }> = [
   { id: 'CONTATOS', label: 'Contatos' },
-  { id: 'PJ', label: 'Empresas (PJ)' },
+  { id: 'PJ', label: 'Empresas' },
   { id: 'PRODUTOS', label: 'Produtos' },
   { id: 'NEGOCIOS', label: 'Negócios' },
 ];
@@ -197,9 +197,9 @@ export function BasePage() {
         </button>
       ),
     },
-    {
-      key: 'company',
-      header: 'Empresa PJ',
+      {
+        key: 'company',
+        header: 'Empresa',
       render: (_, contact) => contact.company ? <div className="base-company-cell"><strong>{contact.company.razao}</strong><span>{contact.company.segment} · {formatCompanyDocument(contact.company)}</span></div> : <span className="text-muted">Contato PF</span>,
     },
     {
@@ -243,13 +243,13 @@ export function BasePage() {
       header: 'Razão social',
       sortable: true,
       sticky: true,
-      render: (_, company) => <strong>{company.razao}</strong>,
+      render: (_, company) => <strong>{company.documentType === 'CPF' ? 'PF · ' : 'PJ · '}{company.razao}</strong>,
     },
-    {
-      key: 'cnpj',
-      header: 'CNPJ',
-      render: (_, company) => <span className="base-cnpj">{company.cnpj}</span>,
-    },
+      {
+        key: 'cnpj',
+        header: 'Documento',
+        render: (_, company) => <span className="base-cnpj">{formatCompanyDocument(company)}</span>,
+      },
     {
       key: 'segment',
       header: 'Segmento',
@@ -402,7 +402,7 @@ export function BasePage() {
             </div>
           </>}
           {activeTab === 'CONTATOS' && canCreate && <button className="button button-secondary" type="button" onClick={() => setContactOpen(true)}><Icon name="plus" size={15} />Novo contato</button>}
-          {activeTab === 'PJ' && canCreate && <button className="button button-secondary" type="button" onClick={() => setCompanyOpen(true)}><Icon name="plus" size={15} />Nova empresa PJ</button>}
+          {activeTab === 'PJ' && canCreate && <button className="button button-secondary" type="button" onClick={() => setCompanyOpen(true)}><Icon name="plus" size={15} />Nova empresa</button>}
           {activeTab === 'PRODUTOS' && canCreate && <button className="button button-secondary" type="button" onClick={() => setProductEditor({ product: null })}><Icon name="plus" size={15} />Novo produto</button>}
           {canExport && (activeTab === 'CONTATOS' || activeTab === 'NEGOCIOS') && (() => {
             const entity: ExportEntity = activeTab === 'CONTATOS' ? 'contacts' : 'deals';
@@ -413,7 +413,7 @@ export function BasePage() {
       </div>
 
       <div className="base-content">
-        {/* Nota removida na varredura 12/12: explicação permanente sem ação; o empty de Contatos já orienta (empresa PJ antes do contato). */}
+        {/* Nota removida na varredura 12/12: explicação permanente sem ação; o empty de Contatos já orienta o cadastro de pessoas. */}
         {error && <div className="inline-error" role="alert">{error}<button type="button" onClick={reload}>Tentar novamente</button></div>}
         {exportError && <div className="inline-error" role="alert">{exportError}<button type="button" onClick={() => setExportError(null)}>Fechar</button></div>}
         {mutationError && <div className="inline-error" role="alert">{mutationError}<button type="button" onClick={() => setMutationError(null)}>Fechar</button></div>}
@@ -437,12 +437,12 @@ export function BasePage() {
           )}
 
           {activeTab === 'PJ' && (
-            !data.companies.length ? <EmptyState title="Nenhuma empresa cadastrada" description="Cadastre a primeira empresa para vincular contatos e negócios." action={<button className="button button-primary" type="button" disabled={!canCreate} title={!canCreate ? 'Seu perfil não tem permissão para criar.' : undefined} onClick={() => setCompanyOpen(true)}><Icon name="plus" size={15} />Nova empresa PJ</button>} /> : (
+            !data.companies.length ? <EmptyState title="Nenhuma empresa cadastrada" description="Cadastre uma empresa (PJ ou PF) para vincular pessoas e negócios. Pessoas físicas também podem ser cadastradas direto em Contatos." action={<button className="button button-primary" type="button" disabled={!canCreate} title={!canCreate ? 'Seu perfil não tem permissão para criar.' : undefined} onClick={() => setCompanyOpen(true)}><Icon name="plus" size={15} />Nova empresa</button>} /> : (
               <DataTable<CompanyDto>
                 columns={companyColumns}
                 rows={sortedCompanies}
                 getRowId={(company) => company.id}
-                caption="Empresas (PJ) cadastradas"
+                caption="Empresas cadastradas"
                 ariaLabel="Empresas"
                 stickyHeader
                 stickyFirstColumn
@@ -569,7 +569,7 @@ function ContactFormModal({ companies, onClose, onSaved }: { companies: CompanyD
           <div className="tasks-segmented" role="radiogroup" aria-label="Tipo de contato">
             {(['PF', 'PF_EMPRESA', 'PJ_EMPRESA'] as const).map((value) => (
               <button key={value} type="button" role="radio" aria-checked={kind === value} aria-pressed={kind === value} onClick={() => { setKind(value); setCompanyPjId(''); setDocument(''); }}>
-                {value === 'PF' ? 'Pessoa física' : value === 'PJ_EMPRESA' ? 'Empresa (PJ)' : 'Pessoa física vinculada a empresa'}
+                {value === 'PF' ? 'Pessoa física' : value === 'PJ_EMPRESA' ? 'Empresa' : 'Pessoa física vinculada a empresa'}
               </button>
             ))}
           </div>
@@ -578,7 +578,7 @@ function ContactFormModal({ companies, onClose, onSaved }: { companies: CompanyD
         {companyRequired && (
           <>
             <label className="field"><span>Empresa</span><select className="text-input" required value={companyPjId} onChange={(event) => setCompanyPjId(event.target.value)} disabled={submitting || !hasCompanies}><option value="">Selecione uma empresa</option>{companies.map((company) => <option key={company.id} value={company.id}>{company.razao}</option>)}</select></label>
-            {!hasCompanies && <p className="field-hint">Cadastre uma empresa PJ antes.</p>}
+            {!hasCompanies && <p className="field-hint">Cadastre uma empresa antes.</p>}
           </>
         )}
         <label className="field"><span>Tipo</span><select className="text-input" required value={type} onChange={(event) => setType(event.target.value as ContactDto['type'])} disabled={submitting}><option value="Lead">Lead</option><option value="Cliente">Cliente</option></select></label>

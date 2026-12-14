@@ -914,7 +914,7 @@ export const createContactSchema = z.object({
   }
   return true;
 }, {
-  message: 'companyPjId é obrigatório para contato PJ (CNPJ)',
+  message: 'companyPjId é obrigatório para contato com CNPJ',
   path: ['companyPjId'],
 }).refine((data) => {
   // companyPjId informado exige documento (CPF ou CNPJ)
