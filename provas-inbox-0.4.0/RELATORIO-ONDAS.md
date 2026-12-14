@@ -3,7 +3,8 @@
 ## Evidências visuais
 
 - Baseline revisada: `onda-5/01-desktop.png` e `onda-5/02-mobile.png`.
-- O pareamento final será feito pelo usuário exclusivamente no fluxo normal de **Conexões**, em produção. As capturas finais da conversa conectada e a prova do histórico de 24 horas serão anexadas depois desse pareamento.
+- Produção: `producao-conexao-desconectada.webp` comprova o logout refletido e o retorno do botão **Parear**. O E2E também abriu o QR com sucesso pelo fluxo normal; a captura do QR fica apenas local por conter uma credencial temporária de pareamento.
+- O escaneamento será feito pelo usuário exclusivamente em **Conexões**, em produção. As capturas finais da conversa conectada e a prova do histórico de 24 horas serão anexadas depois desse pareamento.
 
 ## Ondas e ganhos observáveis
 
@@ -42,9 +43,9 @@
 - Release feed: **10 testes** verdes; versão `0.4.1` presente como release atual.
 - Typecheck completo verde. O lint completo ainda acusa erros preexistentes fora deste escopo; os arquivos alterados foram verificados separadamente, sem novos erros introduzidos.
 
-## Entrega pendente
+## Produção e entrega
 
-1. Commit e push de Baileygate e avantCRM.
-2. Deploy e reload dos serviços.
-3. E2E em produção até abrir o QR no fluxo normal; o usuário fará o escaneamento.
-4. Depois do pareamento pelo usuário: confirmar janela de 24 horas, capturar desktop/mobile e anexar as provas finais.
+- avantCRM `0.4.1` publicado nos commits `3647dcd` e `36070c7`; Baileygate no commit `593a711`.
+- Deploy concluído e E2E em produção validou: conexão `teste` desconectada, botão **Parear** disponível e QR gerado pelo fluxo normal.
+- Revisor m2 aprovou com zero P0/P1; ntfy de prioridade alta emitido.
+- Única etapa restante: depois do escaneamento pelo usuário, confirmar a janela de 24 horas e anexar as capturas finais desktop/mobile.
