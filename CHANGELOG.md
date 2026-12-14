@@ -5,6 +5,20 @@ Todas as mudanças notáveis neste projeto serão documentadas neste arquivo.
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/),
 e este projeto adere a [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.3.0] - 2026-12-13
+
+### Novidade
+
+**Novidade** — Conexões WhatsApp mais simples: Agora você pode conectar um número de WhatsApp em poucos passos — escolha o provedor, crie a conexão e escaneie o QR code (ou use o código de pareamento) para começar a atender pelo CRM. A chave de acesso é configurada automaticamente, você não precisa digitar nada técnico. Por enquanto, o acesso às Conexões está liberado apenas para a equipe de desenvolvimento; em breve abriremos para todos os usuários. Já deixamos o espaço preparado para novos canais — o Instagram aparece como "em breve" ao conectar.
+
+### Melhoria
+
+**Melhoria** — Conexão identificada na lista: Cada conexão agora mostra o provedor (hoje, Baileygate), a instância, o telefone e o status, para você reconhecer tudo de uma olhada.
+
+### Correção
+
+**Correção** — QR que não aparecia: Corrigimos o pareamento para que o QR code seja gerado na hora, inclusive em conexões criadas antes desta atualização. Se um nome de instância já estiver em uso, avisamos você para escolher outro nome.
+
 ## [0.2.0] - 2026-12-04
 
 ### Novidade
