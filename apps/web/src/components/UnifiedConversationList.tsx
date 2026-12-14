@@ -22,7 +22,8 @@ function truncatePreview(text: string, max = 60): string {
 
 // INBOX-181: acima deste limite a lista virtualiza (windowing simples próprio).
 const VIRTUALIZE_THRESHOLD = 200;
-const ROW_HEIGHT = 52;
+/* Altura real da linha: min-height 64px + margens 2px×2 (inbox.css .inbox-chat). */
+const ROW_HEIGHT = 68;
 const OVERSCAN = 8;
 
 interface ChatPreviewProps {
@@ -194,7 +195,8 @@ export function UnifiedConversationList({
     for (const chat of individualChats) {
       const conn = chat.connectionId ? connectionMap.get(chat.connectionId) : connectionForChats;
       const chipColor = conn?.color ?? chat.instanceColor ?? 'var(--conn-fallback)';
-      const isActive = selectedChat?.chatId === chat.chatId;
+      const isActive =
+        selectedChat?.chatId === chat.chatId && selectedChat?.connectionId === chat.connectionId;
       const key = `${chat.chatId}|${isActive ? chipColor : ''}`;
       if (!map.has(key)) {
         map.set(key, {
@@ -204,7 +206,7 @@ export function UnifiedConversationList({
       }
     }
     return map;
-  }, [individualChats, connectionMap, connectionForChats, selectedChat?.chatId]);
+  }, [individualChats, connectionMap, connectionForChats, selectedChat?.chatId, selectedChat?.connectionId]);
 
   // INBOX-181: windowing simples quando >200 conversas — janela por scrollTop.
   // Limite: altura fixa de linha (ROW_HEIGHT); linhas fora da janela não montam.
@@ -277,7 +279,8 @@ export function UnifiedConversationList({
             <div style={{ transform: `translateY(${startIndex * ROW_HEIGHT}px)` }}>
               {visibleChats.map((chat) => {
                 const connection = chat.connectionId ? connectionMap.get(chat.connectionId) : connectionForChats;
-                const active = selectedChat?.chatId === chat.chatId;
+                const active =
+                  selectedChat?.chatId === chat.chatId && selectedChat?.connectionId === chat.connectionId;
                 const key = `${chat.chatId}|${active ? (connection?.color ?? chat.instanceColor ?? 'var(--conn-fallback)') : ''}`;
                 return (
                   <ChatPreview

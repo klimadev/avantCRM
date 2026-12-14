@@ -85,7 +85,7 @@
   --sheet-pad-block: 16px;
   --focus-ring: 0 0 0 3px rgba(250, 84, 28, 0.35);
   --focus-ring-soft: 0 0 0 3px rgba(250, 84, 28, 0.14);
-  --focus-ring-color: rgba(250, 84, 28, 0.35);
+  --focus-ring-color: var(--orange-600);
   --motion-fast: 150ms;
   --motion-base: 200ms;
   --row-comfortable: 48px;
@@ -104,7 +104,10 @@ html, body, #root { height: 100%; }
 body { margin: 0; min-width: 320px; background: var(--bg-canvas); color: var(--ink-950); -webkit-font-smoothing: antialiased; }
 body, button, input, select, textarea { font-family: inherit; }
 button, input, select, textarea { font-size: 13px; }
-button { cursor: pointer; }
+button { cursor: pointer; touch-action: manipulation; }
+a, [role="button"] { touch-action: manipulation; }
+html { -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+button, a, [role="button"] { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 button:disabled { cursor: not-allowed; }
 h1, h2, h3, p { margin: 0; }
 svg { display: block; }
@@ -166,7 +169,7 @@ table.sr-only { display: block; max-width: 1px; max-height: 1px; overflow: hidde
 .button-secondary:hover:not(:disabled) { background: var(--bg-sidebar); }
 .button-quiet { color: var(--ink-700); background: var(--bg-subtle); }
 .button-quiet:hover:not(:disabled) { background: var(--bg-hover); }
-.button-compact { min-height: 26px; padding: 5px 9px; font-size: 11px; }
+.button-compact { min-height: 44px; padding: 10px 14px; font-size: 11px; }
 .outcome-won { color: #fff; background: var(--success); }
 .icon-button { display: inline-grid; width: 30px; height: 30px; place-items: center; padding: 0; color: var(--ink-700); background: transparent; border: 0; border-radius: 8px; transition: background 140ms var(--ease-snappy), color 140ms var(--ease-snappy); }
 .icon-button:hover:not(:disabled) { color: var(--ink-950); background: var(--bg-subtle); }
@@ -189,7 +192,7 @@ table.sr-only { display: block; max-width: 1px; max-height: 1px; overflow: hidde
 .inline-error { align-items: center; justify-content: space-between; }
 .inline-error button { color: inherit; background: none; border: 0; font-size: 10px; font-weight: 700; text-decoration: underline; }
 .select-field, .search-field { position: relative; display: flex; align-items: center; color: var(--ink-500); }
-.select-field select, .search-field input { min-height: 30px; padding: 6px 26px 6px 9px; color: var(--ink-700); background: #fff; border: 1px solid var(--border-strong); border-radius: 8px; font-size: 11px; appearance: none; }
+.select-field select, .search-field input { min-height: 44px; padding: 10px 26px 10px 9px; color: var(--ink-700); background: #fff; border: 1px solid var(--border-strong); border-radius: 8px; font-size: 11px; appearance: none; }
 .select-field select:focus { outline: 0; background: var(--bg-surface); border-color: var(--orange-500); box-shadow: var(--focus-ring-soft); }
 .select-field svg, .search-field svg { position: absolute; right: 8px; pointer-events: none; }
 .search-field input { flex: 1 1 auto; min-width: 200px; max-width: 420px; width: auto; padding-left: 30px; }

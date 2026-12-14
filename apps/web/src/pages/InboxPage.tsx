@@ -206,7 +206,14 @@ const MessageBubble = memo(
               <p style={{ margin: 0, fontStyle: 'italic', color: 'var(--ink-500)' }}>Mensagem removida</p>
             ) : message.type === 'media' && message.media ? (
               <div className="inbox-media">
-                {message.media.kind === 'image' && (
+                {!message.media.path && (
+                  <span className="inbox-media-missing">
+                    <Icon name={message.media.kind === 'video' ? 'play' : message.media.kind === 'audio' ? 'play' : 'download'} size={14} />
+                    <span>{message.text ?? mediaLabel(message.media.kind)}</span>
+                    <span className="inbox-media-missing-hint">Mídia ainda não baixada</span>
+                  </span>
+                )}
+                {message.media.kind === 'image' && message.media.path && (
                   <button
                     type="button"
                     className="inbox-media-zoom"
@@ -225,7 +232,7 @@ const MessageBubble = memo(
                     />
                   </button>
                 )}
-                {message.media.kind === 'video' && (
+                {message.media.kind === 'video' && message.media.path && (
                   <button
                     type="button"
                     className="inbox-media-zoom"
@@ -237,10 +244,16 @@ const MessageBubble = memo(
                     <video src={mediaUrl(connectionId, message.media.path)} controls preload="metadata" width={640} height={360} aria-label={`Vídeo de ${senderName}, ${when}`} />
                   </button>
                 )}
-                {message.media.kind === 'audio' && (
-                  <audio src={mediaUrl(connectionId, message.media.path)} controls preload="metadata" />
+                {message.media.kind === 'audio' && message.media.path && (
+                  <span className="inbox-audio">
+                    <span className="inbox-audio-label">
+                      <Icon name="play" size={14} /> Áudio
+                      {message.text ? ` · ${message.text}` : ''}
+                    </span>
+                    <audio src={mediaUrl(connectionId, message.media.path)} controls preload="metadata" />
+                  </span>
                 )}
-                {(message.media.kind === 'document' || message.media.kind === 'sticker') && (
+                {(message.media.kind === 'document' || message.media.kind === 'sticker') && message.media.path && (
                   <a
                     href={mediaUrl(connectionId, message.media.path)}
                     target="_blank"
@@ -257,49 +270,57 @@ const MessageBubble = memo(
                 )}
                 {message.text && <p style={{ margin: '8px 0 0' }}>{message.text}</p>}
               </div>
+            ) : message.text ? (
+              <p className="inbox-message-text">{message.text}</p>
             ) : (
-              <p style={{ margin: 0 }}>{message.text}</p>
+              <span className="inbox-media-missing">
+                <Icon name="chat" size={14} />
+                <span>
+                  {message.type === 'reaction'
+                    ? 'Reação'
+                    : message.type === 'poll'
+                      ? 'Enquete'
+                      : message.type === 'contact'
+                        ? 'Contato'
+                        : message.type === 'system'
+                          ? 'Atualização da conversa'
+                          : 'Mensagem'}
+                </span>
+              </span>
             )}
-            <span className="inbox-message-time">{formatTime(message.timestamp)}</span>
+            <span className="inbox-message-meta">
+              <span className="inbox-message-time">{formatTime(message.timestamp)}</span>
+              {isOwn && (
+                <span className="inbox-message-status" aria-hidden="true">
+                  {message.status !== 'failed' && (
+                    message.status === 'pending' ? (
+                      <span className="status-pending" title="Enviando…" aria-label="Enviando"><Icon name="clock" size={12} /></span>
+                    ) : message.status === 'sent' ? (
+                      <span className="status-sent" title="Enviado" aria-label="Enviado"><Icon name="check" size={12} /></span>
+                    ) : message.status === 'delivered' ? (
+                      <span className="status-delivered" title="Entregue" aria-label="Entregue"><Icon name="check-check" size={12} /></span>
+                    ) : (
+                      <span className="status-read" title="Lido" aria-label="Lido"><Icon name="check-check" size={12} /></span>
+                    )
+                  )}
+                </span>
+              )}
+            </span>
           </div>
-          {isOwn && (
-            <div className="inbox-message-status">
-              {message.status === 'pending' && (
-                <span className="status-pending" title="Enviando…" aria-label="Enviando">
-                  <Icon name="clock" size={12} />
-                </span>
-              )}
-              {message.status === 'sent' && (
-                <span className="status-sent" title="Enviado" aria-label="Enviado">
-                  <Icon name="check" size={12} />
-                </span>
-              )}
-              {message.status === 'delivered' && (
-                <span className="status-delivered" title="Entregue" aria-label="Entregue">
-                  <Icon name="check-check" size={12} />
-                </span>
-              )}
-              {message.status === 'read' && (
-                <span className="status-read" title="Lido" aria-label="Lido">
-                  <Icon name="check-check" size={12} />
-                </span>
-              )}
-              {message.status === 'failed' && (
-                <>
-                  <span className="status-failed" title="Falha ao enviar" aria-label="Falha ao enviar">
-                    <Icon name="warning" size={12} />
-                  </span>
-                  <button
-                    className="inbox-retry"
-                    type="button"
-                    onClick={() => onRetry(message.id)}
-                    disabled={retryingId === message.id}
-                    aria-label={`Tentar enviar novamente: ${message.text ?? mediaLabel(message.media?.kind)}`}
-                  >
-                    Tentar novamente
-                  </button>
-                </>
-              )}
+          {isOwn && message.status === 'failed' && (
+            <div className="inbox-message-status-failed">
+              <span className="status-failed" title="Falha ao enviar" aria-label="Falha ao enviar">
+                <Icon name="warning" size={12} />
+              </span>
+              <button
+                className="inbox-retry"
+                type="button"
+                onClick={() => onRetry(message.id)}
+                disabled={retryingId === message.id}
+                aria-label={`Tentar enviar novamente: ${message.text ?? mediaLabel(message.media?.kind)}`}
+              >
+                Tentar novamente
+              </button>
             </div>
           )}
         </div>
@@ -1345,7 +1366,7 @@ export function InboxPage() {
         {pollSummary}
       </div>
       {pageError && (
-        <div className="inbox-error-banner" role="alert">
+        <div className="inbox-error-banner inbox-page-error" role="alert">
           <Icon name="warning" size={14} />
           <strong>Não foi possível carregar os dados</strong>
           <span>{pageError}</span>
@@ -1438,7 +1459,7 @@ export function InboxPage() {
                       aria-label="Voltar à lista de conversas"
                       onClick={handleBack}
                     >
-                      Voltar
+                      <Icon name="chevron-left" size={20} aria-hidden="true" />
                     </button>
                   )}
                   <div className="inbox-thread-avatar">
@@ -1452,12 +1473,11 @@ export function InboxPage() {
                   <div className="inbox-thread-info">
                     <h2 className="inbox-thread-name">{selectedChat.displayName}</h2>
                     <div className="inbox-thread-sub">
-                      {selectedChat.contact ? 'Contato do CRM' : 'WhatsApp'}
-                      {selectedChat.contact && ` · ${selectedChat.contact.name}`}
+                      {selectedChat.contact ? `Contato do CRM · ${selectedChat.contact.name}` : 'WhatsApp'}
                       {selectedChat.resolvedPhone && (
                         <span className="inbox-thread-phone">{formatPhone(selectedChat.resolvedPhone)}</span>
                       )}
-                      <span className="inbox-channel-chip" aria-hidden="true">
+                      <span className="inbox-channel-chip inbox-channel-chip-sub" aria-hidden="true">
                         <span className="inbox-chip-dot" style={{ backgroundColor: selectedChat.instanceColor }} aria-hidden="true" />
                         <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                           <path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.5 0-3-.4-4.2-1.1L3 20l1.2-4.6A8.5 8.5 0 1 1 21 11.5Z" />
@@ -1486,7 +1506,11 @@ export function InboxPage() {
                       <span className="inbox-contact-toggle-label">Contato</span>
                     </button>
                     {selectedChatConnection && (
-                      <span className="inbox-thread-status" aria-label={`Status do canal: ${selectedChatConnection.status === 'connected' ? 'online' : 'offline'}`}>
+                      <span
+                        className="inbox-thread-status"
+                        aria-label={`Status do canal: ${selectedChatConnection.status === 'connected' ? 'online' : 'offline'}`}
+                        title={`Canal ${selectedChatConnection.status === 'connected' ? 'online' : 'offline'}`}
+                      >
                         <span
                           className="w-2.5 h-2.5 rounded-full inbox-status-dot"
                           style={{
@@ -1495,15 +1519,19 @@ export function InboxPage() {
                           }}
                           aria-hidden="true"
                         />
-                        <span className="sr-only">
-                          {selectedChatConnection.status === 'connected' ? 'online' : 'offline'}
+                        <span className="inbox-thread-status-label">
+                          {selectedChatConnection.status === 'connected' ? 'conectado' : 'desconectado'}
                         </span>
                       </span>
                     )}
                   </div>
                 </header>
 
-                <InboxSyncBanner sync={bannerSync} connectionName={bannerSyncConnectionName} />
+                <InboxSyncBanner
+                  sync={bannerSync}
+                  connectionName={bannerSyncConnectionName}
+                  listVisible={!isMobile || !selectedChat}
+                />
 
                 <div className="inbox-banner-slot" aria-hidden={!sendError || undefined}>
                   {sendError && (

@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Icon } from './Icon';
 import type { InboxSyncStateDto } from '@avantcrm/contracts';
 
@@ -9,30 +10,51 @@ interface InboxSyncBannerProps {
   sync: InboxSyncStateDto | null;
   /** Nome amigável da conexão em sincronização, quando aplicável. */
   connectionName?: string | undefined;
+  /** A lista de conversas está visível (desktop ou mobile sem conversa aberta)? O hint "abaixo" só faz sentido nela. */
+  listVisible?: boolean | undefined;
 }
 
 /**
  * Feedback honesto de sincronização do histórico: enquanto o gate ingere o
- * histórico, a caixa mostra progresso real (nunca um spinner mudo); ao
- * concluir, confirma em uma linha discreta. Sem sync conhecido, não renderiza.
+ * histórico, a caixa mostra progresso real (nunca um spinner mudo); ao atingir
+ * 100% vira confirmação de uma linha que se dispensa sozinha em 6s. Sem sync
+ * conhecido, não renderiza. O hint "abaixo" só aparece onde a lista está visível.
  */
-export function InboxSyncBanner({ sync, connectionName }: InboxSyncBannerProps) {
-  if (!sync || sync.state === 'initial') return null;
+export function InboxSyncBanner({ sync, connectionName, listVisible = true }: InboxSyncBannerProps) {
+  const [dismissed, setDismissed] = useState(false);
+  const syncKey = sync ? `${sync.state}:${sync.progress ?? ''}:${sync.messagesCount ?? ''}` : '';
 
-  if (sync.state === 'error') {
+  useEffect(() => {
+    setDismissed(false);
+  }, [syncKey]);
+
+  const progress =
+    sync?.progress !== undefined && sync.progress > 0 ? Math.min(100, Math.round(sync.progress)) : null;
+  const done = sync?.state === 'synced' || progress === 100;
+
+  useEffect(() => {
+    if (!done) return;
+    const timer = setTimeout(() => setDismissed(true), 6000);
+    return () => clearTimeout(timer);
+  }, [done, syncKey]);
+
+  if (!sync || sync.state === 'initial' || dismissed) return null;
+
+  const where = connectionName ? ` da conexão ${connectionName}` : '';
+
+  if (sync.state === 'error' && !done) {
     return (
       <div className="inbox-sync-banner inbox-sync-banner-error" role="status">
         <Icon name="warning" size={14} />
         <span>
           <strong>Não conseguimos terminar de sincronizar o histórico</strong>
-          {connectionName ? ` da conexão ${connectionName}` : ''}. As conversas já recebidas continuam disponíveis — tente abrir a caixa de entrada de novo em instantes.
+          {where}. As conversas já recebidas continuam disponíveis — tente abrir a caixa de entrada de novo em instantes.
         </span>
       </div>
     );
   }
 
-  if (sync.state === 'syncing') {
-    const progress = sync.progress !== undefined && sync.progress > 0 ? Math.min(100, Math.round(sync.progress)) : null;
+  if (!done) {
     return (
       <div className="inbox-sync-banner" role="status" aria-live="polite">
         <span className="button-spinner dark" aria-hidden="true" />
@@ -43,10 +65,19 @@ export function InboxSyncBanner({ sync, connectionName }: InboxSyncBannerProps) 
             ? ` · ${formatCount(sync.messagesCount)} mensagens carregadas`
             : ''}
           {connectionName ? ` · conexão ${connectionName}` : ''}
-          <span className="inbox-sync-banner-hint">Você já pode usar as conversas abaixo — as mais antigas chegam nesta lista automaticamente.</span>
+          {listVisible && (
+            <span className="inbox-sync-banner-hint">Você já pode usar as conversas abaixo — as mais antigas chegam nesta lista automaticamente.</span>
+          )}
         </span>
         {progress !== null && (
-          <span className="inbox-sync-progress" aria-hidden="true">
+          <span
+            className="inbox-sync-progress"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={progress}
+            aria-label="Progresso da sincronização"
+          >
             <span className="inbox-sync-progress-fill" style={{ width: `${progress}%` }} />
           </span>
         )}
@@ -60,9 +91,12 @@ export function InboxSyncBanner({ sync, connectionName }: InboxSyncBannerProps) 
       <span>
         <strong>Histórico sincronizado.</strong>
         {sync.messagesCount !== undefined && sync.messagesCount > 0
-          ? ` ${formatCount(sync.messagesCount)} mensagens carregadas${connectionName ? ` da conexão ${connectionName}` : ''}.`
+          ? ` ${formatCount(sync.messagesCount)} mensagens carregadas${where}.`
           : ' Todas as conversas estão atualizadas.'}
       </span>
+      <button type="button" className="button-quiet inbox-sync-dismiss" onClick={() => setDismissed(true)} aria-label="Dispensar aviso de sincronização">
+        Entendi
+      </button>
     </div>
   );
 }

@@ -5,9 +5,12 @@
   --conn-fallback: #2563eb;
   --inbox-sidebar: 360px;
   --bubble: var(--orange-500);
-  --orange-700: var(--orange-600);
   --focus-ring: 0 0 0 3px rgba(250, 84, 28, 0.14);
-  --focus-outline: 3px solid rgba(250, 84, 28, 0.35);
+  --focus-outline: 3px solid var(--orange-600);
+}
+
+.inbox-page-error {
+  grid-column: 1 / -1;
 }
 
 .inbox-page {
@@ -59,6 +62,7 @@
 
 .inbox-sync-banner {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: 9px;
   padding: 9px 14px;
@@ -78,12 +82,12 @@
 
 .inbox-sync-progress {
   display: block;
+  flex-basis: 100%;
   height: 5px;
   border-radius: 999px;
   background: var(--orange-200);
   overflow: hidden;
   margin-top: 6px;
-  max-width: 420px;
 }
 
 .inbox-sync-progress-fill {
@@ -135,8 +139,8 @@
 .inbox-contact-panel-close {
   display: inline-grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 44px;
+  height: 44px;
   border-radius: 8px;
   border: 0;
   background: transparent;
@@ -144,7 +148,6 @@
   cursor: pointer;
 }
 
-.inbox-contact-panel-close:hover { background: var(--bg-subtle); color: var(--ink-950); }
 
 .inbox-contact-identity {
   display: flex;
@@ -223,7 +226,7 @@
   font-size: 12px;
 }
 
-.inbox-contact-crm p { margin: 0; font-size: 12px; color: var(--ink-500); line-height: 1.5; }
+.inbox-contact-crm p { margin: 0; font-size: 12px; color: var(--ink-700); line-height: 1.5; }
 .inbox-contact-crm-name { color: var(--ink-950) !important; font-weight: 700; font-size: 13px !important; }
 
 .inbox-contact-crm .button { justify-self: start; }
@@ -250,7 +253,6 @@
 }
 
 .inbox-contact-media-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.inbox-contact-media-thumb:hover { border-color: var(--border-strong); }
 
 .inbox-contact-toggle {
   display: inline-flex;
@@ -267,7 +269,6 @@
   cursor: pointer;
 }
 
-.inbox-contact-toggle:hover { background: var(--bg-subtle); border-color: var(--border-strong); }
 .inbox-contact-toggle:focus-visible { outline: var(--focus-outline); outline-offset: 2px; }
 
 .inbox-thread-phone {
@@ -393,9 +394,6 @@
   transition: background 140ms var(--ease-snappy), border-color 140ms var(--ease-snappy);
 }
 
-.inbox-chat:hover {
-  background: var(--bg-subtle);
-}
 
 .inbox-chat:focus-visible {
   outline: var(--focus-outline);
@@ -453,7 +451,7 @@
   align-items: center;
   gap: 2px;
   font-size: 11px;
-  color: var(--ink-500);
+  color: var(--ink-600);
 }
 
 .inbox-chat-phone {
@@ -468,7 +466,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 11px;
-  color: var(--ink-500);
+  color: var(--ink-600);
 }
 
 .inbox-chat-preview.outgoing {
@@ -478,7 +476,7 @@
 .inbox-chat-time {
   flex: 0 0 auto;
   font-size: 11px;
-  color: var(--ink-500);
+  color: var(--ink-600);
   white-space: nowrap;
   flex-shrink: 0;
   font-variant-numeric: tabular-nums;
@@ -492,7 +490,7 @@
   height: 20px;
   padding: 0 5px;
   border-radius: 999px;
-  background: var(--orange-600);
+  background: var(--orange-700);
   color: var(--bg-canvas);
   font-size: 11px;
   font-weight: 700;
@@ -596,10 +594,6 @@
   cursor: pointer;
 }
 
-.inbox-back:hover {
-  background: var(--bg-subtle);
-  color: var(--ink-950);
-}
 
 .inbox-thread-avatar {
   flex: 0 0 auto;
@@ -661,7 +655,7 @@
 }
 
 .inbox-chip-phone {
-  color: var(--ink-500);
+  color: var(--ink-600);
   font-size: 11px;
   font-family: var(--font-mono);
   white-space: nowrap;
@@ -686,7 +680,8 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 2px 7px;
+  min-height: 44px;
+  padding: 10px 12px;
   border-radius: 999px;
   border: 1px solid transparent;
   font-size: 11px;
@@ -721,13 +716,7 @@
   box-shadow: var(--shadow-rest);
 }
 
-.inbox-chip:hover {
-  border-color: var(--border-strong);
-}
 
-.inbox-chip.is-active:hover {
-  border-color: var(--conn-color, var(--orange-500));
-}
 
 .inbox-chip:focus-visible {
   outline: var(--focus-outline);
@@ -742,7 +731,7 @@
   height: 20px;
   padding: 0 6px;
   border-radius: 999px;
-  background: var(--orange-600);
+  background: var(--orange-700);
   color: var(--bg-canvas);
   font-size: 11px;
   font-weight: 700;
@@ -756,7 +745,7 @@
 }
 
 .inbox-chip.group {
-  color: var(--orange-600);
+  color: var(--orange-700);
   background: var(--orange-100);
 }
 
@@ -807,6 +796,26 @@
   flex-direction: column;
 }
 
+/* WhatsApp convention: own (fromMe) bubbles hug the right edge; incoming stay
+   left. The row is the flex container that owns alignment — the bubble wrap
+   must not also constrain width, or the row collapses the bubble to the left. */
+.inbox-message.outgoing {
+  justify-content: flex-end;
+}
+
+.inbox-message.outgoing .inbox-message-bubble-wrap {
+  margin-left: auto;
+  max-width: min(72%, 560px);
+}
+
+.inbox-message-bubble-wrap {
+  max-width: min(72%, 560px);
+}
+
+.inbox-bubble.outgoing .inbox-message-time {
+  margin-left: 6px;
+}
+
 .inbox-message-avatar {
   flex: 0 0 auto;
   margin-right: 8px;
@@ -849,16 +858,15 @@
   box-shadow: var(--shadow-rest);
 }
 .inbox-bubble.outgoing {
-  /* --bubble definido inline como cor sólida da conexão; fundo é um tom sóbrio (18%) */
+  /* --bubble definido inline como cor sólida da conexão; fundo é um tom sóbrio (18%).
+     Elevação única: sombra de repouso, sem borda redundante (referência WhatsApp). */
   background: color-mix(in srgb, var(--bubble, var(--orange-500)) 18%, white);
   color: var(--ink-950);
-  border: 1px solid var(--border);
   border-bottom-right-radius: 4px;
 }
 
 .inbox-bubble.incoming {
   background: var(--bg-canvas);
-  border: 1px solid var(--border);
   color: var(--ink-900);
   border-bottom-left-radius: 4px;
 }
@@ -877,12 +885,91 @@
   to { background-color: transparent; }
 }
 
+/* WhatsApp-like: time + delivery ticks sit inline at the end of the last text
+   line, INSIDE the bubble rectangle — never below it. The text <p> is inline
+   so the meta flows right after the final word instead of after a block. */
+.inbox-bubble { display: flow-root; }
+
+.inbox-message-text {
+  display: inline;
+  margin: 0;
+}
+
+/* Áudio: altura mínima + rótulo — nunca um player colapsado invisível. */
+.inbox-audio {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 220px;
+}
+
+.inbox-audio audio {
+  width: 100%;
+  height: 40px;
+  min-height: 40px;
+  color-scheme: light;
+}
+
+.inbox-audio-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--ink-700);
+}
+
+/* .inbox-media tem fundo escuro (ink-950): rótulos dentro dela são claros. */
+.inbox-media p {
+  color: var(--bg-canvas);
+}
+
+.inbox-media .inbox-audio-label,
+.inbox-media .inbox-media-missing {
+  color: var(--bg-canvas);
+}
+
+.inbox-media .inbox-media-missing-hint {
+  color: var(--ink-300, #d1d5db);
+}
+
+.inbox-media-missing {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 2px;
+  color: var(--ink-700);
+  font-size: 12.5px;
+}
+
+.inbox-media-missing-hint {
+  color: var(--ink-500);
+  font-size: 11px;
+}
+
+.inbox-message-meta {
+  float: right;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 8px 0 0 12px;
+  translate: 0 2px;
+}
+
 .inbox-message-time {
   font-size: 11px;
+  line-height: 1.2;
   font-weight: 500;
   color: var(--ink-500);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+
+.inbox-message-bubble-wrap .inbox-message-status-failed {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 11px;
 }
 
 .inbox-message.outgoing .inbox-message-time {
@@ -912,7 +999,7 @@
 }
 
 .inbox-message-status .status-failed {
-  color: var(--warning);
+  color: var(--warning-strong, #9a4a00);
 }
 
 .inbox-message-status .status-read {
@@ -925,19 +1012,39 @@
 }
 
 .inbox-retry {
-  padding: 0;
+  padding: 10px 12px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
   color: inherit;
   background: none;
   border: 0;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   text-decoration: underline;
   cursor: pointer;
 }
 
-.inbox-retry:hover {
-  text-decoration: none;
+.inbox-error-banner .button-quiet,
+.inbox-load-more .button,
+.inbox-messages .button-compact,
+.inbox-attach-warning .button-quiet,
+.inbox-sync-banner .button-quiet {
+  min-height: 44px;
+  padding: 10px 14px;
+  white-space: nowrap;
 }
+
+@media (max-width: 900px) {
+  .inbox-chip { padding: 10px 12px; min-height: 44px; }
+  .inbox-contact-toggle-label { display: none; }
+  .inbox-thread-status { display: none; }
+  .inbox-attach-label,
+  .inbox-send-text { display: none; }
+  .inbox-attach,
+  .inbox-send { min-width: 44px; padding-inline: 0; justify-content: center; }
+}
+
 
 .inbox-retry:focus-visible {
   outline: var(--focus-outline);
@@ -1005,7 +1112,8 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 10px;
+  min-height: 44px;
+  padding: 10px 12px;
   background: var(--bg-subtle);
   border-radius: 10px;
   font-size: 11px;
@@ -1013,10 +1121,6 @@
   text-decoration: none;
 }
 
-.inbox-document:hover {
-  background: var(--border);
-  text-decoration: underline;
-}
 
 .inbox-document:focus-visible {
   outline: var(--focus-outline);
@@ -1045,7 +1149,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--ink-500);
+  color: var(--ink-600);
   font-size: 11px;
 }
 
@@ -1093,20 +1197,36 @@
   color: var(--ink-950);
 }
 
-.inbox-quoted-bar .button-quiet {
-  min-height: 22px;
-  padding: 2px 7px;
+.inbox-quoted-bar .inbox-remove-citation {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 10px;
 }
 
+/* Campo pill único (referência WhatsApp): clipe dentro do campo, radius 20px. */
 .inbox-textarea-wrap {
   position: relative;
   display: flex;
   align-items: flex-end;
-  gap: 6px;
+  gap: 2px;
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: 20px;
   background: var(--bg-canvas);
+  padding-left: 4px;
   transition: border-color 150ms var(--ease-snappy), box-shadow 150ms var(--ease-snappy);
+}
+
+.inbox-textarea-wrap .inbox-attach {
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-500);
+  flex: 0 0 auto;
+}
+
+.inbox-textarea-wrap .inbox-attach:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: 0;
 }
 
 .inbox-textarea-wrap:focus-within {
@@ -1148,23 +1268,168 @@
   color: var(--warning);
 }
 
-.inbox-composer-actions {
+/* Linha única do composer (WhatsApp mobile): [clipe][campo que cresce][enviar]. */
+.inbox-composer-row {
   display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.inbox-composer-row .inbox-textarea-wrap {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Hover só onde o ponteiro é preciso: no toque, :hover gruda e mente o feedback. */
+@media (hover: hover) and (pointer: fine) {
+  .inbox-contact-panel-close:hover { background: var(--bg-subtle); color: var(--ink-950); }
+  .inbox-contact-media-thumb:hover { border-color: var(--border-strong); }
+  .inbox-contact-toggle:hover { background: var(--bg-subtle); border-color: var(--border-strong); }
+  .inbox-chat:hover { background: var(--bg-subtle); }
+  .inbox-back:hover { background: var(--bg-subtle); color: var(--ink-950); }
+  .inbox-chip:hover { background: var(--bg-subtle); }
+  .inbox-chip.is-active:hover { background: var(--orange-100); }
+  .inbox-retry:hover { color: var(--orange-600); }
+  .inbox-document:hover { background: var(--bg-subtle); }
+  .inbox-attach:hover { background: var(--bg-subtle); border-color: var(--border-strong); }
+}
+
+/* Feedback imediato de toque (pointerdown visual via :active). */
+.inbox-back:active,
+.inbox-contact-toggle:active,
+.inbox-attach:active,
+.inbox-chat:active {
+  background: var(--bg-subtle);
+}
+
+.inbox-back:focus-visible,
+.inbox-contact-panel-close:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: 2px;
+}
+
+.inbox-contact-panel-close {
+  width: 44px;
+  height: 44px;
+}
+
+.inbox-contact-toggle {
+  min-height: 44px;
+}
+
+/* Contraste AA: dt do painel em ink-500 (era ink-400, 2.54:1) e sem caixa-alta decorativa. */
+.inbox-contact-facts dt {
+  color: var(--ink-500);
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 11px;
+}
+
+.inbox-contact-panel-head {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 12px;
+}
+
+/* Preview da lista nunca colide com a hora: encolhe antes de estourar. */
+.inbox-chat-preview {
+  min-width: 0;
+  flex: 1;
+}
+
+.inbox-chat-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+/* Badge de não-lidas com contraste ≥4.5:1 (branco sobre orange-700). */
+.inbox-chat-unread {
+  background: var(--orange-700, #c2410c);
+}
+
+/* Hora/ticks dentro da bolha própria em ink-700 (era ink-500, 3.75:1). */
+.inbox-bubble.outgoing .inbox-message-time {
+  color: var(--ink-700);
+}
+
+/* Contraste AA residual (onda 2 do revisor): ticks e hora recebida em
+   ink-700; placeholders em ink-500 (era ink-400, 2.48:1). */
+.inbox-message-status .status-sent,
+.inbox-message-status .status-delivered,
+.inbox-message-status .status-pending {
+  color: var(--ink-700);
+}
+
+.inbox-bubble.incoming .inbox-message-time {
+  color: var(--ink-700);
+}
+
+.inbox-textarea::placeholder,
+.inbox-sidebar input::placeholder {
+  color: var(--ink-500);
+}
+
+/* Enviar desabilitado legível: sem opacity dupla. */
+.inbox-send:disabled {
+  opacity: 1;
+  background: var(--bg-subtle);
+  color: var(--ink-700);
+  border: 1px solid var(--border);
+}
+
+/* Separador de dia estilo WhatsApp: pill sentence-case, sem linhas decorativas. */
+.inbox-day {
+  justify-content: center;
+  margin: 14px 0 8px;
+}
+
+.inbox-day-line {
+  display: none;
+}
+
+.inbox-day-label {
+  padding: 3px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink-700);
+  background: var(--bg-canvas);
+}
+
+/* Bolha: corpo nunca menor que os metadados (era 12px < nome 15px). */
+.inbox-bubble {
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+/* Mobile: o chip de canal sai da sub-linha (nome ganha a largura inteira);
+   a conexão continua identificada no switcher da lista e no painel. */
+@media (max-width: 900px) {
+  .inbox-channel-chip-sub { display: none; }
+  .inbox-thread-status-label { display: none; }
+}
+
+/* Reduced motion cobre pulse/spinner contínuos. */
+@media (prefers-reduced-motion: reduce) {
+  .inbox-message-status .status-pending { animation: none; }
+  .button-spinner { animation: none; }
 }
 
 .inbox-send {
   min-height: 44px;
   min-width: 44px;
+  border-radius: 999px;
+  padding: 0;
+  justify-content: center;
   transition: background var(--motion-fast) var(--ease-out-expo), transform var(--motion-fast) var(--ease-out-expo), opacity var(--motion-fast) var(--ease-out-expo);
 }
 /* Press do composer: mesma física do .button (scale .97, 150ms ease-out-expo). */
 .inbox-send:active:not(:disabled) { transform: scale(0.97); }
 
 .inbox-send:disabled {
-  opacity: 0.55;
   cursor: not-allowed;
 }
 
@@ -1185,17 +1450,12 @@
   transition: background 140ms var(--ease-snappy), border-color 140ms var(--ease-snappy);
 }
 
-.inbox-attach:hover {
-  background: var(--bg-subtle);
-  border-color: var(--border-strong);
-}
-
 .inbox-attach:focus {
   outline: none;
 }
 
 .inbox-attach:focus-visible {
-  outline: 3px solid rgba(250, 84, 28, 0.35);
+  outline: 3px solid var(--orange-600);
   outline-offset: 2px;
   border-color: var(--orange-500);
 }
@@ -1239,26 +1499,27 @@
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  padding: 8px 12px;
-  color: var(--orange-700, var(--orange-600));
-  background: var(--orange-100);
-  border: 1px solid var(--orange-200);
+  padding: 10px 14px;
+  color: var(--ink-700);
+  background: #fbe7e6;
+  border: 1px solid #f3c6c2;
   border-radius: 9px;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.45;
 }
 
 .inbox-error-banner strong {
-  color: var(--orange-600);
-  font-size: 11px;
+  color: #b3261e;
+  font-size: 12px;
   font-weight: 800;
 }
 
 .inbox-error-banner .button-quiet {
+  white-space: nowrap;
+}
+
+.inbox-error-banner .button-quiet {
   margin-left: auto;
-  min-height: 22px;
-  padding: 2px 8px;
-  font-size: 10px;
 }
 
 /* ---------- Mobile ---------- */
@@ -1274,29 +1535,76 @@
     border-bottom-color: var(--border);
   }
 
+  /* Conversa aberta = tela cheia nativa: a página vira overlay fixed cobrindo
+     a viewport inteira (o shell continua por baixo). O composer é o último
+     filho flex da thread — nunca fixed flutuando sobre as mensagens. */
+  .inbox-page.sidebar-hidden {
+    position: fixed;
+    inset: 0;
+    height: 100dvh;
+    min-height: 0;
+    border-width: 0;
+    border-radius: 0;
+    z-index: 40;
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .inbox-page.sidebar-hidden .inbox-thread {
+    grid-row: 1;
+    grid-column: 1;
+  }
+
+  .inbox-page.sidebar-hidden .inbox-thread-header {
+    padding-top: calc(10px + env(safe-area-inset-top, 0px));
+    padding-left: calc(14px + env(safe-area-inset-left, 0px));
+    padding-right: calc(14px + env(safe-area-inset-right, 0px));
+  }
+
+  /* Banner de erro de página: faixa full-width (nunca 1 coluna do grid). */
+  .inbox-page-error {
+    grid-column: 1 / -1;
+  }
+
   .inbox-page.sidebar-hidden .inbox-sidebar {
     display: none;
   }
 
   .inbox-back {
     display: inline-grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin-left: -8px;
+    flex: 0 0 auto;
   }
 
   .inbox-composer {
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    z-index: 10;
-    padding: 10px 12px;
-    padding-bottom: calc(12px + env(safe-area-inset-bottom));
-    background: var(--bg-canvas);
-    border-top: 1px solid var(--border);
-    box-shadow: 0 -4px 24px rgba(2, 4, 6, 0.08);
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
   }
 
-  .inbox-thread {
-    padding-bottom: 100px;
+  .inbox-page * {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .inbox-messages,
+  .inbox-chats {
+    overscroll-behavior: contain;
+  }
+
+  .inbox-topbar .inbox-search input {
+    min-height: 44px;
+    font-size: 16px; /* sem zoom iOS ao focar a busca */
+  }
+
+  .inbox-contact-toggle {
+    min-height: 44px;
+    padding: 8px 14px;
+  }
+
+  /* Conversation open = full-screen chat (WhatsApp-like): search and the
+     channel switcher belong to the list, never to the open conversation. */
+  .inbox-page.sidebar-hidden .inbox-topbar {
+    display: none;
   }
 
   .inbox-topbar {
@@ -1417,7 +1725,8 @@
 }
 
 .inbox-attach:disabled {
-  opacity: 0.55;
+  opacity: 1;
+  color: var(--ink-700);
   cursor: not-allowed;
 }
 
@@ -1516,7 +1825,7 @@
 
 .inbox-chat {
   content-visibility: auto;
-  contain-intrinsic-size: auto 52px;
+  contain-intrinsic-size: auto 68px;
 }
 
 .message-wrapper {

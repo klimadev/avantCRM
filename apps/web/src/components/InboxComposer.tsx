@@ -75,6 +75,14 @@ export const InboxComposer = memo(function InboxComposer({
     clearTimeout(undoTimerRef.current);
   }, []);
 
+  /* Auto-resize também para rascunho restaurado (mount/valor externo). */
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 130)}px`;
+  }, [draft, textareaRef]);
+
   const handleRemove = (index: number) => {
     const removed = attachments[index];
     if (!removed) return;
@@ -155,26 +163,7 @@ export const InboxComposer = memo(function InboxComposer({
             </button>
           </div>
         )}
-        <div className="inbox-textarea-wrap">
-          <label htmlFor="inbox-textarea" className="sr-only">Mensagem</label>
-          <textarea
-            id="inbox-textarea"
-            ref={textareaRef}
-            name="message"
-            lang="pt-BR"
-            spellCheck={true}
-            autoComplete="off"
-            className="inbox-textarea"
-            placeholder="Digite uma mensagem…"
-            value={draft}
-            onChange={(event) => onTextChange(event.target.value)}
-            onKeyDown={onKeyDown}
-            rows={1}
-            aria-describedby={sendDisabledReason ? 'inbox-send-reason' : undefined}
-            aria-label="Mensagem"
-          />
-        </div>
-        <div className="inbox-composer-actions">
+        <div className="inbox-composer-row">
           <input
             ref={attachInputRef}
             type="file"
@@ -183,21 +172,38 @@ export const InboxComposer = memo(function InboxComposer({
             onChange={handleFileChange}
             aria-label="Anexar arquivo"
           />
-          <button
-            type="button"
-            className="inbox-attach"
-            onClick={() => attachInputRef.current?.click()}
-            aria-label="Anexar arquivo"
-          >
-            <Icon name="copy" size={16} aria-hidden="true" />
-            <span>Anexar</span>
-          </button>
-          <div
-            className={`inbox-char-count${charCountWarn ? ' warn' : ''}`}
-            aria-live="polite"
-            aria-label={charLabel}
-          >
-            {charLabel}
+          <div className="inbox-textarea-wrap">
+            <button
+              type="button"
+              className="inbox-attach"
+              onClick={() => attachInputRef.current?.click()}
+              aria-label="Anexar arquivo"
+            >
+              <Icon name="paperclip" size={22} aria-hidden="true" />
+            </button>
+            <label htmlFor="inbox-textarea" className="sr-only">Mensagem</label>
+            <textarea
+              id="inbox-textarea"
+              ref={textareaRef}
+              name="message"
+              lang="pt-BR"
+              spellCheck={true}
+              autoComplete="off"
+              className="inbox-textarea"
+            placeholder="Mensagem…"
+            value={draft}
+            onChange={(event) => {
+              onTextChange(event.target.value);
+              const el = event.currentTarget;
+              el.style.height = 'auto';
+              el.style.height = `${Math.min(el.scrollHeight, 130)}px`;
+            }}
+            onKeyDown={onKeyDown}
+            enterKeyHint="send"
+            rows={1}
+              aria-describedby={sendDisabledReason ? 'inbox-send-reason' : undefined}
+              aria-label="Mensagem"
+            />
           </div>
           <button
             className="button button-primary inbox-send"
@@ -207,13 +213,17 @@ export const InboxComposer = memo(function InboxComposer({
             aria-label="Enviar mensagem"
             aria-describedby={sendDisabledReason ? 'inbox-send-reason' : undefined}
           >
-            <Icon name="arrow-right" size={16} aria-hidden="true" />
-            <span className="inbox-send-text">Enviar</span>
+            <Icon name="arrow-right" size={18} aria-hidden="true" />
           </button>
           {sendDisabledReason && (
             <span id="inbox-send-reason" className="sr-only">{sendDisabledReason}</span>
           )}
         </div>
+        {charCountWarn && (
+          <div className="inbox-char-count warn" role="status" aria-label={charLabel}>
+            {charLabel}
+          </div>
+        )}
         {!canMessage && <span className="sr-only">Sem permissão para enviar</span>}
       </div>
     </div>

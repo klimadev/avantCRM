@@ -67,10 +67,6 @@ export function InboxContactPanel({ chat, connection, recentMedia, onZoomMedia, 
           <dt>Mensagens nesta conversa</dt>
           <dd>{chat.totalMessages.toLocaleString('pt-BR')}</dd>
         </div>
-        <div>
-          <dt>Canal</dt>
-          <dd>{channelName}</dd>
-        </div>
       </dl>
 
       {chat.contact ? (

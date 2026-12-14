@@ -218,7 +218,9 @@ export class InboxService {
       const resolvedPhone = digitsOfJid(chat.resolvedPhone);
       // LID chats match CRM contacts through the resolved PN phone, not the LID digits.
       const contact = isGroup ? null : (contactsByPhone(chat.chatId) ?? contactsByPhone(resolvedPhone ? `${resolvedPhone}@s.whatsapp.net` : chat.chatId));
-      const whatsappName = chat.name ?? chat.lastMessage.sender?.name;
+      // Own messages never name the contact: their sender is us (gate already
+      // strips it, but older rows may carry our own pushName — never trust it).
+      const whatsappName = chat.name ?? (chat.lastMessage.fromMe ? undefined : chat.lastMessage.sender?.name);
       const displayName =
         (isGroup ? groupNames.get(chat.chatId) : undefined) ??
         contact?.name ??
@@ -283,7 +285,7 @@ export class InboxService {
           const isGroup = chat.chatId.endsWith('@g.us');
           const resolvedPhone = digitsOfJid(chat.resolvedPhone);
           const contact = isGroup ? null : (contactsByPhone(chat.chatId) ?? contactsByPhone(resolvedPhone ? `${resolvedPhone}@s.whatsapp.net` : chat.chatId));
-          const whatsappName = chat.name ?? chat.lastMessage.sender?.name;
+          const whatsappName = chat.name ?? (chat.lastMessage.fromMe ? undefined : chat.lastMessage.sender?.name);
           const displayName =
             (isGroup ? groupNames.get(chat.chatId) : undefined) ??
             contact?.name ??
