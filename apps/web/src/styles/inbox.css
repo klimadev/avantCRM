@@ -668,14 +668,6 @@
   display: inline-block;
 }
 
-.inbox-thread-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 11px;
-  color: var(--ink-500);
-}
-
 .inbox-chip {
   display: inline-flex;
   align-items: center;
@@ -1038,7 +1030,6 @@
 @media (max-width: 900px) {
   .inbox-chip { padding: 10px 12px; min-height: 44px; }
   .inbox-contact-toggle-label { display: none; }
-  .inbox-thread-status { display: none; }
   .inbox-attach-label,
   .inbox-send-text { display: none; }
   .inbox-attach,
@@ -1407,10 +1398,6 @@
 
 /* Mobile: o chip de canal sai da sub-linha (nome ganha a largura inteira);
    a conexão continua identificada no switcher da lista e no painel. */
-@media (max-width: 900px) {
-  .inbox-channel-chip-sub { display: none; }
-  .inbox-thread-status-label { display: none; }
-}
 
 /* Reduced motion cobre pulse/spinner contínuos. */
 @media (prefers-reduced-motion: reduce) {

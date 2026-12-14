@@ -1473,20 +1473,11 @@ export function InboxPage() {
                   <div className="inbox-thread-info">
                     <h2 className="inbox-thread-name">{selectedChat.displayName}</h2>
                     <div className="inbox-thread-sub">
-                      {selectedChat.contact ? `Contato do CRM · ${selectedChat.contact.name}` : 'WhatsApp'}
-                      {selectedChat.resolvedPhone && (
-                        <span className="inbox-thread-phone">{formatPhone(selectedChat.resolvedPhone)}</span>
-                      )}
-                      <span className="inbox-channel-chip inbox-channel-chip-sub" aria-hidden="true">
-                        <span className="inbox-chip-dot" style={{ backgroundColor: selectedChat.instanceColor }} aria-hidden="true" />
-                        <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                          <path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.5 0-3-.4-4.2-1.1L3 20l1.2-4.6A8.5 8.5 0 1 1 21 11.5Z" />
-                        </svg>
-                        <span className="inbox-chip-name">{selectedChat.instanceName}</span>
-                        {selectedChat.instancePhone && (
-                          <span className="inbox-chip-phone">{formatPhone(selectedChat.instancePhone)}</span>
-                        )}
-                      </span>
+                      {selectedChat.contact
+                        ? `Contato do CRM · ${selectedChat.contact.name}`
+                        : selectedChat.resolvedPhone
+                          ? formatPhone(selectedChat.resolvedPhone)
+                          : 'WhatsApp'}
                     </div>
                   </div>
                   <div className="inbox-thread-meta">
@@ -1505,25 +1496,6 @@ export function InboxPage() {
                       <Icon name="user" size={14} />
                       <span className="inbox-contact-toggle-label">Contato</span>
                     </button>
-                    {selectedChatConnection && (
-                      <span
-                        className="inbox-thread-status"
-                        aria-label={`Status do canal: ${selectedChatConnection.status === 'connected' ? 'online' : 'offline'}`}
-                        title={`Canal ${selectedChatConnection.status === 'connected' ? 'online' : 'offline'}`}
-                      >
-                        <span
-                          className="w-2.5 h-2.5 rounded-full inbox-status-dot"
-                          style={{
-                            backgroundColor:
-                              selectedChatConnection.status === 'connected' ? 'var(--success)' : 'var(--ink-400)',
-                          }}
-                          aria-hidden="true"
-                        />
-                        <span className="inbox-thread-status-label">
-                          {selectedChatConnection.status === 'connected' ? 'conectado' : 'desconectado'}
-                        </span>
-                      </span>
-                    )}
                   </div>
                 </header>
 
