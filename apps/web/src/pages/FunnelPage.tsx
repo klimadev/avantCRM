@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DragEvent, KeyboardEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { CompanyDto, ContactDto, DealDto, FunnelDto } from '@avantcrm/contracts';
+import { formatDocument } from '@avantcrm/contracts';
 import { useAuth } from '../auth/auth-context';
 import { CreateDealDrawer } from '../components/CreateDealDrawer';
 import { DealDrawer } from '../components/DealDrawer';
@@ -115,13 +116,29 @@ export function FunnelPage() {
   const orderedStages = useMemo(() => [...(funnel?.stages ?? [])].sort((a, b) => a.position - b.position), [funnel]);
   const visibleDeals = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase('pt-BR');
+    const digitsQuery = normalized.replace(/\D/g, '');
     return deals.filter((deal) => {
       if (deal.funnelId !== selectedFunnelId) return false;
       if (statusFilter === 'OPEN' && deal.status !== 'OPEN') return false;
       if (statusFilter === 'CLOSED' && deal.status === 'OPEN') return false;
       if (!normalized) return true;
-      return [deal.title, deal.id, deal.ownerName, deal.contact.name, deal.contact.company?.razao ?? '']
-        .some((value) => value.toLocaleLowerCase('pt-BR').includes(normalized));
+      const contactDoc = deal.contact.documentType
+        ? formatDocument(deal.contact.documentType, deal.contact.documentType === 'CNPJ' ? (deal.contact.cnpj ?? '') : (deal.contact.cpf ?? ''))
+        : '';
+      const companyDoc = deal.contact.company
+        ? formatDocument(deal.contact.company.documentType, deal.contact.company.documentType === 'CNPJ' ? (deal.contact.company.cnpj ?? '') : (deal.contact.company.cpf ?? ''))
+        : '';
+      const rawDocs = [deal.contact.cpf, deal.contact.cnpj, deal.contact.company?.cnpj, deal.contact.company?.cpf].filter((v): v is string => !!v);
+      return [
+        deal.title,
+        deal.id,
+        deal.ownerName,
+        deal.contact.name,
+        deal.contact.company?.razao ?? '',
+        contactDoc,
+        companyDoc,
+      ].some((value) => value.toLocaleLowerCase('pt-BR').includes(normalized))
+        || (digitsQuery.length >= 3 && rawDocs.some((v) => v.includes(digitsQuery)));
     });
   }, [deals, selectedFunnelId, statusFilter, query]);
 

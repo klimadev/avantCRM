@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import type { AppDatabase } from '../database/database.js';
-import { companies } from '../database/schema.js';
+import { companies, contacts } from '../database/schema.js';
 import { eq } from 'drizzle-orm';
 import type { DocumentType } from '@avantcrm/contracts';
 export function formatDocument(type: DocumentType, value: string): string {
@@ -59,6 +59,33 @@ export function assertUniqueDocument(
     throw new ConflictException({
       statusCode: 409,
       message: `${type} já cadastrado neste tenant`,
+      code: `${type}_CONFLICT`,
+    });
+  }
+}
+
+export function assertUniqueContactDocument(
+  db: Pick<AppDatabase, 'select'>,
+  tenantId: string,
+  type: DocumentType,
+  digits: string,
+): void {
+  const rows = db
+    .select({ id: contacts.id, documentType: contacts.documentType, cnpj: contacts.cnpj, cpf: contacts.cpf })
+    .from(contacts)
+    .where(eq(contacts.tenantId, tenantId))
+    .all();
+
+  const conflict = rows.some((row) => {
+    if (row.documentType !== type) return false;
+    if (type === 'CNPJ') return row.cnpj?.replace(/\D/g, '') === digits;
+    return row.cpf?.replace(/\D/g, '') === digits;
+  });
+
+  if (conflict) {
+    throw new ConflictException({
+      statusCode: 409,
+      message: `Já existe um contato com este ${type === 'CNPJ' ? 'CNPJ' : 'CPF'} neste tenant`,
       code: `${type}_CONFLICT`,
     });
   }

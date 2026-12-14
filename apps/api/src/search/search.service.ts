@@ -11,6 +11,16 @@ function searchCondition(query: string, ...columns: SQLWrapper[]) {
   return or(...columns.map((column) => sql`lower(${column}) LIKE ${pattern} ESCAPE '\\'`));
 }
 
+/** Texto (nome/título/email) OU documento (CPF/CNPJ por dígitos crus).
+   Documento nulo não invalida a linha: opera em OR, não em AND. */
+function matchFilter(text: SQLWrapper | undefined, ...docs: SQLWrapper[]): SQLWrapper | undefined {
+  const all: SQLWrapper[] = [];
+  if (text) all.push(text);
+  all.push(...docs);
+  if (!all.length) return undefined;
+  return all.length === 1 ? all[0]! : or(...all);
+}
+
 @Injectable()
 export class SearchService {
   constructor(@Inject(DATABASE) private readonly db: AppDatabase) {}
@@ -18,6 +28,16 @@ export class SearchService {
   command(actor: UserDto, query = ''): SearchResultDto[] {
     const results: SearchResultDto[] = [];
     const normalized = query.trim().toLowerCase();
+    const digits = normalized.replace(/\D/g, '');
+
+    const docFilters: SQLWrapper[] = [];
+    if (digits.length >= 3) {
+      const docPattern = `%${digits}%`;
+      docFilters.push(
+        sql`${contacts.cpf} LIKE ${docPattern} ESCAPE '\\'`,
+        sql`${contacts.cnpj} LIKE ${docPattern} ESCAPE '\\'`,
+      );
+    }
 
     const dealRows = this.db.select({ deal: deals, contact: contacts })
       .from(deals)
@@ -28,7 +48,7 @@ export class SearchService {
       .where(and(
         eq(deals.tenantId, actor.tenantId),
         scopeCondition(actor, deals.ownerId),
-        searchCondition(normalized, deals.title, contacts.name),
+        matchFilter(searchCondition(normalized, deals.title, contacts.name), ...docFilters),
       ))
       .orderBy(asc(deals.title))
       .limit(30)
@@ -48,7 +68,7 @@ export class SearchService {
       .where(and(
         eq(contacts.tenantId, actor.tenantId),
         scopeCondition(actor, contacts.ownerId),
-        searchCondition(normalized, contacts.name, contacts.email),
+        matchFilter(searchCondition(normalized, contacts.name, contacts.email), ...docFilters),
       ))
       .orderBy(asc(contacts.name))
       .limit(20)

@@ -197,7 +197,7 @@ export class BaseService {
         row.stageName,
         row.deal.status,
         String(row.deal.valueCents),
-        row.companyName ?? '',
+        row.companyName ?? row.contactName ?? '',
         row.contactName,
         row.ownerName,
         row.deal.createdAt,

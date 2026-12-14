@@ -17,7 +17,7 @@ import '../styles/create-deal.css';
 import { Icon } from './Icon';
 import { Sheet } from './Sheet';
 type Step = 'company' | 'contact' | 'deal';
-type Mode = 'existing' | 'create';
+type Mode = 'existing' | 'create' | 'none';
 type DealChannel = NonNullable<CreateDealInput['channel']>;
 
 function formatCompanyDocument(company: CompanyDto): string {
@@ -33,7 +33,7 @@ function formatCompanyDocument(company: CompanyDto): string {
 }
 
 const steps: { id: Step; label: string }[] = [
-  { id: 'company', label: 'Empresa' },
+  { id: 'company', label: 'Contratante' },
   { id: 'contact', label: 'Contato' },
   { id: 'deal', label: 'Negócio' },
 ];
@@ -92,8 +92,13 @@ export function CreateDealDrawer({
   const selectedCompany = companyList.find((company) => company.id === companyId) ?? null;
   const selectedContact = contactList.find((contact) => contact.id === contactId) ?? null;
   const companyContacts = useMemo(
-    () => contactList.filter((contact) => contact.companyPjId === companyId).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
-    [companyId, contactList],
+    () => {
+      if (companyMode === 'none') {
+        return contactList.filter((contact) => contact.companyPjId === null).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+      }
+      return contactList.filter((contact) => contact.companyPjId === companyId).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+    },
+    [companyMode, companyId, contactList],
   );
   const filteredCompanies = useMemo(() => {
     const query = companyQuery.trim().toLocaleLowerCase('pt-BR');
@@ -148,10 +153,16 @@ export function CreateDealDrawer({
   }
 
   function selectCompany(id: string) {
+    setCompanyMode('existing');
     setCompanyId(id);
     setContactId((current) => contactList.find((contact) => contact.id === current)?.companyPjId === id ? current : '');
     setContactMode(contactList.some((contact) => contact.companyPjId === id) ? 'existing' : 'create');
     setError(null);
+  }
+
+  function contactBelongs(contact: ContactDto | null): boolean {
+    if (!contact) return false;
+    return contact.companyPjId === companyId || (companyMode === 'none' && contact.companyPjId === null);
   }
 
   function updateValue(raw: string) {
@@ -170,10 +181,17 @@ export function CreateDealDrawer({
     if (step === 'company') {
       if (companyMode === 'existing') {
         if (!selectedCompany) { setError('Selecione uma empresa.'); return; }
-        if (selectedContact?.companyPjId !== companyId) {
+        if (!contactBelongs(selectedContact)) {
           setContactId('');
           setContactMode(companyContacts.length ? 'existing' : 'create');
         }
+        goStep('contact');
+        return;
+      }
+      if (companyMode === 'none') {
+        setContactId('');
+        setContactForm((current) => ({ ...current, companyPjId: null }));
+        setContactMode(companyContacts.length ? 'existing' : 'create');
         goStep('contact');
         return;
       }
@@ -202,21 +220,26 @@ export function CreateDealDrawer({
 
     if (step === 'contact') {
       if (contactMode === 'existing') {
-        if (!selectedContact || selectedContact.companyPjId !== companyId) {
+        if (!selectedContact || !contactBelongs(selectedContact)) {
           setError('Selecione um contato da empresa.');
           return;
         }
         goStep('deal');
         return;
       }
-      if (!companyId) { setError('Selecione uma empresa antes de cadastrar o contato.'); return; }
+      if (companyMode !== 'none' && !companyId) { setError('Selecione uma empresa antes de cadastrar o contato.'); return; }
       const input: CreateContactInput = {
         name: contactForm.name.trim(),
         roleTitle: contactForm.roleTitle.trim(),
         email: contactForm.email.trim(),
         phone: contactForm.phone.trim(),
         type: contactForm.type,
-        companyPjId: contactForm.companyPjId ?? companyId ?? undefined,
+        companyPjId:
+          contactForm.documentType === 'CNPJ'
+            ? (contactForm.companyPjId || companyId || undefined)
+            : companyMode === 'none'
+              ? undefined
+              : contactForm.companyPjId ?? companyId ?? undefined,
         ...(contactForm.documentType && contactForm.document ? { document: { type: contactForm.documentType, value: contactForm.document.trim() } } : {}),
       };
       if (!beginRequest()) return;
@@ -241,7 +264,7 @@ export function CreateDealDrawer({
       return;
     }
     if (title.trim().length < 3) { setError('Informe um nome de negócio com ao menos 3 caracteres.'); return; }
-    if (!selectedContact || selectedContact.companyPjId !== companyId) { setError('Selecione um contato da empresa.'); return; }
+    if (!selectedContact || !contactBelongs(selectedContact)) { setError('Selecione um contato da empresa.'); return; }
     if (!selectedFunnelId || !selectedStageId) { setError('Selecione um funil e uma etapa inicial.'); return; }
     const input: CreateDealInput = {
       title: title.trim(),
@@ -325,10 +348,11 @@ export function CreateDealDrawer({
           <fieldset key={step} className={`create-deal-step-fields sheet-step-enter${stepDir === 'back' ? ' sheet-step-enter--back' : ''}`} disabled={submitting}>
             {step === 'company' && (
               <>
-                <p className="create-deal-intro" ref={stepIntroRef} tabIndex={-1}>Passo 1 de 3 · Quem é a empresa contratante?</p>
+                <p className="create-deal-intro" ref={stepIntroRef} tabIndex={-1}>Passo 1 de 3 · Quem é o contratante?</p>
                 <div className="create-deal-mode" role="group" aria-label="Origem da empresa">
                   <button type="button" aria-pressed={companyMode === 'existing'} className={companyMode === 'existing' ? 'active' : ''} onClick={() => { setCompanyMode('existing'); setError(null); }} disabled={!companyList.length}>Selecionar existente</button>
                   <button type="button" aria-pressed={companyMode === 'create'} className={companyMode === 'create' ? 'active' : ''} onClick={() => { setCompanyMode('create'); setError(null); }}>Cadastrar nova empresa</button>
+                  <button type="button" aria-pressed={companyMode === 'none'} className={companyMode === 'none' ? 'active' : ''} onClick={() => { setCompanyMode('none'); setContactId(''); setContactForm((current) => ({ ...current, companyPjId: null })); setError(null); }}>Pessoa física (sem empresa)</button>
                 </div>
                 {companyMode === 'existing' ? (
                   <>
@@ -340,7 +364,7 @@ export function CreateDealDrawer({
                       {!filteredCompanies.length && <li className="create-deal-empty">Nenhuma empresa encontrada. Ajuste a busca ou cadastre uma nova.</li>}
                     </ul>
                   </>
-                ) : (
+                ) : companyMode === 'create' ? (
                   <div className="create-deal-fields-grid">
                     <p className="field-hint">Os dados fiscais identificam a empresa em contatos e negócios.</p>
                     <label className="field"><span>Razão social</span><input className="text-input" required minLength={2} maxLength={160} value={companyForm.razao} onChange={(event) => setCompanyForm((current) => ({ ...current, razao: event.target.value }))} /></label>
@@ -366,20 +390,22 @@ export function CreateDealDrawer({
                     </div>
                     <label className="field"><span>Segmento</span><input className="text-input" required minLength={2} maxLength={80} value={companyForm.segment} onChange={(event) => setCompanyForm((current) => ({ ...current, segment: event.target.value }))} /></label>
                   </div>
+                ) : (
+                  <p className="field-hint">O negócio será fechado diretamente com a pessoa física, sem empresa vinculada.</p>
                 )}
               </>
             )}
             {step === 'contact' && (
               <>
-                <p className="create-deal-intro" ref={stepIntroRef} tabIndex={-1}>Passo 2 de 3 · Quem representa essa empresa?</p>
-                <div className="create-deal-context"><Icon name="building" size={17} /><span>Vinculado a<strong>{selectedCompany?.razao}</strong></span></div>
+                <p className="create-deal-intro" ref={stepIntroRef} tabIndex={-1}>{companyMode === 'none' ? 'Passo 2 de 3 · Quem é o contato?' : 'Passo 2 de 3 · Quem representa essa empresa?'}</p>
+                <div className="create-deal-context"><Icon name="building" size={17} /><span>{companyMode === 'none' ? 'Contato direto (pessoa física, sem empresa)' : <><>Vinculado a </><strong>{selectedCompany?.razao}</strong></>}</span></div>
                 <div className="create-deal-mode" role="group" aria-label="Origem do contato">
                   <button type="button" aria-pressed={contactMode === 'existing'} className={contactMode === 'existing' ? 'active' : ''} onClick={() => { setContactMode('existing'); setError(null); }} disabled={!companyContacts.length}>Selecionar existente</button>
                   <button type="button" aria-pressed={contactMode === 'create'} className={contactMode === 'create' ? 'active' : ''} onClick={() => { setContactMode('create'); setError(null); }}>Cadastrar novo contato</button>
                 </div>
                 {contactMode === 'existing' ? (
                   <>
-                    <label className="create-deal-search"><span className="sr-only">Buscar contato</span><Icon name="search" size={16} /><input className="text-input" type="search" value={contactQuery} onChange={(event) => setContactQuery(event.target.value)} placeholder={`Buscar contato de ${selectedCompany?.razao ?? 'empresa'}`} /></label>
+                    <label className="create-deal-search"><span className="sr-only">Buscar contato</span><Icon name="search" size={16} /><input className="text-input" type="search" value={contactQuery} onChange={(event) => setContactQuery(event.target.value)} placeholder={`Buscar contato${companyMode === 'none' ? ' (sem empresa)' : ` de ${selectedCompany?.razao ?? 'empresa'}`}`} /></label>
                     <ul className="create-deal-choices" aria-label="Contatos da empresa">
                       {filteredContacts.map((contact) => (
                         <li key={contact.id}><button type="button" className={contact.id === contactId ? 'selected' : ''} aria-pressed={contact.id === contactId} onClick={() => { setContactId(contact.id); setError(null); }}><span><strong>{contact.name}</strong><small>{contact.roleTitle} · {contact.email}</small></span>{contact.id === contactId && <Icon name="check" size={17} />}</button></li>
@@ -389,7 +415,7 @@ export function CreateDealDrawer({
                   </>
                 ) : (
                   <div className="create-deal-fields-grid">
-                    <p className="field-hint">O contato será vinculado automaticamente a {selectedCompany?.razao}.</p>
+                    <p className="field-hint">{companyMode === 'none' ? 'O contato será cadastrado como pessoa física, sem empresa vinculada.' : `O contato será vinculado automaticamente a ${selectedCompany?.razao}.`}</p>
                     <label className="field"><span>Nome</span><input className="text-input" required minLength={2} maxLength={160} value={contactForm.name} onChange={(event) => setContactForm((current) => ({ ...current, name: event.target.value }))} /></label>
                     <label className="field"><span>Cargo</span><input className="text-input" required minLength={2} maxLength={120} value={contactForm.roleTitle} onChange={(event) => setContactForm((current) => ({ ...current, roleTitle: event.target.value }))} /></label>
                     <label className="field"><span>E-mail (opcional)</span><input className="text-input" type="email" maxLength={254} value={contactForm.email} onChange={(event) => setContactForm((current) => ({ ...current, email: event.target.value }))} /></label>
@@ -435,7 +461,7 @@ export function CreateDealDrawer({
             {step === 'deal' && (
               <>
                 <p className="create-deal-intro" ref={stepIntroRef} tabIndex={-1}>Passo 3 de 3 · Qual é a oportunidade comercial?</p>
-                <div className="create-deal-summary"><span><Icon name="building" size={15} />{selectedCompany?.razao}</span><span><Icon name="user" size={15} />{selectedContact?.name}</span></div>
+                <div className="create-deal-summary">{selectedCompany ? <span><Icon name="building" size={15} />{selectedCompany.razao}</span> : null}<span><Icon name="user" size={15} />{selectedContact?.name}</span></div>
                 <div className="create-deal-fields-grid">
                   <label className="field"><span>Funil</span>{availableFunnels.length ? (
                     <select className="text-input" required value={selectedFunnelId} onChange={(event) => {

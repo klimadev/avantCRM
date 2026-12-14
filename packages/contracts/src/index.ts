@@ -649,6 +649,41 @@ export function normalizeDocument(value: string): { type: DocumentType; digits: 
   throw new Error('Documento deve ter 11 (CPF) ou 14 (CNPJ) dígitos');
 }
 
+/** Contratante único derivado de um contato: empresa vinculada ou o próprio contato PF. */
+export interface ContractingPartyDto {
+  contact: ContactDto;
+  /** Nome de exibição: razão social da empresa vinculada ou, na ausência, o nome do contato. */
+  displayName: string;
+  /** Documento de exibição (da empresa vinculada, senão do contato PF) formatado. */
+  document: { type: DocumentType; formatted: string } | null;
+  kind: 'PF' | 'PF_EMPRESA' | 'PJ_EMPRESA';
+}
+
+/** Monta o contratante único a partir de um ContactDto.
+   kind segue o documento da empresa quando há vínculo (CNPJ→PJ_EMPRESA, CPF→PF_EMPRESA);
+   sem empresa é sempre PF. */
+export function toContractingParty(contact: ContactDto): ContractingPartyDto {
+  const company = contact.company ?? null;
+  if (company) {
+    const kind: ContractingPartyDto['kind'] = company.documentType === 'CNPJ' ? 'PJ_EMPRESA' : 'PF_EMPRESA';
+    const companyDigits = company.documentType === 'CNPJ' ? company.cnpj : company.cpf;
+    let document: ContractingPartyDto['document'] = null;
+    if (companyDigits) {
+      document = { type: company.documentType, formatted: formatDocument(company.documentType, companyDigits) };
+    } else if (contact.documentType) {
+      const digits = contact.documentType === 'CNPJ' ? contact.cnpj : contact.cpf;
+      if (digits) document = { type: contact.documentType, formatted: formatDocument(contact.documentType, digits) };
+    }
+    return { contact, displayName: company.razao, document, kind };
+  }
+  let document: ContractingPartyDto['document'] = null;
+  if (contact.documentType) {
+    const digits = contact.documentType === 'CNPJ' ? contact.cnpj : contact.cpf;
+    if (digits) document = { type: contact.documentType, formatted: formatDocument(contact.documentType, digits) };
+  }
+  return { contact, displayName: contact.name, document, kind: 'PF' };
+}
+
 export const campaignStatuses = ['running', 'paused', 'finished'] as const;
 export const campaignSourceTypes = ['csv', 'contacts'] as const;
 export const recipientStatuses = ['pending', 'sending', 'sent', 'failed'] as const;

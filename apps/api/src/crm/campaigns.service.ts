@@ -11,6 +11,7 @@ import type {
   CampaignStatsDto,
   CampaignTodayDto,
   ChannelConnectionDto,
+  ContactDto,
   CreateCampaignFromContactsInput,
   CreateCampaignFromCsvInput,
   CreateCampaignResult,
@@ -22,6 +23,7 @@ import type {
   PairingStatusDto,
   UserDto,
 } from '@avantcrm/contracts';
+import { toContractingParty } from '@avantcrm/contracts';
 import { newId } from '../common/ids.js';
 import { decryptApiKey, encryptApiKey } from '../common/crypto.js';
 import {
@@ -601,7 +603,17 @@ export class CampaignsService {
         phone: contacts.phone,
         name: contacts.name,
         email: contacts.email,
+        roleTitle: contacts.roleTitle,
+        ownerId: contacts.ownerId,
+        type: contacts.type,
+        documentType: contacts.documentType,
+        cnpj: contacts.cnpj,
+        cpf: contacts.cpf,
+        companyPjId: contacts.companyPjId,
         companyName: companies.razao,
+        companyDocumentType: companies.documentType,
+        companyCnpj: companies.cnpj,
+        companyCpf: companies.cpf,
       })
       .from(contacts)
       .leftJoin(companies, and(
@@ -626,6 +638,32 @@ export class CampaignsService {
       if (normalized.length < 12 || normalized.length > 15) { invalid++; continue; }
       if (seenPhones.has(normalized)) { duplicates++; continue; }
       seenPhones.add(normalized);
+      const company = contact.companyDocumentType
+        ? {
+            id: contact.companyPjId!,
+            razao: contact.companyName ?? '',
+            documentType: contact.companyDocumentType,
+            cnpj: contact.companyCnpj,
+            cpf: contact.companyCpf,
+            segment: '',
+          }
+        : null;
+      const contactDto: ContactDto = {
+        id: contact.id,
+        name: contact.name,
+        roleTitle: contact.roleTitle,
+        email: contact.email,
+        phone: contact.phone,
+        type: contact.type,
+        ownerId: contact.ownerId,
+        ownerName: null,
+        documentType: contact.documentType,
+        cnpj: contact.cnpj,
+        cpf: contact.cpf,
+        companyPjId: contact.companyPjId,
+        company,
+      };
+      const party = toContractingParty(contactDto);
       recipientRows.push({
         id: newId('rcp'),
         campaignId,
@@ -636,7 +674,9 @@ export class CampaignsService {
           nome: contact.name,
           email: contact.email,
           telefone: normalized,
-          empresa: contact.companyName ?? '',
+          empresa: party.displayName,
+          contratante: party.displayName,
+          empresa_tipo: party.kind,
         },
         status: 'pending',
         attempts: 0,

@@ -8,7 +8,7 @@ import { companies, contacts, users } from '../database/schema.js';
 import { toContactDto } from './contact.mapper.js';
 import { scopeCondition } from './data-scope.js';
 import { DealsService } from './deals.service.js';
-import { normalizeDocument } from '../common/document.utils.js';
+import { assertUniqueContactDocument, assertUniqueDocument, normalizeDocument } from '../common/document.utils.js';
 @Injectable()
 export class ContactsService {
   constructor(
@@ -55,6 +55,11 @@ export class ContactsService {
       } else {
         cpf = normalized.digits;
       }
+      // (1) mesmo documento já usado por outro contato deste tenant
+      assertUniqueContactDocument(this.db, actor.tenantId, normalized.type, normalized.digits);
+      // (2) mesmo documento já cadastrado como empresa deste tenant,
+      //     exceto a empresa à qual o contato está sendo vinculado
+      assertUniqueDocument(this.db, actor.tenantId, normalized.type, normalized.digits, input.companyPjId ?? undefined);
     }
     const contact = {
       id: newId('contact'),

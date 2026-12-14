@@ -1,13 +1,13 @@
 import { and, eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import type { UserDto } from '@avantcrm/contracts';
 import { toUserDto } from '../src/auth/user-dto.js';
 import { ContactsService } from '../src/crm/contacts.service.js';
 import { DealsService } from '../src/crm/deals.service.js';
 import { QuotaService } from '../src/common/quota.service.js';
 import { createDatabase, type AppDatabase } from '../src/database/database.js';
-import { roles, users } from '../src/database/schema.js';
+import { companies, roles, users } from '../src/database/schema.js';
 import { seedDatabase } from '../src/database/seed.js';
 
 describe('ContactsService PF/PJ/vinculada', () => {
@@ -126,5 +126,44 @@ describe('ContactsService PF/PJ/vinculada', () => {
       document: { type: 'CPF', value: '111.444.777-35' },
       companyPjId: 'beta-pj-1',
     })).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('rejeita CPF duplicado entre contatos do mesmo tenant', async () => {
+    await service.create(actor, {
+      name: 'Ana Silva',
+      roleTitle: 'Analista',
+      email: 'ana@example.com',
+      phone: '(11) 99999-0000',
+      type: 'Lead',
+      document: { type: 'CPF', value: '111.444.777-35' },
+    });
+    await expect(service.create(actor, {
+      name: 'Ana Duplicada',
+      roleTitle: 'Analista',
+      email: 'ana2@example.com',
+      phone: '(11) 99999-0001',
+      type: 'Lead',
+      document: { type: 'CPF', value: '111.444.777-35' },
+    })).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('rejeita CPF de contato já cadastrado como empresa no mesmo tenant', async () => {
+    db.insert(companies).values({
+      id: 'cpf-empresa-1',
+      tenantId: actor.tenantId,
+      razao: 'Autônomo CPF Ltda',
+      documentType: 'CPF',
+      cnpj: null,
+      cpf: '11144477735',
+      segment: 'Serviços',
+    }).run();
+    await expect(service.create(actor, {
+      name: 'João Autônomo',
+      roleTitle: 'Autônomo',
+      email: 'joao@example.com',
+      phone: '(11) 99999-0002',
+      type: 'Lead',
+      document: { type: 'CPF', value: '111.444.777-35' },
+    })).rejects.toBeInstanceOf(ConflictException);
   });
 });

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ContactDto } from '@avantcrm/contracts';
+import { formatDocument } from '@avantcrm/contracts';
 import { Link } from 'react-router-dom';
 import { DataTable, type DataTableColumn } from '../components/DataTable';
 import { Icon } from '../components/Icon';
@@ -40,11 +41,24 @@ export function ContactsPage() {
 
   const filtered = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase('pt-BR');
+    const digitsQuery = normalized.replace(/\D/g, '');
     return (contacts ?? []).filter((contact) => {
       if (type !== 'Todos' && contact.type !== type) return false;
       if (!normalized) return true;
-      return [contact.name, contact.email, contact.phone, contact.roleTitle, contact.company?.razao ?? '', contact.company?.segment ?? '']
-        .some((value) => value.toLocaleLowerCase('pt-BR').includes(normalized));
+      const contactDoc = contact.documentType
+        ? formatDocument(contact.documentType, contact.documentType === 'CNPJ' ? (contact.cnpj ?? '') : (contact.cpf ?? ''))
+        : '';
+      const rawDocs = [contact.cpf, contact.cnpj].filter((v): v is string => !!v);
+      return [
+        contact.name,
+        contact.email,
+        contact.phone,
+        contact.roleTitle,
+        contact.company?.razao ?? '',
+        contact.company?.segment ?? '',
+        contactDoc,
+      ].some((value) => value.toLocaleLowerCase('pt-BR').includes(normalized))
+        || (digitsQuery.length >= 3 && rawDocs.some((v) => v.includes(digitsQuery)));
     });
   }, [contacts, query, type]);
 

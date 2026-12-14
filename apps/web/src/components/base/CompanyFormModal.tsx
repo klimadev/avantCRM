@@ -109,7 +109,7 @@ export function CompanyFormModal({ onClose, onSaved }: CompanyFormModalProps) {
     >
       <form ref={formRef} id={formId} className="create-deal-form" onSubmit={(event) => { void handleSubmit(event); }}>
         {error && <div className="form-error" role="alert"><Icon name="warning" size={17} /><span>{error}</span></div>}
-        <label className="field"><span>Razão social</span><input className="text-input" required minLength={2} maxLength={160} value={razao} onChange={(event) => setRazao(event.target.value)} disabled={submitting} /></label>
+        <label className="field"><span>{documentType === 'CPF' ? 'Nome do autônomo' : 'Razão social'}</span><input className="text-input" required minLength={2} maxLength={160} value={razao} onChange={(event) => setRazao(event.target.value)} disabled={submitting} /></label>
         <div className="field-row">
           <label className="field field-half"><span>Tipo de documento</span>
             <select className="text-input" value={documentType} onChange={(event) => setDocumentType(event.target.value as DocumentType)} disabled={submitting}>

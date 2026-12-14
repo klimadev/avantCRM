@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { CompanyDto, ContactDto, CreateContactInput, DealDto, DocumentType, FunnelDto, ProductDto } from '@avantcrm/contracts';
+import { formatDocument } from '@avantcrm/contracts';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/auth-context';
 import { CompanyFormModal } from '../components/base/CompanyFormModal';
@@ -148,12 +149,25 @@ export function BasePage() {
 
   const filteredContacts = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase('pt-BR');
+    const digitsQuery = normalized.replace(/\D/g, '');
     return (data?.contacts ?? []).filter((contact) => {
       if (contactFilter !== 'ALL' && contact.type !== contactFilter) return false;
       if (!normalized) return true;
       const companyDoc = contact.company ? formatCompanyDocument(contact.company) : '';
-      return [contact.name, contact.email, contact.phone, contact.roleTitle, companyDoc, contact.ownerId]
-        .some((value) => value.toLocaleLowerCase('pt-BR').includes(normalized));
+      const contactDoc = contact.documentType
+        ? formatDocument(contact.documentType, contact.documentType === 'CNPJ' ? (contact.cnpj ?? '') : (contact.cpf ?? ''))
+        : '';
+      const rawDocs = [contact.cpf, contact.cnpj].filter((v): v is string => !!v);
+      return [
+        contact.name,
+        contact.email,
+        contact.phone,
+        contact.roleTitle,
+        companyDoc,
+        contact.ownerId,
+        contactDoc,
+      ].some((value) => value.toLocaleLowerCase('pt-BR').includes(normalized))
+        || (digitsQuery.length >= 3 && rawDocs.some((v) => v.includes(digitsQuery)));
     });
   }, [contactFilter, data, query]);
 
@@ -515,10 +529,11 @@ function ContactFormModal({ companies, onClose, onSaved }: { companies: CompanyD
   const hasCompanies = companies.length > 0;
   const companyRequired = kind !== 'PF';
   const documentType: DocumentType = kind === 'PJ_EMPRESA' ? 'CNPJ' : 'CPF';
+  const eligibleCompanies = kind === 'PJ_EMPRESA' ? companies.filter((company) => company.documentType === 'CNPJ') : companies;
   const documentLabel = kind === 'PJ_EMPRESA'
     ? (companyRequired ? 'CNPJ' : 'CNPJ (opcional)')
     : (companyRequired ? 'CPF' : 'CPF (opcional)');
-  const submitDisabled = submitting || (companyRequired && !hasCompanies);
+  const submitDisabled = submitting || (companyRequired && !eligibleCompanies.length);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -577,8 +592,9 @@ function ContactFormModal({ companies, onClose, onSaved }: { companies: CompanyD
         <label className="field"><span>{documentLabel}</span><input className="text-input" type="tel" {...(companyRequired ? { required: true } : {})} maxLength={18} value={document} onChange={(event) => setDocument(event.target.value)} disabled={submitting} /></label>
         {companyRequired && (
           <>
-            <label className="field"><span>Empresa</span><select className="text-input" required value={companyPjId} onChange={(event) => setCompanyPjId(event.target.value)} disabled={submitting || !hasCompanies}><option value="">Selecione uma empresa</option>{companies.map((company) => <option key={company.id} value={company.id}>{company.razao}</option>)}</select></label>
+            <label className="field"><span>Empresa</span><select className="text-input" required value={companyPjId} onChange={(event) => setCompanyPjId(event.target.value)} disabled={submitting || !eligibleCompanies.length}><option value="">Selecione uma empresa</option>{eligibleCompanies.map((company) => <option key={company.id} value={company.id}>{company.razao}</option>)}</select></label>
             {!hasCompanies && <p className="field-hint">Cadastre uma empresa antes.</p>}
+            {hasCompanies && eligibleCompanies.length === 0 && kind === 'PJ_EMPRESA' && <p className="field-hint">Cadastre uma empresa com CNPJ antes.</p>}
           </>
         )}
         <label className="field"><span>Tipo</span><select className="text-input" required value={type} onChange={(event) => setType(event.target.value as ContactDto['type'])} disabled={submitting}><option value="Lead">Lead</option><option value="Cliente">Cliente</option></select></label>

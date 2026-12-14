@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
-import { isPlan, plans, type PlatformTenantDto, type PlatformTenantStatus, type UpdatePlatformTenantInput } from '@avantcrm/contracts';
+import { isPlan, plans, formatDocument, type PlatformTenantDto, type PlatformTenantStatus, type UpdatePlatformTenantInput } from '@avantcrm/contracts';
 import { Icon } from '../Icon';
 import { EmptyState, ErrorState, LoadingSkeleton } from '../Ui';
 import { Sheet } from '../Sheet';
@@ -79,7 +79,19 @@ export function TenantsTab({ onImpersonate, impersonationTarget, activeTenantId,
   ];
 
   const tenantsColumns: DataTableColumn<PlatformTenantDto>[] = [
-    { key: 'name', header: 'Empresa', sortable: true, sticky: true, render: (_, tenant) => (<div className="platform-tenant-name"><strong>{tenant.name}</strong><span>{tenant.cnpj} · {tenant.ownerName}</span></div>) },
+    {
+      key: 'name',
+      header: 'Empresa',
+      sortable: true,
+      sticky: true,
+      render: (_, tenant) => {
+        const document = tenant.documentType === 'CPF' ? tenant.cpf : tenant.cnpj;
+        const formatted = document ? formatDocument(tenant.documentType, document) : '';
+        return (
+          <div className="platform-tenant-name"><strong>{tenant.name}</strong><span>{formatted ? `${formatted} · ` : ''}{tenant.ownerName}</span></div>
+        );
+      },
+    },
     { key: 'plan', header: 'Plano', render: (_, tenant) => tenant.plan },
     { key: 'status', header: 'Status', align: 'center', render: (_, tenant) => (<><span className={`platform-status tenant-${tenant.status.toLowerCase().replace(' ', '-')}`}><i />{tenant.status}</span>{activeTenantId === tenant.id && <small className="platform-active-label">Acesso ativo</small>}</>) },
     { key: 'mrrCents', header: 'MRR', align: 'numeric', sortable: true, render: (_, tenant) => <span className="platform-money">{formatCurrency(tenant.mrrCents)}</span> },
