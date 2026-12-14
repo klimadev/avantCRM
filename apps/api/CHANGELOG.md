@@ -1,5 +1,17 @@
 # @avantcrm/api
 
+## 0.4.1
+
+### Patch Changes
+
+- **Correção** — Reconexão do WhatsApp sem travamento: ao remover o aparelho conectado no celular, o CRM agora reconhece a desconexão e libera um novo pareamento pelo fluxo normal de Conexões. Não é mais necessário apagar e recriar a conexão.
+  
+  **Melhoria** — Sincronização inicial mais leve: ao conectar um WhatsApp, o histórico automático fica limitado às últimas 24 horas. As mensagens mais antigas continuam disponíveis sob demanda, sem sobrecarregar o servidor nem deixar a caixa de entrada ocupada por uma sincronização longa.
+  
+  **Melhoria** — Conversa mais próxima do WhatsApp: o campo de mensagem ficou compacto, com anexar e enviar representados apenas por ícones; no celular, a conversa ocupa a tela inteira e respeita as áreas seguras do aparelho. Fotos, vídeos, áudios, nomes e mensagens enviadas por você também receberam ajustes de apresentação e acessibilidade.
+- Updated dependencies []:
+  - @avantcrm/contracts@0.4.1
+
 ## 0.4.0
 
 ### Minor Changes

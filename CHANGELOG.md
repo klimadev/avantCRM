@@ -5,6 +5,17 @@ Todas as mudanças notáveis neste projeto serão documentadas neste arquivo.
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/),
 e este projeto adere a [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.4.1] - 2026-12-14
+
+### Melhoria
+
+**Melhoria** — Sincronização inicial mais leve: Ao conectar um WhatsApp, o histórico automático fica limitado às últimas 24 horas. As mensagens mais antigas continuam disponíveis sob demanda, sem sobrecarregar o servidor nem deixar a caixa de entrada ocupada por uma sincronização longa.
+**Melhoria** — Conversa mais próxima do WhatsApp: O campo de mensagem ficou compacto, com anexar e enviar representados apenas por ícones; no celular, a conversa ocupa a tela inteira e respeita as áreas seguras do aparelho. Fotos, vídeos, áudios, nomes e mensagens enviadas por você também receberam ajustes de apresentação e acessibilidade.
+
+### Correção
+
+**Correção** — Reconexão do WhatsApp sem travamento: Ao remover o aparelho conectado no celular, o CRM agora reconhece a desconexão e libera um novo pareamento pelo fluxo normal de Conexões. Não é mais necessário apagar e recriar a conexão.
+
 ## [0.4.0] - 2026-12-14
 
 ### Novidade
