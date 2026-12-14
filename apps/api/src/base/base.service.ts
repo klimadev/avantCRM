@@ -180,11 +180,11 @@ export class BaseService {
     const rows = this.db.select({ deal: deals, stageName: stages.name, companyName: companies.razao, contactName: contacts.name, ownerName: users.name })
       .from(deals)
       .innerJoin(stages, and(eq(deals.stageId, stages.id), eq(deals.tenantId, stages.tenantId)))
+      .innerJoin(contacts, and(eq(deals.contactId, contacts.id), eq(deals.tenantId, contacts.tenantId)))
       .leftJoin(companies, and(
         eq(contacts.companyPjId, companies.id),
         eq(contacts.tenantId, companies.tenantId),
       ))
-      .innerJoin(contacts, and(eq(deals.contactId, contacts.id), eq(deals.tenantId, contacts.tenantId)))
       .innerJoin(users, and(eq(deals.ownerId, users.id), eq(deals.tenantId, users.tenantId)))
       .where(and(eq(deals.tenantId, actor.tenantId), scopeCondition(actor, deals.ownerId)))
       .orderBy(desc(deals.createdAt))
