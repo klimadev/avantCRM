@@ -4,6 +4,7 @@ import { and, count, eq, sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { toUserDto } from '../src/auth/user-dto.js';
 import { newId } from '../src/common/ids.js';
+import { encryptApiKey } from '../src/common/crypto.js';
 import { createDatabase, type AppDatabase } from '../src/database/database.js';
 import { campaignDailyUsage, campaignRecipients, campaigns, channelConnections, contacts, roles, users } from '../src/database/schema.js';
 import { seedDatabase } from '../src/database/seed.js';
@@ -158,6 +159,172 @@ describe('CampaignsService', () => {
       expect(created.status).toBe('disconnected');
       expect(row.apiKeyEncrypted).toBeNull();
       expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('lista derruba connected para disconnected quando o gate diz disconnected (destrava Parear)', async () => {
+      const fetchMock = vi.fn(async (url: string) => {
+        if (url.includes('/v1/instances/')) return new Response(JSON.stringify({ status: 'disconnected' }), { status: 200 });
+        return new Response('{}', { status: 404 });
+      });
+      vi.stubGlobal('fetch', fetchMock);
+
+      db.insert(channelConnections).values({
+        id: newId('conn'),
+        tenantId: owner.tenantId,
+        ownerId: owner.id,
+        name: 'Ao vivo',
+        instance: 'ao-vivo',
+        baseUrl: 'https://baileygate.test',
+        provider: 'baileygate',
+        apiKeyEncrypted: encryptApiKey('gate-key'),
+        phone: '5511999999999',
+        color: '#EF4444',
+        status: 'connected',
+        createdAt: new Date().toISOString(),
+      }).run();
+
+      const connections = await service.listConnections(owner);
+      const dto = connections.find((c) => c.instance === 'ao-vivo');
+      expect(dto?.status).toBe('disconnected');
+      expect(dto?.phone).toBe('5511999999999');
+
+      const row = db.select().from(channelConnections).where(eq(channelConnections.instance, 'ao-vivo')).get()!;
+      expect(row.status).toBe('disconnected');
+      expect(fetchMock).toHaveBeenCalled();
+    });
+
+    it('lista: mesma instance consulta o gate uma vez (dedup) e rebaixa todas as linhas', async () => {
+      const calls: string[] = [];
+      const fetchMock = vi.fn(async (url: string) => {
+        calls.push(url);
+        if (url.includes('/v1/instances/')) return new Response(JSON.stringify({ status: 'disconnected' }), { status: 200 });
+        return new Response('{}', { status: 404 });
+      });
+      vi.stubGlobal('fetch', fetchMock);
+
+      const insert = (instance: string) => db.insert(channelConnections).values({
+        id: newId('conn'),
+        tenantId: owner.tenantId,
+        ownerId: owner.id,
+        name: instance,
+        instance,
+        baseUrl: 'https://baileygate.test',
+        provider: 'baileygate',
+        apiKeyEncrypted: encryptApiKey('gate-key'),
+        phone: null,
+        color: '#EF4444',
+        status: 'connected',
+        createdAt: new Date().toISOString(),
+      }).run();
+
+      insert('compartilhada');
+      insert('compartilhada');
+
+      const connections = await service.listConnections(owner);
+      const shared = connections.filter((c) => c.instance === 'compartilhada');
+      expect(shared).toHaveLength(2);
+      expect(shared.every((c) => c.status === 'disconnected')).toBe(true);
+      expect(calls.filter((c) => c.includes('/v1/instances/compartilhada'))).toHaveLength(1);
+      const rows = db.select().from(channelConnections).where(eq(channelConnections.instance, 'compartilhada')).all();
+      expect(rows.every((r) => r.status === 'disconnected')).toBe(true);
+    });
+
+    it('lista: gate indisponível ou erro não rebaixa connected nem quebra a lista', async () => {
+      const fetchMock = vi.fn(async () => { throw new Error('ECONNREFUSED'); });
+      vi.stubGlobal('fetch', fetchMock);
+
+      db.insert(channelConnections).values({
+        id: newId('conn'),
+        tenantId: owner.tenantId,
+        ownerId: owner.id,
+        name: 'Erro gate',
+        instance: 'gate-erro',
+        baseUrl: 'https://baileygate.test',
+        provider: 'baileygate',
+        apiKeyEncrypted: encryptApiKey('gate-key'),
+        phone: null,
+        color: '#EF4444',
+        status: 'connected',
+        createdAt: new Date().toISOString(),
+      }).run();
+
+      const connections = await service.listConnections(owner);
+      expect(connections.find((c) => c.instance === 'gate-erro')?.status).toBe('connected');
+      expect(connections.length).toBeGreaterThan(0);
+    });
+
+    it('lista: gate 200 sem status/status desconhecido não rebaixa connected', async () => {
+      const fetchMock = vi.fn(async (url: string) => {
+        if (url.includes('/v1/instances/ao-vivo-sem-status')) {
+          return new Response(JSON.stringify({}), { status: 200 });
+        }
+        if (url.includes('/v1/instances/ao-vivo-desconhecido')) {
+          return new Response(JSON.stringify({ status: 'online' }), { status: 200 });
+        }
+        return new Response('{}', { status: 404 });
+      });
+      vi.stubGlobal('fetch', fetchMock);
+
+      const insert = (instance: string) =>
+        db.insert(channelConnections).values({
+          id: newId('conn'),
+          tenantId: owner.tenantId,
+          ownerId: owner.id,
+          name: instance,
+          instance,
+          baseUrl: 'https://baileygate.test',
+          provider: 'baileygate',
+          apiKeyEncrypted: encryptApiKey('gate-key'),
+          phone: null,
+          color: '#EF4444',
+          status: 'connected',
+          createdAt: new Date().toISOString(),
+        }).run();
+
+      insert('ao-vivo-sem-status');
+      insert('ao-vivo-desconhecido');
+
+      const connections = await service.listConnections(owner);
+      const byInstance = Object.fromEntries(connections.map((c) => [c.instance, c.status]));
+      expect(byInstance['ao-vivo-sem-status']).toBe('connected');
+      expect(byInstance['ao-vivo-desconhecido']).toBe('connected');
+    });
+
+    it('cria disconnected quando o gate responde disconnected na criação', async () => {
+      vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ status: 'disconnected', phone: null }), { status: 200 })));
+
+      const created = await service.createConnection(seller, { name: 'Desligada', instance: 'desligada' });
+      expect(created.status).toBe('disconnected');
+      const row = db.select().from(channelConnections).where(eq(channelConnections.id, created.id)).get()!;
+      expect(row.status).toBe('disconnected');
+    });
+
+    it('syncPhone: gate explícito disconnected rebaixa a conexão', async () => {
+      const id = newId('conn');
+      db.insert(channelConnections).values({
+        id,
+        tenantId: owner.tenantId,
+        ownerId: owner.id,
+        name: 'Ao vivo',
+        instance: 'ao-vivo-sync',
+        baseUrl: 'https://baileygate.test',
+        provider: 'baileygate',
+        apiKeyEncrypted: encryptApiKey('gate-key'),
+        phone: '5511999999999',
+        color: '#EF4444',
+        status: 'connected',
+        createdAt: new Date().toISOString(),
+      }).run();
+      vi.stubGlobal('fetch', vi.fn(async (url: string) =>
+        url.includes('/v1/instances/')
+          ? new Response(JSON.stringify({ status: 'disconnected', phone: '5511999999999' }), { status: 200 })
+          : new Response('{}', { status: 404 })
+      ));
+
+      const result = await service.syncPhone(owner, id);
+      expect(result).toMatchObject({ status: 'disconnected', phone: '5511999999999' });
+      const row = db.select().from(channelConnections).where(eq(channelConnections.id, id)).get()!;
+      expect(row.status).toBe('disconnected');
     });
   });
 

@@ -164,16 +164,19 @@ table.sr-only { display: block; max-width: 1px; max-height: 1px; overflow: hidde
 .button:focus-visible { outline: 3px solid var(--focus-ring-color); outline-offset: 2px; }
 .button:disabled { color: var(--ink-500); background: var(--bg-subtle); box-shadow: none; cursor: not-allowed; }
 .button-primary { color: #fff; background: var(--ink-950); box-shadow: var(--shadow-sm); }
-.button-primary:hover:not(:disabled) { background: var(--ink-900); }
 .button-secondary { color: var(--ink-950); background: #fff; border: 1px solid var(--border-strong); }
-.button-secondary:hover:not(:disabled) { background: var(--bg-sidebar); }
 .button-quiet { color: var(--ink-700); background: var(--bg-subtle); }
-.button-quiet:hover:not(:disabled) { background: var(--bg-hover); }
 .button-compact { min-height: 44px; padding: 10px 14px; font-size: 11px; }
 .outcome-won { color: #fff; background: var(--success); }
 .icon-button { display: inline-grid; width: 30px; height: 30px; place-items: center; padding: 0; color: var(--ink-700); background: transparent; border: 0; border-radius: 8px; transition: background 140ms var(--ease-snappy), color 140ms var(--ease-snappy); }
-.icon-button:hover:not(:disabled) { color: var(--ink-950); background: var(--bg-subtle); }
 .icon-button.bordered { border: 1px solid var(--border-strong); background: #fff; }
+
+@media (hover: hover) and (pointer: fine) {
+  .button-primary:hover:not(:disabled) { background: var(--ink-900); }
+  .button-secondary:hover:not(:disabled) { background: var(--bg-sidebar); }
+  .button-quiet:hover:not(:disabled) { background: var(--bg-hover); }
+  .icon-button:hover:not(:disabled) { color: var(--ink-950); background: var(--bg-subtle); }
+}
 .button-spinner { width: 12px; height: 12px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin 700ms linear infinite; }
 .button-spinner.dark { border-color: var(--ink-950); border-right-color: transparent; }
 .form-success { display: flex; align-items: flex-start; gap: 7px; padding: 8px 10px; color: var(--success); background: #e6f7ee; border: 1px solid #a7f3d0; border-radius: 8px; font-size: 11px; animation: successIn var(--motion-base) var(--ease-out-expo); }

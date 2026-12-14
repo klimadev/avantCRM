@@ -94,9 +94,9 @@ interface StoredDraft {
   attachmentNames?: string[];
 }
 
-function readStoredDraft(chatId: string): StoredDraft | null {
+function readStoredDraft(cacheKey: string): StoredDraft | null {
   try {
-    const raw = sessionStorage.getItem(DRAFT_PREFIX + chatId);
+    const raw = sessionStorage.getItem(DRAFT_PREFIX + cacheKey);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as StoredDraft;
     return typeof parsed?.text === 'string' ? parsed : null;
@@ -105,13 +105,13 @@ function readStoredDraft(chatId: string): StoredDraft | null {
   }
 }
 
-function writeStoredDraft(chatId: string, value: StoredDraft): void {
+function writeStoredDraft(cacheKey: string, value: StoredDraft): void {
   try {
     if (!value.text && !value.quoted && !(value.attachmentNames && value.attachmentNames.length > 0)) {
-      sessionStorage.removeItem(DRAFT_PREFIX + chatId);
+      sessionStorage.removeItem(DRAFT_PREFIX + cacheKey);
       return;
     }
-    sessionStorage.setItem(DRAFT_PREFIX + chatId, JSON.stringify(value));
+    sessionStorage.setItem(DRAFT_PREFIX + cacheKey, JSON.stringify(value));
   } catch {
     // sessionStorage indisponível (modo privado): rascunho fica só em memória
   }
@@ -172,7 +172,7 @@ interface MessageBubbleProps {
 
 const MessageBubble = memo(
   function MessageBubble({ message, isOwn, bubbleColor, connectionId, showAvatar, isNew, onRetry, retryingId, onZoom, eager }: MessageBubbleProps) {
-    const senderName = message.sender?.name ?? (message.fromMe ? 'Você' : 'Contato');
+    const senderName = message.fromMe ? 'Você' : message.sender?.name ?? 'Contato';
     const when = formatDateTime(message.timestamp);
     const statusLabel =
       message.status === 'pending'
@@ -233,16 +233,19 @@ const MessageBubble = memo(
                   </button>
                 )}
                 {message.media.kind === 'video' && message.media.path && (
-                  <button
-                    type="button"
-                    className="inbox-media-zoom"
-                    aria-label={`Ampliar vídeo de ${senderName}, ${when}`}
-                    onClick={(event) =>
-                      onZoom({ src: mediaUrl(connectionId, message.media!.path), kind: 'video', caption: `${senderName}, ${when}` }, event.currentTarget)
-                    }
-                  >
+                  <div className="inbox-video">
                     <video src={mediaUrl(connectionId, message.media.path)} controls preload="metadata" width={640} height={360} aria-label={`Vídeo de ${senderName}, ${when}`} />
-                  </button>
+                    <button
+                      type="button"
+                      className="inbox-media-zoom"
+                      aria-label={`Ampliar vídeo de ${senderName}, ${when}`}
+                      onClick={(event) =>
+                        onZoom({ src: mediaUrl(connectionId, message.media!.path), kind: 'video', caption: `${senderName}, ${when}` }, event.currentTarget)
+                      }
+                    >
+                      <Icon name="external" size={14} aria-hidden="true" />
+                    </button>
+                  </div>
                 )}
                 {message.media.kind === 'audio' && message.media.path && (
                   <span className="inbox-audio">
@@ -413,6 +416,7 @@ export function InboxPage() {
   // sincronizados em efeito apenas quando o valor muda (nunca leitura em render).
   const chatIdRef = useRef<string | null>(null);
   const activeConnRef = useRef<string | null>(null);
+  const chatKeyRef = useRef<string | null>(null);
   const searchQueryRef = useRef('');
   const sendingRef = useRef<boolean>(false);
   const pollBackoffRef = useRef<{ chats: number; messages: number }>({ chats: CHATS_POLL_MS, messages: MESSAGES_POLL_MS });
@@ -424,6 +428,7 @@ export function InboxPage() {
     composerEmptyRef.current = draft === '' && attachments.length === 0 && quotedReply === null;
     chatIdRef.current = selectedChatIdValue;
     activeConnRef.current = activeConnectionId;
+    chatKeyRef.current = selectedChat ? `${selectedChat.connectionId ?? ''}|${selectedChat.chatId}` : null;
     searchQueryRef.current = searchQuery;
     sendingRef.current = sending;
     chatsLenRef.current = chats.length;
@@ -496,55 +501,72 @@ export function InboxPage() {
   // alvos: lista omnichannel e, se houver canal ativo, a lista daquele canal.
   const deepLinkFetchedRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!urlChatId || selectedChat?.chatId === urlChatId) return;
-    const found = chats.find((c) => c.chatId === urlChatId);
+    if (!urlChatId || !connectionsLoaded) return;
+    // Honra a connectionId solicitada (canal ativo ou omnichannel) para não cruzar
+    // conversas com mesmo chatId entre conexões.
+    // Canal solicitado pela URL (fonte da verdade; evita race com activeConnRef).
+    // 'all' significa omnichannel (sem canal específico).
+    const deepLinkConnId = urlCanal && urlCanal !== 'all' ? urlCanal : null;
+    const deepLinkKey = `${urlChatId}|${deepLinkConnId ?? ''}`;
+    if (selectedChat?.chatId === urlChatId && (!deepLinkConnId || selectedChat.connectionId === deepLinkConnId)) return;
+    const found = chats.find((c) => c.chatId === urlChatId && (!deepLinkConnId || c.connectionId === deepLinkConnId));
     if (found) {
       setSelectedChat(found);
       setSendError(null);
-      const cached = msgCacheRef.current.get(found.chatId);
+      const cached = msgCacheRef.current.get(`${found.connectionId ?? ''}|${found.chatId}`);
       setMessages(cached ?? []);
       stickToBottomRef.current = true;
-      deepLinkFetchedRef.current = urlChatId;
+      deepLinkFetchedRef.current = deepLinkKey;
       return;
     }
-    if (deepLinkFetchedRef.current === urlChatId) return;
-    deepLinkFetchedRef.current = urlChatId;
+    if (deepLinkFetchedRef.current === deepLinkKey) return;
+    deepLinkFetchedRef.current = deepLinkKey;
     let cancelled = false;
     void (async () => {
       const targets: Array<() => Promise<UnifiedConversationDto | null>> = [];
-      targets.push(async () => {
-        const qs = new URLSearchParams({ limit: '100', offset: '0', q: urlChatId });
-        const data = await apiRequest<UnifiedConversationsPageDto>(`/api/inbox/conversations?${qs}`);
-        return data.conversations.find((c) => c.chatId === urlChatId) ?? null;
-      });
-      const connId = activeConnRef.current;
-      if (connId) {
+      if (deepLinkConnId) {
+        // Canal definido: consulta primeiro apenas esse canal.
         targets.push(async () => {
           const qs = new URLSearchParams({ limit: '100', offset: '0', q: urlChatId });
-          const data = await apiRequest<{ chats: InboxChatSummaryDto[] }>(`/api/inbox/connections/${encodeURIComponent(connId)}/chats?${qs}`);
+          const data = await apiRequest<{ chats: InboxChatSummaryDto[] }>(`/api/inbox/connections/${encodeURIComponent(deepLinkConnId)}/chats?${qs}`);
           const base = data.chats.find((c) => c.chatId === urlChatId);
           if (!base) return null;
-          const conn = connections.find((c) => c.id === connId);
+          const conn = connections.find((c) => c.id === deepLinkConnId);
           return {
             ...base,
-            connectionId: connId,
+            connectionId: deepLinkConnId,
             instanceColor: conn?.color ?? 'var(--conn-fallback)',
             instancePhone: conn?.phone ?? null,
             instanceName: conn?.name ?? 'WhatsApp',
             icon: 'whatsapp' as const,
           };
         });
+        // Omnichannel como fallback, filtrando pela connectionId solicitada.
+        targets.push(async () => {
+          const qs = new URLSearchParams({ limit: '100', offset: '0', q: urlChatId });
+          const data = await apiRequest<UnifiedConversationsPageDto>(`/api/inbox/conversations?${qs}`);
+          return data.conversations.find((c) => c.chatId === urlChatId && c.connectionId === deepLinkConnId) ?? null;
+        });
+      } else {
+        // Omnichannel sem canal: busca direta por id.
+        targets.push(async () => {
+          const qs = new URLSearchParams({ limit: '100', offset: '0', q: urlChatId });
+          const data = await apiRequest<UnifiedConversationsPageDto>(`/api/inbox/conversations?${qs}`);
+          return data.conversations.find((c) => c.chatId === urlChatId) ?? null;
+        });
       }
       for (const fetchOne of targets) {
         try {
           const conversation = await fetchOne();
           if (cancelled || !conversation) continue;
+          // Rejeita conexão divergente antes de selecionar (garante o canal solicitado).
+          if (deepLinkConnId && conversation.connectionId !== deepLinkConnId) continue;
           setSelectedChat(conversation);
           setSendError(null);
-          const cached = msgCacheRef.current.get(conversation.chatId);
+          const cached = msgCacheRef.current.get(`${conversation.connectionId ?? ''}|${conversation.chatId}`);
           setMessages(cached ?? []);
           stickToBottomRef.current = true;
-          setChats((prev) => (prev.some((c) => c.chatId === conversation.chatId) ? prev : [conversation, ...prev]));
+          setChats((prev) => (prev.some((c) => `${c.connectionId ?? ''}|${c.chatId}` === `${conversation.connectionId ?? ''}|${conversation.chatId}`) ? prev : [conversation, ...prev]));
           return;
         } catch {
           // tenta o próximo alvo / mantém a lista
@@ -555,7 +577,34 @@ export function InboxPage() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [urlChatId, chats, selectedChat?.chatId, connectionsLoaded]);
+  }, [urlChatId, urlCanal, chats, selectedChat?.chatId, selectedChat?.connectionId, connectionsLoaded]);
+
+  // INBOX-195: mudanças de canal na URL (sem mudar conversa) sincronizam a conexão ativa,
+  // incluindo popstate entre ?chat=X&canal=conn-1/conn-2 com mesmo chatId.
+  // Não escreve de volta para a URL (evita loop com o efeito state→URL).
+  const lastSyncUrlRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!connectionsLoaded) return;
+    const urlKey = `${urlCanal ?? ''}|${urlChatId ?? ''}`;
+    if (lastSyncUrlRef.current === urlKey) return;
+    lastSyncUrlRef.current = urlKey;
+
+    // Sem conversa na URL: apenas sincroniza o canal (ou 'all' → omnichannel).
+    if (!urlChatId) {
+      if (urlCanal === 'all') {
+        if (activeConnectionId !== null) setActiveConnectionId(null);
+      } else if (urlCanal && connections.some((c) => c.id === urlCanal) && activeConnectionId !== urlCanal) {
+        setActiveConnectionId(urlCanal);
+      }
+      return;
+    }
+
+    // Há conversa na URL: garante que o canal solicitado esteja ativo antes do deep link.
+    if (urlCanal !== 'all' && urlCanal && connections.some((c) => c.id === urlCanal) && activeConnectionId !== urlCanal) {
+      setActiveConnectionId(urlCanal);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [urlCanal, urlChatId, connectionsLoaded, connections]);
 
   // Back/forward do browser: URL é fonte da verdade
   useEffect(() => {
@@ -617,8 +666,8 @@ export function InboxPage() {
           setChats((prev) => [...prev, ...data.conversations]);
         } else {
           setChats((prev) => {
-            const merged = new Map(prev.map((chat) => [chat.chatId, chat]));
-            for (const item of data.conversations) merged.set(item.chatId, item);
+            const merged = new Map(prev.map((chat) => [`${chat.connectionId ?? ''}|${chat.chatId}`, chat]));
+            for (const item of data.conversations) merged.set(`${item.connectionId ?? ''}|${item.chatId}`, item);
             return [...merged.values()].sort(
               (a, b) => (b.lastMessage?.timestamp ?? 0) - (a.lastMessage?.timestamp ?? 0),
             );
@@ -656,8 +705,8 @@ export function InboxPage() {
         setChats((prev) => [...prev, ...enriched]);
         } else {
           setChats((prev) => {
-            const merged = new Map(prev.map((chat) => [chat.chatId, chat]));
-            for (const item of enriched) merged.set(item.chatId, item);
+            const merged = new Map(prev.map((chat) => [`${chat.connectionId ?? ''}|${chat.chatId}`, chat]));
+            for (const item of enriched) merged.set(`${item.connectionId ?? ''}|${item.chatId}`, item);
             return [...merged.values()].sort(
               (a, b) => (b.lastMessage?.timestamp ?? 0) - (a.lastMessage?.timestamp ?? 0),
             );
@@ -677,21 +726,21 @@ export function InboxPage() {
   }, [activeConnectionId, searchQuery]);
 
   // INBOX-207: persiste metadados do outbox por conversa (sem bytes do File).
-  const persistOutbox = useCallback((chatId: string, items: OutboxItem[]) => {
-    try {
-      const stored: StoredOutboxItem[] = items.map((item) => ({
-        tempId: item.tempId,
-        text: item.text,
-        kind: item.attachments.length > 0 ? 'media' : 'text',
-        ...(item.attachments[0] ? { fileName: item.attachments[0].name } : {}),
-        quotedReply: item.quotedReply,
-        timestamp: Date.now(),
-        chatId,
-        connectionId: item.connectionId ?? '',
-        chatName: item.chatName ?? '',
-      }));
-      if (stored.length === 0) sessionStorage.removeItem(OUTBOX_PREFIX + chatId);
-      else sessionStorage.setItem(OUTBOX_PREFIX + chatId, JSON.stringify(stored));
+  const persistOutbox = useCallback((cacheKey: string, items: OutboxItem[]) => {
+  try {
+    const stored: StoredOutboxItem[] = items.map((item) => ({
+      tempId: item.tempId,
+      text: item.text,
+      kind: item.attachments.length > 0 ? 'media' : 'text',
+      ...(item.attachments[0] ? { fileName: item.attachments[0].name } : {}),
+      quotedReply: item.quotedReply,
+      timestamp: Date.now(),
+      chatId: cacheKey,
+      connectionId: item.connectionId ?? '',
+      chatName: item.chatName ?? '',
+    }));
+    if (stored.length === 0) sessionStorage.removeItem(OUTBOX_PREFIX + cacheKey);
+    else sessionStorage.setItem(OUTBOX_PREFIX + cacheKey, JSON.stringify(stored));
     } catch {
       // sessionStorage indisponível: outbox fica em memória
     }
@@ -731,10 +780,13 @@ export function InboxPage() {
       const chat = selectedChatRef.current;
       const connectionId = chat?.connectionId ?? activeConnRef.current;
       if (!connectionId) return;
+      // Chave composta: mesmo chatId em conexões diferentes não cruza cache.
+      const cacheKey = `${connectionId}|${selectedChatId}`;
+      if (chatKeyRef.current !== cacheKey) return;
       const container = messagesContainerRef.current;
       const prevScrollHeight = container?.scrollHeight ?? 0;
       const prevScrollTop = container?.scrollTop ?? 0;
-      const isFirstLoad = !older && !msgCacheRef.current.has(selectedChatId);
+      const isFirstLoad = !older && !msgCacheRef.current.has(cacheKey);
       if (isFirstLoad) setLoadingMessages(true);
       if (older) setLoadingOlder(true);
       try {
@@ -743,12 +795,14 @@ export function InboxPage() {
         if (beforeId) qs.set('beforeId', beforeId);
         const url = `/api/inbox/connections/${encodeURIComponent(connectionId)}/chats/${encodeURIComponent(selectedChatId)}/messages?${qs}`;
         const data = await apiRequest<{ messages: InboxMessageDto[] }>(url);
+        // Descarte resposta que não corresponde mais à conversa ativa após o await.
+        if (chatKeyRef.current !== cacheKey || chatIdRef.current !== selectedChatId) return;
         const next = data.messages;
         setHasOlder(next.length >= MSG_LIMIT);
         if (older) {
           setMessages((prev) => {
             const merged = [...next, ...prev.filter((m) => !next.some((n) => n.id === m.id))];
-            msgCacheRef.current.set(selectedChatId, merged);
+            msgCacheRef.current.set(cacheKey, merged);
             return merged;
           });
           requestAnimationFrame(() => {
@@ -759,7 +813,7 @@ export function InboxPage() {
           // INBOX-170/124: merge por id preservando otimistas; novas destacadas
           setMessages((prev) => {
             if (prev.length === 0) {
-              msgCacheRef.current.set(selectedChatId, next);
+              msgCacheRef.current.set(cacheKey, next);
               return next;
             }
             const prevIds = new Set(prev.map((m) => m.id));
@@ -783,7 +837,7 @@ export function InboxPage() {
             for (const m of next) merged.set(m.id, m);
             for (const m of optimistic) merged.set(m.id, m);
             const sorted = [...merged.values()].sort((a, b) => a.timestamp - b.timestamp);
-            msgCacheRef.current.set(selectedChatId, sorted);
+            msgCacheRef.current.set(cacheKey, sorted);
             return sorted;
           });
           if (isFirstLoad) stickToBottomRef.current = true;
@@ -808,7 +862,7 @@ export function InboxPage() {
   );
 
   const handleLoadOlder = useCallback(() => {
-    const current = msgCacheRef.current.get(chatIdRef.current ?? '') ?? [];
+    const current = msgCacheRef.current.get(chatKeyRef.current ?? '') ?? [];
     const oldest = [...current].sort((a, b) => a.timestamp - b.timestamp)[0];
     if (!oldest) return;
     void fetchMessages(true, oldest.timestamp, oldest.id);
@@ -832,7 +886,9 @@ export function InboxPage() {
         .catch(() => undefined);
     }
     // INBOX-197: volta à conversa cacheada sem skeleton; o fetch reconcilia em segundo plano
-    const cached = msgCacheRef.current.get(chat.chatId);
+    const chatCacheKey = `${chat.connectionId ?? ''}|${chat.chatId}`;
+    chatKeyRef.current = chatCacheKey;
+    const cached = msgCacheRef.current.get(chatCacheKey);
     setMessages(cached ?? []);
     setSendError(null);
     if (!cached || cached.length === 0) setLoadingMessages(true);
@@ -841,12 +897,12 @@ export function InboxPage() {
     prevMsgIdsRef.current = new Set();
     setIsNewIds(new Set());
     // INBOX-187: restaura rascunho (texto+citação) e anexos em memória da conversa
-    const stored = readStoredDraft(chat.chatId);
+    const stored = readStoredDraft(chatCacheKey);
     setDraft(stored?.text ?? '');
     setQuotedReply(stored?.quoted ?? null);
-    setAttachments(filesByChatRef.current.get(chat.chatId) ?? []);
+    setAttachments(filesByChatRef.current.get(chatCacheKey) ?? []);
     // INBOX-207: reabre outbox persistido como bolhas failed com retry
-    const storedOutbox = readStoredOutbox(chat.chatId);
+    const storedOutbox = readStoredOutbox(chatCacheKey);
     if (storedOutbox.length > 0) {
       // Itens de texto restaurados voltam ao Map em memória (retry real);
       // mídia restaurada não tem bytes (File não persiste) — fica failed (limite).
@@ -909,7 +965,7 @@ export function InboxPage() {
     if (!chatIdRef.current) return;
     void fetchMessages();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedChat?.chatId]);
+  }, [selectedChat?.chatId, selectedChat?.connectionId]);
 
   // INBOX-173: backoff exponencial (5s/4s → teto 30s) + pausa offline/oculta.
   useEffect(() => {
@@ -990,15 +1046,18 @@ export function InboxPage() {
       next.delete(item.tempId);
       return next;
     });
-    persistOutbox(chatId, [...outboxRef.current.values()].filter((i) => i.chatId === chatId && i.tempId !== item.tempId));
+    const itemKey = `${connectionId ?? ''}|${chatId}`;
+    persistOutbox(itemKey, [...outboxRef.current.values()].filter((i) => i.chatId === chatId && i.tempId !== item.tempId));
     // INBOX-210/197: atualiza a conversa de origem (cache + tela se for a aberta)
     const applyCreated = (list: InboxMessageDto[]) => list.map((m) => (m.id === item.tempId ? created : m));
-    const cached = msgCacheRef.current.get(chatId);
-    if (cached) msgCacheRef.current.set(chatId, applyCreated(cached));
-    if (chatIdRef.current === chatId) {
+    const cached = msgCacheRef.current.get(itemKey);
+    if (cached) msgCacheRef.current.set(itemKey, applyCreated(cached));
+    const effectiveConn = activeConnRef.current ?? selectedChatRef.current?.connectionId;
+    const isActive = chatIdRef.current === chatId && effectiveConn === connectionId;
+    if (isActive) {
       setMessages((prev) => applyCreated(prev));
     }
-    if (chatIdRef.current !== chatId) {
+    if (!isActive) {
       setLiveAnnouncement(`Mensagem enviada para ${item.chatName ?? 'conversa'}`);
     }
   }, [persistOutbox]);
@@ -1010,11 +1069,13 @@ export function InboxPage() {
     setSendError(null);
     const markStatus = (list: InboxMessageDto[], status: NonNullable<InboxMessageDto['status']>) =>
       list.map((m) => (m.id === messageId ? { ...m, status } : m));
-    const targetChatId = item.chatId ?? chatIdRef.current ?? '';
+    const targetConnectionId = item.connectionId ?? activeConnRef.current ?? null;
+    const targetChatKey = `${targetConnectionId ?? ''}|${item.chatId ?? chatIdRef.current ?? ''}`;
     const applyStatus = (status: NonNullable<InboxMessageDto['status']>) => {
-      if (chatIdRef.current === targetChatId) setMessages((prev) => markStatus(prev, status));
-      const cached = msgCacheRef.current.get(targetChatId);
-      if (cached) msgCacheRef.current.set(targetChatId, markStatus(cached, status));
+      const isActive = chatIdRef.current === item.chatId && (activeConnRef.current ?? selectedChatRef.current?.connectionId) === targetConnectionId;
+      if (isActive) setMessages((prev) => markStatus(prev, status));
+      const cached = msgCacheRef.current.get(targetChatKey);
+      if (cached) msgCacheRef.current.set(targetChatKey, markStatus(cached, status));
     };
     applyStatus('pending');
     try {
@@ -1033,6 +1094,7 @@ export function InboxPage() {
     const text = draft.trim();
     if ((!text && attachments.length === 0) || !selectedChat) return;
     const origin = selectedChat;
+    const originKey = `${origin.connectionId ?? ''}|${origin.chatId}`;
     const now = Date.now();
     const items: OutboxItem[] = [
       ...(text
@@ -1070,19 +1132,19 @@ export function InboxPage() {
       items.forEach((item) => next.set(item.tempId, item));
       return next;
     });
-    persistOutbox(origin.chatId, items);
+    persistOutbox(originKey, items);
     const withOptimistic = (list: InboxMessageDto[]) => [...list, ...optimistic].sort((a, b) => a.timestamp - b.timestamp);
     setMessages(withOptimistic);
-    msgCacheRef.current.set(origin.chatId, withOptimistic(msgCacheRef.current.get(origin.chatId) ?? []));
+    msgCacheRef.current.set(originKey, withOptimistic(msgCacheRef.current.get(originKey) ?? []));
     stickToBottomRef.current = true;
     // INBOX-199: guarda o rascunho antes de limpar; se todas as tentativas falharem e o
     // compositor ficou vazio, restaura rascunho/anexos/citação sem sobrescrever texto novo do usuário.
     const sendSnapshot = { draft, attachments: [...attachments], quotedReply };
     setDraft('');
     setAttachments([]);
-    filesByChatRef.current.delete(origin.chatId);
+    filesByChatRef.current.delete(originKey);
     setQuotedReply(null);
-    writeStoredDraft(origin.chatId, { text: '', quoted: null });
+    writeStoredDraft(originKey, { text: '', quoted: null });
     setSendError(null);
     setSending(true);
     sendingRef.current = true;
@@ -1096,22 +1158,27 @@ export function InboxPage() {
       } catch (error) {
         const markFailed = (list: InboxMessageDto[]) =>
           list.map((m) => (m.id === item.tempId ? { ...m, status: 'failed' as const } : m));
-        if (chatIdRef.current === origin.chatId) setMessages(markFailed);
-        const cachedNow = msgCacheRef.current.get(origin.chatId);
-        if (cachedNow) msgCacheRef.current.set(origin.chatId, markFailed(cachedNow));
-        if (chatIdRef.current === origin.chatId) setSendError(errorMessage(error));
+        const effectiveConn = activeConnRef.current ?? selectedChatRef.current?.connectionId;
+        const isActive = chatIdRef.current === origin.chatId && effectiveConn === origin.connectionId;
+        if (isActive) setMessages(markFailed);
+        const cachedNow = msgCacheRef.current.get(originKey);
+        if (cachedNow) msgCacheRef.current.set(originKey, markFailed(cachedNow));
+        if (isActive) setSendError(errorMessage(error));
       }
     }
     setSending(false);
     sendingRef.current = false;
     if (!allFailed) {
-      if (chatIdRef.current === origin.chatId) setLiveAnnouncement('Mensagem enviada');
+      const effectiveConn = activeConnRef.current ?? selectedChatRef.current?.connectionId;
+      if (chatIdRef.current === origin.chatId && effectiveConn === origin.connectionId) setLiveAnnouncement('Mensagem enviada');
     }
     textareaRef.current?.focus();
-    if (allFailed && composerEmptyRef.current && chatIdRef.current === origin.chatId) {
+    const effectiveConn = activeConnRef.current ?? selectedChatRef.current?.connectionId;
+    const isActive = chatIdRef.current === origin.chatId && effectiveConn === origin.connectionId;
+    if (allFailed && composerEmptyRef.current && isActive) {
       setDraft(sendSnapshot.draft);
       setAttachments(sendSnapshot.attachments);
-      filesByChatRef.current.set(origin.chatId, sendSnapshot.attachments);
+      filesByChatRef.current.set(originKey, sendSnapshot.attachments);
       setQuotedReply(sendSnapshot.quotedReply);
     }
   }, [draft, attachments, quotedReply, selectedChat, user, deliverOutboxItem, persistOutbox]);
@@ -1119,7 +1186,7 @@ export function InboxPage() {
   // INBOX-174: handlers estáveis (useCallback) para o memo do composer/dialogo.
   const handleTextChange = useCallback((value: string) => {
     setDraft(value);
-    const id = chatIdRef.current;
+    const id = chatKeyRef.current;
     if (id) writeStoredDraft(id, { text: value, quoted: quotedReply, attachmentNames: attachments.map((f) => f.name) });
   }, [quotedReply, attachments]);
 
@@ -1154,7 +1221,7 @@ export function InboxPage() {
       if (valid.length > room) setAttachWarning('Máximo de 5 anexos por mensagem');
       const accepted = valid.slice(0, room);
       const next = [...prev, ...accepted];
-      const id = chatIdRef.current;
+      const id = chatKeyRef.current;
       if (id) {
         filesByChatRef.current.set(id, next);
         writeStoredDraft(id, { text: draft, quoted: quotedReply, attachmentNames: next.map((f) => f.name) });
@@ -1168,7 +1235,7 @@ export function InboxPage() {
     setAttachments((prev) => {
       const removed = prev[index];
       const next = prev.filter((_, i) => i !== index);
-      const id = chatIdRef.current;
+      const id = chatKeyRef.current;
       if (id) {
         filesByChatRef.current.set(id, next);
         writeStoredDraft(id, { text: draft, quoted: quotedReply, attachmentNames: next.map((f) => f.name) });
@@ -1183,7 +1250,7 @@ export function InboxPage() {
       if (prev.length >= 5) return prev;
       const next = [...prev];
       next.splice(Math.min(index, next.length), 0, file);
-      const id = chatIdRef.current;
+      const id = chatKeyRef.current;
       if (id) {
         filesByChatRef.current.set(id, next);
         writeStoredDraft(id, { text: draft, quoted: quotedReply, attachmentNames: next.map((f) => f.name) });
@@ -1195,7 +1262,7 @@ export function InboxPage() {
 
   const clearQuotedReply = useCallback(() => {
     setQuotedReply(null);
-    const id = chatIdRef.current;
+    const id = chatKeyRef.current;
     if (id) writeStoredDraft(id, { text: draft, quoted: null, attachmentNames: attachments.map((f) => f.name) });
     setLiveAnnouncement('Citação removida');
   }, [draft, attachments]);
@@ -1481,11 +1548,6 @@ export function InboxPage() {
                     </div>
                   </div>
                   <div className="inbox-thread-meta">
-                    {selectedChat.contact && (
-                      <span className="inbox-chip contact" aria-hidden="true">
-                        <Icon name="user" size={11} /> {selectedChat.contact.name}
-                      </span>
-                    )}
                     <button
                       type="button"
                       className="inbox-contact-toggle"

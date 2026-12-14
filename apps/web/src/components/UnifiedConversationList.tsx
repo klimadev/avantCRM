@@ -197,7 +197,7 @@ export function UnifiedConversationList({
       const chipColor = conn?.color ?? chat.instanceColor ?? 'var(--conn-fallback)';
       const isActive =
         selectedChat?.chatId === chat.chatId && selectedChat?.connectionId === chat.connectionId;
-      const key = `${chat.chatId}|${isActive ? chipColor : ''}`;
+      const key = `${chat.connectionId ?? ''}|${chat.chatId}|${isActive ? chipColor : ''}`;
       if (!map.has(key)) {
         map.set(key, {
           backgroundColor: `hsl(${avatarHue(chat.displayName)}, 65%, 60%)`,
@@ -281,10 +281,10 @@ export function UnifiedConversationList({
                 const connection = chat.connectionId ? connectionMap.get(chat.connectionId) : connectionForChats;
                 const active =
                   selectedChat?.chatId === chat.chatId && selectedChat?.connectionId === chat.connectionId;
-                const key = `${chat.chatId}|${active ? (connection?.color ?? chat.instanceColor ?? 'var(--conn-fallback)') : ''}`;
+                const key = `${chat.connectionId ?? ''}|${chat.chatId}|${active ? (connection?.color ?? chat.instanceColor ?? 'var(--conn-fallback)') : ''}`;
                 return (
                   <ChatPreview
-                    key={chat.chatId}
+                    key={key}
                     chat={chat}
                     connection={connection}
                     showChannelPhone={showChannelPhone}
@@ -297,20 +297,21 @@ export function UnifiedConversationList({
             </div>
           </div>
         ) : (
-          individualChats.map((chat) => {
-            const connection = chat.connectionId ? connectionMap.get(chat.connectionId) : connectionForChats;
-            const active = selectedChat?.chatId === chat.chatId;
-            const key = `${chat.chatId}|${active ? (connection?.color ?? chat.instanceColor ?? 'var(--conn-fallback)') : ''}`;
-            return (
-              <ChatPreview
-                key={chat.chatId}
-                chat={chat}
-                connection={connection}
-                showChannelPhone={showChannelPhone}
-                onSelectChat={onSelectChat}
-                isActive={active}
-                avatarStyle={avatarStyles.get(key) ?? {}}
-              />
+            individualChats.map((chat) => {
+              const connection = chat.connectionId ? connectionMap.get(chat.connectionId) : connectionForChats;
+              const active =
+                selectedChat?.chatId === chat.chatId && selectedChat?.connectionId === chat.connectionId;
+              const key = `${chat.connectionId ?? ''}|${chat.chatId}|${active ? (connection?.color ?? chat.instanceColor ?? 'var(--conn-fallback)') : ''}`;
+              return (
+                <ChatPreview
+                  key={key}
+                  chat={chat}
+                  connection={connection}
+                  showChannelPhone={showChannelPhone}
+                  onSelectChat={onSelectChat}
+                  isActive={active}
+                  avatarStyle={avatarStyles.get(key) ?? {}}
+                />
             );
           })
         )}

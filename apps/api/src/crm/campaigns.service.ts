@@ -161,6 +161,43 @@ export class CampaignsService {
       ))
       .orderBy(desc(channelConnections.createdAt))
       .all();
+
+    /* Uma conexão marcada localmente como `connected` pode ter sido
+       deslogada remotamente no gate (logout remoto): confirma com o gate
+       antes de exibir. Uma chamada por instance (dedup), em paralelo; falha
+       ou timeout mantém o status local e a lista segue funcionando. Só se
+       persiste `disconnected` quando o gate responde status explícito. */
+    const byInstance = new Map<string, {
+      conn: typeof channelConnections.$inferSelect;
+      rows: typeof channelConnections.$inferSelect[];
+      apiKey: string | null;
+    }>();
+    for (const row of rows) {
+      if (row.status !== 'connected') continue;
+      const entry = byInstance.get(row.instance);
+      if (entry) { entry.rows.push(row); continue; }
+      byInstance.set(row.instance, { conn: row, rows: [row], apiKey: this.resolveApiKey(row) });
+    }
+
+    await Promise.all([...byInstance.values()].map(async ({ conn, rows: group, apiKey }) => {
+      if (!apiKey) return;
+      let gateDisconnected = false;
+      try {
+        const info = await this.pairingTransport(conn, apiKey).getInstance(conn.instance);
+        /* Rebaixa SOMENTE quando o gate responde status explícito 'disconnected'.
+           Resposta 200 sem status/status desconhecido/ausente preserva o local. */
+        if (info.ok) gateDisconnected = info.value.status === 'disconnected';
+      } catch { /* gate inalcançável agora: mantém o status local */ }
+      if (!gateDisconnected) return;
+      for (const row of group) {
+        row.status = 'disconnected';
+        this.db.update(channelConnections)
+          .set({ status: 'disconnected' })
+          .where(eq(channelConnections.id, row.id))
+          .run();
+      }
+    }));
+
     return rows.map(toConnectionDto);
   }
 
@@ -198,7 +235,7 @@ export class CampaignsService {
        isto o pareamento nunca encontraria o nome lá (404 eterno). Falha aqui
        NÃO derruba a criação — o pareamento recupera (404 → provisiona) e o
        status local só reflete o que o gate de fato respondeu. */
-    let gateStatus: 'connected' | 'connecting' | null = null;
+    let gateStatus: 'connected' | 'connecting' | 'disconnected' | null = null;
     let gatePhone: string | null = null;
     if (defaultApiKey && (input.provider ?? 'baileygate') === 'baileygate') {
       try {
@@ -228,7 +265,7 @@ export class CampaignsService {
         if (probe.ok) {
           const data = await probe.json().catch(() => ({})) as { status?: string; phone?: string; number?: string };
           gatePhone = data.phone ?? data.number ?? null;
-          gateStatus = data.status === 'connected' ? 'connected' : 'connecting';
+          gateStatus = data.status === 'connected' ? 'connected' : data.status === 'disconnected' ? 'disconnected' : 'connecting';
         }
       } catch { /* gate inalcançável agora: o pareamento tentará de novo */ }
     }
@@ -280,6 +317,15 @@ export class CampaignsService {
         return keepStatus();
       }
       const data = await response.json().catch(() => ({})) as Record<string, unknown>;
+      /* Status explícito do gate vence o cache local: logout remoto rebaixa
+         a conexão. Falha/indisponibilidade já é tratada acima (keepStatus). */
+      if (typeof data.status === 'string' && data.status === 'disconnected') {
+        this.db.update(channelConnections)
+          .set({ status: 'disconnected' })
+          .where(eq(channelConnections.id, id))
+          .run();
+        return { phone: conn.phone ?? '', status: 'disconnected' };
+      }
       // Baileygate pode responder { phone }, { number } ou aninhado em { instance: {...} } / { data: {...} }
       const nested = [data, data.instance, data.data, data.instance_info]
         .filter((v): v is Record<string, unknown> => typeof v === 'object' && v !== null);
@@ -432,6 +478,14 @@ export class CampaignsService {
     if (status === 'connected') {
       this.db.update(channelConnections)
         .set({ status: 'connected', ...(phone ? { phone } : {}) })
+        .where(eq(channelConnections.id, id))
+        .run();
+      this.pairingCodeIssued.delete(id);
+    } else if (status === 'disconnected') {
+      /* Logout remoto no gate: rebaixa o status e limpa dados da sessão
+         transitória (telefone do pareamento em andamento). */
+      this.db.update(channelConnections)
+        .set({ status: 'disconnected', phone: null })
         .where(eq(channelConnections.id, id))
         .run();
       this.pairingCodeIssued.delete(id);

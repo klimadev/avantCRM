@@ -298,9 +298,9 @@
   width: 100%;
 }
 
-.inbox-topbar .search-field input:focus {
-  border-color: var(--orange-500);
-  box-shadow: var(--focus-ring);
+.inbox-topbar .search-field:focus-within {
+  outline: var(--focus-outline);
+  outline-offset: 2px;
 }
 
 /* ---------- Sidebar ---------- */
@@ -731,11 +731,6 @@
   flex-shrink: 0;
 }
 
-.inbox-chip.contact {
-  color: var(--ink-700);
-  background: var(--bg-subtle);
-}
-
 .inbox-chip.group {
   color: var(--orange-700);
   background: var(--orange-100);
@@ -962,6 +957,7 @@
   gap: 6px;
   margin-top: 4px;
   font-size: 11px;
+  color: var(--warning-strong);
 }
 
 .inbox-message.outgoing .inbox-message-time {
@@ -988,10 +984,6 @@
 @keyframes inbox-pulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.45; }
-}
-
-.inbox-message-status .status-failed {
-  color: var(--warning-strong, #9a4a00);
 }
 
 .inbox-message-status .status-read {
@@ -1223,6 +1215,8 @@
 .inbox-textarea-wrap:focus-within {
   border-color: var(--orange-500);
   box-shadow: var(--focus-ring);
+  outline: var(--focus-outline);
+  outline-offset: 2px;
 }
 
 .inbox-textarea {
@@ -1705,7 +1699,7 @@
 }
 
 .inbox-attach {
-  min-width: 88px;
+  min-width: 44px;
   min-height: 44px;
   justify-content: center;
   font: inherit;
@@ -1718,8 +1712,11 @@
 }
 
 .inbox-send {
-  min-width: 88px;
+  width: 44px;
+  height: 44px;
   min-height: 44px;
+  border-radius: 999px;
+  padding: 0;
 }
 
 .inbox-attach-list {
@@ -1737,7 +1734,7 @@
 
 .inbox-attach-size {
   flex: 0 0 auto;
-  color: var(--ink-500);
+  color: var(--ink-600);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -1759,6 +1756,51 @@
   min-width: 44px;
   font-weight: 700;
   text-decoration: underline;
+}
+
+.inbox-video {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  background: var(--ink-950);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.inbox-video video {
+  display: block;
+  border-radius: 8px;
+}
+
+/* Botão Ampliar vídeo: alvo de toque ≥44px, ícone visível sobre fundo escuro. */
+.inbox-video .inbox-media-zoom {
+  position: absolute;
+  inset-inline-end: 8px;
+  inset-block-end: 8px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.15);
+  color: var(--bg-canvas);
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+  transition: background 140ms var(--ease-snappy);
+}
+
+.inbox-video .inbox-media-zoom:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: 2px;
+}
+
+.inbox-video .inbox-media-zoom:active:not(:disabled) {
+  background: rgba(255, 255, 255, 0.3);
 }
 
 /* INBOX-154: lightbox de mídia */

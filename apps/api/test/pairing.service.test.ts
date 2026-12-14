@@ -222,6 +222,26 @@ describe('Pairing (Baileygate adapter via CampaignsService)', () => {
     expect(calls.some((c) => c.includes('/qr'))).toBe(false);
   });
 
+  it('getPairingStatus: gate disconnected persiste disconnected e limpa telefone da sessão (logout remoto)', async () => {
+    db.update(channelConnections)
+      .set({ status: 'connected', phone: '5511999999999' })
+      .where(eq(channelConnections.id, connId))
+      .run();
+
+    const { fetchMock } = fakeGate({
+      instance: { instance: 'main', status: 'disconnected', phone: null },
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await service.getPairingStatus(owner, connId);
+    expect(result.status).toBe('disconnected');
+    expect(result.phone).toBeNull();
+
+    const row = db.select().from(channelConnections).where(eq(channelConnections.id, connId)).get()!;
+    expect(row.status).toBe('disconnected');
+    expect(row.phone).toBeNull();
+  });
+
   it('pairing-code: emite código agrupado, marca o estado local e o status passa a pairing', async () => {
     const { fetchMock } = fakeGate({
       instance: { instance: 'main', status: 'connecting' },
