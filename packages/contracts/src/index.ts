@@ -1174,24 +1174,40 @@ export interface InboxContactMatchDto {
   name: string;
 }
 
+export interface InboxSyncStateDto {
+  state: 'initial' | 'syncing' | 'synced' | 'error';
+  progress?: number;
+  syncedAt?: number;
+  messagesCount?: number;
+  error?: string;
+}
+
 export interface InboxChatSummaryDto {
   chatId: string;
   lastMessage: InboxMessageDto;
   totalMessages: number;
   /** CRM contact matched by phone (1:1 chats only), when the tenant has one. */
   contact: InboxContactMatchDto | null;
-  /** Resolved display name (contact > group subject > pushname > phone). */
+  /** Resolved display name (CRM contact > group subject > saved name/pushname > phone). */
   displayName: string;
   isGroup: boolean;
+  /** Canonical PN JID digits when this chat is a LID with a known mapping (real phone number). */
+  resolvedPhone?: string;
+  /** WhatsApp portrait URL when the gate has fetched it. */
+  avatarUrl?: string;
+  /** Saved WhatsApp name or pushName (before CRM-contact resolution). */
+  whatsappName?: string;
 }
 
 export interface InboxChatsPageDto {
   chats: InboxChatSummaryDto[];
   pagination: { limit: number; offset: number; total: number };
+  sync?: InboxSyncStateDto;
 }
 
 export interface InboxMessagesPageDto {
   messages: InboxMessageDto[];
+  sync?: InboxSyncStateDto;
 }
 
 export interface InboxGroupDto {
@@ -1211,11 +1227,16 @@ export interface UnifiedConversationDto {
   contact: InboxContactMatchDto | null;
   displayName: string;
   isGroup: boolean;
+  resolvedPhone?: string;
+  avatarUrl?: string;
+  whatsappName?: string;
 }
 
 export interface UnifiedConversationsPageDto {
   conversations: UnifiedConversationDto[];
   pagination: { limit: number; offset: number; total: number };
+  /** Per-connection history-sync state (keyed by connectionId) for progress feedback. */
+  syncByConnection?: Record<string, InboxSyncStateDto>;
 }
 
 export const sendInboxMessageSchema = z.object({

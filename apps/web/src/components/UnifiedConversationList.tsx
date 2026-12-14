@@ -1,20 +1,12 @@
 import { memo, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from './Icon';
+import { InboxAvatar } from './InboxAvatar';
 import { formatDateTime, formatPhone, formatTime } from '../lib/format';
 import type { ChannelConnectionDto, UnifiedConversationDto } from '@avantcrm/contracts';
 
 interface EnrichedChatSummaryDto extends UnifiedConversationDto {
   unreadCount?: number;
-}
-
-function initials(name: string): string {
-  return name
-    .split(' ')
-    .map((w) => w[0])
-    .slice(0, 2)
-    .join('')
-    .toUpperCase();
 }
 
 function avatarHue(name: string): number {
@@ -58,12 +50,21 @@ const ChatPreview = memo(
           document: 'Documento',
         };
         previewText = kindLabels[last.media?.kind ?? 'document'] ?? 'Documento';
+        if (last.text) previewText = last.text;
+      } else if (last.type === 'reaction') {
+        previewText = last.text ? `Reagiu ${last.text}` : 'Reação';
+      } else if (last.type === 'poll') {
+        previewText = last.text ? `Enquete: ${last.text}` : 'Enquete';
+      } else if (last.type === 'contact') {
+        previewText = last.text ? `Contato: ${last.text}` : 'Contato';
       } else if (last.text) {
         previewText = last.text;
+      } else if (last.type === 'system') {
+        previewText = 'Atualização da conversa';
       } else {
-        previewText = '(sem conteúdo)';
+        previewText = 'Mensagem';
       }
-      const prefix = last.fromMe ? 'Você: ' : last.sender?.name ? `${last.sender.name}: ` : '';
+      const prefix = last.fromMe ? 'Você: ' : last.sender?.name && last.type !== 'reaction' ? `${last.sender.name}: ` : '';
       previewText = prefix + previewText;
     }
 
@@ -86,9 +87,7 @@ const ChatPreview = memo(
         aria-label={accessibleName}
       >
         <div className="inbox-chat-avatar">
-          <span className="avatar" style={avatarStyle} aria-hidden="true">
-            {initials(chat.displayName)}
-          </span>
+          <InboxAvatar name={chat.displayName} avatarUrl={chat.avatarUrl} style={avatarStyle} size="md" />
           {connection && (
             <span className="inbox-chat-conn-dot" style={{ backgroundColor: connection.color }} aria-hidden="true">
               <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -128,7 +127,10 @@ const ChatPreview = memo(
       a.isGroup !== b.isGroup ||
       a.unreadCount !== b.unreadCount ||
       a.instanceColor !== b.instanceColor ||
-      a.instancePhone !== b.instancePhone
+      a.instancePhone !== b.instancePhone ||
+      a.avatarUrl !== b.avatarUrl ||
+      a.resolvedPhone !== b.resolvedPhone ||
+      a.whatsappName !== b.whatsappName
     ) return false;
     const la = a.lastMessage;
     const lb = b.lastMessage;
@@ -171,9 +173,13 @@ export function UnifiedConversationList({
 }: UnifiedConversationListProps) {
   const connectionMap = useMemo(() => new Map(connections.map((c) => [c.id, c])), [connections]);
 
-  // Atendimento individual: grupos não aparecem na fila principal (INBOX-141: declarado na UI abaixo)
-  const individualChats = useMemo(() => chats.filter((chat) => !chat.isGroup), [chats]);
-  const hasGroupsHidden = useMemo(() => chats.some((chat) => chat.isGroup), [chats]);
+  // Caixa de entrada é 1:1: o servidor já entrega só DMs; o filtro abaixo é
+  // defesa em profundidade caso um payload antigo traga grupo/newsletter.
+  const individualChats = useMemo(
+    () => chats.filter((chat) => !chat.isGroup && (chat.chatId.endsWith('@s.whatsapp.net') || chat.chatId.endsWith('@lid'))),
+    [chats],
+  );
+  const hasGroupsHidden = false;
   const showChannelPhone = activeConnectionId === null;
 
   const connectionForChats = useMemo(() => {

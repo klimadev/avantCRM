@@ -26,12 +26,12 @@ const connections: ChannelConnectionDto[] = [
 ];
 
 const incoming: InboxMessageDto = {
-  id: 'message-incoming', instance: 'main', chatId: 'chat-1', sender: { id: 'contact', name: 'Cliente' },
+  id: 'message-incoming', instance: 'main', chatId: '5511999999999@s.whatsapp.net', sender: { id: 'contact', name: 'Cliente' },
   fromMe: false, type: 'text', text: 'Olá', timestamp: 100, status: 'delivered',
 };
 
 const conversation: UnifiedConversationDto = {
-  chatId: 'chat-1', connectionId: 'conn-1', instanceColor: '#2563EB', instancePhone: '5511999999999',
+  chatId: '5511999999999@s.whatsapp.net', connectionId: 'conn-1', instanceColor: '#2563EB', instancePhone: '5511999999999',
   instanceName: 'Comercial', icon: 'whatsapp', totalMessages: 1, contact: null, displayName: 'Cliente Teste', isGroup: false,
   lastMessage: incoming,
 };
@@ -66,7 +66,7 @@ describe('InboxPage omnichannel delivery', () => {
     let resolveResponse!: (value: InboxMessageDto) => void;
     const response = new Promise<InboxMessageDto>((resolve) => { resolveResponse = resolve; });
     apiRequestMock.mockImplementation(async (path: string, options?: { method?: string }) => {
-      if (path === '/api/inbox/connections/conn-1/chats/chat-1/messages' && options?.method === 'POST') return response;
+      if (path === '/api/inbox/connections/conn-1/chats/5511999999999%40s.whatsapp.net/messages' && options?.method === 'POST') return response;
       if (path === '/api/conexoes') return connections;
       if (path.startsWith('/api/inbox/conversations')) return { conversations: [conversation], pagination: { limit: 25, offset: 0, total: 1 } };
       if (path.includes('/messages')) return { messages: [incoming] };
@@ -84,7 +84,7 @@ describe('InboxPage omnichannel delivery', () => {
     resolveResponse({ ...incoming, id: 'message-sent', fromMe: true, text: 'Resposta teste', status: 'sent' });
     expect(await screen.findByLabelText('Enviado')).toBeTruthy();
     expect(apiRequestMock).toHaveBeenCalledWith(
-      '/api/inbox/connections/conn-1/chats/chat-1/messages',
+      '/api/inbox/connections/conn-1/chats/5511999999999%40s.whatsapp.net/messages',
       expect.objectContaining({ method: 'POST', body: { text: 'Resposta teste', replyToId: undefined } }),
     );
   });
@@ -93,7 +93,7 @@ describe('InboxPage omnichannel delivery', () => {
     let resolveResponse!: (value: InboxMessageDto) => void;
     const response = new Promise<InboxMessageDto>((resolve) => { resolveResponse = resolve; });
     apiRequestMock.mockImplementation(async (path: string, options?: { method?: string }) => {
-      if (path === '/api/inbox/connections/conn-1/chats/chat-1/media' && options?.method === 'POST') return response;
+      if (path === '/api/inbox/connections/conn-1/chats/5511999999999%40s.whatsapp.net/media' && options?.method === 'POST') return response;
       if (path === '/api/conexoes') return connections;
       if (path.startsWith('/api/inbox/conversations')) return { conversations: [conversation], pagination: { limit: 25, offset: 0, total: 1 } };
       if (path.includes('/messages')) return { messages: [incoming] };
@@ -107,7 +107,7 @@ describe('InboxPage omnichannel delivery', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Enviar mensagem' }));
 
     await waitFor(() => expect(apiRequestMock).toHaveBeenCalledWith(
-      '/api/inbox/connections/conn-1/chats/chat-1/media',
+      '/api/inbox/connections/conn-1/chats/5511999999999%40s.whatsapp.net/media',
       expect.objectContaining({ method: 'POST', body: expect.any(FormData) }),
     ));
     resolveResponse({ ...incoming, id: 'media-sent', fromMe: true, type: 'media', text: 'foto.png', status: 'sent' });

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { toUserDto } from '../src/auth/user-dto.js';
 import { encryptApiKey } from '../src/common/crypto.js';
 import { createDatabase, type AppDatabase } from '../src/database/database.js';
-import { channelConnections, roles, users } from '../src/database/schema.js';
+import { channelConnections, contacts, roles, users } from '../src/database/schema.js';
 import { seedDatabase } from '../src/database/seed.js';
 import { InboxService } from '../src/inbox/inbox.service.js';
 
@@ -51,20 +51,58 @@ describe('InboxService unified conversations', () => {
   it('merges before paginating and sums provider totals', async () => {
     const fetchMock = vi.fn<typeof fetch>().mockImplementation(async (input) => {
       const url = String(input);
+      if (url.includes('/sync')) return new Response(JSON.stringify({ sync: { state: 'synced', progress: 100 } }), { status: 200 });
       if (url.includes('/groups')) return new Response(JSON.stringify({ groups: [] }), { status: 200 });
       const isFirst = url.includes('/instances/one/');
-      const chats = isFirst ? [chat('newest', 300), chat('oldest', 100)] : [chat('middle', 200)];
+      const chats = isFirst
+        ? [chat('5511000000003@s.whatsapp.net', 300), chat('5511000000001@s.whatsapp.net', 100), chat('120363@g.us', 400), chat('120363@newsletter', 350)]
+        : [chat('5511000000002@s.whatsapp.net', 200)];
       return new Response(JSON.stringify({ chats, pagination: { limit: 2, offset: 0, total: isFirst ? 4 : 2 } }), { status: 200 });
     });
     vi.stubGlobal('fetch', fetchMock);
 
     const result = await service.listAllConversations(owner, { limit: 1, offset: 1 });
-    expect(result.conversations.map((conversation) => conversation.chatId)).toEqual(['middle']);
+    expect(result.conversations.map((conversation) => conversation.chatId)).toEqual(['5511000000002@s.whatsapp.net']);
     expect(result.pagination).toEqual({ limit: 1, offset: 1, total: 6 });
+    expect(result.syncByConnection?.['conn-1']).toEqual({ state: 'synced', progress: 100 });
     for (const call of fetchMock.mock.calls.filter(([input]) => String(input).includes('/chats?'))) {
       expect(String(call[0])).toContain('limit=2');
       expect(String(call[0])).toContain('offset=0');
     }
+  });
+
+  it('propagates gate enrichment (name, resolved phone, avatar) and matches CRM contact by resolved phone', async () => {
+    const lidChat = {
+      chatId: '72992985993261@lid',
+      totalMessages: 3,
+      name: 'Maria Silva',
+      avatarUrl: 'https://pps.whatsapp.net/avatar.jpg',
+      resolvedPhone: '5572992985993261@s.whatsapp.net',
+      lastMessage: {
+        id: 'm1', instance: 'one', chatId: '72992985993261@lid',
+        sender: { id: '72992985993261@lid', name: 'Maria Silva' },
+        fromMe: false, type: 'text' as const, text: 'oi', timestamp: 500, status: 'delivered' as const,
+      },
+    };
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('/sync')) return new Response(JSON.stringify({ sync: { state: 'syncing', progress: 42, messagesCount: 900 } }), { status: 200 });
+      if (url.includes('/groups')) return new Response(JSON.stringify({ groups: [] }), { status: 200 });
+      return new Response(JSON.stringify({ chats: [lidChat], pagination: { limit: 30, offset: 0, total: 1 } }), { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    db.insert(contacts).values({
+      id: 'crm-1', tenantId: owner.tenantId, ownerId: owner.id, name: 'Maria CRM',
+      roleTitle: '', email: '', phone: '5572992985993261', type: 'Lead',
+    }).run();
+
+    const result = await service.listAllConversations(owner, { limit: 30, offset: 0 });
+    const [conversation] = result.conversations;
+    expect(conversation?.displayName).toBe('Maria CRM');
+    expect(conversation?.whatsappName).toBe('Maria Silva');
+    expect(conversation?.resolvedPhone).toBe('5572992985993261');
+    expect(conversation?.avatarUrl).toBe('https://pps.whatsapp.net/avatar.jpg');
+    expect(result.syncByConnection?.['conn-1']?.state).toBe('syncing');
   });
 
   it('rejects direct access outside the actor OWN scope', async () => {

@@ -157,6 +157,27 @@ export class InboxController {
     return this.inbox.markRead(actor, connectionId, parsedChatId.data, body.ids);
   }
 
+  @Get('connections/:connectionId/sync')
+  @RequirePermission('campaigns.view')
+  getSyncState(
+    @CurrentUser() actor: UserDto,
+    @Param('connectionId') connectionId: string,
+  ): Promise<{ sync: unknown }> {
+    return this.inbox.getSyncState(actor, connectionId).then((sync) => ({ sync }));
+  }
+
+  @Get('connections/:connectionId/chats/:chatId/picture')
+  @RequirePermission('campaigns.view')
+  getChatPicture(
+    @CurrentUser() actor: UserDto,
+    @Param('connectionId') connectionId: string,
+    @Param('chatId') chatId: string,
+  ): Promise<{ avatarUrl: string | null }> {
+    const parsedChatId = chatIdSchema.safeParse(chatId);
+    if (!parsedChatId.success) throw new BadRequestException({ statusCode: 400, message: 'chatId inválido' });
+    return this.inbox.fetchContactPicture(actor, connectionId, parsedChatId.data);
+  }
+
   @Get('connections/:connectionId/groups')
   @RequirePermission('campaigns.view')
   listGroups(

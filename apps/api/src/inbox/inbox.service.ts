@@ -10,11 +10,11 @@ import { and, eq, isNull } from 'drizzle-orm';
 import { scopeCondition } from '../crm/data-scope.js';
 import type {
   ChannelConnectionDto,
-  InboxChatSummaryDto,
   InboxChatsPageDto,
   InboxContactMatchDto,
   InboxMessageDto,
   InboxMessagesPageDto,
+  InboxSyncStateDto,
   UnifiedConversationDto,
   UnifiedConversationsPageDto,
   UserDto,
@@ -73,6 +73,27 @@ export interface MessagesQuery {
 
 interface BaileygateErrorBody {
   error?: string;
+}
+
+/** Gate chat payload before CRM enrichment (name/avatarUrl/resolvedPhone added by the gate). */
+interface GateChat {
+  chatId: string;
+  lastMessage: InboxMessageDto;
+  totalMessages: number;
+  name?: string;
+  avatarUrl?: string;
+  resolvedPhone?: string;
+  syncing?: boolean;
+}
+
+interface GateInstanceSync {
+  sync?: InboxSyncStateDto;
+}
+
+function digitsOfJid(jid: string | undefined): string | undefined {
+  if (!jid) return undefined;
+  const digits = jid.replace(/\D/g, '');
+  return digits.length >= 8 ? digits : undefined;
 }
 
 @Injectable()
@@ -147,29 +168,75 @@ export class InboxService {
     return (await response.json()) as T;
   }
 
+  private async syncStateOf(conn: ConnectionRow): Promise<InboxSyncStateDto | undefined> {
+    try {
+      const data = await this.baileygate<GateInstanceSync>(
+        conn,
+        `/v1/instances/${encodeURIComponent(conn.instance)}/sync`,
+      );
+      return data.sync;
+    } catch {
+      return undefined;
+    }
+  }
+
+  async getSyncState(actor: UserDto, connectionId: string): Promise<InboxSyncStateDto | null> {
+    const conn = this.connectionOrThrow(actor, connectionId);
+    return (await this.syncStateOf(conn)) ?? null;
+  }
+
+  async fetchContactPicture(actor: UserDto, connectionId: string, jid: string): Promise<{ avatarUrl: string | null }> {
+    const conn = this.connectionOrThrow(actor, connectionId);
+    try {
+      return await this.baileygate<{ avatarUrl: string | null }>(
+        conn,
+        `/v1/instances/${encodeURIComponent(conn.instance)}/contacts/${encodeURIComponent(jid)}/picture`,
+      );
+    } catch {
+      return { avatarUrl: null };
+    }
+  }
+
   async listChats(actor: UserDto, connectionId: string, query: ChatsQuery): Promise<InboxChatsPageDto> {
     const conn = this.connectionOrThrow(actor, connectionId);
     const params = new URLSearchParams({ limit: String(query.limit), offset: String(query.offset) });
     if (query.q) params.set('q', query.q);
-    const [page, groupNames] = await Promise.all([
-      this.baileygate<{ chats: Array<Omit<InboxChatSummaryDto, 'contact' | 'displayName' | 'isGroup'>>; pagination: InboxChatsPageDto['pagination'] }>(
+    const [page, groupNames, sync] = await Promise.all([
+      this.baileygate<{ chats: GateChat[]; pagination: InboxChatsPageDto['pagination'] }>(
         conn,
         `/v1/instances/${encodeURIComponent(conn.instance)}/chats?${params.toString()}`,
       ),
       this.groupSubjects(conn),
+      this.syncStateOf(conn),
     ]);
     const contactsByPhone = this.contactMatcher(actor.tenantId, page.chats.map((chat) => chat.chatId));
-    const chats = page.chats.map((chat) => {
+    // CRM inbox is 1:1 only: groups/newsletters/broadcast stay in the gate.
+    const chats = page.chats.filter(
+      (chat) => chat.chatId.endsWith('@s.whatsapp.net') || chat.chatId.endsWith('@lid'),
+    ).map((chat) => {
       const isGroup = chat.chatId.endsWith('@g.us');
-      const contact = isGroup ? null : contactsByPhone(chat.chatId);
+      const resolvedPhone = digitsOfJid(chat.resolvedPhone);
+      // LID chats match CRM contacts through the resolved PN phone, not the LID digits.
+      const contact = isGroup ? null : (contactsByPhone(chat.chatId) ?? contactsByPhone(resolvedPhone ? `${resolvedPhone}@s.whatsapp.net` : chat.chatId));
+      const whatsappName = chat.name ?? chat.lastMessage.sender?.name;
       const displayName =
         (isGroup ? groupNames.get(chat.chatId) : undefined) ??
         contact?.name ??
-        chat.lastMessage.sender?.name ??
-        (isGroup ? 'Grupo' : formatPhone(chat.chatId.split('@')[0] ?? chat.chatId));
-      return { ...chat, isGroup, contact, displayName };
+        whatsappName ??
+        (isGroup ? 'Grupo' : formatPhone(resolvedPhone ?? chat.chatId.split('@')[0] ?? chat.chatId));
+      return {
+        chatId: chat.chatId,
+        lastMessage: chat.lastMessage,
+        totalMessages: chat.totalMessages,
+        isGroup,
+        contact,
+        displayName,
+        ...(resolvedPhone ? { resolvedPhone } : {}),
+        ...(chat.avatarUrl ? { avatarUrl: chat.avatarUrl } : {}),
+        ...(whatsappName ? { whatsappName } : {}),
+      };
     });
-    return { chats, pagination: page.pagination };
+    return { chats, pagination: page.pagination, ...(sync ? { sync } : {}) };
   }
 
   async listAllConversations(actor: UserDto, query: ChatsQuery): Promise<UnifiedConversationsPageDto> {
@@ -184,6 +251,7 @@ export class InboxService {
       .all();
 
     const allConversations: UnifiedConversationDto[] = [];
+    const syncByConnection: Record<string, InboxSyncStateDto> = {};
     let totalSum = 0;
 
     for (const conn of connections) {
@@ -195,26 +263,32 @@ export class InboxService {
         const params = new URLSearchParams({ limit: String(fetchLimit), offset: '0' });
         if (query.q) params.set('q', query.q);
 
-        const [page, groupNames] = await Promise.all([
-          this.baileygate<{ chats: Array<Omit<InboxChatSummaryDto, 'contact' | 'displayName' | 'isGroup'>>; pagination: InboxChatsPageDto['pagination'] }>(
+        const [page, groupNames, sync] = await Promise.all([
+          this.baileygate<{ chats: GateChat[]; pagination: InboxChatsPageDto['pagination'] }>(
             conn,
             `/v1/instances/${encodeURIComponent(conn.instance)}/chats?${params.toString()}`,
           ),
           this.groupSubjects(conn),
+          this.syncStateOf(conn),
         ]);
+        if (sync) syncByConnection[conn.id] = sync;
 
         totalSum += page.pagination.total;
 
         const contactsByPhone = this.contactMatcher(actor.tenantId, page.chats.map((chat) => chat.chatId));
 
-        for (const chat of page.chats) {
+        for (const chat of page.chats.filter(
+          (entry) => entry.chatId.endsWith('@s.whatsapp.net') || entry.chatId.endsWith('@lid'),
+        )) {
           const isGroup = chat.chatId.endsWith('@g.us');
-          const contact = isGroup ? null : contactsByPhone(chat.chatId);
+          const resolvedPhone = digitsOfJid(chat.resolvedPhone);
+          const contact = isGroup ? null : (contactsByPhone(chat.chatId) ?? contactsByPhone(resolvedPhone ? `${resolvedPhone}@s.whatsapp.net` : chat.chatId));
+          const whatsappName = chat.name ?? chat.lastMessage.sender?.name;
           const displayName =
             (isGroup ? groupNames.get(chat.chatId) : undefined) ??
             contact?.name ??
-            chat.lastMessage.sender?.name ??
-            (isGroup ? 'Grupo' : formatPhone(chat.chatId.split('@')[0] ?? chat.chatId));
+            whatsappName ??
+            (isGroup ? 'Grupo' : formatPhone(resolvedPhone ?? chat.chatId.split('@')[0] ?? chat.chatId));
 
           allConversations.push({
             chatId: chat.chatId,
@@ -228,6 +302,9 @@ export class InboxService {
             contact,
             displayName,
             isGroup,
+            ...(resolvedPhone ? { resolvedPhone } : {}),
+            ...(chat.avatarUrl ? { avatarUrl: chat.avatarUrl } : {}),
+            ...(whatsappName ? { whatsappName } : {}),
           });
         }
       } catch {
@@ -249,15 +326,23 @@ export class InboxService {
     return {
       conversations: paginated,
       pagination: { limit: query.limit, offset: query.offset, total: totalSum },
+      ...(Object.keys(syncByConnection).length ? { syncByConnection } : {}),
     };
   }
 
   async listMessages(actor: UserDto, connectionId: string, chatId: string, query: MessagesQuery): Promise<InboxMessagesPageDto> {
+    if (!(chatId.endsWith('@s.whatsapp.net') || chatId.endsWith('@lid'))) {
+      throw new NotFoundException({ statusCode: 404, message: 'Conversa não encontrada' });
+    }
     const conn = this.connectionOrThrow(actor, connectionId);
     const params = new URLSearchParams({ chatId, limit: String(query.limit) });
     if (query.before !== undefined) params.set('before', String(query.before));
     if (query.beforeId) params.set('beforeId', query.beforeId);
-    return this.baileygate<InboxMessagesPageDto>(conn, `/v1/instances/${encodeURIComponent(conn.instance)}/messages?${params.toString()}`);
+    const [page, sync] = await Promise.all([
+      this.baileygate<InboxMessagesPageDto>(conn, `/v1/instances/${encodeURIComponent(conn.instance)}/messages?${params.toString()}`),
+      this.syncStateOf(conn),
+    ]);
+    return { messages: page.messages, ...(sync ? { sync } : {}) };
   }
 
   async sendText(
@@ -353,7 +438,8 @@ export class InboxService {
   }
 
   private contactMatcher(tenantId: string, chatIds: string[]): (chatId: string) => InboxContactMatchDto | null {
-    const wants = chatIds.some((id) => id.endsWith('@s.whatsapp.net'));
+    // LID-only pages still match: callers pass the resolved PN JID as the key.
+    const wants = chatIds.some((id) => id.endsWith('@s.whatsapp.net') || id.endsWith('@lid'));
     if (!wants) return () => null;
     const rows = this.db
       .select({ id: contacts.id, name: contacts.name, phone: contacts.phone })

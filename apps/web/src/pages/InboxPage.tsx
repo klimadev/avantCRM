@@ -3,13 +3,16 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { ChannelSwitcher } from '../components/ChannelSwitcher';
 import { UnifiedConversationList } from '../components/UnifiedConversationList';
 import { Icon } from '../components/Icon';
+import { InboxAvatar } from '../components/InboxAvatar';
+import { InboxSyncBanner } from '../components/InboxSyncBanner';
+import { InboxContactPanel } from '../components/InboxContactPanel';
 import { apiRequest, errorMessage, apiUrl } from '../lib/api';
 import { InboxComposer, type ComposerQuotedReply } from '../components/InboxComposer';
 import { Sheet } from '../components/Sheet';
 import { formatDateTime, formatFileSize, formatPhone, formatTime } from '../lib/format';
 import { useAuth } from '../auth/auth-context';
 import '../styles/inbox.css';
-import type { ChannelConnectionDto, InboxChatSummaryDto, InboxMessageDto, UnifiedConversationDto, UnifiedConversationsPageDto } from '@avantcrm/contracts';
+import type { ChannelConnectionDto, InboxChatSummaryDto, InboxMessageDto, InboxSyncStateDto, UnifiedConversationDto, UnifiedConversationsPageDto } from '@avantcrm/contracts';
 
 const CHAT_LIMIT = 25;
 const MSG_LIMIT = 50;
@@ -362,6 +365,8 @@ export function InboxPage() {
   const [pageError, setPageError] = useState<string | null>(null);
   const [isMobile, setIsMobile] = useState(false);
   const [connectionsLoaded, setConnectionsLoaded] = useState(false);
+  const [syncByConnection, setSyncByConnection] = useState<Record<string, InboxSyncStateDto>>({});
+  const [contactPanelOpen, setContactPanelOpen] = useState(false);
 
   const activeConnection = useMemo(() => connections.find((c) => c.id === activeConnectionId) ?? null, [connections, activeConnectionId]);
 
@@ -586,6 +591,7 @@ export function InboxPage() {
           q,
         });
         const data = await apiRequest<UnifiedConversationsPageDto>(`/api/inbox/conversations?${qs}`);
+        if (data.syncByConnection) setSyncByConnection(data.syncByConnection);
         if (append) {
           setChats((prev) => [...prev, ...data.conversations]);
         } else {
@@ -613,9 +619,10 @@ export function InboxPage() {
         offset: String(append ? chatsLenRef.current : 0),
         q,
       });
-      const data = await apiRequest<{ chats: InboxChatSummaryDto[]; pagination: { limit: number; offset: number; total: number } }>(
+      const data = await apiRequest<{ chats: InboxChatSummaryDto[]; pagination: { limit: number; offset: number; total: number }; sync?: InboxSyncStateDto }>(
         `/api/inbox/connections/${encodeURIComponent(connectionId)}/chats?${qs}`,
       );
+      if (data.sync) setSyncByConnection((prev) => ({ ...prev, [connectionId]: data.sync! }));
         const enriched: UnifiedConversationDto[] = data.chats.map((chat) => ({
         ...chat,
         connectionId,
@@ -788,6 +795,21 @@ export function InboxPage() {
 
   const selectChat = useCallback((chat: UnifiedConversationDto) => {
     setSelectedChat(chat);
+    setContactPanelOpen(false);
+    // Foto preguiçosa: se o gate ainda não tem portrait, busca uma vez e
+    // atualiza a conversa selecionada (a lista pega na próxima sincronização).
+    if (!chat.avatarUrl && !chat.isGroup) {
+      void apiRequest<{ avatarUrl: string | null }>(
+        `/api/inbox/connections/${encodeURIComponent(chat.connectionId)}/chats/${encodeURIComponent(chat.chatId)}/picture`,
+      )
+        .then((data) => {
+          if (data.avatarUrl) {
+            setSelectedChat((prev) => (prev && prev.chatId === chat.chatId ? { ...prev, avatarUrl: data.avatarUrl! } : prev));
+            setChats((prev) => prev.map((c) => (c.chatId === chat.chatId ? { ...c, avatarUrl: data.avatarUrl! } : c)));
+          }
+        })
+        .catch(() => undefined);
+    }
     // INBOX-197: volta à conversa cacheada sem skeleton; o fetch reconcilia em segundo plano
     const cached = msgCacheRef.current.get(chat.chatId);
     setMessages(cached ?? []);
@@ -1243,6 +1265,27 @@ export function InboxPage() {
   const visibleMessages = sortedMessages.length > THREAD_RENDER_CAP ? sortedMessages.slice(-THREAD_RENDER_CAP) : sortedMessages;
   const hiddenOlderCount = sortedMessages.length - visibleMessages.length;
 
+  const bannerSync = useMemo<InboxSyncStateDto | null>(() => {
+    if (selectedChat) return syncByConnection[selectedChat.connectionId] ?? null;
+    if (activeConnectionId) return syncByConnection[activeConnectionId] ?? null;
+    const states = Object.values(syncByConnection);
+    return states.find((s) => s.state === 'syncing') ?? states.find((s) => s.state === 'error') ?? states[0] ?? null;
+  }, [selectedChat, activeConnectionId, syncByConnection]);
+
+  const bannerSyncConnectionName = useMemo(() => {
+    if (!bannerSync) return undefined;
+    const connId = selectedChat?.connectionId ?? activeConnectionId;
+    return connId ? connections.find((c) => c.id === connId)?.name : undefined;
+  }, [bannerSync, selectedChat, activeConnectionId, connections]);
+
+  const recentMedia = useMemo(() => {
+    if (!selectedChat) return [];
+    return sortedMessages
+      .filter((m) => m.type === 'media' && m.media?.path)
+      .slice(-6)
+      .map((m) => ({ id: m.id, src: mediaUrl(selectedChat.connectionId, m.media!.path), kind: m.media!.kind }));
+  }, [sortedMessages, selectedChat]);
+
   const charCount = draft.length;
   const MAX_TEXT_LENGTH = 4096;
   const exceedsMax = charCount > MAX_TEXT_LENGTH;
@@ -1399,19 +1442,21 @@ export function InboxPage() {
                     </button>
                   )}
                   <div className="inbox-thread-avatar">
-                    <span
-                      className="avatar"
-                      style={avatarStyleFor(selectedChat.displayName, threadRingColor ?? undefined)}
-                      aria-hidden="true"
-                    >
-                      {initials(selectedChat.displayName)}
-                    </span>
+                    <InboxAvatar
+                      name={selectedChat.displayName}
+                      avatarUrl={selectedChat.avatarUrl}
+                      style={threadRingColor ? ({ '--avatar-ring': threadRingColor } as CSSProperties) : undefined}
+                      size="md"
+                    />
                   </div>
                   <div className="inbox-thread-info">
                     <h2 className="inbox-thread-name">{selectedChat.displayName}</h2>
                     <div className="inbox-thread-sub">
-                      {selectedChat.isGroup ? 'Grupo' : selectedChat.contact ? 'Contato do CRM' : 'WhatsApp'}
+                      {selectedChat.contact ? 'Contato do CRM' : 'WhatsApp'}
                       {selectedChat.contact && ` · ${selectedChat.contact.name}`}
+                      {selectedChat.resolvedPhone && (
+                        <span className="inbox-thread-phone">{formatPhone(selectedChat.resolvedPhone)}</span>
+                      )}
                       <span className="inbox-channel-chip" aria-hidden="true">
                         <span className="inbox-chip-dot" style={{ backgroundColor: selectedChat.instanceColor }} aria-hidden="true" />
                         <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -1430,11 +1475,16 @@ export function InboxPage() {
                         <Icon name="user" size={11} /> {selectedChat.contact.name}
                       </span>
                     )}
-                    {selectedChat.isGroup && (
-                      <span className="inbox-chip group" aria-hidden="true">
-                        <Icon name="users" size={11} /> Grupo
-                      </span>
-                    )}
+                    <button
+                      type="button"
+                      className="inbox-contact-toggle"
+                      onClick={() => setContactPanelOpen((open) => !open)}
+                      aria-expanded={contactPanelOpen}
+                      aria-label="Ver dados do contato"
+                    >
+                      <Icon name="user" size={14} />
+                      <span className="inbox-contact-toggle-label">Contato</span>
+                    </button>
                     {selectedChatConnection && (
                       <span className="inbox-thread-status" aria-label={`Status do canal: ${selectedChatConnection.status === 'connected' ? 'online' : 'offline'}`}>
                         <span
@@ -1452,6 +1502,8 @@ export function InboxPage() {
                     )}
                   </div>
                 </header>
+
+                <InboxSyncBanner sync={bannerSync} connectionName={bannerSyncConnectionName} />
 
                 <div className="inbox-banner-slot" aria-hidden={!sendError || undefined}>
                   {sendError && (
@@ -1548,7 +1600,27 @@ export function InboxPage() {
               </>
             )}
           </div>
+          {selectedChat && contactPanelOpen && !isMobile && (
+            <InboxContactPanel
+              chat={selectedChat}
+              connection={selectedChatConnection}
+              recentMedia={recentMedia}
+              onZoomMedia={(item) => handleZoom({ src: item.src, kind: item.kind === 'video' ? 'video' : 'image', caption: selectedChat.displayName }, document.activeElement as HTMLElement)}
+              onClose={() => setContactPanelOpen(false)}
+            />
+          )}
         </>
+      )}
+      {selectedChat && contactPanelOpen && isMobile && (
+        <Sheet open onClose={() => setContactPanelOpen(false)} title="Dados do contato">
+          <InboxContactPanel
+            chat={selectedChat}
+            connection={selectedChatConnection}
+            recentMedia={recentMedia}
+            onZoomMedia={(item) => handleZoom({ src: item.src, kind: item.kind === 'video' ? 'video' : 'image', caption: selectedChat.displayName }, document.activeElement as HTMLElement)}
+            onClose={() => setContactPanelOpen(false)}
+          />
+        </Sheet>
       )}
       {lightboxNode}
     </section>
