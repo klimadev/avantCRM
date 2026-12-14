@@ -5,6 +5,21 @@ Todas as mudanças notáveis neste projeto serão documentadas neste arquivo.
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/),
 e este projeto adere a [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.4.0] - 2026-12-14
+
+### Novidade
+
+**Novidade** — Caixa de entrada do WhatsApp redesenhada: As conversas ganharam uma tela mais limpa e próxima do WhatsApp — lista com foto e nome, conversa com bolhas confortáveis e, no computador, um painel lateral com os dados do contato (nome no WhatsApp, telefone, canal e mídia recente). No celular, a conversa abre em tela cheia com o campo de mensagem fixo embaixo. Por enquanto, o acesso continua liberado apenas para a equipe de desenvolvimento.
+
+### Melhoria
+
+**Melhoria** — Sincronização visível: Enquanto o histórico ainda está sendo carregado, a caixa de entrada mostra o progresso real ("Sincronizando suas conversas… 64% · 67.883 mensagens carregadas") em vez de parecer travada. Você já pode usar as conversas que aparecem — as mais antigas chegam automaticamente.
+**Melhoria** — Nomes, telefones e fotos reais: As conversas agora mostram o nome salvo no WhatsApp, a foto de perfil e o número de telefone real — inclusive quando o WhatsApp entrega a conversa por aqueles códigos longos (LIDs): nós identificamos o número certo para você.
+
+### Correção
+
+**Correção** — Histórico e prévias corretos: Corrigimos as prévias que apareciam como "(sem conteúdo)" e o histórico que não carregava direito. A caixa de entrada agora traz só conversas individuais — grupos e newsletters ficam fora dela.
+
 ## [0.3.0] - 2026-12-13
 
 ### Novidade

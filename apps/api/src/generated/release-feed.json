@@ -1,6 +1,33 @@
 {
-  "currentVersion": "0.3.0",
+  "currentVersion": "0.4.0",
   "releases": [
+    {
+      "version": "0.4.0",
+      "releasedAt": "2026-12-14",
+      "summary": "Novidade: Caixa de entrada do WhatsApp redesenhada",
+      "items": [
+        {
+          "category": "feature",
+          "title": "Caixa de entrada do WhatsApp redesenhada",
+          "description": "As conversas ganharam uma tela mais limpa e próxima do WhatsApp — lista com foto e nome, conversa com bolhas confortáveis e, no computador, um painel lateral com os dados do contato (nome no WhatsApp, telefone, canal e mídia recente). No celular, a conversa abre em tela cheia com o campo de mensagem fixo embaixo. Por enquanto, o acesso continua liberado apenas para a equipe de desenvolvimento."
+        },
+        {
+          "category": "improvement",
+          "title": "Sincronização visível",
+          "description": "Enquanto o histórico ainda está sendo carregado, a caixa de entrada mostra o progresso real (\"Sincronizando suas conversas… 64% · 67.883 mensagens carregadas\") em vez de parecer travada. Você já pode usar as conversas que aparecem — as mais antigas chegam automaticamente."
+        },
+        {
+          "category": "improvement",
+          "title": "Nomes, telefones e fotos reais",
+          "description": "As conversas agora mostram o nome salvo no WhatsApp, a foto de perfil e o número de telefone real — inclusive quando o WhatsApp entrega a conversa por aqueles códigos longos (LIDs): nós identificamos o número certo para você."
+        },
+        {
+          "category": "fix",
+          "title": "Histórico e prévias corretos",
+          "description": "Corrigimos as prévias que apareciam como \"(sem conteúdo)\" e o histórico que não carregava direito. A caixa de entrada agora traz só conversas individuais — grupos e newsletters ficam fora dela."
+        }
+      ]
+    },
     {
       "version": "0.3.0",
       "releasedAt": "2026-12-13",
