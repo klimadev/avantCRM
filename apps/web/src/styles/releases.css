@@ -11,7 +11,7 @@
 .release-filters { display: flex; flex-wrap: wrap; gap: 4px; }
 .release-filters button { min-height: 30px; padding: 6px 10px; color: var(--ink-500); background: transparent; border: 1px solid transparent; border-radius: 8px; font-size: 10px; font-weight: 600; }
 .release-filters button:hover { color: var(--ink-950); background: var(--bg-subtle); }
-.release-filters button[aria-pressed="true"] { color: var(--ink-950); background: #fff; border-color: var(--border-strong); box-shadow: 0 1px 2px rgba(17, 19, 21, 0.05); }
+.release-filters button[aria-pressed="true"] { color: var(--ink-950); background: var(--bg-surface); border-color: var(--border-strong); box-shadow: 0 1px 2px rgba(17, 19, 21, 0.05); }
 .release-timeline { display: grid; margin: 0; padding: 0; list-style: none; }
 .release-milestone { position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 12px; outline: none; }
 .release-milestone:not(:last-child) { padding-bottom: 14px; }
@@ -19,9 +19,9 @@
 .release-milestone:last-child::before { display: none; }
 .release-milestone-marker { position: relative; z-index: 1; display: grid; width: 29px; height: 29px; place-items: center; color: var(--ink-500); background: var(--bg-subtle); border: 3px solid var(--bg-canvas); border-radius: 50%; box-shadow: 0 0 0 1px var(--border-strong); }
 .release-milestone.is-current .release-milestone-marker { color: var(--orange-600); background: var(--orange-100); box-shadow: 0 0 0 1px var(--orange-200); }
-.release-entry { min-width: 0; overflow: hidden; background: #fff; border: 1px solid var(--border); border-radius: 10px; transition: border-color 160ms var(--ease-snappy), box-shadow 160ms var(--ease-snappy); }
+.release-entry { min-width: 0; overflow: hidden; background: var(--bg-surface); border: 1px solid var(--border); border-radius: 10px; transition: border-color 160ms var(--ease-snappy), box-shadow 160ms var(--ease-snappy); }
 .release-milestone.is-highlighted .release-entry { border-color: var(--orange-500); box-shadow: 0 0 0 3px var(--orange-100); }
-.release-milestone:focus-visible .release-entry { outline: 3px solid rgba(250, 84, 28, 0.35); outline-offset: 2px; }
+.release-milestone:focus-visible .release-entry { outline: 3px solid rgba(255, 106, 43, 0.35); outline-offset: 2px; }
 .release-entry-header { display: grid; gap: 7px; padding: 13px 15px; border-bottom: 1px solid var(--border); }
 .release-entry-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .release-entry-heading > div { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
@@ -51,7 +51,7 @@
 .release-announcement-intro p { color: var(--ink-500); font-size: 12px; line-height: 1.55; }
 .release-announcement-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .release-announcement-list li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 9px; padding: 10px; background: var(--bg-sidebar); border: 1px solid var(--border); border-radius: 9px; }
-.release-announcement-list li > span { display: grid; width: 28px; height: 28px; place-items: center; color: var(--orange-600); background: #fff; border-radius: 7px; }
+.release-announcement-list li > span { display: grid; width: 28px; height: 28px; place-items: center; color: var(--orange-600); background: var(--bg-surface); border-radius: 7px; }
 .release-announcement-list li > div { min-width: 0; }
 .release-announcement-list strong { display: block; overflow-wrap: anywhere; font-size: 11px; }
 .release-announcement-list p { margin-top: 3px; overflow-wrap: anywhere; color: var(--ink-500); font-size: 10px; line-height: 1.45; }

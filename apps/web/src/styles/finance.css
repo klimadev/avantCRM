@@ -1,14 +1,14 @@
 .finance-page { display: grid; gap: 20px; }
-.finance-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: hidden; background: #fff; border: 1px solid var(--border); border-radius: 16px; }
+.finance-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: hidden; background: var(--bg-surface); border: 1px solid var(--border); border-radius: 16px; }
 .finance-kpi { display: grid; gap: 12px; min-width: 0; padding: 16px; border-left: 1px solid var(--border); }
 .finance-kpi:first-child { border-left: 0; }
 .finance-kpi header { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--ink-500); font-size: 12px; }
 .finance-kpi-icon { display: grid; flex: 0 0 auto; width: 28px; height: 28px; place-items: center; color: var(--orange-600); background: var(--orange-100); border-radius: 8px; }
 .finance-kpi strong { overflow-wrap: anywhere; font-size: 22px; font-weight: 800; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; }
 .finance-kpi footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--ink-400); font-size: 11px; }
-.finance-kpi-badge { padding: 2px 6px; color: var(--success); background: #e6f7ee; border-radius: 999px; font-size: 9px; font-weight: 700; white-space: nowrap; }
+.finance-kpi-badge { padding: 2px 6px; color: var(--success); background: var(--success-100); border-radius: 999px; font-size: 9px; font-weight: 700; white-space: nowrap; }
 .finance-main-grid { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(0, 2fr); gap: 20px; align-items: stretch; }
-.finance-card { min-width: 0; padding: 20px; background: #fff; border: 1px solid var(--border); border-radius: 16px; }
+.finance-card { min-width: 0; padding: 20px; background: var(--bg-surface); border: 1px solid var(--border); border-radius: 16px; }
 .finance-card-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 .finance-card-header h2 { font-size: 14px; font-weight: 700; }
 .finance-card-header p { margin-top: 3px; color: var(--ink-500); font-size: 11px; line-height: 1.5; }
@@ -20,7 +20,7 @@
 .finance-gauge-center { position: absolute; right: 0; bottom: 8px; left: 0; text-align: center; }
 .finance-gauge-center > div { display: flex; align-items: center; justify-content: center; gap: 5px; }
 .finance-gauge-center strong { font-size: 30px; font-weight: 800; line-height: 1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
-.finance-gauge-center span { padding: 2px 6px; color: var(--success); background: #e6f7ee; border-radius: 999px; font-size: 10px; font-weight: 700; }
+.finance-gauge-center span { padding: 2px 6px; color: var(--success); background: var(--success-100); border-radius: 999px; font-size: 10px; font-weight: 700; }
 .finance-gauge-center p { margin-top: 5px; color: var(--ink-500); font-size: 11px; }
 .finance-diagnosis { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--border); }
 .finance-diagnosis strong { font-size: 12px; }
@@ -35,9 +35,9 @@
 .finance-stage-value { fill: var(--ink-950); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .finance-stage-meta { fill: var(--ink-500); font-size: 11px; font-variant-numeric: tabular-nums; }
 .finance-health-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.finance-health-item { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 14px; background: #fafbfc; border: 1px solid var(--border); border-radius: 12px; }
-.finance-health-icon { display: grid; width: 34px; height: 34px; place-items: center; color: var(--success); background: #e6f7ee; border-radius: 9px; }
-.finance-health-item[data-alert="true"] { background: #fff8f2; border-color: var(--orange-200); }
+.finance-health-item { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 14px; background: var(--bg-surface); border: 1px solid var(--border); border-radius: 12px; }
+.finance-health-icon { display: grid; width: 34px; height: 34px; place-items: center; color: var(--success); background: var(--success-100); border-radius: 9px; }
+.finance-health-item[data-alert="true"] { background: var(--orange-50); border-color: var(--orange-200); }
 .finance-health-item[data-alert="true"] .finance-health-icon { color: var(--orange-600); background: var(--orange-100); }
 .finance-health-copy { display: grid; gap: 3px; }
 .finance-health-copy strong { font-size: 12px; }

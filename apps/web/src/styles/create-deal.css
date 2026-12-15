@@ -1,27 +1,27 @@
 /* Wizard do novo negócio dentro do <Sheet> lg (contrato único): altura
    cheia entre margens e alça mobile vêm do Sheet; aqui só o miolo. */
-.create-deal-wizard { --orange-700: #c2410c; min-height: 100%; }
+.create-deal-wizard { --orange-700: var(--orange-600); min-height: 100%; }
 .create-deal-wizard :is(button, [href], input, select, textarea):focus-visible { outline: 2px solid var(--orange-700); outline-offset: 2px; }
 .create-deal-stepper { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 0 0 20px; padding: 0; list-style: none; }
 .create-deal-stepper li { position: relative; display: flex; min-width: 0; align-items: center; gap: 7px; padding: 7px 8px; color: var(--ink-500); border-bottom: 2px solid var(--border); font-size: 10px; font-weight: 700; transition: color 180ms, border-color 180ms; }
 .create-deal-stepper li.current { color: var(--orange-700); border-color: var(--orange-500); }
 .create-deal-stepper li.complete { color: var(--ink-950); border-color: var(--ink-950); }
 .create-deal-step-marker { display: inline-grid; flex: 0 0 auto; width: 20px; height: 20px; place-items: center; color: var(--ink-700); background: var(--bg-subtle); border: 1px solid var(--border-strong); border-radius: 50%; font-size: 9px; }
-.create-deal-stepper li.current .create-deal-step-marker { color: #fff; background: var(--orange-700); border-color: var(--orange-700); }
-.create-deal-stepper li.complete .create-deal-step-marker { color: #fff; background: var(--ink-950); border-color: var(--ink-950); }
+.create-deal-stepper li.current .create-deal-step-marker { color: var(--night-ink-on-accent); background: var(--orange-700); border-color: var(--orange-700); }
+.create-deal-stepper li.complete .create-deal-step-marker { color: var(--bg-surface); background: var(--ink-950); border-color: var(--ink-950); }
 .create-deal-form { display: flex; min-height: calc(100% - 48px); flex-direction: column; gap: 16px; }
 .create-deal-step-fields { display: grid; min-width: 0; gap: 14px; margin: 0; padding: 0; border: 0; }
 .create-deal-intro { color: var(--ink-700); font-size: 12px; font-weight: 600; line-height: 1.5; }
 .create-deal-mode { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px; background: var(--bg-subtle); border-radius: 10px; }
 .create-deal-mode button { min-height: 32px; padding: 7px 9px; color: var(--ink-700); background: transparent; border: 1px solid transparent; border-radius: 7px; font-size: 10px; font-weight: 700; transition: color 150ms, background 150ms, border-color 150ms; }
 .create-deal-mode button:hover:not(:disabled) { color: var(--ink-950); }
-.create-deal-mode button.active { color: var(--orange-700); background: #fff; border-color: var(--orange-200); box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04); }
+.create-deal-mode button.active { color: var(--orange-700); background: var(--bg-surface); border-color: var(--orange-200); box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04); }
 .create-deal-mode button:disabled { opacity: 0.45; }
 .create-deal-search { position: relative; display: block; }
 .create-deal-search > svg { position: absolute; top: 50%; left: 11px; z-index: 1; color: var(--ink-500); transform: translateY(-50%); pointer-events: none; }
 .create-deal-search .text-input { padding-left: 34px; }
 .create-deal-choices { display: grid; max-height: 260px; gap: 6px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
-.create-deal-choices li > button { display: flex; width: 100%; min-height: 52px; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 11px; color: var(--ink-700); text-align: left; background: #fff; border: 1px solid var(--border); border-radius: 9px; transition: background 150ms, border-color 150ms; }
+.create-deal-choices li > button { display: flex; width: 100%; min-height: 52px; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 11px; color: var(--ink-700); text-align: left; background: var(--bg-surface); border: 1px solid var(--border); border-radius: 9px; transition: background 150ms, border-color 150ms; }
 .create-deal-choices li > button:hover { background: var(--bg-sidebar); border-color: var(--border-strong); }
 .create-deal-choices li > button.selected { color: var(--ink-950); background: var(--orange-100); border-color: var(--orange-500); }
 .create-deal-choices li > button > span { display: grid; min-width: 0; gap: 3px; }

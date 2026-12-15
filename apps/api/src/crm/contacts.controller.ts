@@ -1,5 +1,5 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
-import { createContactSchema, type ContactDto, type ContactProfileDto, type CreateContactInput, type UserDto } from '@avantcrm/contracts';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { createContactSchema, updateContactSchema, type ContactDto, type ContactProfileDto, type CreateContactInput, type UpdateContactInput, type UserDto } from '@avantcrm/contracts';
 import { AuthGuard } from '../auth/auth.guard.js';
 import { CurrentUser } from '../auth/current-user.js';
 import { OriginGuard } from '../common/origin.guard.js';
@@ -23,6 +23,23 @@ export class ContactsController {
     @Body(new ZodValidationPipe(createContactSchema)) input: CreateContactInput,
   ): Promise<ContactDto> {
     return this.contacts.create(actor, input);
+  }
+
+  @Patch(':id')
+  @UseGuards(OriginGuard)
+  async update(
+    @CurrentUser() actor: UserDto,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(updateContactSchema)) input: UpdateContactInput,
+  ): Promise<ContactDto> {
+    return this.contacts.update(actor, id, input);
+  }
+
+  @Delete(':id')
+  @UseGuards(OriginGuard)
+  @HttpCode(204)
+  async remove(@CurrentUser() actor: UserDto, @Param('id') id: string): Promise<void> {
+    await this.contacts.remove(actor, id);
   }
 
   @Get(':id')

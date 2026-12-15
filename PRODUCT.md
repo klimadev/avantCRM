@@ -19,7 +19,7 @@ Precisa, direta e confiável. A interface deve transmitir controle operacional e
 ## Anti-references
 
 - Dashboards SaaS genéricos, com gradientes decorativos, glassmorphism ou métricas sem hierarquia.
-- Interfaces escuras neon, excesso de cartões arredondados e sombras difusas que descaracterizam a referência.
+- Interfaces escuras neon, excesso de cartões arredondados e sombras difusas que descaracterizam a referência. **Exceção datada (2026-12-14, decisão do usuário):** a direção **Noite de Operação** — dark neutro (canvas `#0E0E10`, superfícies em degraus de cinza, hairlines translúcidas, um acento laranja) — está autorizada para o shell e para Contatos. Não é neon: sem glow, glass, gradiente decorativo nem blur; a única sombra forte fica confinada ao rail flutuante. A vedação segue valendo para neon/glass/gradiente decorativo e para as demais páginas até redesenho próprio.
 - Ícones de bibliotecas ou fontes de ícones no lugar dos componentes SVG autorais.
 - Telas de IA, automações complexas ou omnichannel fora do escopo do produto.
 

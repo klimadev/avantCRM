@@ -1,10 +1,10 @@
-import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import type { ContactDto, ContactProfileDto, CreateContactInput, UserDto } from '@avantcrm/contracts';
+import { BadRequestException, HttpStatus, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import type { ContactDto, ContactProfileDto, CreateContactInput, UpdateContactInput, UserDto } from '@avantcrm/contracts';
 import { and, asc, eq } from 'drizzle-orm';
 import { requirePermission } from '../common/authorization.js';
 import { newId } from '../common/ids.js';
 import { DATABASE, type AppDatabase } from '../database/database.js';
-import { companies, contacts, users } from '../database/schema.js';
+import { campaignRecipients, companies, contacts, deals, users } from '../database/schema.js';
 import { toContactDto } from './contact.mapper.js';
 import { scopeCondition } from './data-scope.js';
 import { DealsService } from './deals.service.js';
@@ -78,6 +78,118 @@ export class ContactsService {
     this.db.insert(contacts).values(contact).run();
 
     return toContactDto(contact, company ?? null, this.ownerName(actor, contact.ownerId));
+  }
+
+  async update(actor: UserDto, id: string, input: UpdateContactInput): Promise<ContactDto> {
+    requirePermission(actor, 'vendas.create');
+    const existing = this.getContactRow(actor, id);
+
+    let company: typeof companies.$inferSelect | null | undefined;
+    if (input.companyPjId !== undefined) {
+      if (input.companyPjId === null) {
+        // Desvincular só faz sentido sem documento CNPJ (regra do create).
+        const effectiveDocType = input.document?.type ?? existing.documentType;
+        if (effectiveDocType === 'CNPJ') {
+          throw new BadRequestException({ statusCode: 400, message: 'Contato com CNPJ exige empresa vinculada' });
+        }
+        company = null;
+      } else {
+        company = this.db.select().from(companies)
+          .where(and(eq(companies.id, input.companyPjId), eq(companies.tenantId, actor.tenantId)))
+          .get() ?? null;
+        if (!company) throw new BadRequestException({ statusCode: 400, message: 'Empresa inválida' });
+      }
+    }
+
+    let documentType = existing.documentType;
+    let cnpj = existing.cnpj;
+    let cpf = existing.cpf;
+    if (input.document !== undefined) {
+      const normalized = normalizeDocument(input.document.value);
+      // O tipo declarado precisa bater com a quantidade de dígitos.
+      if (normalized.type !== input.document.type) {
+        throw new BadRequestException({ statusCode: 400, message: `Documento ${input.document.type} inválido` });
+      }
+      documentType = normalized.type;
+      cnpj = normalized.type === 'CNPJ' ? normalized.digits : null;
+      cpf = normalized.type === 'CPF' ? normalized.digits : null;
+      assertUniqueContactDocument(this.db, actor.tenantId, normalized.type, normalized.digits, id);
+      assertUniqueDocument(this.db, actor.tenantId, normalized.type, normalized.digits, input.companyPjId ?? existing.companyPjId ?? undefined);
+    }
+
+    const resolvedCompanyPjId = input.companyPjId === undefined ? existing.companyPjId : input.companyPjId;
+    if (documentType === 'CNPJ' && !resolvedCompanyPjId) {
+      throw new BadRequestException({ statusCode: 400, message: 'companyPjId é obrigatório para contato com CNPJ' });
+    }
+
+    let ownerId = existing.ownerId;
+    if (input.ownerId !== undefined) {
+      const owner = this.db.select({ id: users.id })
+        .from(users)
+        .where(and(eq(users.id, input.ownerId), eq(users.tenantId, actor.tenantId)))
+        .get();
+      if (!owner) throw new BadRequestException({ statusCode: 400, message: 'Responsável inválido' });
+      ownerId = input.ownerId;
+    }
+
+    const patch = {
+      name: input.name ?? existing.name,
+      roleTitle: input.roleTitle ?? existing.roleTitle,
+      email: input.email ?? existing.email,
+      phone: input.phone ?? existing.phone,
+      type: input.type ?? existing.type,
+      companyPjId: resolvedCompanyPjId,
+      ownerId,
+      documentType,
+      cnpj,
+      cpf,
+    };
+    this.db.update(contacts).set(patch).where(and(eq(contacts.id, id), eq(contacts.tenantId, actor.tenantId))).run();
+
+    const resolvedCompany = company !== undefined
+      ? company
+      : resolvedCompanyPjId
+        ? this.db.select().from(companies).where(and(eq(companies.id, resolvedCompanyPjId), eq(companies.tenantId, actor.tenantId))).get() ?? null
+        : null;
+    return toContactDto({ ...existing, ...patch }, resolvedCompany, this.ownerName(actor, ownerId));
+  }
+
+  async remove(actor: UserDto, id: string): Promise<void> {
+    requirePermission(actor, 'vendas.archive');
+    this.getContactRow(actor, id);
+
+    const linkedDeals = this.db.select({ id: deals.id }).from(deals)
+      .where(and(eq(deals.contactId, id), eq(deals.tenantId, actor.tenantId)))
+      .all();
+    if (linkedDeals.length > 0) {
+      throw new BadRequestException({
+        statusCode: HttpStatus.BAD_REQUEST,
+        message: 'Contato possui negócios vinculados e não pode ser excluído. Os negócios permanecem no cadastro.',
+      });
+    }
+    const linkedRecipients = this.db.select({ id: campaignRecipients.contactId }).from(campaignRecipients)
+      .where(eq(campaignRecipients.contactId, id))
+      .all();
+    if (linkedRecipients.length > 0) {
+      throw new BadRequestException({
+        statusCode: HttpStatus.BAD_REQUEST,
+        message: 'Contato possui destinatários de campanha vinculados e não pode ser excluído.',
+      });
+    }
+
+    this.db.delete(contacts).where(and(eq(contacts.id, id), eq(contacts.tenantId, actor.tenantId))).run();
+  }
+
+  private getContactRow(actor: UserDto, id: string) {
+    const row = this.db.select().from(contacts)
+      .where(and(
+        eq(contacts.id, id),
+        eq(contacts.tenantId, actor.tenantId),
+        scopeCondition(actor, contacts.ownerId),
+      ))
+      .get();
+    if (!row) throw new NotFoundException({ statusCode: 404, message: 'Contato não encontrado' });
+    return row;
   }
 
   async profile(actor: UserDto, id: string): Promise<ContactProfileDto> {

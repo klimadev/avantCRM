@@ -69,6 +69,7 @@ export function assertUniqueContactDocument(
   tenantId: string,
   type: DocumentType,
   digits: string,
+  excludeContactId?: string,
 ): void {
   const rows = db
     .select({ id: contacts.id, documentType: contacts.documentType, cnpj: contacts.cnpj, cpf: contacts.cpf })
@@ -77,6 +78,7 @@ export function assertUniqueContactDocument(
     .all();
 
   const conflict = rows.some((row) => {
+    if (excludeContactId && row.id === excludeContactId) return false;
     if (row.documentType !== type) return false;
     if (type === 'CNPJ') return row.cnpj?.replace(/\D/g, '') === digits;
     return row.cpf?.replace(/\D/g, '') === digits;

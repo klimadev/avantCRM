@@ -68,6 +68,18 @@ export function AppLayout() {
   const [logoutError, setLogoutError] = useState<string | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
   const [leavingImpersonation, setLeavingImpersonation] = useState(false);
+  // Rail flutuante Noite: colapsado 72 / expandido 248, persistido. Hover-peek
+  // (flyout por cima, ícones imóveis) e tooltip ocorrem no CSS (delay 250/400ms).
+  const [railCollapsed, setRailCollapsed] = useState<boolean>(() => {
+    try { return localStorage.getItem('avant-rail-collapsed') === '1'; } catch { return false; }
+  });
+  const toggleRail = useCallback(() => {
+    setRailCollapsed((value) => {
+      const next = !value;
+      try { localStorage.setItem('avant-rail-collapsed', next ? '1' : '0'); } catch { /* sessão sem storage */ }
+      return next;
+    });
+  }, []);
   const page = pageTitles[location.pathname] ?? pageTitles['/dashboard'];
   const closeCommand = useCallback(() => setCommandOpen(false), []);
 
@@ -115,7 +127,7 @@ export function AppLayout() {
     <div className="app-canvas" data-releases-ready={!releasesLoading}>
       <div className="app-frame">
         {menuOpen && <button className="nav-scrim" aria-label="Fechar navegação" type="button" onClick={() => setMenuOpen(false)} />}
-        <aside className={`sidebar${menuOpen ? ' is-open' : ''}`} aria-label="Navegação principal">
+        <aside className={`sidebar rail${menuOpen ? ' is-open' : ''}${railCollapsed ? ' is-collapsed' : ''}`} aria-label="Navegação principal" data-collapsed={railCollapsed}>
           <div className="brand"><BrandMark /><div><strong>avantCRM</strong><span>{location.pathname === '/platform' ? 'Console SaaS' : 'Operação comercial'}</span></div></div>
           {user.isSuperAdmin && !user.impersonatedTenantId && <div className="shell-plane-switch" aria-label="Alternar plano de trabalho"><button type="button" className={location.pathname !== '/platform' ? 'is-active' : ''} onClick={() => { void navigate('/dashboard'); }}>Operação</button><button type="button" className={location.pathname === '/platform' ? 'is-active' : ''} onClick={() => { void navigate('/platform'); }}>Console SaaS</button></div>}
           <button className="shell-search-button" type="button" data-testid="command-button" aria-label="Buscar" aria-keyshortcuts="Control+k Meta+k" onClick={() => setCommandOpen(true)}><Icon name="search" size={15} /><span>Buscar…</span><kbd aria-hidden="true">Ctrl+K</kbd></button>
@@ -142,7 +154,10 @@ export function AppLayout() {
             })}
           </nav>
           <div className="sidebar-spacer" />
-          <div className="sidebar-user"><span className="avatar" style={{ backgroundColor: user.color }}>{user.initials}</span><div className="user-copy"><strong>{user.name}</strong><span>{user.role.name}</span></div><button className="icon-button logout-button" type="button" data-testid="logout-button" onClick={() => { void handleLogout(); }} disabled={loggingOut} aria-label={loggingOut ? 'Saindo…' : 'Sair da conta'} title="Sair da conta"><Icon name="logout" size={17} /></button></div>
+          <div className="rail-footer">
+            <button className="rail-toggle" type="button" onClick={toggleRail} aria-expanded={!railCollapsed} aria-label={railCollapsed ? 'Expandir navegação' : 'Recolher navegação'} title={railCollapsed ? 'Expandir navegação' : 'Recolher navegação'}><Icon name={railCollapsed ? 'chevrons-right' : 'chevrons-left'} size={16} /><span className="rail-label">{railCollapsed ? 'Expandir' : 'Recolher'}</span></button>
+            <div className="sidebar-user"><span className="avatar" style={{ backgroundColor: user.color }}>{user.initials}</span><div className="user-copy"><strong>{user.name}</strong><span>{user.role.name}</span></div><button className="icon-button logout-button" type="button" data-testid="logout-button" onClick={() => { void handleLogout(); }} disabled={loggingOut} aria-label={loggingOut ? 'Saindo…' : 'Sair da conta'} title="Sair da conta"><Icon name="logout" size={17} /></button></div>
+          </div>
         </aside>
         <div className="workspace">
           <header className="topbar">

@@ -962,6 +962,17 @@ export const createContactSchema = z.object({
   path: ['document'],
 });
 
+export const updateContactSchema = z.object({
+  name: z.string().trim().min(2).max(160).optional(),
+  roleTitle: z.string().trim().min(2).max(120).optional(),
+  email: z.string().trim().max(254).transform((value) => value.toLowerCase()).refine((value) => value === '' || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value), { message: 'E-mail inválido' }).optional(),
+  phone: z.string().trim().min(8).max(32).optional(),
+  type: z.enum(['Lead', 'Cliente']).optional(),
+  document: documentInputSchema.optional(),
+  companyPjId: z.string().min(1).nullable().optional(),
+  ownerId: z.string().min(1).optional(),
+}).refine((data) => Object.keys(data).length > 0, { message: 'Informe ao menos um campo para atualizar' });
+
 export const moveDealSchema = z.object({ targetStageId: z.string().min(1) });
 export const checklistSchema = z.object({ done: z.boolean() });
 export const outcomeSchema = z.object({ status: z.enum(['WON', 'LOST', 'ARCHIVED']) });
@@ -1164,6 +1175,7 @@ export type LoginInput = z.infer<typeof loginSchema>;
 export type SetupInput = z.infer<typeof setupSchema>;
 export type CreateDealInput = z.infer<typeof createDealSchema>;
 export type CreateContactInput = z.infer<typeof createContactSchema>;
+export type UpdateContactInput = z.infer<typeof updateContactSchema>;
 export type MoveDealInput = z.infer<typeof moveDealSchema>;
 export type CreateTaskInput = z.infer<typeof createTaskSchema>;
 export type UpdateTaskInput = z.infer<typeof updateTaskSchema>;

@@ -44,7 +44,7 @@
 }
 
 .funnel-select__control:focus-visible {
-  box-shadow: 0 0 0 3px rgba(250, 84, 28, 0.16);
+  box-shadow: 0 0 0 3px rgba(255, 106, 43, 0.16);
 }
 
 .funnel-select__control:disabled {

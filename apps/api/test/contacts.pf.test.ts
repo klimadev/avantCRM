@@ -166,4 +166,67 @@ describe('ContactsService PF/PJ/vinculada', () => {
       document: { type: 'CPF', value: '111.444.777-35' },
     })).rejects.toBeInstanceOf(ConflictException);
   });
+
+  it('atualiza contato: campos, dono e documento do próprio contato sem conflito', async () => {
+    const created = await service.create(actor, {
+      name: 'Maria Teste',
+      roleTitle: 'Analista',
+      email: 'maria@example.com',
+      phone: '(11) 99999-7777',
+      type: 'Lead',
+      document: { type: 'CPF', value: '529.982.247-25' },
+    });
+    const updated = await service.update(actor, created.id, {
+      name: 'Maria Atualizada',
+      type: 'Cliente',
+      ownerId: 'm-carla',
+      document: { type: 'CPF', value: '52998224725' },
+    });
+    expect(updated.name).toBe('Maria Atualizada');
+    expect(updated.type).toBe('Cliente');
+    expect(updated.ownerId).toBe('m-carla');
+    expect(updated.cpf).toBe('52998224725');
+  });
+
+  it('atualiza rejeita documento de outro contato e dono inválido', async () => {
+    const first = await service.create(actor, {
+      name: 'Primeira',
+      roleTitle: 'Analista',
+      email: 'p@example.com',
+      phone: '(11) 99999-8888',
+      type: 'Lead',
+      document: { type: 'CPF', value: '529.982.247-25' },
+    });
+    const second = await service.create(actor, {
+      name: 'Segunda',
+      roleTitle: 'Analista',
+      email: 's@example.com',
+      phone: '(11) 99999-8889',
+      type: 'Lead',
+    });
+    await expect(service.update(actor, second.id, {
+      document: { type: 'CPF', value: '529.982.247-25' },
+    })).rejects.toBeInstanceOf(ConflictException);
+    await expect(service.update(actor, first.id, { ownerId: 'nao-existe' }))
+      .rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('exclui contato sem negócios; bloqueia com negócios vinculados', async () => {
+    // m-lucas (seed) não tem vendas.archive: concede só para exercitar o delete.
+    const remover: UserDto = { ...actor, role: { ...actor.role, permissions: [...actor.role.permissions, 'vendas.archive'] } };
+    const created = await service.create(actor, {
+      name: 'Para Excluir',
+      roleTitle: 'Analista',
+      email: 'e@example.com',
+      phone: '(11) 99999-6666',
+      type: 'Lead',
+    });
+    await expect(service.remove(actor, created.id)).rejects.toBeInstanceOf(Error);
+    await service.remove(remover, created.id);
+    expect((await service.list(actor)).some((c) => c.id === created.id)).toBe(false);
+
+    await expect(service.remove(remover, 'c-1')).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.update(actor, 'contato-inexistente', { name: 'X' }))
+      .rejects.toThrowError(/não encontrado/);
+  });
 });

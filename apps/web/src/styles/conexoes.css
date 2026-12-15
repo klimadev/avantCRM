@@ -250,7 +250,7 @@
      desligamos a iteração explicitamente).
    - [PAIR-005] Motion 150-250ms ease-out-expo, só transform/opacity. */
 :root {
-  --qr-bg: #fff;
+  --qr-bg: var(--bg-surface);
 }
 
 .parear { display: grid; gap: 14px; justify-items: center; }
@@ -260,7 +260,7 @@
 .parear-step-active .parear-step-rail { background: var(--orange-500); }
 .parear-step-done { color: var(--ink-500); font-weight: 600; }
 .parear-step-num { display: grid; width: 22px; height: 22px; place-items: center; border-radius: 50%; background: var(--bg-subtle); color: var(--ink-700); font-size: 11px; font-weight: 800; }
-.parear-step-active .parear-step-num { background: var(--orange-500); color: #fff; }
+.parear-step-active .parear-step-num { background: var(--orange-500); color: var(--night-ink-on-accent); }
 
 .parear-instruction { margin: 0; text-align: center; font-size: 13px; font-weight: 600; color: var(--ink-950); line-height: 1.45; }
 .parear-live { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: var(--ink-700); }

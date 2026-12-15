@@ -6,7 +6,7 @@
    -workbench (filha direta do painel); âncora flush à direita + alça
    mobile/snap vêm do Sheet (variante B imersiva). Mobile 100dvw pelo
    .sheet-panel-mobile. Desde a geometria flush: min(1240px, 100vw). */
-.funnel-config { --orange-700: #c2410c; }
+.funnel-config { --orange-700: var(--orange-600); }
 .sheet-panel:has(> .sheet-body > .funnel-config-workbench) { width: min(1240px, 100vw); }
 
 /* Mobile <768px: o :has acima (especificidade maior) venceria o
@@ -20,21 +20,21 @@
 .funnel-config * { min-width: 0; }
 .funnel-config-intro { max-width: 58ch; margin: 0; color: var(--ink-500); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; text-wrap: pretty; }
 .funnel-config-layout { display: grid; grid-template-columns: minmax(216px, 0.64fr) minmax(0, 2.36fr); gap: 16px; align-items: start; }
-.funnel-config-funnels { padding: 16px; background: #f8f9fb; border: 1px solid var(--border); border-radius: 16px; }
+.funnel-config-funnels { padding: 16px; background: var(--bg-subtle); border: 1px solid var(--border); border-radius: 16px; }
 .funnel-config-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
 .funnel-config-heading h3, .funnel-config-form h4, .funnel-guard-requirements h4 { margin: 0; color: var(--ink-950); font-size: 13px; font-weight: 750; line-height: 1.4; }
 .funnel-config-heading p, .funnel-config-form p { margin: 4px 0 0; color: var(--ink-500); font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; text-wrap: pretty; }
-.funnel-config .funnel-config-count { display: grid; min-width: 24px; height: 24px; flex: 0 0 auto; padding: 0 6px; place-items: center; color: var(--ink-600); background: #fff; border: 1px solid var(--border); border-radius: 999px; font-size: 10px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.funnel-config .funnel-config-count { display: grid; min-width: 24px; height: 24px; flex: 0 0 auto; padding: 0 6px; place-items: center; color: var(--ink-600); background: var(--bg-surface); border: 1px solid var(--border); border-radius: 999px; font-size: 10px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .funnel-config-list { display: grid; gap: 8px; }
-.funnel-config-funnel { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 10px; align-items: center; width: 100%; min-height: 64px; padding: 12px; color: var(--ink-700); text-align: left; background: #fff; border: 1px solid var(--border); border-radius: 12px; transition: background-color 180ms, border-color 180ms, color 180ms; }
+.funnel-config-funnel { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 10px; align-items: center; width: 100%; min-height: 64px; padding: 12px; color: var(--ink-700); text-align: left; background: var(--bg-surface); border: 1px solid var(--border); border-radius: 12px; transition: background-color 180ms, border-color 180ms, color 180ms; }
 .funnel-config-funnel:hover:not(:disabled) { background: var(--bg-subtle); border-color: var(--border-strong); }
-.funnel-config-funnel.selected { color: var(--ink-950); background: #fff7f3; border-color: var(--orange-500); }
+.funnel-config-funnel.selected { color: var(--ink-950); background: var(--orange-50); border-color: var(--orange-500); }
 .funnel-config-funnel-copy, .funnel-stage-copy { display: grid; min-width: 0; gap: 4px; }
 .funnel-config-funnel strong, .funnel-stage-copy strong { overflow: hidden; color: inherit; font-size: 12px; font-weight: 700; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
 .funnel-config-funnel small, .funnel-stage-copy small { color: var(--ink-500); font-size: 10px; line-height: 1.4; }
 .funnel-config-current, .funnel-stage-current { display: inline-flex; align-items: center; gap: 4px; color: var(--orange-700); font-size: 10px; font-weight: 700; white-space: nowrap; }
-.funnel-config-dot { display: block; width: 10px; height: 10px; flex: 0 0 auto; border-radius: 50%; box-shadow: 0 0 0 2px #fff; }
-.funnel-config-create { margin-top: 16px; overflow: hidden; background: #fff; border: 1px solid var(--border); border-radius: 12px; }
+.funnel-config-dot { display: block; width: 10px; height: 10px; flex: 0 0 auto; border-radius: 50%; box-shadow: 0 0 0 2px var(--bg-surface); }
+.funnel-config-create { margin-top: 16px; overflow: hidden; background: var(--bg-surface); border: 1px solid var(--border); border-radius: 12px; }
 .funnel-config-create summary { display: grid; grid-template-columns: 28px minmax(0, 1fr) 16px; gap: 8px; align-items: center; padding: 12px; cursor: pointer; list-style: none; }
 .funnel-config-create summary::-webkit-details-marker { display: none; }
 .funnel-config-create summary > span:nth-child(2) { display: grid; gap: 2px; }
@@ -46,21 +46,21 @@
 .funnel-config-form { display: grid; gap: 12px; }
 .funnel-config-form .button { justify-self: start; max-width: 100%; }
 .funnel-config-create-form { padding: 12px; border-top: 1px solid var(--border); }
-.funnel-color-input { width: 56px; height: 36px; padding: 4px; background: #fff; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; }
+.funnel-color-input { width: 56px; height: 36px; padding: 4px; background: var(--bg-surface); border: 1px solid var(--border); border-radius: 8px; cursor: pointer; }
 .funnel-config-default { width: 100%; justify-content: center; margin-top: 8px; }
 .funnel-config-main { display: grid; min-width: 0; gap: 16px; align-content: start; }
-.funnel-config-rename { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 16px; background: #fff; border: 1px solid var(--border); border-radius: 13px; }
+.funnel-config-rename { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 16px; background: var(--bg-surface); border: 1px solid var(--border); border-radius: 13px; }
 .funnel-config-rename-field { display: flex; flex: 1; align-items: center; gap: 12px; }
 .funnel-config-rename .field { flex: 1; }
-.funnel-config-stages-layout { display: grid; grid-template-columns: minmax(250px, 0.88fr) minmax(0, 1.4fr); overflow: hidden; background: #fff; border: 1px solid var(--border); border-radius: 16px; }
+.funnel-config-stages-layout { display: grid; grid-template-columns: minmax(250px, 0.88fr) minmax(0, 1.4fr); overflow: hidden; background: var(--bg-surface); border: 1px solid var(--border); border-radius: 16px; }
 .funnel-stage-panel, .funnel-guard-panel { min-width: 0; padding: 20px; }
-.funnel-stage-panel { background: #f8f9fb; border-right: 1px solid var(--border); }
+.funnel-stage-panel { background: var(--bg-subtle); border-right: 1px solid var(--border); }
 .funnel-stage-list { display: grid; gap: 8px; }
-.funnel-stage-row { display: flex; align-items: center; gap: 4px; padding: 8px; background: #fff; border: 1px solid var(--border); border-radius: 12px; transition: background-color 180ms, border-color 180ms; }
-.funnel-stage-row.selected { background: #fff7f3; border-color: var(--orange-500); }
+.funnel-stage-row { display: flex; align-items: center; gap: 4px; padding: 8px; background: var(--bg-surface); border: 1px solid var(--border); border-radius: 12px; transition: background-color 180ms, border-color 180ms; }
+.funnel-stage-row.selected { background: var(--orange-50); border-color: var(--orange-500); }
 .funnel-stage-select { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 8px; align-items: center; flex: 1; padding: 4px; color: var(--ink-950); text-align: left; background: transparent; border: 0; border-radius: 8px; }
 .funnel-stage-position { display: grid; width: 28px; height: 28px; place-items: center; color: var(--ink-600); background: var(--bg-subtle); border-radius: 8px; font-size: 11px; font-weight: 750; font-variant-numeric: tabular-nums; }
-.funnel-stage-row.selected .funnel-stage-position { color: #fff; background: var(--orange-700); }
+.funnel-stage-row.selected .funnel-stage-position { color: var(--night-ink-on-accent); background: var(--orange-700); }
 .funnel-stage-actions { display: flex; flex: 0 0 auto; gap: 2px; }
 .funnel-stage-actions .icon-button { width: 32px; height: 32px; }
 .funnel-stage-actions .icon-button:disabled { opacity: 0.28; }
@@ -75,9 +75,9 @@
 .funnel-guard-requirements { margin-top: 20px; }
 .funnel-guard-requirements .funnel-config-heading { margin-bottom: 12px; }
 .funnel-guard-list { display: grid; gap: 8px; }
-.funnel-guard-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; background: #fff; border: 1px solid var(--border); border-radius: 12px; cursor: pointer; transition: background-color 180ms, border-color 180ms; }
+.funnel-guard-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; background: var(--bg-surface); border: 1px solid var(--border); border-radius: 12px; cursor: pointer; transition: background-color 180ms, border-color 180ms; }
 .funnel-guard-item:hover { border-color: var(--border-strong); }
-.funnel-guard-item.selected { background: #fff7f3; border-color: var(--orange-500); }
+.funnel-guard-item.selected { background: var(--orange-50); border-color: var(--orange-500); }
 .funnel-guard-item > span { display: grid; gap: 4px; }
 .funnel-guard-item strong { font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
 .funnel-guard-item small { color: var(--ink-500); font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 10px; line-height: 1.4; overflow-wrap: anywhere; }
@@ -91,13 +91,13 @@
 .funnel-catalog-actions .button:only-child { margin-left: auto; }
 .funnel-config :is(button, [href], input, select, textarea, summary):focus-visible { outline: 2px solid var(--orange-700); outline-offset: 2px; }
 .funnel-config button:disabled, .funnel-config input:disabled { cursor: not-allowed; }
-.form-success { display: flex; align-items: flex-start; gap: 8px; padding: 12px; color: var(--success); background: #e6f7ee; border: 1px solid #a7f3d0; border-radius: 10px; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.form-success { display: flex; align-items: flex-start; gap: 8px; padding: 12px; color: var(--success); background: var(--success-100); border: 1px solid var(--success-300); border-radius: 10px; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
 
 /* Notas, produtos e acesso ao perfil no drawer do negócio */
 .contact-profile-link { display: inline-flex; align-items: center; gap: 5px; justify-self: start; color: var(--orange-600); font-size: 10px; font-weight: 700; text-decoration: none; }
 .contact-profile-link:hover { text-decoration: underline; }
 .deal-product-list, .deal-note-list { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
-.deal-product-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 8px 9px; background: #fcfcfd; border: 1px solid var(--border); border-radius: 9px; }
+.deal-product-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 8px 9px; background: var(--bg-surface); border: 1px solid var(--border); border-radius: 9px; }
 .deal-product-info { display: grid; gap: 3px; }
 .deal-product-info strong { font-size: 11px; }
 .deal-product-info span { color: var(--ink-500); font-size: 9px; }
@@ -109,7 +109,7 @@
 .deal-detail-form .button { justify-self: end; }
 .deal-product-form { grid-template-columns: minmax(0, 1fr) 70px auto; align-items: end; }
 .deal-product-form .button { align-self: end; }
-.deal-note { padding: 10px; background: #fcfcfd; border: 1px solid var(--border); border-radius: 9px; }
+.deal-note { padding: 10px; background: var(--bg-surface); border: 1px solid var(--border); border-radius: 9px; }
 .deal-note-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; color: var(--ink-500); font-size: 9px; }
 .deal-note-meta strong { color: var(--ink-700); font-size: 10px; }
 .deal-note p { color: var(--ink-700); font-size: 11px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }

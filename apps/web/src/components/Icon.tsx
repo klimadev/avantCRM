@@ -7,7 +7,7 @@ export type IconName =
   | 'edit' | 'export' | 'external' | 'eye' | 'eye-off' | 'filter' | 'finance' | 'flag'
   | 'funnel' | 'gear' | 'grid' | 'home' | 'kanban' | 'layers' | 'list'
   | 'lock' | 'logout' | 'mail' | 'menu' | 'pause' | 'phone' | 'play' | 'plus' | 'chevron-left' | 'paperclip'
-  | 'receipt' | 'refresh' | 'search' | 'shield' | 'spark' | 'target' | 'task'
+  | 'receipt' | 'refresh' | 'search' | 'shield' | 'spark' | 'target' | 'task' | 'chevrons-left' | 'chevrons-right' | 'whatsapp'
   | 'team' | 'timer' | 'trash' | 'trophy' | 'user' | 'users' | 'warning'
   | 'x-circle';
 
@@ -160,6 +160,12 @@ function iconPath(name: IconName) {
       return <><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M9 7V5h6v2M3 12h18" /></>;
     case 'users':
       return <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20v-1.5A4.5 4.5 0 0 1 7 14h4a4.5 4.5 0 0 1 4.5 4.5V20" /><path d="M17 11a3 3 0 1 0-2-5.2M21.5 20v-1.2a4 4 0 0 0-3-3.9" /></>;
+    case 'chevrons-left':
+      return <><path d="m11 5-7 7 7 7" /><path d="m19 5-7 7 7 7" /></>;
+    case 'chevrons-right':
+      return <><path d="m13 5 7 7-7 7" /><path d="m5 5 7 7-7 7" /></>;
+    case 'whatsapp':
+      return <><path d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3Z" /><path d="M9 10.5c.5 2 2.5 4 4.5 4.5l1-1.5-2.5-1-1 .5c-.8-.6-1.4-1.2-2-2l.5-1-1-2.5Z" /></>;
     case 'kanban':
       return <><rect x="3" y="4" width="5" height="16" rx="1.5" /><rect x="10" y="4" width="5" height="11" rx="1.5" /><rect x="17" y="4" width="4" height="14" rx="1.5" /></>;
   }
@@ -168,9 +174,9 @@ function iconPath(name: IconName) {
 export function BrandMark({ size = 34 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 36 36" role="img" aria-label="avantCRM">
-      <rect width="36" height="36" rx="10" fill="#111315" />
-      <path d="M9 23.5 14.2 11h3.2l2.5 6 3.3-6h3.5l-5.8 14h-3.4l-2-5-2.5 5Z" fill="#fff" />
-      <path d="M25.5 23.5h2" stroke="#FA541C" strokeWidth="2.5" strokeLinecap="round" />
+      <rect width="36" height="36" rx="10" fill="#121214" stroke="rgba(255,255,255,.14)" />
+      <path d="M9 23.5 14.2 11h3.2l2.5 6 3.3-6h3.5l-5.8 14h-3.4l-2-5-2.5 5Z" fill="#EDEDEF" />
+      <path d="M25.5 23.5h2" stroke="#FF6A2B" strokeWidth="2.5" strokeLinecap="round" />
     </svg>
   );
 }

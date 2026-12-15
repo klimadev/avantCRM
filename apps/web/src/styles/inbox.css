@@ -5,7 +5,7 @@
   --conn-fallback: #2563eb;
   --inbox-sidebar: 360px;
   --bubble: var(--orange-500);
-  --focus-ring: 0 0 0 3px rgba(250, 84, 28, 0.14);
+  --focus-ring: 0 0 0 3px rgba(255, 106, 43, 0.14);
   --focus-outline: 3px solid var(--orange-600);
 }
 
@@ -427,7 +427,7 @@
   border-radius: 50%;
   display: grid;
   place-items: center;
-  box-shadow: 0 0 0 2px #fff;
+  box-shadow: 0 0 0 2px var(--bg-surface);
 }
 
 .inbox-chat-body {
@@ -491,7 +491,7 @@
   padding: 0 5px;
   border-radius: 999px;
   background: var(--orange-700);
-  color: var(--bg-canvas);
+  color: var(--night-ink-on-accent);
   font-size: 11px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -724,7 +724,7 @@
   padding: 0 6px;
   border-radius: 999px;
   background: var(--orange-700);
-  color: var(--bg-canvas);
+  color: var(--night-ink-on-accent);
   font-size: 11px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -907,16 +907,16 @@
 
 /* .inbox-media tem fundo escuro (ink-950): rótulos dentro dela são claros. */
 .inbox-media p {
-  color: var(--bg-canvas);
+  color: var(--night-ink-on-accent);
 }
 
 .inbox-media .inbox-audio-label,
 .inbox-media .inbox-media-missing {
-  color: var(--bg-canvas);
+  color: var(--night-ink-on-accent);
 }
 
 .inbox-media .inbox-media-missing-hint {
-  color: var(--ink-300, #d1d5db);
+  color: var(--ink-300, var(--ink-300));
 }
 
 .inbox-media-missing {
@@ -1329,7 +1329,7 @@
 
 /* Badge de não-lidas com contraste ≥4.5:1 (branco sobre orange-700). */
 .inbox-chat-unread {
-  background: var(--orange-700, #c2410c);
+  background: var(--orange-700, var(--orange-600));
 }
 
 /* Hora/ticks dentro da bolha própria em ink-700 (era ink-500, 3.75:1). */
@@ -1482,15 +1482,15 @@
   gap: 8px;
   padding: 10px 14px;
   color: var(--ink-700);
-  background: #fbe7e6;
-  border: 1px solid #f3c6c2;
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
   border-radius: 9px;
   font-size: 12px;
   line-height: 1.45;
 }
 
 .inbox-error-banner strong {
-  color: #b3261e;
+  color: var(--danger);
   font-size: 12px;
   font-weight: 800;
 }
@@ -1785,7 +1785,7 @@
   min-height: 44px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.15);
-  color: var(--bg-canvas);
+  color: var(--night-ink-on-accent);
   display: inline-grid;
   place-items: center;
   padding: 0;
