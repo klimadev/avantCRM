@@ -3,13 +3,21 @@ import type { ApiErrorDto } from '@avantcrm/contracts';
 export class ApiError extends Error {
   readonly status: number;
   readonly details: ApiErrorDto | null;
+  /** Erros por campo vindos do pipe (mesma tradução do front). */
+  readonly fieldErrors: Record<string, string>;
 
   constructor(message: string, status: number, details: ApiErrorDto | null = null) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.details = details;
+    this.fieldErrors = details?.fieldErrors ?? {};
   }
+}
+
+/** Extrai erros por campo de um erro de API (400 de validação). */
+export function fieldErrorsOf(error: unknown): Record<string, string> {
+  return error instanceof ApiError ? error.fieldErrors : {};
 }
 
 interface RequestOptions {

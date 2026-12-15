@@ -17,6 +17,7 @@ import { PlatformConsolePage } from './pages/PlatformConsolePage';
 import { RegisterPage } from './pages/RegisterPage';
 import { ReleasesPage } from './pages/ReleasesPage';
 import { SetupPage } from './pages/SetupPage';
+import { AgendaPage } from './pages/AgendaPage';
 import { TasksPage } from './pages/TasksPage';
 import { TeamPage } from './pages/TeamPage';
 import { ReleasesProvider } from './releases/ReleasesContext';
@@ -60,6 +61,7 @@ function AppRoutes() {
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/funnel" element={<FunnelPage />} />
           <Route path="/contacts" element={<ContactsPage />} />
+          <Route path="/agenda" element={<AgendaPage />} />
           <Route path="/tasks" element={<TasksPage />} />
           <Route path="/team" element={<TeamPage />} />
           <Route path="/base" element={<BaseRedirect />} />

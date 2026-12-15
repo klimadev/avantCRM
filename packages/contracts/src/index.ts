@@ -1,4 +1,46 @@
 import { z } from 'zod';
+import ptBRLocale from 'zod/v4/locales/pt-BR.js';
+
+/** Mensagens do zod em pt-BR (compartilhadas front/back via contracts).
+ *  Sem isto, o cliente recebia "Too big: expected string..." do default EN. */
+z.config(typeof ptBRLocale === 'function' ? ptBRLocale() : ptBRLocale);
+
+/** Tradução única de issue → mensagem amigável pt-BR por campo/problema.
+ *  Usada pelo pipe (back) e pelo formulário (front): uma regra, um texto. */
+export function friendlyIssueMessage(issue: { code: string; path: (string | number)[]; message: string; maximum?: number; minimum?: number }): string {
+  const field = String(issue.path[issue.path.length - 1] ?? '');
+  const label: Record<string, string> = {
+    name: 'Nome', roleTitle: 'Cargo', email: 'E-mail', phone: 'Telefone',
+    document: 'Documento', companyPjId: 'Empresa', ownerId: 'Responsável',
+    type: 'Tipo', origin: 'Origem', title: 'Título', valueCents: 'Valor',
+    scheduledDate: 'Data', stageId: 'Etapa',
+  };
+  const name = label[field] ?? 'Campo';
+  switch (issue.code) {
+    case 'too_big': return issue.code === 'too_big' && field === 'phone' ? 'Telefone muito longo (máx. 15 dígitos com DDD).' : `${name} muito longo.`;
+    case 'too_small': return `${name}: informe ao menos ${issue.minimum ?? 1} caractere(s).`;
+    case 'invalid_format': return field === 'document' ? 'Documento inválido: confira CPF/CNPJ completo.' : field === 'email' ? 'E-mail inválido.' : `${name} inválido.`;
+    case 'invalid_type': return `${name} é obrigatório.`;
+    case 'invalid_value': return field === 'document' ? 'Documento inválido: confira CPF/CNPJ completo.' : `${name} inválido.`;
+    case 'custom': return issue.message && /[À-ÿ]/.test(issue.message) && !/expected string/i.test(issue.message) ? issue.message : `${name} inválido.`;
+    default: return /expected string|too (big|small)/i.test(issue.message) ? `${name} inválido.` : issue.message;
+  }
+}
+
+export interface ValidationIssueDto { path: string; message: string }
+
+/** safeParse → mapa campo→mensagem pt-BR. Mesma função nos dois lados. */
+export function validateWithSchema<T>(schema: z.ZodType<T>, value: unknown): { data: T } | { fieldErrors: Record<string, string>; message: string } {
+  const result = schema.safeParse(value);
+  if (result.success) return { data: result.data };
+  const fieldErrors: Record<string, string> = {};
+  for (const issue of result.error.issues) {
+    const key = issue.path.map(String).join('.') || '_root';
+    if (!(key in fieldErrors)) fieldErrors[key] = friendlyIssueMessage(issue as never);
+  }
+  const first = result.error.issues[0];
+  return { fieldErrors, message: first ? friendlyIssueMessage(first as never) : 'Dados inválidos. Confira os campos.' };
+}
 
 export const dataScopes = ['ALL', 'TEAM', 'OWN'] as const;
 export const dealStatuses = ['OPEN', 'WON', 'LOST', 'ARCHIVED'] as const;
@@ -41,6 +83,14 @@ export const isPlan = (value: string | null | undefined): value is Plan =>
 export type MemberStatus = (typeof memberStatuses)[number];
 export type DealStatus = (typeof dealStatuses)[number];
 export type DealChannel = (typeof dealChannels)[number];
+/** Origem comercial do contato (coluna `contacts.origin`). O protótipo Noite
+ *  expõe Origem no detalhe, no expandido e no filtro; `Direto` é o default
+ *  histórico dos deals e o fallback quando nada foi informado. */
+export const contactOrigins = ['Direto', 'Indicação', 'Orgânico', 'Outbound', 'Parceiro', 'Evento', 'Site', 'Prospecção', 'Marketplace'] as const;
+export type ContactOrigin = (typeof contactOrigins)[number];
+/** Canal do último toque real (derivado de `contact_touches`, nunca mock). */
+export const touchChannels = ['WhatsApp', 'Ligação', 'E-mail', 'Nota', 'Tarefa'] as const;
+export type TouchChannel = (typeof touchChannels)[number];
 export type FinancialStatus = (typeof financialStatuses)[number];
 export type Permission = (typeof permissions)[number];
 
@@ -170,6 +220,8 @@ export interface ContactDto {
   email: string;
   phone: string;
   type: 'Lead' | 'Cliente';
+  /** Origem comercial (`contacts.origin`); 'Direto' quando nunca informada. */
+  origin: ContactOrigin | string;
   ownerId: string;
   ownerName: string | null;
   documentType: DocumentType | null;
@@ -177,6 +229,12 @@ export interface ContactDto {
   cpf: string | null;
   companyPjId: string | null;
   company: CompanyDto | null;
+  /** Último toque real registrado (null = nunca houve). Alimenta a coluna
+   *  ÚLTIMO, a view "Sem retorno há 7d" e o HISTÓRICO do detalhe. */
+  lastTouch: { at: string; channel: TouchChannel | string; summary: string } | null;
+  /** Próximo follow-up aberto derivado das tarefas dos negócios do contato
+   *  (null = sem tarefa pendente). Alimenta a coluna FOLLOW-UP. */
+  nextFollowUp: { date: string; title: string } | null;
 }
 
 export interface ChecklistItemDto {
@@ -214,6 +272,8 @@ export interface DealDto {
   id: string;
   funnelId: string;
   stageId: string;
+  /** Nome da etapa atual (resolvido no servidor a partir de `stages`). */
+  stageName: string;
   title: string;
   contactId: string;
   contact: ContactDto;
@@ -586,6 +646,8 @@ export interface QuotaDto {
 export interface ApiErrorDto {
   statusCode: number;
   message: string;
+  issues?: ValidationIssueDto[];
+  fieldErrors?: Record<string, string>;
   code?: 'STAGE_GUARD' | 'FORBIDDEN_SCOPE' | 'INVALID_STAGE' | 'INVALID_CREDENTIALS' | 'QUOTA_EXCEEDED' | 'TOKEN_EXPIRED' | 'TOKEN_INVALID' | 'CONFLICT' | 'SETUP_UNAVAILABLE';
   missing?: ChecklistItemDto[];
   targetStageId?: string;
@@ -935,11 +997,12 @@ export const createDealSchema = z.object({
 });
 
 export const createContactSchema = z.object({
-  name: z.string().trim().min(2).max(160),
-  roleTitle: z.string().trim().min(2).max(120),
+  name: z.string().trim().min(2, 'Informe ao menos 2 caracteres.').max(160, 'Nome muito longo (máx. 160).'),
+  roleTitle: z.string().trim().min(2, 'Informe o cargo.').max(120, 'Cargo muito longo (máx. 120).'),
   email: z.string().trim().max(254).transform((value) => value.toLowerCase()).refine((value) => value === '' || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value), { message: 'E-mail inválido' }).optional().default(''),
-  phone: z.string().trim().min(8).max(32),
+  phone: z.string().trim().min(8, 'Telefone curto demais: informe DDD + número.').max(20, 'Telefone muito longo (máx. 15 dígitos com DDD).').regex(/^[0-9+()\- ]+$/, 'Informe um número válido com DDD, ex.: 11 99999-9999.'),
   type: z.enum(['Lead', 'Cliente']),
+  origin: z.enum(contactOrigins).optional(),
   document: documentInputSchema.optional(),
   companyPjId: z.string().min(1).optional(),
 }).refine((data) => {
@@ -949,7 +1012,7 @@ export const createContactSchema = z.object({
   }
   return true;
 }, {
-  message: 'companyPjId é obrigatório para contato com CNPJ',
+  message: 'Selecione a empresa deste CNPJ.',
   path: ['companyPjId'],
 }).refine((data) => {
   // companyPjId informado exige documento (CPF ou CNPJ)
@@ -963,11 +1026,12 @@ export const createContactSchema = z.object({
 });
 
 export const updateContactSchema = z.object({
-  name: z.string().trim().min(2).max(160).optional(),
-  roleTitle: z.string().trim().min(2).max(120).optional(),
+  name: z.string().trim().min(2, 'Informe ao menos 2 caracteres.').max(160, 'Nome muito longo (máx. 160).').optional(),
+  roleTitle: z.string().trim().min(2, 'Informe o cargo.').max(120, 'Cargo muito longo (máx. 120).').optional(),
   email: z.string().trim().max(254).transform((value) => value.toLowerCase()).refine((value) => value === '' || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value), { message: 'E-mail inválido' }).optional(),
-  phone: z.string().trim().min(8).max(32).optional(),
+  phone: z.string().trim().min(8, 'Telefone curto demais: informe DDD + número.').max(20, 'Telefone muito longo (máx. 15 dígitos com DDD).').regex(/^[0-9+()\- ]+$/, 'Informe um número válido com DDD, ex.: 11 99999-9999.').optional(),
   type: z.enum(['Lead', 'Cliente']).optional(),
+  origin: z.enum(contactOrigins).optional(),
   document: documentInputSchema.optional(),
   companyPjId: z.string().min(1).nullable().optional(),
   ownerId: z.string().min(1).optional(),

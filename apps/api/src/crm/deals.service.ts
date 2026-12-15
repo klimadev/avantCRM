@@ -440,6 +440,11 @@ export class DealsService {
       .all();
     const contactOwnerNames = new Map(contactOwnerRows.map((row) => [row.id, row.name]));
 
+    const stageRows = this.db.select({ id: stages.id, name: stages.name }).from(stages)
+      .where(and(eq(stages.tenantId, actor.tenantId), inArray(stages.id, rows.map((row) => row.deal.stageId))))
+      .all();
+    const stageNames = new Map(stageRows.map((row) => [row.id, row.name]));
+
     const now = Date.now();
     return rows.map((row) => {
       const history = historyByDeal.get(row.deal.id) ?? [];
@@ -448,6 +453,7 @@ export class DealsService {
         id: row.deal.id,
         funnelId: row.deal.funnelId,
         stageId: row.deal.stageId,
+        stageName: stageNames.get(row.deal.stageId) ?? 'Sem etapa',
         title: row.deal.title,
         contactId: row.deal.contactId,
         contact: toContactDto(row.contact, row.company, contactOwnerNames.get(row.contact.ownerId) ?? null),

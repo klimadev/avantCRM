@@ -56,9 +56,20 @@ CREATE TABLE IF NOT EXISTS contacts (
   role_title TEXT NOT NULL,
   email TEXT NOT NULL,
   phone TEXT NOT NULL,
-  type TEXT NOT NULL CHECK(type IN ('Lead', 'Cliente'))
+  type TEXT NOT NULL CHECK(type IN ('Lead', 'Cliente')),
+  origin TEXT NOT NULL DEFAULT 'Direto'
 );
 CREATE INDEX IF NOT EXISTS contacts_tenant_owner_idx ON contacts(tenant_id, owner_id);
+CREATE TABLE IF NOT EXISTS contact_touches (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL REFERENCES tenants(id),
+  contact_id TEXT NOT NULL REFERENCES contacts(id),
+  channel TEXT NOT NULL,
+  summary TEXT NOT NULL DEFAULT '',
+  at TEXT NOT NULL,
+  actor_id TEXT
+);
+CREATE INDEX IF NOT EXISTS touches_tenant_contact_idx ON contact_touches(tenant_id, contact_id);
 CREATE TABLE IF NOT EXISTS funnels (
   id TEXT PRIMARY KEY,
   tenant_id TEXT NOT NULL REFERENCES tenants(id),
@@ -355,6 +366,7 @@ const columnMigrations = [
   ['contacts', 'document_type', "ALTER TABLE contacts ADD COLUMN document_type TEXT"],
   ['contacts', 'cnpj', "ALTER TABLE contacts ADD COLUMN cnpj TEXT"],
   ['contacts', 'cpf', "ALTER TABLE contacts ADD COLUMN cpf TEXT"],
+  ['contacts', 'origin', "ALTER TABLE contacts ADD COLUMN origin TEXT NOT NULL DEFAULT 'Direto'"],
   ['invites', 'document_type', "ALTER TABLE invites ADD COLUMN document_type TEXT"],
   ['invites', 'cnpj', "ALTER TABLE invites ADD COLUMN cnpj TEXT"],
   ['invites', 'cpf', "ALTER TABLE invites ADD COLUMN cpf TEXT"],

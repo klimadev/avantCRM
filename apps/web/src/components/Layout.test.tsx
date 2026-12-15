@@ -43,7 +43,7 @@ const releasesValue: ReleasesContextValue = {
 afterEach(() => cleanup());
 
 describe('AppLayout escopo e logout únicos', () => {
-  it('mostra a pill de escopo na topbar com tooltip e nenhum card na sidebar', () => {
+  it('mostra a pill de escopo oculta com tooltip (sem utility bar visível)', () => {
     const { container } = render(
       <MemoryRouter initialEntries={['/dashboard']}>
         <AuthContext.Provider value={authValue}>
@@ -60,6 +60,23 @@ describe('AppLayout escopo e logout únicos', () => {
     expect(screen.getByTestId('logout-button')).toBeTruthy();
   });
 
+  it('rail expõe Agenda real, sem Empresas duplicada e Console SaaS só p/ super admin', () => {
+    const owner: UserDto = { ...user, role: { ...user.role, permissions: ['tarefas.self'] as UserDto['role']['permissions'] } };
+    const ownerValue: AuthContextValue = { ...authValue, user: owner };
+    render(
+      <MemoryRouter initialEntries={['/agenda']}>
+        <AuthContext.Provider value={ownerValue}>
+          <ReleasesContext.Provider value={releasesValue}>
+            <AppLayout />
+          </ReleasesContext.Provider>
+        </AuthContext.Provider>
+      </MemoryRouter>,
+    );
+    expect(screen.getByTestId('agenda-link').getAttribute('href')).toBe('/agenda');
+    expect(screen.queryByTestId('companies-link')).toBeNull();
+    expect(screen.queryByTestId('platform-link')).toBeNull();
+  });
+
   it('toggle recolhe/expande o rail e persiste o estado', () => {
     const { container } = render(
       <MemoryRouter initialEntries={['/dashboard']}>
@@ -70,7 +87,7 @@ describe('AppLayout escopo e logout únicos', () => {
         </AuthContext.Provider>
       </MemoryRouter>,
     );
-    const aside = container.querySelector('.sidebar.rail');
+    const aside = container.querySelector('.rail');
     expect(aside?.getAttribute('data-collapsed')).toBe('false');
     fireEvent.click(screen.getByRole('button', { name: /Recolher navegação/ }));
     expect(aside?.getAttribute('data-collapsed')).toBe('true');
@@ -81,7 +98,7 @@ describe('AppLayout escopo e logout únicos', () => {
     expect(localStorage.getItem('avant-rail-collapsed')).toBe('0');
   });
 
-  it('menu do avatar abre sem entrada de logout', () => {
+  it('menu da conta segue montado (oculto) sem duplicar o logout', () => {
     render(
       <MemoryRouter initialEntries={['/dashboard']}>
         <AuthContext.Provider value={authValue}>
@@ -91,7 +108,7 @@ describe('AppLayout escopo e logout únicos', () => {
         </AuthContext.Provider>
       </MemoryRouter>,
     );
-    fireEvent.click(screen.getByRole('button', { name: /Lima/ }));
+    fireEvent.click(screen.getByTestId('account-menu-anchor').querySelector('button')!);
     expect(screen.getByText('lima@test.com')).toBeTruthy();
     expect(screen.getAllByLabelText('Sair da conta')).toHaveLength(1);
     expect(screen.getByTestId('logout-button')).toBeTruthy();

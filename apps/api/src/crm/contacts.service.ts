@@ -1,11 +1,11 @@
 import { BadRequestException, HttpStatus, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type { ContactDto, ContactProfileDto, CreateContactInput, UpdateContactInput, UserDto } from '@avantcrm/contracts';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { requirePermission } from '../common/authorization.js';
 import { newId } from '../common/ids.js';
 import { DATABASE, type AppDatabase } from '../database/database.js';
-import { campaignRecipients, companies, contacts, deals, users } from '../database/schema.js';
-import { toContactDto } from './contact.mapper.js';
+import { campaignRecipients, companies, contactTouches, contacts, deals, tasks, users } from '../database/schema.js';
+import { toContactDto, type ContactFollowUpInfo, type ContactTouchInfo } from './contact.mapper.js';
 import { scopeCondition } from './data-scope.js';
 import { DealsService } from './deals.service.js';
 import { assertUniqueContactDocument, assertUniqueDocument, normalizeDocument } from '../common/document.utils.js';
@@ -27,7 +27,69 @@ export class ContactsService {
       .orderBy(asc(contacts.name))
       .all();
 
-    return rows.map((row) => toContactDto(row.contact, row.company ?? null, this.ownerName(actor, row.contact.ownerId)));
+    const ids = rows.map((row) => row.contact.id);
+    const touches = this.latestTouches(actor, ids);
+    const followUps = this.nextFollowUps(actor, ids);
+    return rows.map((row) => toContactDto(
+      row.contact,
+      row.company ?? null,
+      this.ownerName(actor, row.contact.ownerId),
+      touches.get(row.contact.id) ?? null,
+      followUps.get(row.contact.id) ?? null,
+    ));
+  }
+
+  /** Último toque por contato (tabela append-only `contact_touches`). */
+  private latestTouches(actor: UserDto, contactIds: string[]): Map<string, ContactTouchInfo> {
+    const map = new Map<string, ContactTouchInfo>();
+    if (!contactIds.length) return map;
+    const rows = this.db.select().from(contactTouches)
+      .where(and(eq(contactTouches.tenantId, actor.tenantId), inArray(contactTouches.contactId, contactIds)))
+      .orderBy(desc(contactTouches.at), desc(contactTouches.id))
+      .all();
+    for (const row of rows) {
+      if (!map.has(row.contactId)) {
+        map.set(row.contactId, { at: row.at, channel: row.channel, summary: row.summary });
+      }
+    }
+    return map;
+  }
+
+  /** Próximo follow-up aberto por contato: tarefa pendente mais antiga dos
+   *  negócios do contato (scheduledDate asc). Sem tarefa → ausente no mapa. */
+  private nextFollowUps(actor: UserDto, contactIds: string[]): Map<string, ContactFollowUpInfo> {
+    const map = new Map<string, ContactFollowUpInfo>();
+    if (!contactIds.length) return map;
+    const rows = this.db.select({ date: tasks.scheduledDate, title: tasks.title, contactId: deals.contactId })
+      .from(tasks)
+      .innerJoin(deals, and(eq(tasks.dealId, deals.id), eq(tasks.tenantId, deals.tenantId)))
+      .where(and(
+        eq(tasks.tenantId, actor.tenantId),
+        eq(tasks.done, false),
+        isNull(tasks.runningSince),
+        inArray(deals.contactId, contactIds),
+      ))
+      .orderBy(asc(tasks.scheduledDate), asc(tasks.createdAt), asc(tasks.id))
+      .all();
+    for (const row of rows) {
+      if (!map.has(row.contactId)) map.set(row.contactId, { date: row.date, title: row.title });
+    }
+    return map;
+  }
+
+  /** Registra um toque real (WhatsApp/ligação/e-mail/nota/tarefa). Chamado
+   *  pelas ações do detalhe; mantém ÚLTIMO e a view "Sem retorno" honestos. */
+  recordTouch(actor: UserDto, contactId: string, channel: string, summary = ''): void {
+    const contact = this.getContactRow(actor, contactId);
+    this.db.insert(contactTouches).values({
+      id: newId('touch'),
+      tenantId: actor.tenantId,
+      contactId: contact.id,
+      channel,
+      summary: summary.slice(0, 160),
+      at: new Date().toISOString(),
+      actorId: actor.id,
+    }).run();
   }
 
   async create(actor: UserDto, input: CreateContactInput): Promise<ContactDto> {
@@ -71,6 +133,7 @@ export class ContactsService {
       email: input.email,
       phone: input.phone,
       type: input.type,
+      origin: input.origin ?? 'Direto',
       documentType,
       cnpj,
       cpf,
@@ -138,6 +201,7 @@ export class ContactsService {
       email: input.email ?? existing.email,
       phone: input.phone ?? existing.phone,
       type: input.type ?? existing.type,
+      origin: input.origin ?? existing.origin,
       companyPjId: resolvedCompanyPjId,
       ownerId,
       documentType,
@@ -207,8 +271,16 @@ export class ContactsService {
       .get();
     if (!row) throw new NotFoundException({ statusCode: 404, message: 'Contato não encontrado' });
     const deals = this.deals.listByContact(actor, id);
+    const touches = this.latestTouches(actor, [id]);
+    const followUps = this.nextFollowUps(actor, [id]);
     return {
-      contact: toContactDto(row.contact, row.company ?? null, this.ownerName(actor, row.contact.ownerId)),
+      contact: toContactDto(
+        row.contact,
+        row.company ?? null,
+        this.ownerName(actor, row.contact.ownerId),
+        touches.get(id) ?? null,
+        followUps.get(id) ?? null,
+      ),
       deals,
       totalCents: deals.reduce((total, deal) => total + deal.valueCents, 0),
     };

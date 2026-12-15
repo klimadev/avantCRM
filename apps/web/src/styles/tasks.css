@@ -175,3 +175,31 @@
   .task-detail-facts .task-detail-wide { grid-column: auto; }
   .gantt-legend { gap: 8px; }
 }
+
+/* ── Agenda: calendário mensal real (noite-refinada .mini-cal elevado) ─── */
+.agenda-page { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.agenda-head { padding: 8px 4px 0; }
+.agenda-nav { display: flex; gap: 4px; }
+.agenda-card { background: var(--bg-surface); border: 1px solid var(--night-line); border-radius: 12px; overflow: hidden; }
+.agenda-dow { display: grid; grid-template-columns: repeat(7, 1fr); border-bottom: 1px solid var(--night-line); }
+.agenda-dow span { padding: 10px 12px; font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-500); text-align: center; }
+.agenda-grid { display: grid; grid-template-columns: repeat(7, 1fr); }
+.agenda-cell { min-height: 96px; padding: 10px; border-right: 1px solid var(--night-line-row); border-bottom: 1px solid var(--night-line-row); display: flex; flex-direction: column; gap: 4px; text-decoration: none; color: var(--ink-700); transition: background 120ms; }
+.agenda-cell:nth-child(7n) { border-right: 0; }
+.agenda-cell:hover { background: rgba(255,255,255,.04); }
+.agenda-cell.is-blank { background: transparent; }
+.agenda-cell.is-today { box-shadow: inset 0 0 0 1.5px var(--night-accent); }
+.agenda-cell.is-today .agenda-daynum { color: var(--night-accent-strong); font-weight: 700; }
+.agenda-daynum { font-size: 12.5px; font-weight: 600; color: var(--ink-700); }
+.agenda-dots { display: flex; align-items: center; gap: 4px; }
+.agenda-dots .cdot { width: 5px; height: 5px; border-radius: 50%; background: var(--ink-500); }
+.agenda-dots .cdot.overdue { background: var(--night-rust); }
+.agenda-more { font-size: 10px; color: var(--ink-500); }
+.agenda-chip { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 500; color: var(--ink-700); background: var(--bg-subtle); border: 1px solid var(--night-line-2); border-radius: 6px; padding: 3px 7px; }
+.agenda-chip.is-done { color: var(--ink-500); text-decoration: line-through; }
+.agenda-foot { display: flex; align-items: center; gap: 16px; padding: 10px 16px; border-top: 1px solid var(--night-line); font-size: 12.5px; color: var(--ink-500); }
+.agenda-overdue-note { color: var(--night-rust); font-weight: 600; }
+@media (max-width: 767px) {
+  .agenda-cell { min-height: 64px; padding: 6px; }
+  .agenda-chip { display: none; }
+}

@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, UseGuards } from '@nestjs/common';
-import { createContactSchema, updateContactSchema, type ContactDto, type ContactProfileDto, type CreateContactInput, type UpdateContactInput, type UserDto } from '@avantcrm/contracts';
+import { z } from 'zod';
+import { createContactSchema, touchChannels, updateContactSchema, type ContactDto, type ContactProfileDto, type CreateContactInput, type UpdateContactInput, type UserDto } from '@avantcrm/contracts';
 import { AuthGuard } from '../auth/auth.guard.js';
 import { CurrentUser } from '../auth/current-user.js';
 import { OriginGuard } from '../common/origin.guard.js';
@@ -45,5 +46,18 @@ export class ContactsController {
   @Get(':id')
   async profile(@CurrentUser() actor: UserDto, @Param('id') id: string): Promise<ContactProfileDto> {
     return this.contacts.profile(actor, id);
+  }
+
+  /** Registra um toque real do detalhe (WhatsApp/ligação/e-mail/nota/tarefa).
+   *  Sem isto, ÚLTIMO e "Sem retorno há 7d" seriam mock — proibido. */
+  @Post(':id/touches')
+  @UseGuards(OriginGuard)
+  @HttpCode(204)
+  async touch(
+    @CurrentUser() actor: UserDto,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(z.object({ channel: z.enum(touchChannels), summary: z.string().trim().max(160).optional() }))) input: { channel: (typeof touchChannels)[number]; summary?: string },
+  ): Promise<void> {
+    this.contacts.recordTouch(actor, id, input.channel, input.summary ?? '');
   }
 }

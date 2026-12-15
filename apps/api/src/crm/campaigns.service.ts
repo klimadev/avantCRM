@@ -655,6 +655,7 @@ export class CampaignsService {
         email: contact.email,
         phone: contact.phone,
         type: contact.type,
+        origin: 'Direto',
         ownerId: contact.ownerId,
         ownerName: null,
         documentType: contact.documentType,
@@ -662,6 +663,8 @@ export class CampaignsService {
         cpf: contact.cpf,
         companyPjId: contact.companyPjId,
         company,
+        lastTouch: null,
+        nextFollowUp: null,
       };
       const party = toContractingParty(contactDto);
       recipientRows.push({

@@ -34,6 +34,7 @@ function contact(overrides: Partial<ContactDto>): ContactDto {
     email: 'ana@empresa.com.br',
     phone: '(11) 99999-0000',
     type: 'Cliente',
+    origin: 'Direto',
     ownerId: 'user-owner',
     ownerName: null,
     documentType: null,
@@ -41,6 +42,8 @@ function contact(overrides: Partial<ContactDto>): ContactDto {
     cpf: null,
     companyPjId: null,
     company: null,
+    lastTouch: null,
+    nextFollowUp: null,
     ...overrides,
   };
 }
@@ -53,10 +56,12 @@ const company: CompanyDto = {
 };
 const product: ProductDto = { id: 'product-1', name: 'Produto E2E', priceCents: 123450, active: true };
 
-function mockData(contacts: ContactDto[], opts?: { companies?: CompanyDto[]; products?: ProductDto[] }) {
+function mockData(contacts: ContactDto[], opts?: { companies?: CompanyDto[]; products?: ProductDto[]; deals?: unknown[] }) {
   apiRequestMock.mockImplementation(async (path: string) => {
     if (path === '/api/contacts') return contacts;
     if (path === '/api/companies') return opts?.companies ?? [];
+    if (path === '/api/deals') return opts?.deals ?? [];
+    if (path === '/api/funnels') return [];
     if (path === '/api/products') return opts?.products ?? [];
     if (path === '/api/equipe') return { teams: [], members: [], load: null, roles: [] };
     if (path.startsWith('/api/contacts/')) return { contact: contacts[0], deals: [], totalCents: 0 };
@@ -77,27 +82,27 @@ describe('ContactsPage Noite (dados reais)', () => {
     expect((await screen.findAllByText('Sem responsável')).length).toBeGreaterThan(0);
   });
 
-  it('abre na seção Empresas via ?secao= e lista a empresa real', async () => {
+  it('abre via ?secao=empresas e lista a empresa real (sem abas de seção na página)', async () => {
     mockData([contact({ companyPjId: 'company-1', company })], { companies: [company] });
     render(<MemoryRouter initialEntries={['/contacts?secao=empresas']}><ContactsPage /></MemoryRouter>);
     expect(await screen.findByText(/Empresa Base E2E Ltda/)).toBeTruthy();
-    expect(screen.getByRole('tab', { name: /Empresas/ }).getAttribute('aria-selected')).toBe('true');
     expect(screen.getByRole('button', { name: /contato de Empresa Base E2E/ })).toBeTruthy();
+    expect(screen.queryByRole('tab', { name: /Empresas/ })).toBeNull();
   });
 
-  it('abre na seção Produtos via ?secao= e lista o produto real', async () => {
+  it('abre via ?secao=produtos e lista o produto real', async () => {
     mockData([contact({})], { products: [product] });
     render(<MemoryRouter initialEntries={['/contacts?secao=produtos']}><ContactsPage /></MemoryRouter>);
     expect(await screen.findByText('Produto E2E')).toBeTruthy();
-    expect(screen.getByRole('tab', { name: /Produtos/ }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.queryByRole('tab', { name: /Produtos/ })).toBeNull();
   });
 
-  it('empty de filtro usa o formato novo sem link para /base', async () => {
+  it('empty de filtro usa o formato do protótipo (.empty) sem link para /base', async () => {
     mockData([contact({})]);
     render(<MemoryRouter><ContactsPage /></MemoryRouter>);
-    const input = await screen.findByPlaceholderText(/telefone, e-mail ou CPF\/CNPJ/);
+    const input = await screen.findByPlaceholderText(/telefone, e-mail ou CPF/);
     fireEvent.change(input, { target: { value: 'zzz-sem-resultado' } });
-    expect(await screen.findByText('Nenhum contato bate com estes filtros')).toBeTruthy();
+    expect(await screen.findByText('Nenhum contato nesta view ainda.')).toBeTruthy();
     expect(screen.queryByRole('link', { name: /cadastro base/i })).toBeNull();
   });
 
@@ -111,8 +116,35 @@ describe('ContactsPage Noite (dados reais)', () => {
   it('busca por documento sem máscara encontra o contato', async () => {
     mockData([contact({ documentType: 'CPF', cpf: '11144477735' })]);
     render(<MemoryRouter><ContactsPage /></MemoryRouter>);
-    const input = await screen.findByPlaceholderText(/telefone, e-mail ou CPF\/CNPJ/);
+    const input = await screen.findByPlaceholderText(/telefone, e-mail ou CPF/);
     fireEvent.change(input, { target: { value: '11144477735' } });
     expect(screen.getByText('Ana Souza')).toBeTruthy();
+  });
+
+  it('criar com telefone longo mostra erro pt-BR por campo sem chamar o servidor', async () => {
+    mockData([contact({})]);
+    render(<MemoryRouter><ContactsPage /></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('button', { name: /Novo contato/ }));
+    fireEvent.change(screen.getByPlaceholderText(/Nome completo/), { target: { value: 'Teste' } });
+    fireEvent.change(screen.getByPlaceholderText(/Cargo \/ função/), { target: { value: 'Teste' } });
+    fireEvent.change(screen.getByPlaceholderText(/nome@empresa\.com\.br/), { target: { value: 'teste@teste.com' } });
+    fireEvent.change(screen.getByPlaceholderText(/90000-0000/), { target: { value: '1'.repeat(24) } });
+    const callsBefore = apiRequestMock.mock.calls.length;
+    fireEvent.click(screen.getByRole('button', { name: /^Salvar contato$/ }));
+    expect((await screen.findAllByText(/Telefone muito longo/)).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Too big/)).toBeNull();
+    const createCalls = apiRequestMock.mock.calls.slice(callsBefore).filter((c) => String(c[0]).includes('/api/contacts'));
+    expect(createCalls).toHaveLength(0);
+  });
+
+  it('views do protótipo com contagens reais (Todos/Meus/Quentes/Sem retorno há 7d)', async () => {
+    const stale = contact({ id: 'contact-2', name: 'Bruno Prado', type: 'Lead', origin: 'Indicação', lastTouch: { at: new Date(Date.now() - 9 * 86_400_000).toISOString(), channel: 'Ligação', summary: 'Ligou' } });
+    mockData([contact({}), stale]);
+    render(<MemoryRouter><ContactsPage /></MemoryRouter>);
+    expect(await screen.findByRole('tab', { name: /Todos/ })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: /Meus contatos/ })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: /Quentes/ })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: /Sem retorno há 7d/ })).toBeTruthy();
+    expect(screen.getByText('+ view')).toBeTruthy();
   });
 });

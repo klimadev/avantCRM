@@ -28,9 +28,10 @@ function isValidCalendarDate(value: string): boolean {
 
 export function TasksPage() {
   const { user } = useAuth();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const requestedDate = searchParams.get('date');
   const requestedTaskId = searchParams.get('task');
+  const requestedCreate = searchParams.get('create') === 'true';
   const today = localDateInputValue(new Date());
   const [selectedDate, setSelectedDate] = useState(() => requestedDate && isValidCalendarDate(requestedDate) ? requestedDate : today);
   const [tasks, setTasks] = useState<TaskDto[]>([]);
@@ -57,6 +58,20 @@ export function TasksPage() {
     });
     return () => controller.abort();
   }, [requestedDate]);
+
+  // Deep link da rail (FAB → Nova tarefa): ?create=true abre o modal 1×.
+  useEffect(() => {
+    if (!requestedCreate) return;
+    const controller = new AbortController();
+    queueMicrotask(() => {
+      if (controller.signal.aborted) return;
+      if (canCreate) setCreateOpen(true);
+      const next = new URLSearchParams(searchParams);
+      next.delete('create');
+      setSearchParams(next, { replace: true });
+    });
+    return () => controller.abort();
+  }, [requestedCreate, canCreate, searchParams, setSearchParams]);
 
   useEffect(() => {
     const controller = new AbortController();

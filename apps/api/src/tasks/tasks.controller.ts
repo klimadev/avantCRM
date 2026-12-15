@@ -36,8 +36,8 @@ export class TasksController {
   constructor(private readonly tasks: TasksService) {}
 
   @Get()
-  list(@CurrentUser() actor: UserDto, @Query('date') date?: string): TaskDto[] {
-    return this.tasks.list(actor, date);
+  list(@CurrentUser() actor: UserDto, @Query('date') date?: string, @Query('month') month?: string): TaskDto[] {
+    return this.tasks.list(actor, date, month);
   }
 
   @Get('assignees')

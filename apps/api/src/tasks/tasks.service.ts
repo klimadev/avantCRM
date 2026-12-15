@@ -12,7 +12,7 @@ import {
   type UpdateTaskInput,
   type UserDto,
 } from '@avantcrm/contracts';
-import { and, asc, eq, isNotNull, or } from 'drizzle-orm';
+import { and, asc, eq, gte, isNotNull, lte, or } from 'drizzle-orm';
 import { NotificationService } from '../common/notification.service.js';
 import { newId } from '../common/ids.js';
 import { requirePermission } from '../common/authorization.js';
@@ -34,11 +34,22 @@ export class TasksService {
     private readonly notifications: NotificationService,
   ) {}
 
-  list(actor: UserDto, date?: string): TaskDto[] {
+  list(actor: UserDto, date?: string, month?: string): TaskDto[] {
     this.requireRead(actor);
-    const dateCondition = date === undefined
-      ? or(eq(tasks.scheduledDate, new Date().toISOString().slice(0, 10)), isNotNull(tasks.runningSince))
-      : eq(tasks.scheduledDate, date);
+    let dateCondition;
+    if (month && /^\d{4}-\d{2}$/.test(month)) {
+      const parts = month.split('-').map(Number);
+      const year = parts[0] ?? new Date().getFullYear();
+      const mon = parts[1] ?? 1;
+      const from = `${month}-01`;
+      const lastDay = new Date(year, mon, 0).getDate();
+      const to = `${month}-${String(lastDay).padStart(2, '0')}`;
+      dateCondition = and(gte(tasks.scheduledDate, from), lte(tasks.scheduledDate, to));
+    } else if (date !== undefined) {
+      dateCondition = eq(tasks.scheduledDate, date);
+    } else {
+      dateCondition = or(eq(tasks.scheduledDate, new Date().toISOString().slice(0, 10)), isNotNull(tasks.runningSince));
+    }
     const rows = this.selection(this.db)
       .where(and(
         eq(tasks.tenantId, actor.tenantId),

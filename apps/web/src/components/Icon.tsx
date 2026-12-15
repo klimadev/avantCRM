@@ -2,12 +2,12 @@ import type { SVGProps } from 'react';
 
 export type IconName =
   | 'analytics' | 'archive' | 'arrow-right' | 'base' | 'bell' | 'briefcase'
-  | 'building' | 'calendar' | 'chat' | 'check' | 'check-check' | 'chevron-down' | 'clients' | 'close'
+  | 'box' | 'building' | 'calendar' | 'chart' | 'chat' | 'check' | 'check-check' | 'chevron-down' | 'clients' | 'close'
   | 'clock' | 'contacts' | 'copy' | 'dashboard' | 'deal' | 'download'
-  | 'edit' | 'export' | 'external' | 'eye' | 'eye-off' | 'filter' | 'finance' | 'flag'
+  | 'edit' | 'export' | 'external' | 'eye' | 'eye-off' | 'file' | 'filter' | 'finance' | 'flag'
   | 'funnel' | 'gear' | 'grid' | 'home' | 'kanban' | 'layers' | 'list'
-  | 'lock' | 'logout' | 'mail' | 'menu' | 'pause' | 'phone' | 'play' | 'plus' | 'chevron-left' | 'paperclip'
-  | 'receipt' | 'refresh' | 'search' | 'shield' | 'spark' | 'target' | 'task' | 'chevrons-left' | 'chevrons-right' | 'whatsapp'
+  | 'lock' | 'logout' | 'mail' | 'menu' | 'more' | 'pause' | 'phone' | 'play' | 'plus' | 'chevron-left' | 'chevron-right' | 'paperclip'
+  | 'receipt' | 'refresh' | 'rows' | 'search' | 'send' | 'shield' | 'sliders' | 'spark' | 'target' | 'task' | 'chevrons-left' | 'chevrons-right' | 'whatsapp'
   | 'team' | 'timer' | 'trash' | 'trophy' | 'user' | 'users' | 'warning'
   | 'x-circle';
 
@@ -56,6 +56,8 @@ function iconPath(name: IconName) {
       return <><path d="M5 12h14M14 7l5 5-5 5" /></>;
     case 'chevron-left':
       return <path d="m14.5 5.5-6 6.5 6 6.5" />;
+    case 'chevron-right':
+      return <path d="m9.5 5.5 6 6.5-6 6.5" />;
     case 'paperclip':
       return <path d="m20.5 11.5-9.9 9.9a5.3 5.3 0 0 1-7.5-7.5l10.6-10.6a3.5 3.5 0 0 1 5 5l-10.6 10.6a1.8 1.8 0 0 1-2.5-2.5l9.1-9.1" />;
     case 'building':
@@ -168,6 +170,20 @@ function iconPath(name: IconName) {
       return <><path d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3Z" /><path d="M9 10.5c.5 2 2.5 4 4.5 4.5l1-1.5-2.5-1-1 .5c-.8-.6-1.4-1.2-2-2l.5-1-1-2.5Z" /></>;
     case 'kanban':
       return <><rect x="3" y="4" width="5" height="16" rx="1.5" /><rect x="10" y="4" width="5" height="11" rx="1.5" /><rect x="17" y="4" width="4" height="14" rx="1.5" /></>;
+    case 'box':
+      return <><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" /><path d="M3.3 7 12 12l8.7-5M12 22V12" /></>;
+    case 'chart':
+      return <><path d="M12 20V10M18 20V4M6 20v-4" /></>;
+    case 'send':
+      return <><path d="M22 2 11 13" /><path d="M22 2 15 22l-4-9-9-4Z" /></>;
+    case 'sliders':
+      return <><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" /></>;
+    case 'file':
+      return <><path d="M14 2H6a2 2 0 0 0 2 2v16a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6M8 13h8M8 17h5" /></>;
+    case 'more':
+      return <><circle cx="5" cy="12" r="1.4" fill="currentColor" stroke="none" /><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none" /><circle cx="19" cy="12" r="1.4" fill="currentColor" stroke="none" /></>;
+    case 'rows':
+      return <><path d="M8 6h13M8 12h13M8 18h13" /><circle cx="3.5" cy="6" r="1" fill="currentColor" stroke="none" /><circle cx="3.5" cy="12" r="1" fill="currentColor" stroke="none" /><circle cx="3.5" cy="18" r="1" fill="currentColor" stroke="none" /></>;
   }
 }
 
@@ -177,6 +193,17 @@ export function BrandMark({ size = 34 }: { size?: number }) {
       <rect width="36" height="36" rx="10" fill="#121214" stroke="rgba(255,255,255,.14)" />
       <path d="M9 23.5 14.2 11h3.2l2.5 6 3.3-6h3.5l-5.8 14h-3.4l-2-5-2.5 5Z" fill="#EDEDEF" />
       <path d="M25.5 23.5h2" stroke="#FF6A2B" strokeWidth="2.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** Logo do protótipo Noite (`.dotlogo`): quadrado laranja raio 8 com "a"
+ *  tinta — usado na brand da rail. O BrandMark continua nas telas de auth. */
+export function DotLogo({ size = 26 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 26 26" role="img" aria-label="avantCRM">
+      <rect width="26" height="26" rx="8" fill="#FF6A2B" />
+      <text x="13" y="18" textAnchor="middle" fontSize="13" fontWeight="800" fill="#1A0E00" fontFamily="inherit">a</text>
     </svg>
   );
 }

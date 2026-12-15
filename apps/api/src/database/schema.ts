@@ -88,11 +88,26 @@ export const contacts = sqliteTable('contacts', {
   email: text('email').notNull(),
   phone: text('phone').notNull(),
   type: text('type').$type<'Lead' | 'Cliente'>().notNull(),
+  origin: text('origin').notNull().default('Direto'),
   documentType: text('document_type').$type<'CNPJ' | 'CPF'>(),
   cnpj: text('cnpj'),
   cpf: text('cpf'),
 }, (table) => [
   index('contacts_tenant_owner_idx').on(table.tenantId, table.ownerId),
+]);
+
+/** Último toque real por contato (WhatsApp/ligação/e-mail/nota/tarefa).
+ *  Alimenta a coluna ÚLTIMO, a view "Sem retorno há 7d" e o HISTÓRICO. */
+export const contactTouches = sqliteTable('contact_touches', {
+  id: text('id').primaryKey(),
+  tenantId: text('tenant_id').notNull().references(() => tenants.id),
+  contactId: text('contact_id').notNull().references(() => contacts.id),
+  channel: text('channel').notNull(),
+  summary: text('summary').notNull().default(''),
+  at: text('at').notNull(),
+  actorId: text('actor_id'),
+}, (table) => [
+  index('touches_tenant_contact_idx').on(table.tenantId, table.contactId),
 ]);
 
 export const funnels = sqliteTable('funnels', {
@@ -420,6 +435,7 @@ export const schema = {
   users,
   companies,
   contacts,
+  contactTouches,
   funnels,
   stages,
   stageRequirements,
