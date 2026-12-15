@@ -102,15 +102,23 @@ export function useInboxSend(deps: UseInboxSendDeps) {
     });
     const itemKey = `${connectionId ?? ''}|${chatId}`;
     persistOutbox(itemKey, [...outboxRef.current.values()].filter((i) => i.chatId === chatId && i.tempId !== item.tempId));
-    // INBOX-210/197: atualiza a conversa de origem (cache + tela se for a aberta)
-    const applyCreated = (list: InboxMessageDto[]) => list.map((m) => (m.id === item.tempId ? created : m));
+    // INBOX-210/197: troca a otimista pela real JÁ na posição ordenada pelo
+    // timestamp do servidor e deduplicando por id — o poll pode ter inserido
+    // a real antes da resposta; sem isto a bolha duplicava/pulava de lugar.
+    const applyCreated = (list: InboxMessageDto[]) => {
+      const withoutTemp = list.filter((m) => m.id !== item.tempId && m.id !== created.id);
+      const next = [...withoutTemp, created].sort((a, b) => a.timestamp - b.timestamp);
+      return next;
+    };
     const cached = msgCacheRef.current.get(itemKey);
     if (cached) msgCacheRef.current.set(itemKey, applyCreated(cached));
     const effectiveConn = activeConnRef.current ?? selectedChatRef.current?.connectionId;
     const isActive = chatIdRef.current === chatId && effectiveConn === connectionId;
     if (isActive) {
+      stickToBottomRef.current = true;
       setMessages((prev) => applyCreated(prev));
     }
+
     if (!isActive) {
       setLiveAnnouncement(`Mensagem enviada para ${item.chatName ?? 'conversa'}`);
     }

@@ -343,12 +343,17 @@ export function InboxPage() {
     prevChatsRef.current = next;
   }, [chats]);
 
-  // Scroll stick-to-bottom após render (INBOX-125)
+  // Scroll stick-to-bottom após render (INBOX-125). Depende da IDENTIDADE da
+  // última mensagem (não só do tamanho): trocar a otimista pela real mantém o
+  // length, mas a bolha precisa continuar no fim visível.
+  const lastMessage = sortedMessages[sortedMessages.length - 1];
+  const lastMessageId = lastMessage?.id ?? '';
+  const lastMessageTs = lastMessage?.timestamp ?? 0;
   useEffect(() => {
     if (stickToBottomRef.current) {
       messagesEndRef.current?.scrollIntoView({ behavior: 'auto', block: 'end' });
     }
-  }, [sortedMessages.length]);
+  }, [sortedMessages.length, lastMessageId, lastMessageTs]);
 
   const headerVisibleFrom = Math.min(visibleFrom, Math.max(0, sortedMessages.length - THREAD_RENDER_CAP));
   const visibleMessages = sortedMessages.slice(headerVisibleFrom);
