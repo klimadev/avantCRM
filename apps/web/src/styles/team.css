@@ -51,7 +51,9 @@
 .team-team-title h2 { font-size: 13px; font-weight: 750; }
 .team-team-title p { max-width: 42ch; margin-top: 3px; color: var(--ink-500); font-size: 9px; line-height: 1.45; }
 .team-manager-badge { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 4px; padding: 4px 7px; color: var(--orange-600); background: var(--orange-100); border-radius: 999px; font-size: 8px; font-weight: 700; }
+/* impeccable-disable-next-line side-tab -- trilho neutro de agrupamento da lista de membros, não acento decorativo */
 .team-team-members { display: grid; gap: 6px; padding-left: 8px; border-left: 2px solid var(--border); }
+
 .team-team-member { display: flex; align-items: center; gap: 8px; padding: 8px; background: var(--bg-surface); border: 1px solid var(--border); border-radius: 9px; }
 .team-team-member .avatar { width: 28px; height: 28px; font-size: 9px; }
 .team-team-member-copy { display: grid; flex: 1; gap: 2px; min-width: 0; }

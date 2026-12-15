@@ -57,10 +57,6 @@ export function ChannelSwitcher({
 
   // INBOX-129: setas/Home/End movem só o FOCO (tabindex itinerante); a troca de
   // canal acontece no clique/Enter — navegar pelas abas não muda de canal.
-  const tabs: Array<string | null> = [
-    ...(showOmnichannelChip ? [null] : []),
-    ...visibleConnections.map((c) => c.id),
-  ];
 
   function handleKeyDown(event: React.KeyboardEvent) {
     const keys = ['ArrowRight', 'ArrowLeft', 'Home', 'End'];

@@ -265,7 +265,7 @@ export function Rail({ user, collapsed, onToggle, onOpenMenu, onOpenCommand, onL
             aria-expanded={!collapsed} aria-label={collapsed ? 'Expandir navegação' : 'Recolher navegação'}>
             <Icon name="chevron-left" size={16} /><span className="toggle-label">{collapsed ? 'Expandir' : 'Recolher'}</span>
           </button>
-          <button type="button" className="rail-fab" aria-label="Criar novo" aria-haspopup="menu" aria-expanded={createOpen}
+          <button type="button" className="rail-fab" aria-label="Criar novo" title="Criar novo" aria-haspopup="menu" aria-expanded={createOpen}
             onClick={() => setCreateOpen((v) => !v)}>
             <Icon name="plus" size={22} />
           </button>

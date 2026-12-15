@@ -159,8 +159,8 @@ export function ContactsList({ contacts, deals, funnels, currentUserId, canCreat
     const idx = VIEWS.findIndex((v) => v.key === view);
     const btn = btnRefs.current[idx];
     if (!ind || !btn) return;
-    ind.style.left = `${btn.offsetLeft}px`;
-    ind.style.width = `${btn.offsetWidth}px`;
+    ind.style.transform = `translateX(${btn.offsetLeft - 4}px) scaleX(${btn.offsetWidth / 60})`;
+
   }, [view, contacts.length]);
 
   const handleReassign = async (contact: ContactDto, ownerId: string) => {

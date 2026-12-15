@@ -50,7 +50,8 @@
 .gantt-track-grid { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); pointer-events: none; }
 .gantt-track-grid > span { border-left: 1px solid var(--bg-subtle); }
 .gantt-track-grid > span:last-child { border-right: 1px solid var(--bg-subtle); }
-.gantt-bar { position: absolute; top: 50%; z-index: 1; display: flex; align-items: center; justify-content: space-between; min-width: 30px; height: 43px; overflow: hidden; color: var(--ink-950); background: var(--bg-surface); border: 1px solid var(--border-strong); border-left: 3px solid var(--task-group-color); border-radius: 9px; transform: translateY(-50%); }
+.gantt-bar { position: absolute; top: 50%; z-index: 1; display: flex; align-items: center; justify-content: space-between; min-width: 30px; height: 43px; overflow: hidden; color: var(--ink-950); background: var(--bg-surface); border: 1px solid var(--border-strong); box-shadow: inset 3px 0 0 var(--task-group-color); border-radius: 9px; transform: translateY(-50%); }
+
 .gantt-bar.priority-alta { background: var(--orange-100); border-color: var(--orange-200); }
 .gantt-bar.priority-media { background: var(--orange-50); border-color: var(--warning-300); }
 .gantt-bar.priority-baixa { background: var(--bg-sidebar); }

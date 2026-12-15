@@ -123,12 +123,8 @@ const ChatPreview = memo(
             </span>
           )}
         </div>
-        {isFavorite && (
-          <span className="inbox-chat-fav" aria-label="Favorita" title="Favorita">
-            <Icon name="star" size={12} />
-          </span>
-        )}
         <div className="inbox-chat-body">
+
           <div className="inbox-chat-name">{chat.displayName}</div>
           <div className="inbox-chat-meta">
             {showChannelPhone && <span className="inbox-chat-phone">{formatPhone(chipPhone)}</span>}

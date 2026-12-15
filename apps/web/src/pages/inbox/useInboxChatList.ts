@@ -4,7 +4,7 @@ import type {
   UnifiedConversationDto, UnifiedConversationsPageDto,
 } from '@avantcrm/contracts';
 import { apiRequest, errorMessage } from '../../lib/api';
-import { CHAT_LIMIT, CONNECTIONS_KEY, SEARCH_DEBOUNCE_MS } from './inboxUtils';
+import { CHAT_LIMIT, SEARCH_DEBOUNCE_MS } from './inboxUtils';
 
 /**
  * Conexões + lista de conversas do inbox (extraído do InboxPage na rodada 12):
@@ -16,6 +16,7 @@ import { CHAT_LIMIT, CONNECTIONS_KEY, SEARCH_DEBOUNCE_MS } from './inboxUtils';
 export interface UseInboxChatListDeps {
   activeConnectionId: string | null;
   searchQuery: string;
+  setSearchQuery: (value: string) => void;
   setPageError: (error: string | null) => void;
   activeConnRef: RefObject<string | null>;
   searchQueryRef: RefObject<string>;
@@ -25,9 +26,10 @@ export interface UseInboxChatListDeps {
 
 export function useInboxChatList(deps: UseInboxChatListDeps) {
   const {
-    activeConnectionId, searchQuery, setPageError,
+    activeConnectionId, searchQuery, setSearchQuery, setPageError,
     activeConnRef, searchQueryRef, chatsLenRef, searchInputRef,
   } = deps;
+
 
   const [connections, setConnections] = useState<ChannelConnectionDto[]>([]);
   const [chats, setChats] = useState<UnifiedConversationDto[]>([]);

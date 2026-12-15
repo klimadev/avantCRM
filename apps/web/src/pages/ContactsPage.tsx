@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
-  CompanyDto, ContactDto, ContactProfileDto, CreateContactInput, DealDto, DocumentType,
-  EquipeOverviewDto, FunnelDto, ProductDto, TouchChannel, UpdateCompanyInput,
+  CompanyDto, ContactDto, ContactProfileDto, DealDto,
+  EquipeOverviewDto, FunnelDto, ProductDto, TouchChannel,
 } from '@avantcrm/contracts';
 import { contactOrigins, formatDocument } from '@avantcrm/contracts';
 import { useSearchParams } from 'react-router-dom';
@@ -11,9 +11,8 @@ import { ProductFormModal } from '../components/base/ProductFormModal';
 import { Sheet } from '../components/Sheet';
 import { ErrorState, LoadingSkeleton } from '../components/Ui';
 import { useAuth } from '../auth/auth-context';
-import { apiRequest, errorMessage, fieldErrorsOf } from '../lib/api';
-import { createContactSchema } from '@avantcrm/contracts';
-import { FieldError, validateForm } from '../components/FieldErrors';
+import { apiRequest, errorMessage } from '../lib/api';
+
 import { ContactDetail } from './contacts/ContactDetail';
 import { CompanyEditSheet } from './contacts/CompanyEditSheet';
 import { ContactCreateSheet } from './contacts/ContactCreateSheet';

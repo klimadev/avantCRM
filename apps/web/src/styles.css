@@ -117,7 +117,9 @@
   --row-compact: 40px;
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-snappy: cubic-bezier(0.2, 0, 0, 1);
+  /* impeccable-disable-next-line overused-font -- fonte de marca do design system Noite de Operação (DESIGN.md), não escolha genérica */
   font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+
   color: var(--ink-950);
   background: var(--bg-canvas);
   font-synthesis: none;
@@ -532,7 +534,8 @@ html, body, .page-content, .sheet-body, .main-nav { scrollbar-gutter: stable; }
 .state-panel { display: grid; justify-items: center; gap: 9px; padding: 28px 20px; color: var(--ink-500); text-align: center; }
 .state-panel h2 { color: var(--ink-950); font-size: 15px; font-weight: 800; letter-spacing: -0.01em; text-wrap: balance; }
 .state-panel p { max-width: 52ch; font-size: 11px; line-height: 1.55; text-wrap: pretty; }
-.empty-state { background: var(--bg-surface); border: 1px dashed var(--border-strong); border-radius: var(--radius-panel); box-shadow: var(--shadow-rest); }
+.empty-state { background: var(--bg-surface); border: 1px solid var(--border-strong); border-radius: var(--radius-panel); box-shadow: var(--shadow-rest); }
+
 .empty-eyebrow { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; color: var(--orange-700); background: var(--orange-100); border: 1px solid var(--orange-200); border-radius: 999px; font-size: 9px !important; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
 .empty-steps { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; margin: 2px 0 4px; padding: 0; list-style: none; }
 .empty-steps li { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-700); font-size: 11px; font-weight: 600; }

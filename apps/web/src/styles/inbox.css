@@ -48,6 +48,7 @@
   place-items: center;
   border-radius: 50%;
   font-weight: 800;
+  line-height: 1;
   overflow: hidden;
   flex: 0 0 auto;
   box-shadow: 0 0 0 3px var(--avatar-ring, transparent);
@@ -102,8 +103,10 @@
   height: 100%;
   background: var(--orange-500);
   border-radius: 999px;
-  transition: width 400ms var(--ease-out-expo);
+  transform-origin: left center;
+  transition: transform 400ms var(--ease-out-expo);
 }
+
 
 .inbox-sync-banner-done {
   background: var(--success-100);
@@ -435,15 +438,17 @@
 
 .inbox-chat-conn-dot {
   position: absolute;
-  bottom: 0;
-  right: 0;
-  width: 20px;
-  height: 20px;
+  bottom: -1px;
+  right: -1px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
   display: grid;
   place-items: center;
   box-shadow: 0 0 0 2px var(--bg-surface);
 }
+
+.inbox-chat-conn-dot svg { width: 8px; height: 8px; }
 
 .inbox-chat-body {
   min-width: 0;
@@ -587,6 +592,11 @@
   background: var(--bg-canvas);
 }
 
+.inbox-thread-empty {
+  margin: auto;
+  width: min(420px, calc(100% - 48px));
+}
+
 .inbox-thread-header {
   display: flex;
   align-items: center;
@@ -716,15 +726,6 @@
   display: none;
 }
 
-/* Estrela da conversa: favoritar sem abrir; marcada fica visível */
-.inbox-chat-fav {
-  flex: 0 0 auto;
-  display: inline-grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  color: var(--bubble-out-read);
-}
 
 .inbox-chat-favbtn {
   flex: 0 0 auto;
@@ -746,7 +747,7 @@
 }
 
 .inbox-chat-favbtn.is-on {
-  color: var(--bubble-out-read);
+  color: var(--orange-500);
 }
 
 .inbox-chat-favbtn:hover {
@@ -857,7 +858,7 @@
 
 .inbox-chip.is-active {
   color: var(--ink-950);
-  border-bottom-color: var(--conn-color, var(--orange-500));
+  border-bottom-color: var(--orange-500);
   background: transparent;
   box-shadow: none;
 }

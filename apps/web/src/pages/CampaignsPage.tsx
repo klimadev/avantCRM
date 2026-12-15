@@ -1,10 +1,9 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type {
   CampaignDto,
   ChannelConnectionDto,
   CreateCampaignResult,
-  CampaignRecipientDto,
   RecipientPage,
   ContactDto,
 } from '@avantcrm/contracts';
@@ -17,9 +16,10 @@ import { apiRequest, errorMessage } from '../lib/api';
 import { formatDate, formatNumber } from '../lib/format';
 import { useAnimatedNumber } from '../lib/useAnimatedNumber';
 import { DataTable } from '../components/DataTable';
-import type { DataTableColumn, DataTableRowAction } from '../components/DataTable';
+import type { DataTableColumn } from '../components/DataTable';
 import '../styles/campaigns.css';
-import { CampaignStatus, RecipientStatus, STATUS_LABELS, STATUS_COUNT_TITLES, RECIPIENT_STATUS_LABELS, createSteps, CreateStepKey, STEP_URL_VALUES, STEP_KEY_BY_URL, STEP_NEXT_LABEL, STEP_PREV_LABEL, missingForStep, firstInvalidFieldId, isCreateDirty, FieldErrorRow, RecipientRow, ConnectionStepState, SourceStepState, MessageStepState, ReviewStepState, buildCreateState, CreateCampaignState, CampaignDetailState, renderInterpolatedPreview, TIMEZONE_IDS, timezoneLabel, timezoneOptions, DRAFT_STORAGE_KEY, CampaignDraft, readCampaignDraft, isDraftDirty, canProceed, campaignRow_actions, handleCampaignRowAction, CsvPreviewRow, csvPreviewColumns, contactsSelectionColumns } from './campaigns/campaignUtils';
+import { CampaignStatus, RecipientStatus, STATUS_LABELS, STATUS_COUNT_TITLES, createSteps, CreateStepKey, STEP_URL_VALUES, STEP_KEY_BY_URL, STEP_NEXT_LABEL, STEP_PREV_LABEL, missingForStep, firstInvalidFieldId, isCreateDirty, FieldErrorRow, ConnectionStepState, SourceStepState, MessageStepState, ReviewStepState, buildCreateState, CreateCampaignState, CampaignDetailState, renderInterpolatedPreview, timezoneOptions, DRAFT_STORAGE_KEY, CampaignDraft, readCampaignDraft, isDraftDirty, canProceed, campaignRow_actions, handleCampaignRowAction, CsvPreviewRow, csvPreviewColumns, contactsSelectionColumns } from './campaigns/campaignUtils';
+
 import { CampaignDetailSheet } from './campaigns/CampaignDetailSheet';
 
 export function CampaignsPage() {
@@ -652,12 +652,14 @@ export function CampaignsPage() {
                 no subtítulo da topbar — repetir era ruído (cortado, limpeza 12/12). */}
             <h2>Campanhas</h2>
           </div>
-          <div>
-            <button className="button button-primary" type="button" onClick={handleCreateOpen} disabled={createOpen || !canManage} aria-disabled={!canManage || undefined}>
-              <Icon name="plus" size={14} />Nova campanha
-            </button>
-            {!canManage && <p className="permission-note">Sem permissão para criar campanhas — é necessário ter permissão para gerenciar campanhas.</p>}
-          </div>
+          {!!campaigns?.length && (
+            <div>
+              <button className="button button-primary" type="button" onClick={handleCreateOpen} disabled={createOpen || !canManage} aria-disabled={!canManage || undefined}>
+                <Icon name="plus" size={14} />Nova campanha
+              </button>
+              {!canManage && <p className="permission-note">Sem permissão para criar campanhas — é necessário ter permissão para gerenciar campanhas.</p>}
+            </div>
+          )}
         </div>
         {pageError && (
           <div className="inline-error" role="alert">
@@ -677,7 +679,8 @@ export function CampaignsPage() {
             <EmptyState
               title="Nenhuma campanha ainda"
               description={canManage ? 'Crie sua primeira campanha para disparar mensagens via Baileygate.' : 'Você não tem permissão para criar campanhas. É necessário ter permissão para gerenciar campanhas.'}
-              action={canManage ? <button className="button button-secondary" type="button" onClick={handleCreateOpen}><Icon name="plus" size={15} />Criar campanha</button> : <button className="button button-secondary" type="button" disabled aria-disabled="true"><Icon name="plus" size={15} />Criar campanha</button>}
+              action={canManage ? <button className="button button-primary" type="button" onClick={handleCreateOpen}><Icon name="plus" size={15} />Criar campanha</button> : <button className="button button-secondary" type="button" disabled aria-disabled="true"><Icon name="plus" size={15} />Criar campanha</button>}
+
             />
           </div>
         ) : (

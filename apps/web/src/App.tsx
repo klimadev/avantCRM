@@ -64,7 +64,9 @@ function AppRoutes() {
           <Route path="/agenda" element={<AgendaPage />} />
           <Route path="/tasks" element={<TasksPage />} />
           <Route path="/team" element={<TeamPage />} />
+          <Route path="/contatos" element={<Navigate to="/contacts" replace />} />
           <Route path="/base" element={<BaseRedirect />} />
+
           <Route path="/finance" element={<FinancePage />} />
           <Route path="/campanhas" element={<RequireDevRoute path="/campanhas"><CampaignsPage /></RequireDevRoute>} />
           <Route path="/conexoes" element={<RequireDevRoute path="/conexoes"><ConexoesPage /></RequireDevRoute>} />

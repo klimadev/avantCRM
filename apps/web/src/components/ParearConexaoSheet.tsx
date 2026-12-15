@@ -682,9 +682,11 @@ export function ParearConexaoSheet({ open, onClose, connection, onConnected, ori
                       <span>{retryAttempt > 0 ? `Tentando novamente… ${retryAttempt}/${RETRY_DELAYS_MS.length}` : 'Preparando seu QR…'}</span>
                     </div>
                   ) : qrSvg ? (
-                    // SVG do servidor via <img>: fundo branco forçado pela moldura (--qr-bg).
+                    // SVG do servidor via elemento img: fundo branco forçado pela moldura (--qr-bg).
                     // key por versão: rotação troca o nó sem flash de QR velho.
+                    // impeccable-disable-next-line broken-image -- src é data-URI SVG dinâmico do servidor; detector não resolve template literal
                     <img key={qrVersion ?? 'qr'} className="parear-qr-img" src={`data:image/svg+xml;utf8,${encodeURIComponent(qrSvg)}`} alt="QR code do WhatsApp para parear" width={320} height={320} />
+
                   ) : (
                     <div className="parear-qr-empty">
                       <span>Nenhum QR pronto ainda.</span>

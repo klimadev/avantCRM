@@ -78,7 +78,8 @@ export function InboxSyncBanner({ sync, connectionName, listVisible = true }: In
             aria-valuenow={progress}
             aria-label="Progresso da sincronização"
           >
-            <span className="inbox-sync-progress-fill" style={{ width: `${progress}%` }} />
+            <span className="inbox-sync-progress-fill" style={{ transform: `scaleX(${progress / 100})` }} />
+
           </span>
         )}
       </div>

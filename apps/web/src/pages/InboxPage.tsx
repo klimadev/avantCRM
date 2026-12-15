@@ -6,11 +6,10 @@ import { Icon } from '../components/Icon';
 import { InboxAvatar } from '../components/InboxAvatar';
 import { InboxSyncBanner } from '../components/InboxSyncBanner';
 import { InboxContactPanel } from '../components/InboxContactPanel';
-import { apiRequest, errorMessage } from '../lib/api';
 import { InboxComposer, type ComposerQuotedReply } from '../components/InboxComposer';
-import { MessageBubble, type LightboxMedia } from '../components/MessageBubble';
+import { MessageBubble } from '../components/MessageBubble';
 import { Sheet } from '../components/Sheet';
-import { formatFileSize, formatPhone } from '../lib/format';
+import { formatPhone } from '../lib/format';
 import { useAuth } from '../auth/auth-context';
 import { useInboxDeepLink } from './inbox/useInboxDeepLink';
 import { useInboxPolling } from './inbox/useInboxPolling';
@@ -21,14 +20,12 @@ import { useInboxMessageActions } from './inbox/useInboxMessageActions';
 import { useInboxChatList } from './inbox/useInboxChatList';
 import { useInboxComposer } from './inbox/useInboxComposer';
 import {
-  CHAT_LIMIT, THREAD_RENDER_CAP, SCROLL_TOP_LOAD_PX, SEARCH_DEBOUNCE_MS,
+  THREAD_RENDER_CAP, SCROLL_TOP_LOAD_PX,
   SCROLL_NEAR_BOTTOM_PX, CONNECTIONS_KEY,
   mediaUrl, dayLabel, mediaLabel,
-  writeStoredDraft,
-  
 } from './inbox/inboxUtils';
 import '../styles/inbox.css';
-import type { ChannelConnectionDto, InboxChatSummaryDto, InboxMessageDto, InboxSyncStateDto, UnifiedConversationDto, UnifiedConversationsPageDto } from '@avantcrm/contracts';
+import type { InboxMessageDto, InboxSyncStateDto, UnifiedConversationDto } from '@avantcrm/contracts';
 
 
 export function InboxPage() {
@@ -111,8 +108,8 @@ export function InboxPage() {
 
   // Rodada 12: conexões + lista extraídos p/ useInboxChatList (antes dos memos
   // de conexão e do deep-link, que leem connections/connectionsLoaded).
-  const { connections, chats, setChats, chatsTotal, setChatsTotal, loadingConnections, loadingChats, connectionsLoaded, syncByConnection, fetchConnections, fetchChatsPage, handleSearchChange, handleClearSearch, handleLoadMoreChats } = useInboxChatList({
-    activeConnectionId, searchQuery, setPageError,
+  const { connections, chats, setChats, chatsTotal, setChatsTotal, loadingConnections, loadingChats, connectionsLoaded, syncByConnection, fetchConnections, fetchChatsPage, handleSearchChange, handleClearSearch, handleLoadMoreChats   } = useInboxChatList({
+    activeConnectionId, searchQuery, setSearchQuery, setPageError,
     activeConnRef, searchQueryRef, chatsLenRef, searchInputRef,
   });
 
@@ -519,9 +516,11 @@ export function InboxPage() {
 
           <div className="inbox-thread">
             {!selectedChat ? (
-              <div className="state-panel empty-state">
+              <div className="state-panel empty-state inbox-thread-empty">
                 <span className="state-icon"><Icon name="chat" size={22} /></span>
                 <h2>Selecione uma conversa</h2>
+                <p>Escolha um contato na lista ao lado para ver o histórico e responder.</p>
+
                 {deepLinkErrorKey && (
                   <div className="inbox-error-banner" role="alert">
                     <Icon name="warning" size={14} />

@@ -220,7 +220,9 @@ body { background: var(--bg-canvas); }
   display: flex; flex-direction: column; padding: 16px 12px 12px;
   background: var(--bg-sidebar); border: 1px solid var(--night-line); border-radius: 24px;
   box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.7), 0 4px 12px rgba(0, 0, 0, 0.5);
+  /* impeccable-disable-next-line layout-transition -- colapso do rail muda o layout dos irmãos; flex-basis/width são a propriedade, sem equivalente transform sem quebrar o frame */
   transition: flex-basis 260ms cubic-bezier(.32,.72,0,1), width 260ms cubic-bezier(.32,.72,0,1);
+
   z-index: 30;
 }
 .rail[data-collapsed="true"] { flex-basis: 72px; width: 72px; }

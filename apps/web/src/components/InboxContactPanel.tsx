@@ -76,7 +76,7 @@ export function InboxContactPanel({ chat, connection, recentMedia, onZoomMedia, 
             <strong>No CRM</strong>
           </div>
           <p className="inbox-contact-crm-name">{chat.contact.name}</p>
-          <Link to="/contatos" className="button button-secondary button-compact">
+          <Link to="/contacts" className="button button-secondary button-compact">
             Abrir contatos
           </Link>
         </div>
