@@ -143,7 +143,7 @@ export function FunnelConfigDrawer({ initialFunnelId, onClose, onChanged }: Funn
       'funnel:create',
       '/api/funnels',
       'POST',
-      { name: formText(data, 'name').trim(), dot: formText(data, 'dot') || '#FA541C' },
+      { name: formText(data, 'name').trim(), dot: formText(data, 'dot') || '#FF6A2B' },
       'Funil criado com sucesso.',
       (created) => { setSelectedFunnelId(created.id); setSelectedStageId(''); },
     );
@@ -158,7 +158,7 @@ export function FunnelConfigDrawer({ initialFunnelId, onClose, onChanged }: Funn
       if (defaultFunnelDraft) {
         created = defaultFunnelDraft;
       } else {
-        const funnel = await apiRequest<FunnelDto>('/api/funnels', { method: 'POST', body: { name: 'Funil padrão', dot: '#FA541C' } });
+        const funnel = await apiRequest<FunnelDto>('/api/funnels', { method: 'POST', body: { name: 'Funil padrão', dot: '#FF6A2B' } });
         const draft: FunnelConfigDto = { ...funnel, stages: [], openDeals: 0 };
         created = draft;
         setDefaultFunnelDraftId(draft.id);
@@ -305,7 +305,7 @@ export function FunnelConfigDrawer({ initialFunnelId, onClose, onChanged }: Funn
                 <summary><span className="funnel-config-create-icon"><Icon name="plus" size={15} /></span><span><strong>Novo funil</strong><small>Comece com nome e cor</small></span><Icon name="chevron-down" className="funnel-config-details-icon" size={15} /></summary>
                 <form className="funnel-config-form funnel-config-create-form" ref={createFunnelRef} onSubmit={(event) => { void createFunnel(event); }}>
                   <label className="field"><span>Nome do funil</span><input className="text-input" name="name" required minLength={2} maxLength={80} disabled={busy !== null} placeholder="Ex.: Expansão" /></label>
-                  <label className="field funnel-config-color-field"><span>Cor de identificação</span><input className="funnel-color-input" type="color" name="dot" defaultValue="#FA541C" disabled={busy !== null} /></label>
+                  <label className="field funnel-config-color-field"><span>Cor de identificação</span><input className="funnel-color-input" type="color" name="dot" defaultValue="#FF6A2B" disabled={busy !== null} /></label>
                   <button className="button button-primary button-compact" type="submit" disabled={busy !== null}><Icon name="plus" size={14} />{busy === 'funnel:create' ? 'Criando…' : 'Criar funil'}</button>
                 </form>
               </details>

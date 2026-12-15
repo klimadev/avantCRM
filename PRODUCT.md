@@ -25,7 +25,7 @@ Precisa, direta e confiável. A interface deve transmitir controle operacional e
 
 ## Design Principles
 
-1. **A referência é a fonte visual.** Preservar a composição clara, o laranja `#FA541C`, a densidade e as proporções de `large-thumbnail*` e `design_system.htm`.
+1. **A referência é a fonte visual.** Preservar a composição, o acento laranja `#FF6A2B` (Noite de Operação, 2026-12-14), a densidade e as proporções de `large-thumbnail*` e `design_system.htm`.
 2. **O domínio aparece na interação.** Contatos, empresas e negócios são entidades distintas; escopo e permissões devem ser visíveis e verificáveis.
 3. **Toda transição tem consequência.** Stage Guards bloqueiam avanço de forma explicável, com feedback causal e auditoria.
 4. **Densidade sem ruído.** Priorizar leitura de pipeline e análise; enfeite nunca compete com a tarefa.

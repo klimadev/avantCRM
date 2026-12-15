@@ -16,7 +16,7 @@ export function ScoreGauge({ score, maxScore }: { score: number; maxScore: numbe
         <title id={titleId}>Score comercial</title>
         <desc id={descriptionId}>{score} de {maxScore} pontos, equivalente a {Math.round(percentage)} por cento.</desc>
         <path d="M 24 100 A 76 76 0 0 1 176 100" pathLength="100" fill="none" stroke="#F0F2F5" strokeWidth="15" strokeLinecap="round" />
-        <path className="gauge-arc" d="M 24 100 A 76 76 0 0 1 176 100" pathLength="100" fill="none" stroke="#FA541C" strokeWidth="15" strokeLinecap="round" strokeDasharray="100" strokeDashoffset={100 - percentage} />
+        <path className="gauge-arc" d="M 24 100 A 76 76 0 0 1 176 100" pathLength="100" fill="none" stroke="var(--night-accent)" strokeWidth="15" strokeLinecap="round" strokeDasharray="100" strokeDashoffset={100 - percentage} />
         <path d="M 31 100 A 69 69 0 0 1 169 100" pathLength="100" fill="none" stroke="#FFD8CA" strokeWidth="2" strokeDasharray="1 4" />
         <g className="gauge-ticks" aria-hidden="true">
           {Array.from({ length: 25 }, (_, index) => {
@@ -93,8 +93,8 @@ export function MonthlyChart({ monthly }: { monthly: DashboardDto['monthly'] }) 
             >
               <title>{item.month}: {formatCurrency(item.revenueCents)} · {formatPercent(item.conversionRate)} conversão</title>
               <rect x={left + slot * index} y={chartTop} width={slot} height={chartHeight + 30} fill="transparent" />
-              <rect className="bar-shape" x={x} y={y} width={barWidth} height={barHeight} rx={Math.min(10, barWidth / 2)} fill={active ? '#FA541C' : `url(#${patternId})`} />
-              {active && <circle cx={x + barWidth / 2} cy={y} r="4" fill="#fff" stroke="#FA541C" strokeWidth="3" />}
+              <rect className="bar-shape" x={x} y={y} width={barWidth} height={barHeight} rx={Math.min(10, barWidth / 2)} fill={active ? 'var(--night-accent)' : `url(#${patternId})`} />
+              {active && <circle cx={x + barWidth / 2} cy={y} r="4" fill="#fff" stroke="var(--night-accent)" strokeWidth="3" />}
               <text className={active ? 'month-label active' : 'month-label'} x={left + slot * index + slot / 2} y="228" textAnchor="middle">{formatMonthLabel(item.month)}</text>
             </g>
           );
@@ -157,7 +157,7 @@ export function ChannelsDonut({ channels, totalDeals }: { channels: DashboardDto
       return { channel, index, offset, length };
     });
   }, [channels]);
-  const colors = ['#FA541C', '#FFB094', '#FFE0D5', '#9AA3AF', '#D3D8E2'];
+  const colors = ['var(--night-accent)', 'var(--orange-600)', '#b4b5ba', '#53bdeb', '#3ecf8e'];
 
   if (!channels.length) return <EmptyState title="Sem canais" description="Não há origens registradas para este período." action={<Link to="/funnel" className="button button-primary"><Icon name="funnel" size={15} />Abrir funil</Link>} />;
 

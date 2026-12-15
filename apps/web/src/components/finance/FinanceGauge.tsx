@@ -30,7 +30,7 @@ export function FinanceGauge({ value }: { value: number }) {
           d="M 20 102 A 80 80 0 0 1 180 102"
           pathLength="260"
           fill="none"
-          stroke="#FA541C"
+          stroke="#FF6A2B"
           strokeWidth="14"
           strokeLinecap="round"
           strokeDasharray="260"

@@ -1010,12 +1010,11 @@
   padding: 9px 12px;
   border-radius: 12px;
   font-size: 13.5px;
-  line-height: 1.55;
+  line-height: 1.45;
   position: relative;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
-}
-.inbox-bubble {
+  display: flow-root;
   /* Profundidade sutil de repouso: só o nível --shadow-rest (contato leve),
      nunca sombra decorativa — a bolha está na mesma camada do thread. */
   box-shadow: var(--shadow-rest);
@@ -1053,7 +1052,6 @@
 /* WhatsApp-like: time + delivery ticks sit inline at the end of the last text
    line, INSIDE the bubble rectangle — never below it. The text <p> is inline
    so the meta flows right after the final word instead of after a block. */
-.inbox-bubble { display: flow-root; }
 
 .inbox-message-text {
   display: inline;
@@ -1586,11 +1584,8 @@
   background: var(--bg-canvas);
 }
 
-/* Bolha: corpo nunca menor que os metadados (era 12px < nome 15px). */
-.inbox-bubble {
-  font-size: 13.5px;
-  line-height: 1.45;
-}
+/* Bolha: corpo nunca menor que os metadados (era 12px < nome 15px) —
+   font-size/line-height vivem na regra-base única (distill, rodada 3). */
 
 /* Mobile: o chip de canal sai da sub-linha (nome ganha a largura inteira);
    a conexão continua identificada no switcher da lista e no painel. */

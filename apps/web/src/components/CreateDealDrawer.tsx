@@ -298,7 +298,7 @@ export function CreateDealDrawer({
     try {
       let created = defaultFunnelDraft ?? await apiRequest<FunnelDto>('/api/funnels', {
         method: 'POST',
-        body: { name: 'Funil padrão', dot: '#FA541C' },
+        body: { name: 'Funil padrão', dot: '#FF6A2B' },
       });
       if (!defaultFunnelDraft) {
         setDefaultFunnelDraftId(created.id);

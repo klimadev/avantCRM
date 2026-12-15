@@ -14,7 +14,7 @@ import { formatDataScope } from '../../lib/format';
 export function CreateTeamModal({ members, onClose, onSubmit }: { members: MemberDto[]; onClose: () => void; onSubmit: (input: CreateTeamInput) => Promise<void> }) {
   const [name, setName] = useState('');
   const [desc, setDesc] = useState('');
-  const [color, setColor] = useState('#FA541C');
+  const [color, setColor] = useState('#FF6A2B');
   const [managerId, setManagerId] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
