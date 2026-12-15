@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from './Icon';
 import { InboxAvatar } from './InboxAvatar';
@@ -20,6 +20,29 @@ function truncatePreview(text: string, max = 60): string {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
+/** Filtros da lista (estilo WhatsApp): Tudo · Não lidas · Favoritas · Grupos. */
+export type ChatFilter = 'all' | 'unread' | 'favorites' | 'groups';
+
+const FAVORITES_KEY = 'avantcrm-inbox-favorites';
+
+function loadFavorites(): Set<string> {
+  try {
+    const raw = window.localStorage.getItem(FAVORITES_KEY);
+    const parsed = raw ? (JSON.parse(raw) as unknown) : null;
+    return Array.isArray(parsed) ? new Set(parsed.filter((v) => typeof v === 'string')) : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+function saveFavorites(favs: Set<string>): void {
+  try {
+    window.localStorage.setItem(FAVORITES_KEY, JSON.stringify([...favs]));
+  } catch {
+    // best-effort: sem storage, favoritos vivem só na sessão
+  }
+}
+
 // INBOX-181: acima deste limite a lista virtualiza (windowing simples próprio).
 const VIRTUALIZE_THRESHOLD = 200;
 /* Altura real da linha: min-height 64px + margens 2px×2 (inbox.css .inbox-chat). */
@@ -33,10 +56,13 @@ interface ChatPreviewProps {
   onSelectChat: (chat: EnrichedChatSummaryDto) => void;
   isActive: boolean;
   avatarStyle: CSSProperties;
+  isFavorite: boolean;
+  onToggleFavorite: (key: string) => void;
 }
 
 const ChatPreview = memo(
-  function ChatPreview({ chat, connection, showChannelPhone, onSelectChat, isActive, avatarStyle }: ChatPreviewProps) {
+  function ChatPreview({ chat, connection, showChannelPhone, onSelectChat, isActive, avatarStyle, isFavorite, onToggleFavorite }: ChatPreviewProps) {
+    const favKey = `${chat.connectionId ?? ''}|${chat.chatId}`;
     const last = chat.lastMessage;
     let previewText = 'Sem mensagens';
     if (last) {
@@ -97,6 +123,11 @@ const ChatPreview = memo(
             </span>
           )}
         </div>
+        {isFavorite && (
+          <span className="inbox-chat-fav" aria-label="Favorita" title="Favorita">
+            <Icon name="star" size={12} />
+          </span>
+        )}
         <div className="inbox-chat-body">
           <div className="inbox-chat-name">{chat.displayName}</div>
           <div className="inbox-chat-meta">
@@ -112,11 +143,24 @@ const ChatPreview = memo(
             {unread > 99 ? '99+' : unread}
           </div>
         )}
+        <span
+          className={`inbox-chat-favbtn${isFavorite ? ' is-on' : ''}`}
+          role="button"
+          tabIndex={-1}
+          aria-hidden="true"
+          title={isFavorite ? 'Desfavoritar' : 'Favoritar'}
+          onClick={(event) => {
+            event.stopPropagation();
+            onToggleFavorite(favKey);
+          }}
+        >
+          <Icon name="star" size={14} />
+        </span>
       </button>
     );
   },
   (prev, next) => {
-    if (prev.isActive !== next.isActive || prev.showChannelPhone !== next.showChannelPhone) return false;
+    if (prev.isActive !== next.isActive || prev.showChannelPhone !== next.showChannelPhone || prev.isFavorite !== next.isFavorite || prev.onToggleFavorite !== next.onToggleFavorite) return false;
     if (prev.onSelectChat !== next.onSelectChat) return false;
     if (prev.avatarStyle !== next.avatarStyle) return false;
     if (prev.connection?.color !== next.connection?.color || prev.connection?.phone !== next.connection?.phone) return false;
@@ -174,13 +218,57 @@ export function UnifiedConversationList({
 }: UnifiedConversationListProps) {
   const connectionMap = useMemo(() => new Map(connections.map((c) => [c.id, c])), [connections]);
 
-  // Caixa de entrada é 1:1: o servidor já entrega só DMs; o filtro abaixo é
-  // defesa em profundidade caso um payload antigo traga grupo/newsletter.
-  const individualChats = useMemo(
-    () => chats.filter((chat) => !chat.isGroup && (chat.chatId.endsWith('@s.whatsapp.net') || chat.chatId.endsWith('@lid'))),
+  const [filter, setFilter] = useState<ChatFilter>('all');
+  const [favorites, setFavorites] = useState<Set<string>>(() => loadFavorites());
+
+  const toggleFavorite = useCallback((key: string) => {
+    setFavorites((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      saveFavorites(next);
+      return next;
+    });
+  }, []);
+
+  const favKeyOf = (chat: EnrichedChatSummaryDto) => `${chat.connectionId ?? ''}|${chat.chatId}`;
+
+  // Caixa de entrada é 1:1 no dia a dia; grupos só aparecem no filtro Grupos
+  // (quando o payload os trouxer) — sem isso, o chip some do DOM.
+  const baseChats = useMemo(
+    () => chats.filter((chat) => chat.chatId.endsWith('@s.whatsapp.net') || chat.chatId.endsWith('@lid') || chat.chatId.endsWith('@g.us')),
     [chats],
   );
-  const hasGroupsHidden = false;
+  const unreadOnly = useMemo(() => baseChats.filter((c) => !c.isGroup && (c.unreadCount ?? 0) > 0), [baseChats]);
+  const favoriteChats = useMemo(() => baseChats.filter((c) => favorites.has(favKeyOf(c))), [baseChats, favorites]);
+  const groupChats = useMemo(() => baseChats.filter((c) => c.isGroup || c.chatId.endsWith('@g.us')), [baseChats]);
+  const individualChats = useMemo(
+    () =>
+      filter === 'unread'
+        ? unreadOnly
+        : filter === 'favorites'
+          ? favoriteChats
+          : filter === 'groups'
+            ? groupChats
+            : baseChats.filter((chat) => !chat.isGroup && !chat.chatId.endsWith('@g.us')),
+    [filter, baseChats, unreadOnly, favoriteChats, groupChats],
+  );
+  const hasGroupsHidden = filter !== 'groups' && groupChats.length > 0;
+  const unreadTotal = useMemo(() => unreadOnly.reduce((sum, c) => sum + (c.unreadCount ?? 0), 0), [unreadOnly]);
+  const filterCounts: Record<ChatFilter, number> = {
+    all: baseChats.filter((c) => !c.isGroup && !c.chatId.endsWith('@g.us')).length,
+    unread: unreadOnly.length,
+    favorites: favoriteChats.length,
+    groups: groupChats.length,
+  };
+  const emptyFilterLabel =
+    filter === 'unread'
+      ? 'Nenhuma conversa não lida'
+      : filter === 'favorites'
+        ? 'Nenhuma conversa favorita'
+        : filter === 'groups'
+          ? 'Nenhum grupo por aqui'
+          : null;
   const showChannelPhone = activeConnectionId === null;
 
   const connectionForChats = useMemo(() => {
@@ -235,7 +323,7 @@ export function UnifiedConversationList({
     return () => observer.disconnect();
   }, [hasMore, loading, onLoadMore]);
 
-  if (loading && individualChats.length === 0) {
+  if (loading && chats.length === 0) {
     return (
       <div className="state-panel" role="status" style={{ padding: '32px 12px' }}>
         <span className="button-spinner dark" aria-hidden="true" />
@@ -244,7 +332,12 @@ export function UnifiedConversationList({
     );
   }
 
-  if (!loading && individualChats.length === 0) {
+  const previewFor = (chat: EnrichedChatSummaryDto) => ({
+    isFavorite: favorites.has(favKeyOf(chat)),
+    onToggleFavorite: toggleFavorite,
+  });
+
+  if (!loading && chats.length === 0) {
     if (connections.length === 0) {
       return (
         <div className="inbox-empty state-panel empty-state" style={{ padding: '24px 12px' }}>
@@ -280,6 +373,49 @@ export function UnifiedConversationList({
   return (
     <div className="inbox-chats-panel" role="tabpanel" id="inbox-tabpanel" aria-labelledby={activeConnectionId === null ? 'inbox-tab-all' : `inbox-tab-${activeConnectionId}`}>
       <h2 className="sr-only">Conversas</h2>
+      <div className="inbox-chat-filters" role="tablist" aria-label="Filtrar conversas">
+        {([
+          ['all', 'Tudo'],
+          ['unread', 'Não lidas'],
+          ['favorites', 'Favoritas'],
+          ['groups', 'Grupos'],
+        ] as Array<[ChatFilter, string]>).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={filter === key}
+            className={`inbox-chat-filter${filter === key ? ' is-active' : ''}`}
+            onClick={() => setFilter(key)}
+          >
+            {label}
+            {key === 'unread' && unreadTotal > 0 && (
+              <span className="inbox-chat-filter-count">{unreadTotal > 99 ? '99+' : unreadTotal}</span>
+            )}
+            {key !== 'unread' && filterCounts[key] > 0 && filter !== key && (
+              <span className="inbox-chat-filter-count is-soft">{filterCounts[key] > 99 ? '99+' : filterCounts[key]}</span>
+            )}
+            {key !== 'unread' && filterCounts[key] > 0 && filter === key && (
+              <span className="inbox-chat-filter-count is-soft">{filterCounts[key] > 99 ? '99+' : filterCounts[key]}</span>
+            )}
+          </button>
+        ))}
+      </div>
+      {chats.length > 0 && individualChats.length === 0 && !loading && (
+        <div className="inbox-empty state-panel empty-state" style={{ padding: '24px 12px' }}>
+          <span className="state-icon"><Icon name="chat" size={20} /></span>
+          <strong>{emptyFilterLabel ?? 'Nenhuma conversa aqui'}</strong>
+          <p>
+            {filter === 'unread'
+              ? 'Tudo lido por aqui. Novas mensagens aparecem aqui na hora.'
+              : filter === 'favorites'
+                ? 'Toque na estrela de uma conversa para fixá-la aqui.'
+                : filter === 'groups'
+                  ? 'Grupos deste canal aparecem aqui quando chegarem.'
+                  : 'Nada neste filtro agora.'}
+          </p>
+        </div>
+      )}
       <div
         ref={scrollRef}
         className="inbox-chats"
@@ -309,6 +445,7 @@ export function UnifiedConversationList({
                     onSelectChat={onSelectChat}
                     isActive={active}
                     avatarStyle={avatarStyles.get(key) ?? {}}
+                    {...previewFor(chat)}
                   />
                 );
               })}
@@ -329,6 +466,7 @@ export function UnifiedConversationList({
                   onSelectChat={onSelectChat}
                   isActive={active}
                   avatarStyle={avatarStyles.get(key) ?? {}}
+                  {...previewFor(chat)}
                 />
             );
           })

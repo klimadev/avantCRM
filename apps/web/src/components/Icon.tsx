@@ -6,7 +6,7 @@ export type IconName =
   | 'clock' | 'contacts' | 'copy' | 'dashboard' | 'deal' | 'download'
   | 'edit' | 'export' | 'external' | 'eye' | 'eye-off' | 'file' | 'filter' | 'finance' | 'flag'
   | 'funnel' | 'gear' | 'grid' | 'home' | 'kanban' | 'layers' | 'list'
-  | 'lock' | 'logout' | 'mail' | 'menu' | 'more' | 'pause' | 'phone' | 'play' | 'plus' | 'chevron-left' | 'chevron-right' | 'paperclip'
+  | 'lock' | 'logout' | 'mail' | 'menu' | 'more' | 'pause' | 'phone' | 'play' | 'plus' | 'chevron-left' | 'chevron-right' | 'paperclip' | 'star' | 'videocam'
   | 'receipt' | 'refresh' | 'reply' | 'rows' | 'search' | 'send' | 'shield' | 'sliders' | 'spark' | 'target' | 'task' | 'chevrons-left' | 'chevrons-right' | 'whatsapp'
   | 'team' | 'timer' | 'trash' | 'trophy' | 'user' | 'users' | 'warning'
   | 'x-circle';
@@ -88,6 +88,10 @@ function iconPath(name: IconName) {
       return <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m4 7 8 6 8-6" /></>;
     case 'menu':
       return <path d="M4 7h16M4 12h16M4 17h16" />;
+    case 'star':
+      return <path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.6 9.6l5.8-.8L12 3.5z" />;
+    case 'videocam':
+      return <><rect x="2.5" y="6" width="12" height="12" rx="2.5" /><path d="M14.5 10.2 21.5 6v12l-7-4.2" /></>;
     case 'phone':
       return <path d="M7.2 3H4.5A1.5 1.5 0 0 0 3 4.6C3.5 12.5 11.5 20.5 19.4 21a1.5 1.5 0 0 0 1.6-1.5v-2.7l-4-1.4-1.2 2a14.4 14.4 0 0 1-9.2-9.2l2-1.2Z" />;
     case 'plus':

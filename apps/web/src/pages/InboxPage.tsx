@@ -1215,6 +1215,11 @@ export function InboxPage() {
     const origin = selectedChat;
     const originKey = `${origin.connectionId ?? ''}|${origin.chatId}`;
     const now = Date.now();
+    // Anti-topo: a otimista recebe timestamp DEPOIS da última mensagem já
+    // carregada (o relógio do servidor pode estar à frente/atrás do local —
+    // sem isso ela ordenava no meio da thread ou no topo).
+    const lastTs = msgCacheRef.current.get(originKey)?.reduce((max, m) => Math.max(max, m.timestamp), 0) ?? 0;
+    const baseTs = Math.max(now, lastTs + 1);
     const items: OutboxItem[] = [
       ...(text
         ? [{ tempId: `temp-${now}-text`, text, attachments: [], quotedReply, chatId: origin.chatId, connectionId: origin.connectionId, chatName: origin.displayName }]
@@ -1237,7 +1242,7 @@ export function InboxPage() {
       fromMe: true,
       type: item.attachments.length > 0 ? 'media' : 'text',
       text: item.text || item.attachments[0]?.name || '',
-      timestamp: now + index,
+      timestamp: baseTs + index,
       status: 'pending',
       ...(item.quotedReply ? {
         replyTo: {
@@ -1253,8 +1258,11 @@ export function InboxPage() {
     });
     persistOutbox(originKey, items);
     const withOptimistic = (list: InboxMessageDto[]) => [...list, ...optimistic].sort((a, b) => a.timestamp - b.timestamp);
-    setVisibleFrom(0);
+    // Force a janela pro fim: sem isto, thread >300 rendia a fatia antiga e
+    // a otimista (no fim) ficava invisível/atrasada no topo da lista renderizada.
+    setVisibleFrom(Number.MAX_SAFE_INTEGER);
     setMessages(withOptimistic);
+    stickToBottomRef.current = true;
     msgCacheRef.current.set(originKey, withOptimistic(msgCacheRef.current.get(originKey) ?? []));
     stickToBottomRef.current = true;
     // INBOX-199: guarda o rascunho antes de limpar; se todas as tentativas falharem e o
@@ -1778,6 +1786,24 @@ export function InboxPage() {
                     </div>
                   </div>
                   <div className="inbox-thread-meta">
+                    <a
+                      className="inbox-thread-call"
+                      href={`tel:${selectedChat.resolvedPhone ?? selectedChat.chatId.split('@')[0] ?? ''}`}
+                      aria-label={`Ligar para ${selectedChat.displayName}`}
+                      title="Ligar (abre o discador do dispositivo)"
+                    >
+                      <Icon name="phone" size={16} />
+                    </a>
+                    <a
+                      className="inbox-thread-call"
+                      href={`https://wa.me/${selectedChat.resolvedPhone ?? selectedChat.chatId.split('@')[0] ?? ''}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`Chamada de vídeo com ${selectedChat.displayName} no WhatsApp Web`}
+                      title="Vídeo (abre o WhatsApp no navegador)"
+                    >
+                      <Icon name="videocam" size={16} />
+                    </a>
                     <button
                       type="button"
                       className="inbox-contact-toggle"

@@ -3,10 +3,16 @@
 :root {
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
   --conn-fallback: #2563eb;
-  --inbox-sidebar: 360px;
+  --inbox-sidebar: 392px;
   --bubble: var(--orange-500);
   --focus-ring: 0 0 0 3px rgba(255, 106, 43, 0.14);
   --focus-outline: 3px solid var(--orange-600);
+  /* Bolha própria legível (fix): tom quente dessaturado constante — nunca a
+     cor saturada da conexão como fundo. Texto e meta escuros com contraste alto. */
+  --bubble-out-bg: #d9c7a3;
+  --bubble-out-text: #221607;
+  --bubble-out-meta: #4f3d1e;
+  --bubble-out-read: #075e7a;
 }
 
 .inbox-page-error {
@@ -631,6 +637,138 @@
   flex-wrap: wrap;
 }
 
+.inbox-thread-call {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--ink-700);
+  text-decoration: none;
+  transition: background 140ms var(--ease-snappy), color 140ms var(--ease-snappy);
+}
+
+.inbox-thread-call:hover {
+  background: var(--bg-subtle);
+  color: var(--ink-950);
+}
+
+.inbox-thread-call:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: 2px;
+}
+
+/* Filtros da lista (WhatsApp): pills Tudo · Não lidas · Favoritas · Grupos */
+.inbox-chat-filters {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 10px 12px 2px;
+}
+
+.inbox-chat-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-surface);
+  color: var(--ink-700);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 140ms var(--ease-snappy), color 140ms var(--ease-snappy), border-color 140ms var(--ease-snappy);
+}
+
+.inbox-chat-filter:hover {
+  background: var(--bg-subtle);
+  color: var(--ink-950);
+}
+
+.inbox-chat-filter.is-active {
+  background: var(--orange-500);
+  border-color: var(--orange-500);
+  color: #1a0e00;
+}
+
+.inbox-chat-filter:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: 2px;
+}
+
+.inbox-chat-filter-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #1a0e00;
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.inbox-chat-filter-count.is-soft {
+  background: var(--bg-subtle);
+  color: var(--ink-700);
+}
+
+.inbox-chat-filter.is-active .inbox-chat-filter-count.is-soft {
+  background: rgba(26, 14, 0, 0.18);
+  color: #1a0e00;
+}
+
+/* Estrela da conversa: favoritar sem abrir; marcada fica visível */
+.inbox-chat-fav {
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  color: var(--bubble-out-read);
+}
+
+.inbox-chat-favbtn {
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-left: 2px;
+  border-radius: 999px;
+  color: var(--ink-500);
+  opacity: 0;
+  transition: opacity 140ms var(--ease-out-expo), color 140ms var(--ease-snappy), background 140ms var(--ease-snappy);
+}
+
+.inbox-chat:hover .inbox-chat-favbtn,
+.inbox-chat:focus-within .inbox-chat-favbtn,
+.inbox-chat-favbtn.is-on {
+  opacity: 1;
+}
+
+.inbox-chat-favbtn.is-on {
+  color: var(--bubble-out-read);
+}
+
+.inbox-chat-favbtn:hover {
+  background: var(--bg-subtle);
+  color: var(--ink-950);
+}
+
+@media (hover: none), (pointer: coarse) {
+  .inbox-chat-favbtn {
+    opacity: 1;
+  }
+}
+
 .inbox-channel-chip {
   display: inline-flex;
   align-items: center;
@@ -744,10 +882,29 @@
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 14px;
+  padding: 16px 20px;
   display: flex;
   flex-direction: column;
-  background: var(--bg-subtle);
+  background:
+    radial-gradient(1200px 600px at 50% -10%, rgba(255, 106, 43, 0.05), transparent 60%),
+    var(--bg-subtle);
+  background-attachment: local;
+}
+
+.inbox-messages::before {
+  /* Textura doodle sutil estilo WhatsApp (SVG inline, sem arquivo/clip-art):
+     grade fina de pontos + grade diagonal ultra-suave sobre o fundo. */
+  content: "";
+  position: sticky;
+  top: 0;
+  flex: 0 0 0;
+  height: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1.4px),
+    linear-gradient(45deg, rgba(255, 255, 255, 0.018) 25%, transparent 25%, transparent 75%, rgba(255, 255, 255, 0.018) 75%);
+  background-size: 22px 22px, 36px 36px;
+  z-index: 0;
 }
 
 .inbox-messages[role="log"]:focus-visible {
@@ -785,12 +942,9 @@
 }
 
 /* WhatsApp convention: own (fromMe) bubbles hug the right edge; incoming stay
-   left. The row is the flex container that owns alignment — the bubble wrap
-   must not also constrain width, or the row collapses the bubble to the left. */
-.inbox-message.outgoing {
-  justify-content: flex-end;
-}
-
+   left. Linha outgoing = [ações][bolha][avatar] empacotada à DIREITA via
+   margin-left:auto no primeiro item visual (as ações). Sem row-reverse:
+   com ele, flex-end empacota à esquerda e a bolha "some" pra esquerda. */
 .inbox-bubble.outgoing .inbox-message-time {
   margin-left: 6px;
 }
@@ -803,7 +957,7 @@
 .inbox-message-bubble-wrap {
   flex: 0 1 auto;
   min-width: 0;
-  max-width: min(78%, 760px);
+  max-width: min(76%, 720px);
   position: relative;
 }
 
@@ -813,21 +967,34 @@
   position: relative;
 }
 
-.inbox-message.outgoing {
-  flex-direction: row-reverse;
-  justify-content: flex-end;
-}
-
 .inbox-message.incoming {
   justify-content: flex-start;
 }
 
+.inbox-message.outgoing {
+  justify-content: flex-start;
+}
+
+.inbox-message.outgoing .inbox-bubble-actions {
+  margin-left: auto;
+}
+
+.inbox-message.outgoing .inbox-message-bubble-wrap {
+  margin-left: 0;
+}
+
+.inbox-message.outgoing .inbox-message-avatar {
+  order: 3;
+  margin-right: 0;
+  margin-left: 8px;
+}
+
 .inbox-bubble {
   max-width: 100%;
-  padding: 8px 11px;
+  padding: 9px 12px;
   border-radius: 12px;
-  font-size: 12px;
-  line-height: 1.5;
+  font-size: 13.5px;
+  line-height: 1.55;
   position: relative;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
@@ -838,11 +1005,11 @@
   box-shadow: var(--shadow-rest);
 }
 .inbox-bubble.outgoing {
-  /* --bubble é a cor da conexão (inline); o fundo é um tom sóbrio derivado
-     dela sobre o canvas escuro, com texto escuro quente — par AA nos dois tons. */
-  background: color-mix(in srgb, var(--bubble, var(--orange-500)) 62%, #171310);
-  color: var(--bubble-outgoing-text);
-  border: 1px solid color-mix(in srgb, var(--bubble, var(--orange-500)) 38%, transparent);
+  /* Tom quente dessaturado constante (--bubble-out-bg): a cor da conexão
+     (--bubble, saturada) NUNCA vira fundo — era o azul ilegível das prints. */
+  background: var(--bubble-out-bg);
+  color: var(--bubble-out-text);
+  border: 1px solid rgba(34, 22, 7, 0.16);
   border-bottom-right-radius: 4px;
 }
 
@@ -984,6 +1151,13 @@
 
 .inbox-message-status .status-read {
   color: var(--bubble-read);
+}
+
+.inbox-bubble.incoming .inbox-message-status .status-read,
+.inbox-bubble.incoming .inbox-message-status .status-sent,
+.inbox-bubble.incoming .inbox-message-status .status-delivered,
+.inbox-bubble.incoming .inbox-message-status .status-pending {
+  color: var(--bubble-meta);
 }
 
 .inbox-message-status .status-sent,
@@ -1337,9 +1511,9 @@
   background: var(--orange-700, var(--orange-600));
 }
 
-/* Hora/ticks dentro da bolha própria: meta escura quente sobre o tom laranja (AA). */
+/* Hora/ticks dentro da bolha própria: meta escura quente, legível sobre o tom claro. */
 .inbox-bubble.outgoing .inbox-message-time {
-  color: color-mix(in srgb, var(--bubble-outgoing-text) 78%, transparent);
+  color: var(--bubble-out-meta);
 }
 
 /* Contraste AA residual (onda 2 do revisor): ticks e hora recebida em
@@ -1347,17 +1521,17 @@
 .inbox-message-status .status-sent,
 .inbox-message-status .status-delivered,
 .inbox-message-status .status-pending {
-  color: color-mix(in srgb, var(--bubble-outgoing-text) 78%, transparent);
+  color: var(--bubble-out-meta);
 }
 
 .inbox-bubble.outgoing .inbox-message-status .status-sent,
 .inbox-bubble.outgoing .inbox-message-status .status-delivered,
 .inbox-bubble.outgoing .inbox-message-status .status-pending {
-  color: color-mix(in srgb, var(--bubble-outgoing-text) 78%, transparent);
+  color: var(--bubble-out-meta);
 }
 
 .inbox-bubble.outgoing .inbox-message-status .status-read {
-  color: #0b3d5c;
+  color: var(--bubble-out-read);
 }
 
 .inbox-bubble.incoming .inbox-message-time {
@@ -1892,8 +2066,8 @@
   transition: opacity 140ms var(--ease-out-expo);
 }
 
-/* Linhas outgoing usam row-reverse (avatar do lado direito): as ações ficam
-   ENTRE avatar e bolha, portanto à esquerda da bolha — sem margem extra além. */
+/* Incoming: ações depois da bolha (à direita). Outgoing: antes da bolha,
+   empurradas pra direita pelo margin-left:auto da linha (ver .inbox-message.outgoing). */
 .inbox-message.incoming .inbox-bubble-actions {
   margin-right: 0;
   margin-left: 6px;
