@@ -145,6 +145,7 @@ describe('ContactsPage Noite (dados reais)', () => {
     expect(screen.getByRole('tab', { name: /Meus contatos/ })).toBeTruthy();
     expect(screen.getByRole('tab', { name: /Quentes/ })).toBeTruthy();
     expect(screen.getByRole('tab', { name: /Sem retorno há 7d/ })).toBeTruthy();
-    expect(screen.getByText('+ view')).toBeTruthy();
+    // Rodada 15: '+ view' fake removido de vez (rodada 2) — views nascem dos filtros.
+    expect(screen.queryByText('+ view')).toBeNull();
   });
 });

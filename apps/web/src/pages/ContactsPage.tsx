@@ -15,6 +15,8 @@ import { apiRequest, errorMessage, fieldErrorsOf } from '../lib/api';
 import { createContactSchema } from '@avantcrm/contracts';
 import { FieldError, validateForm } from '../components/FieldErrors';
 import { ContactDetail } from './contacts/ContactDetail';
+import { CompanyEditSheet } from './contacts/CompanyEditSheet';
+import { ContactCreateSheet } from './contacts/ContactCreateSheet';
 import { ContactsList, digits, docOf } from './contacts/ContactsList';
 import '../styles/contacts.css';
 
@@ -26,7 +28,6 @@ import '../styles/contacts.css';
    Seções Empresas/Produtos seguem acessíveis via rail (sistema) e deep
    links legados (?secao=), mas NÃO ocupam aba na página: a imagem manda. */
 type Section = 'pessoas' | 'empresas' | 'produtos';
-type Kind = 'PF' | 'PF_EMPRESA' | 'PJ_EMPRESA';
 
 function companyDocText(company: CompanyDto): string {
   if (company.documentType === 'CNPJ' && company.cnpj) return formatDocument('CNPJ', company.cnpj);
@@ -635,139 +636,3 @@ export function ContactsPage() {
     </div>
   );
 }
-
-function CompanyEditSheet({ company, onClose, onSaved }: { company: CompanyDto; onClose: () => void; onSaved: (company: CompanyDto) => void }) {
-  const [razao, setRazao] = useState(company.razao);
-  const [segment, setSegment] = useState(company.segment);
-  const [documentType, setDocumentType] = useState<DocumentType>(company.documentType);
-  const [document, setDocument] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const currentDoc = companyDocText(company);
-
-  async function handleSubmit(event: React.FormEvent) {
-    event.preventDefault();
-    const wire: Record<string, unknown> = {};
-    if (razao.trim() !== company.razao) wire.razaoSocial = razao.trim();
-    if (segment.trim() !== company.segment) wire.segmento = segment.trim();
-    const input = wire as UpdateCompanyInput;
-    const rawDoc = document.trim();
-    if (rawDoc) input.document = { type: documentType, value: rawDoc };
-    if (Object.keys(input).length === 0) { onClose(); return; }
-    setSubmitting(true); setError(null);
-    try { onSaved(await apiRequest<CompanyDto>(`/api/companies/${encodeURIComponent(company.id)}`, { method: 'PATCH', body: input })); }
-    catch (reason) { setError(errorMessage(reason)); setSubmitting(false); }
-  }
-
-  return (
-    <Sheet open title="Editar empresa" subtitle={company.razao} width="md" dismissDisabled={submitting} onClose={onClose}
-      footer={<>
-        <button type="button" className="button button-secondary" onClick={onClose} disabled={submitting}>Cancelar</button>
-        <button type="submit" form="contacts-company-edit-form" className="button button-primary" disabled={submitting}>{submitting ? 'Salvando…' : 'Salvar alterações'}</button>
-      </>}>
-      <form id="contacts-company-edit-form" className="contacts-createform" onSubmit={(e) => { void handleSubmit(e); }}>
-        <div className="contacts-form-err" role="alert" aria-live="polite">{error && <><Icon name="warning" size={15} /><span>{error}</span></>}</div>
-        <label className="field"><span>{documentType === 'CPF' ? 'Nome do autônomo' : 'Razão social'}</span>
-          <input className="text-input" required minLength={2} maxLength={160} value={razao} onChange={(e) => setRazao(e.target.value)} disabled={submitting} /></label>
-        <div className="field-row">
-          <label className="field field-half"><span>Tipo de documento</span>
-            <select className="text-input" value={documentType} onChange={(e) => setDocumentType(e.target.value as DocumentType)} disabled={submitting}>
-              <option value="CNPJ">CNPJ</option><option value="CPF">CPF</option>
-            </select></label>
-          <label className="field field-half"><span>{documentType}{currentDoc ? ` (atual: ${currentDoc})` : ''}</span>
-            <input className="text-input tabular-nums" inputMode="numeric" maxLength={18} value={document} onChange={(e) => setDocument(e.target.value)} disabled={submitting} placeholder={currentDoc || (documentType === 'CNPJ' ? '00.000.000/0001-00' : '000.000.000-00')} /></label>
-        </div>
-        <label className="field"><span>Segmento</span>
-          <input className="text-input" required minLength={2} maxLength={80} value={segment} onChange={(e) => setSegment(e.target.value)} disabled={submitting} /></label>
-        <p className="field-hint">Deixe o documento vazio para manter o atual.</p>
-      </form>
-    </Sheet>
-  );
-}
-
-function ContactCreateSheet({ companies, onClose, onSaved }: { companies: CompanyDto[]; onClose: () => void; onSaved: (contact: ContactDto) => void }) {
-  const [name, setName] = useState('');
-  const [roleTitle, setRoleTitle] = useState('');
-  const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
-  const [type, setType] = useState<ContactDto['type']>('Lead');
-  const [origin, setOrigin] = useState<string>('Direto');
-  const [kind, setKind] = useState<Kind>('PF');
-  const [companyPjId, setCompanyPjId] = useState('');
-  const [document, setDocument] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-
-  const companyRequired = kind !== 'PF';
-  const documentType: DocumentType = kind === 'PJ_EMPRESA' ? 'CNPJ' : 'CPF';
-  const eligibleCompanies = kind === 'PJ_EMPRESA' ? companies.filter((c) => c.documentType === 'CNPJ') : companies;
-  const submitDisabled = submitting || (companyRequired && !eligibleCompanies.length);
-
-  async function handleSubmit(event: React.FormEvent) {
-    event.preventDefault();
-    const input: CreateContactInput = { name: name.trim(), roleTitle: roleTitle.trim(), email: email.trim(), phone: phone.trim(), type, origin: origin as CreateContactInput['origin'] };
-    const value = document.trim();
-    if (value) input.document = { type: documentType, value };
-    if (companyRequired && companyPjId) input.companyPjId = companyPjId;
-    // Mesmo schema do backend (contracts): valida aqui, feedback por campo.
-    const check = validateForm(createContactSchema, input);
-    setFieldErrors(check.fieldErrors);
-    if (check.message) { setError(check.message); return; }
-    setSubmitting(true); setError(null);
-    try { onSaved(await apiRequest<ContactDto>('/api/contacts', { method: 'POST', body: check.data ?? input })); }
-    catch (reason) { setFieldErrors(fieldErrorsOf(reason)); setError(errorMessage(reason)); setSubmitting(false); }
-  }
-
-  return (
-    <Sheet open title="Novo contato" subtitle="Escolha o modo — o documento muda junto." width="md" dismissDisabled={submitting} onClose={onClose}
-      footer={<>
-        <button type="button" className="button button-secondary" onClick={onClose} disabled={submitting}>Cancelar</button>
-        <button type="submit" form="contacts-create-form" className="button button-primary" disabled={submitDisabled}>{submitting ? 'Criando…' : 'Salvar contato'}</button>
-      </>}>
-      <form id="contacts-create-form" className="contacts-createform" onSubmit={(e) => { void handleSubmit(e); }}>
-        <div className="contacts-form-err" role="alert" aria-live="polite">{error && <><Icon name="warning" size={15} /><span>{error}</span></>}</div>
-        <div className="contacts-mode-row" role="radiogroup" aria-label="Tipo de contato">
-          {([
-            ['PF', 'PF sem empresa', 'CPF, sem vínculo.'],
-            ['PF_EMPRESA', 'PF vinculada', 'CPF e empresa existente.'],
-            ['PJ_EMPRESA', 'PJ com CNPJ', 'Empresa é o próprio contato.'],
-          ] as [Kind, string, string][]).map(([value, title, desc]) => (
-            <button key={value} type="button" role="radio" aria-checked={kind === value} className="contacts-mode-card"
-              onClick={() => { setKind(value); setCompanyPjId(''); setDocument(''); }}>
-              <span className="contacts-mode-t">{title}</span>
-              <span className="contacts-mode-d">{desc}</span>
-            </button>
-          ))}
-        </div>
-        <label className="field"><span>Nome</span><input className="text-input" required value={name} onChange={(e) => setName(e.target.value)} disabled={submitting} placeholder="Nome completo" aria-invalid={!!fieldErrors.name} /><FieldError errors={fieldErrors} field="name" /></label>
-        <label className="field"><span>Cargo</span><input className="text-input" required value={roleTitle} onChange={(e) => setRoleTitle(e.target.value)} disabled={submitting} placeholder="Cargo / função" aria-invalid={!!fieldErrors.roleTitle} /><FieldError errors={fieldErrors} field="roleTitle" /></label>
-        <label className="field"><span>E-mail</span><input className="text-input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} disabled={submitting} placeholder="nome@empresa.com.br" aria-invalid={!!fieldErrors.email} /><FieldError errors={fieldErrors} field="email" /></label>
-        <label className="field"><span>Telefone / WhatsApp</span><input className="text-input tabular-nums" required type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} disabled={submitting} placeholder="(11) 90000-0000" aria-invalid={!!fieldErrors.phone} /><FieldError errors={fieldErrors} field="phone" /></label>
-        <label className="field"><span>{documentType}{companyRequired ? '' : ' (opcional)'}</span>
-          <input className="text-input tabular-nums" required={companyRequired} inputMode="numeric" maxLength={18} value={document} onChange={(e) => setDocument(e.target.value)} disabled={submitting} placeholder={documentType === 'CNPJ' ? '00.000.000/0001-00' : '000.000.000-00'} aria-invalid={!!(fieldErrors.document || fieldErrors['document.value'])} /><FieldError errors={fieldErrors} field={fieldErrors['document.value'] ? 'document.value' : 'document'} /></label>
-        <label className="field"><span>Tipo</span>
-          <select className="text-input" value={type} onChange={(e) => setType(e.target.value as ContactDto['type'])} disabled={submitting}>
-            <option value="Lead">Lead</option><option value="Cliente">Cliente</option>
-          </select></label>
-        <label className="field"><span>Origem</span>
-          <select className="text-input" value={origin} onChange={(e) => setOrigin(e.target.value)} disabled={submitting}>
-            {contactOrigins.map((o) => <option key={o} value={o}>{o}</option>)}
-          </select></label>
-        {companyRequired && (
-          <label className="field"><span>Empresa</span>
-            <select className="text-input" required value={companyPjId} onChange={(e) => setCompanyPjId(e.target.value)} disabled={submitting || !eligibleCompanies.length}>
-              <option value="">Selecione uma empresa</option>
-              {eligibleCompanies.map((c) => <option key={c.id} value={c.id}>{c.razao}</option>)}
-            </select>
-            {!eligibleCompanies.length && <span className="field-hint">Cadastre uma empresa antes na seção Empresas.</span>}
-          </label>
-        )}
-        {kind === 'PJ_EMPRESA' && (
-          <p className="contacts-consequence">Modo PJ: a empresa terá a <strong>mesma razão social e o mesmo CNPJ</strong> informados.</p>
-        )}
-      </form>
-    </Sheet>
-  );
-}
-
