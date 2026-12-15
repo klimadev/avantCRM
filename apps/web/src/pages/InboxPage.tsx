@@ -454,6 +454,9 @@ export function InboxPage() {
   const [draft, setDraft] = useState('');
   const [attachments, setAttachments] = useState<File[]>([]);
   const [sendError, setSendError] = useState<string | null>(null);
+  // Harden (rodada 2): deep-link ?chat= que não resolve — chave do alvo falho,
+  // pra mostrar aviso visível em vez de silêncio.
+  const [deepLinkErrorKey, setDeepLinkErrorKey] = useState<string | null>(null);
   const [outbox, setOutbox] = useState<Map<string, OutboxItem>>(new Map());
   const [quotedReply, setQuotedReply] = useState<ComposerQuotedReply | null>(null);
   const [lightbox, setLightbox] = useState<LightboxMedia | null>(null);
@@ -573,8 +576,11 @@ export function InboxPage() {
     const chatVal = selectedChat?.chatId ?? null;
     if (chatVal) {
       if (next.get('chat') !== chatVal) next.set('chat', chatVal);
-    } else if (next.has('chat') && urlSyncRef.current) {
+    } else if (next.has('chat') && urlSyncRef.current && deepLinkFetchedRef.current && !processingDeepLinkRef.current && !deepLinkErrorRef.current) {
       // só limpa quando sincronização permitida (não durante popstate inicial)
+      // Harden (rodada 2): o chat= só sai da URL depois que o deep-link já foi
+      // tentado e encerrado sem erro. Antes disso (corrida no flip de
+      // connectionsLoaded) apagar aqui cancelaria o fetch e sumiria o erro.
       next.delete('chat');
     }
     if (next.toString() !== searchParams.toString()) {
@@ -587,6 +593,10 @@ export function InboxPage() {
   // q = chatId usa a busca do Baileygate (sem endpoint dedicado por id no contrato atual);
   // alvos: lista omnichannel e, se houver canal ativo, a lista daquele canal.
   const deepLinkFetchedRef = useRef<string | null>(null);
+  // Harden (rodada 2): erro do deep-link persistido em ref + state, e flag
+  // "processando" para o efeito estado→URL não apagar o chat= na largada.
+  const deepLinkErrorRef = useRef<string | null>(null);
+  const processingDeepLinkRef = useRef(false);
   useEffect(() => {
     if (!urlChatId || !connectionsLoaded) return;
     // Honra a connectionId solicitada (canal ativo ou omnichannel) para não cruzar
@@ -595,7 +605,9 @@ export function InboxPage() {
     // 'all' significa omnichannel (sem canal específico).
     const deepLinkConnId = urlCanal && urlCanal !== 'all' ? urlCanal : null;
     const deepLinkKey = `${urlChatId}|${deepLinkConnId ?? ''}`;
-    if (selectedChat?.chatId === urlChatId && (!deepLinkConnId || selectedChat.connectionId === deepLinkConnId)) return;
+    processingDeepLinkRef.current = true;
+    if (deepLinkErrorRef.current !== deepLinkKey) { deepLinkErrorRef.current = null; setDeepLinkErrorKey(null); }
+    if (selectedChat?.chatId === urlChatId && (!deepLinkConnId || selectedChat.connectionId === deepLinkConnId)) { processingDeepLinkRef.current = false; return; }
     const found = chats.find((c) => c.chatId === urlChatId && (!deepLinkConnId || c.connectionId === deepLinkConnId));
     if (found) {
       setSelectedChat(found);
@@ -604,9 +616,12 @@ export function InboxPage() {
       setMessages(cached ?? []);
       stickToBottomRef.current = true;
       deepLinkFetchedRef.current = deepLinkKey;
+      processingDeepLinkRef.current = false;
       return;
     }
-    if (deepLinkFetchedRef.current === deepLinkKey) return;
+    if (deepLinkFetchedRef.current === deepLinkKey) { if (deepLinkErrorRef.current === deepLinkKey) setDeepLinkErrorKey(deepLinkKey); return; }
+    // Erro já registrado p/ este alvo: republica (o re-run pode ter zerado o state).
+    if (deepLinkErrorRef.current === deepLinkKey) setDeepLinkErrorKey(deepLinkKey);
     deepLinkFetchedRef.current = deepLinkKey;
     let cancelled = false;
     void (async () => {
@@ -659,12 +674,19 @@ export function InboxPage() {
           // tenta o próximo alvo / mantém a lista
         }
       }
+      // Harden: deep-link que não resolveu vira aviso visível (não some em silêncio).
+      if (!cancelled) { deepLinkErrorRef.current = deepLinkKey; setDeepLinkErrorKey(deepLinkKey); processingDeepLinkRef.current = false; }
     })();
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [urlChatId, urlCanal, chats, selectedChat?.chatId, selectedChat?.connectionId, connectionsLoaded]);
+
+  // Deep-link sai da URL (popstate limpa chat=) ou resolve: libera a trava.
+  useEffect(() => {
+    if (!urlChatId) processingDeepLinkRef.current = false;
+  }, [urlChatId]);
 
   // INBOX-195: mudanças de canal na URL (sem mudar conversa) sincronizam a conexão ativa,
   // incluindo popstate entre ?chat=X&canal=conn-1/conn-2 com mesmo chatId.
@@ -1752,6 +1774,16 @@ export function InboxPage() {
               <div className="state-panel empty-state">
                 <span className="state-icon"><Icon name="chat" size={22} /></span>
                 <h2>Selecione uma conversa</h2>
+                {deepLinkErrorKey && (
+                  <div className="inbox-error-banner" role="alert">
+                    <Icon name="warning" size={14} />
+                    <strong>Conversa não encontrada</strong>
+                    <span>O link apontava para uma conversa que não existe neste canal.</span>
+                    <button className="button-quiet" type="button" onClick={() => { deepLinkErrorRef.current = null; deepLinkFetchedRef.current = null; processingDeepLinkRef.current = false; setDeepLinkErrorKey(null); }}>
+                      Dispensar
+                    </button>
+                  </div>
+                )}
                 <p>Toque numa conversa da lista para abrir o histórico aqui. Sem conversa aberta, nada é enviado — você escolhe o canal antes de responder.</p>
               </div>
             ) : (
@@ -1805,13 +1837,23 @@ export function InboxPage() {
                   listVisible={!isMobile || !selectedChat}
                 />
 
-                <div className="inbox-banner-slot" aria-hidden={!sendError || undefined}>
+                <div className="inbox-banner-slot" aria-hidden={!(sendError || deepLinkErrorKey) || undefined}>
                   {sendError && (
                     <div className="inbox-error-banner" role="alert">
                       <Icon name="warning" size={14} />
                       <strong>Não foi possível enviar</strong>
                       <span>{sendError}</span>
                       <button className="button-quiet" type="button" onClick={() => setSendError(null)}>
+                        Dispensar
+                      </button>
+                    </div>
+                  )}
+                  {!sendError && deepLinkErrorKey && (
+                    <div className="inbox-error-banner" role="alert">
+                      <Icon name="warning" size={14} />
+                      <strong>Conversa não encontrada</strong>
+                      <span>O link apontava para uma conversa que não existe neste canal.</span>
+                      <button className="button-quiet" type="button" onClick={() => { deepLinkErrorRef.current = null; deepLinkFetchedRef.current = null; processingDeepLinkRef.current = false; setDeepLinkErrorKey(null); }}>
                         Dispensar
                       </button>
                     </div>

@@ -146,10 +146,17 @@ const ChatPreview = memo(
         <span
           className={`inbox-chat-favbtn${isFavorite ? ' is-on' : ''}`}
           role="button"
-          tabIndex={-1}
-          aria-hidden="true"
+          tabIndex={0}
+          aria-label={isFavorite ? 'Desfavoritar conversa' : 'Favoritar conversa'}
+          aria-pressed={isFavorite}
           title={isFavorite ? 'Desfavoritar' : 'Favoritar'}
           onClick={(event) => {
+            event.stopPropagation();
+            onToggleFavorite(favKey);
+          }}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter' && event.key !== ' ') return;
+            event.preventDefault();
             event.stopPropagation();
             onToggleFavorite(favKey);
           }}

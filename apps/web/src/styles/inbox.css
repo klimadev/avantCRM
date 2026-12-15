@@ -757,6 +757,18 @@
 @media (hover: none), (pointer: coarse) {
   .inbox-chat-favbtn {
     opacity: 1;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  /* Adapt (rodada 2): alvos densos de desktop sobem para ≥44px no toque. */
+  .inbox-contact-toggle {
+    min-height: 44px;
+  }
+
+  .inbox-sidebar select,
+  .inbox-sidebar input {
+    min-height: 44px;
   }
 }
 
@@ -825,9 +837,7 @@
   background: transparent;
 }
 
-.inbox-chip-indicator {
-  display: none;
-}
+/* Rodada 2 (distill): .inbox-chip-indicator removida — JS e CSS do trilho deslizante saíram juntos. */
 
 .inbox-channel-switcher {
   position: relative;

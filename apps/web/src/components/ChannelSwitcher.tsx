@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useMemo, useRef, type CSSProperties } from 'react';
 import { Icon } from './Icon';
 import { formatPhone } from '../lib/format';
 import type { ChannelConnectionDto, UserDto, UnifiedConversationDto } from '@avantcrm/contracts';
@@ -35,19 +35,8 @@ export function ChannelSwitcher({
   const visibleConnections = useMemo(() => connections, [connections]);
   const rootRef = useRef<HTMLDivElement>(null);
   const showOmnichannelChip = isOmnichannelChipVisible();
-  // Indicador deslizante (assinatura): trilho ancorado à esquerda do chip ativo;
-  // mede o chip ativo e desliza 200ms ease-out-expo na horizontal. Sem layout
-  // (jsdom/teste): nenhum indicador — o .is-active continua marcando o canal.
-  const [indicator, setIndicator] = useState<{ left: number; height: number } | null>(null);
-  useEffect(() => {
-    const root = rootRef.current;
-    const active = root?.querySelector<HTMLElement>('.inbox-chip.is-active');
-    if (!root || !active) { setIndicator(null); return; }
-    const rootRect = root.getBoundingClientRect();
-    const chipRect = active.getBoundingClientRect();
-    if (!chipRect.height) { setIndicator(null); return; }
-    setIndicator({ left: chipRect.left - rootRect.left + root.scrollLeft, height: chipRect.height });
-  }, [activeConnectionId, visibleConnections, showOmnichannelChip]);
+  // Distill (rodada 2): o indicador deslizante morreu com o canal em aba de
+  // texto (rodada 1) — sublinhado estático basta, sem medição de layout.
 
   const handleChipClick = (connectionId: string | null) => {
     try {
@@ -99,13 +88,6 @@ export function ChannelSwitcher({
       aria-label="Canais de conversa"
       onKeyDown={handleKeyDown}
     >
-      {indicator && (
-        <span
-          className="inbox-chip-indicator"
-          aria-hidden="true"
-          style={{ left: indicator.left - 1, height: Math.max(10, indicator.height - 8) }}
-        />
-      )}
       {showOmnichannelChip && (
         <button
           type="button"

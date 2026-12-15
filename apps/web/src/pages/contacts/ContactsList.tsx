@@ -213,7 +213,8 @@ export function ContactsList({ contacts, deals, funnels, currentUserId, canCreat
             {item.label}<span className="view-count tabular-nums">· {viewCounts[item.key]}</span>
           </button>
         ))}
-        <button type="button" className="add-view" onClick={() => onToast('Views são fixadas pelos filtros — refine a busca e a lista se atualiza na hora.')}>+ view</button>
+        {/* Distill (rodada 2): o "+ view" era um placebo ("em breve") — removido.
+          Views reais nascem dos filtros abaixo; sem botão fake na interface. */}
       </div>
 
       {/* Linha da imagem: busca · Filtros · densidade · "N contatos".
