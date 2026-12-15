@@ -267,3 +267,26 @@ button.nav-item-dev-locked:hover { color: var(--ink-500); background: transparen
   .sidebar.rail, .rail-flyout .fly-item, .rail-tooltip { transition: none; }
   .fly-item { transform: none; opacity: 1; }
 }
+
+/* ── Refatoração Noite (paridade estrutural com proto-contatos/v2/noite-refinada.html) ──
+   O protótipo é .app{padding:16px;gap:20px;height:100dvh} SEM topbar: o título
+   da página vive no pagehead de cada tela. Aqui a topbar vira utility bar fina
+   (só ações à direita), a rail flutua com margem 16 nos 4 lados e o conteúdo
+   ganha respiro lateral 24px. Scrollbars translúcidas também na rail. */
+.app-frame { padding: 16px; gap: 20px; }
+.sidebar.rail { margin: 0; scrollbar-gutter: stable; }
+.topbar.shell-bar {
+  flex: 0 0 auto; min-height: 44px; padding: 6px 4px 10px; gap: 12px;
+  background: transparent; border-bottom: 0; backdrop-filter: none;
+}
+.topbar-title { min-width: 0; flex: 1; }
+.page-content { padding: 4px 24px 16px; }
+@media (max-width: 1100px) { .page-content { padding: 4px 20px 16px; } }
+@media (max-width: 900px) { .page-content { padding: 4px 16px 16px; } .app-frame { padding: 12px; gap: 12px; } }
+@media (max-width: 767px) {
+  .app-frame { padding: 0; gap: 0; }
+  .sidebar.rail { margin: 0; }
+  .topbar.shell-bar { padding: 8px 16px 4px; }
+  .page-content { padding: 4px 16px 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .sidebar.rail { transition: none; } }

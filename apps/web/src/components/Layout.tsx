@@ -298,8 +298,13 @@ export function AppLayout() {
           )}
         </aside>
         <div className="workspace">
-          <header className="topbar">
-            <div className="topbar-title"><button className="icon-button mobile-menu" type="button" aria-label="Abrir navegação" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}><Icon name="menu" /></button><div><h1>{page?.title}</h1><p>{page?.subtitle}</p></div></div>
+          <header className="topbar shell-bar">
+            {/* Refatoração Noite: o protótipo não tem topbar — o título da página
+                vive no pagehead de cada tela (h1/h2 próprio). Aqui fica só a
+                régua de ações (dock/sino/escopo/conta) à direita, como um
+                utility bar fina; o h1 sr-only preserva o nome acessível. */}
+            <h1 className="sr-only">{page?.title}</h1>
+            <div className="topbar-title"><button className="icon-button mobile-menu" type="button" aria-label="Abrir navegação" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}><Icon name="menu" /></button></div>
             <div className="shell-topbar-actions">
               {(user.role.permissions.includes('tarefas.self') || user.role.permissions.includes('tarefas.manage')) && <TaskDock />}
               <NotificationsBell />

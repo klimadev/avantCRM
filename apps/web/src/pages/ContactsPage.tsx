@@ -92,21 +92,22 @@ function waHref(phone: string): string {
   return `https://wa.me/${d.startsWith('55') && d.length > 11 ? d : `55${d}`}`;
 }
 
-/* Empty state da página de Contatos no idioma do protótipo Noite
-   (proto-contatos/v2/noite-refinada.html `.empty`): respiro generoso, título
-   16px/700 #EDEDEF, descrição muted 13px, ícone discreto em círculo hairline,
-   ação primária accent sólido. Borda sólida hairline — nunca tracejada. */
-function ContactsEmpty({ icon, title, description, actions }: {
+/* Empty state no idioma EXATO do protótipo Noite (.empty): respiro
+   48px 24px, título 15px/600 ink-2, descrição muted 13px, ação primária
+   accent sólido. SEM card: o empty ocupa a área da lista (a lista já é o
+   card) — card-dentro-de-card é anti-ref explícita do DS §4. O ícone sai:
+   o protótipo não usa ícone no empty. */
+function ContactsEmpty({ icon: _icon, title, description, actions }: {
   icon: IconName;
   title: string;
   description: string;
   actions?: React.ReactNode;
 }) {
+  void _icon;
   return (
     <div className="contacts-empty" role="status">
-      <span className="contacts-empty-icon" aria-hidden="true"><Icon name={icon} size={20} /></span>
-      <h3>{title}</h3>
-      <p>{description}</p>
+      <p className="contacts-empty-title">{title}</p>
+      <p className="contacts-empty-desc">{description}</p>
       {actions && <div className="contacts-empty-actions">{actions}</div>}
     </div>
   );
@@ -458,40 +459,47 @@ export function ContactsPage() {
     <div className="contacts-page">
       <div className="contacts-head">
         <div className="contacts-head-copy">
-          <h2>{section === 'empresas' ? 'Empresas' : section === 'produtos' ? 'Produtos' : 'Contatos'} <span className="contacts-count tabular-nums">· {section === 'empresas' ? companies.length : section === 'produtos' ? (products?.length ?? 0) : (contacts?.length ?? 0)}</span></h2>
+          <h1>{section === 'empresas' ? 'Empresas' : section === 'produtos' ? 'Produtos' : 'Contatos'} <span className="contacts-count tabular-nums">· {section === 'empresas' ? companies.length : section === 'produtos' ? (products?.length ?? 0) : (contacts?.length ?? 0)}</span></h1>
           <p className="contacts-head-sub">{section === 'empresas' ? 'PJ e PF cadastradas, com quem está vinculado a cada uma.' : section === 'produtos' ? 'Catálogo comercial usado nos negócios.' : 'Quem está na carteira e quem responde a quem.'}</p>
         </div>
-        {canCreate && section === 'pessoas' && <button type="button" className="button button-primary" onClick={() => setCreateOpen(true)}><Icon name="plus" size={15} />Novo contato</button>}
-        {canCreate && section === 'empresas' && <button type="button" className="button button-primary" onClick={() => setCompanyOpen(true)}><Icon name="plus" size={15} />Nova empresa</button>}
-        {canCreate && section === 'produtos' && <button type="button" className="button button-primary" onClick={() => setProductEditor({ product: null })}><Icon name="plus" size={15} />Novo produto</button>}
+        {canCreate && section === 'pessoas' && <button type="button" className="button button-primary contacts-cta" onClick={() => setCreateOpen(true)}><Icon name="plus" size={16} />Novo contato</button>}
+        {canCreate && section === 'empresas' && <button type="button" className="button button-primary contacts-cta" onClick={() => setCompanyOpen(true)}><Icon name="plus" size={16} />Nova empresa</button>}
+        {canCreate && section === 'produtos' && <button type="button" className="button button-primary contacts-cta" onClick={() => setProductEditor({ product: null })}><Icon name="plus" size={16} />Novo produto</button>}
       </div>
 
-      <div className="contacts-sections" role="tablist" aria-label="Seções de Contatos">
-        {SECTIONS.map((item) => (
-          <button key={item.key} type="button" role="tab" id={`contacts-section-${item.key}`} aria-selected={section === item.key}
-            aria-controls={item.key === 'pessoas' ? 'contacts-section-panel' : `contacts-section-panel-${item.key}`}
-            className={`contacts-section-tab${section === item.key ? ' is-active' : ''}`}
-            onClick={() => selectSection(item.key)}>
-            {item.label}
-            {item.key === 'pessoas' && <span className="contacts-section-count tabular-nums">· {contacts?.length ?? 0}</span>}
-            {item.key === 'empresas' && <span className="contacts-section-count tabular-nums">· {companies.length}</span>}
-            {item.key === 'produtos' && <span className="contacts-section-count tabular-nums">· {products?.length ?? 0}</span>}
-          </button>
-        ))}
+      {/* Uma fileira só (protótipo: .views): Pessoas hospeda as views como
+          sub-abas à direita, separadas por hairline vertical. Acaba a dupla
+          fileira de abas que disputava o topo da página. */}
+      <div className="contacts-navrow">
+        <div className="contacts-sections" role="tablist" aria-label="Seções de Contatos">
+          {SECTIONS.map((item) => (
+            <button key={item.key} type="button" role="tab" id={`contacts-section-${item.key}`} aria-selected={section === item.key}
+              aria-controls={item.key === 'pessoas' ? 'contacts-section-panel' : `contacts-section-panel-${item.key}`}
+              className={`contacts-section-tab${section === item.key ? ' is-active' : ''}`}
+              onClick={() => selectSection(item.key)}>
+              {item.label}
+              {item.key === 'pessoas' && <span className="contacts-section-count tabular-nums">· {contacts?.length ?? 0}</span>}
+              {item.key === 'empresas' && <span className="contacts-section-count tabular-nums">· {companies.length}</span>}
+              {item.key === 'produtos' && <span className="contacts-section-count tabular-nums">· {products?.length ?? 0}</span>}
+            </button>
+          ))}
+        </div>
+        {section === 'pessoas' && (
+          <div className="contacts-views" role="tablist" aria-label="Visões de contatos" ref={viewsRef}>
+            <span ref={indicatorRef} className="contacts-view-indicator" aria-hidden="true" />
+            {VIEWS.map((item, idx) => (
+              <button key={item.key} type="button" role="tab" aria-selected={view === item.key}
+                ref={(el) => { viewBtnRefs.current[idx] = el; }}
+                className={`contacts-view${view === item.key ? ' is-active' : ''}`}
+                onClick={() => setView(item.key)}>
+                {item.label} <span className="contacts-view-count tabular-nums">· {viewFiltered(contacts ?? [], item.key).length}</span>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {section === 'pessoas' && <div id="contacts-section-panel" role="tabpanel" aria-labelledby="contacts-section-pessoas" className="contacts-section-body">
-      <div className="contacts-views" role="tablist" aria-label="Visões de contatos" ref={viewsRef}>
-        <span ref={indicatorRef} className="contacts-view-indicator" aria-hidden="true" />
-        {VIEWS.map((item, idx) => (
-          <button key={item.key} type="button" role="tab" aria-selected={view === item.key}
-            ref={(el) => { viewBtnRefs.current[idx] = el; }}
-            className={`contacts-view${view === item.key ? ' is-active' : ''}`}
-            onClick={() => setView(item.key)}>
-            {item.label} <span className="contacts-view-count tabular-nums">· {viewFiltered(contacts ?? [], item.key).length}</span>
-          </button>
-        ))}
-      </div>
 
       <div className="contacts-toolbar-zone">
         {selected.size > 0 ? (
