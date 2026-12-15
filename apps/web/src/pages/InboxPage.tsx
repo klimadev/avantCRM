@@ -6,184 +6,22 @@ import { Icon } from '../components/Icon';
 import { InboxAvatar } from '../components/InboxAvatar';
 import { InboxSyncBanner } from '../components/InboxSyncBanner';
 import { InboxContactPanel } from '../components/InboxContactPanel';
-import { apiRequest, errorMessage, apiUrl } from '../lib/api';
-import { fetchMediaCached, getCachedMessages, putCachedMessages } from '../lib/inbox-cache';
+import { apiRequest, errorMessage } from '../lib/api';
+import { getCachedMessages, putCachedMessages } from '../lib/inbox-cache';
 import { InboxComposer, type ComposerQuotedReply } from '../components/InboxComposer';
 import { Sheet } from '../components/Sheet';
 import { formatDateTime, formatFileSize, formatPhone, formatTime } from '../lib/format';
 import { useAuth } from '../auth/auth-context';
 import { useInboxDeepLink } from './inbox/useInboxDeepLink';
+import {
+  CHAT_LIMIT, MSG_LIMIT, THREAD_RENDER_CAP, SCROLL_TOP_LOAD_PX, SEARCH_DEBOUNCE_MS,
+  CHATS_POLL_MS, MESSAGES_POLL_MS, SCROLL_NEAR_BOTTOM_PX, CONNECTIONS_KEY, POLL_MAX_MS,
+  mediaUrl, initials, dayLabel, mediaLabel, useCachedMediaUrl, avatarStyleFor, OUTBOX_PREFIX,
+  readStoredDraft, writeStoredDraft, readStoredOutbox,
+  type OutboxItem, type StoredOutboxItem,
+} from './inbox/inboxUtils';
 import '../styles/inbox.css';
 import type { ChannelConnectionDto, InboxChatSummaryDto, InboxMessageDto, InboxSyncStateDto, UnifiedConversationDto, UnifiedConversationsPageDto } from '@avantcrm/contracts';
-
-const CHAT_LIMIT = 25;
-const MSG_LIMIT = 50;
-const THREAD_RENDER_CAP = 300;
-const SCROLL_TOP_LOAD_PX = 120;
-const SEARCH_DEBOUNCE_MS = 300;
-const CHATS_POLL_MS = 5000;
-const MESSAGES_POLL_MS = 4000;
-const SCROLL_NEAR_BOTTOM_PX = 100;
-const CONNECTIONS_KEY = 'avantcrm.inbox.connectionId';
-
-// Resolve o campo media.path do Baileygate para uma URL tocável pelo navegador.
-// Aceita URLs absolutas, caminhos que já apontam para a API (/api/...) e chaves
-// brutas do Baileygate (ex: "instancia/arquivo.ogg" ou "/v1/media/<key>"),
-// que são proxied por /api/inbox/connections/:id/media.
-function mediaUrl(connectionId: string | undefined, path?: string): string {
-  if (!path) return '';
-  if (/^https?:\/\//.test(path)) return path;
-  const cleaned = path.replace(/^\/+/, '');
-  if (cleaned.startsWith('api/')) return apiUrl(`/${cleaned}`);
-  const key = cleaned.replace(/^v1\/media\//, '');
-  if (!connectionId) return '#';
-  return apiUrl(`/api/inbox/connections/${encodeURIComponent(connectionId)}/media?path=${encodeURIComponent(key)}`);
-}
-
-function initials(name: string): string {
-  return name
-    .split(' ')
-    .map((w) => w[0])
-    .slice(0, 2)
-    .join('')
-    .toUpperCase();
-}
-
-function avatarHue(name: string): number {
-  let hash = 0;
-  for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
-  return Math.abs(hash) % 360;
-}
-
-function dayLabel(ts: number): string {
-  const d = new Date(ts);
-  const today = new Date();
-  const yesterday = new Date(today);
-  yesterday.setDate(yesterday.getDate() - 1);
-  if (d.toDateString() === today.toDateString()) return 'Hoje';
-  if (d.toDateString() === yesterday.toDateString()) return 'Ontem';
-  return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
-}
-
-function mediaLabel(kind?: string): string {
-  const labels: Record<string, string> = { image: 'Imagem', video: 'Vídeo', audio: 'Áudio', sticker: 'Figurinha', document: 'Documento' };
-  return labels[kind ?? 'document'] ?? 'Documento';
-}
-
-/** Mídia local (cache do dispositivo): baixa uma vez, guarda no IndexedDB e
- *  troca a URL da rede por blob: — recarregar a conversa não rebaixa do servidor. */
-function useCachedMediaUrl(src: string): string {
-  const [url, setUrl] = useState(src);
-  useEffect(() => {
-    if (!src || src.startsWith('blob:') || src.startsWith('data:')) {
-      setUrl(src);
-      return;
-    }
-    let cancelled = false;
-    let objectUrl: string | null = null;
-    void fetchMediaCached(src)
-      .then((local) => {
-        if (cancelled) {
-          URL.revokeObjectURL(local);
-          return;
-        }
-        objectUrl = local;
-        setUrl(local);
-      })
-      .catch(() => {
-        if (!cancelled) setUrl(src);
-      });
-    return () => {
-      cancelled = true;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [src]);
-  return url;
-}
-
-// INBOX-066/182: estilos de avatar/bubble hoisted em cache por nome+anel —
-// objeto estável por cor, sem boxShadow inline novo por render.
-const avatarStyleCache = new Map<string, CSSProperties>();
-function avatarStyleFor(name: string, ringColor?: string): CSSProperties {
-  const key = `${name}|${ringColor ?? ''}`;
-  const cached = avatarStyleCache.get(key);
-  if (cached) return cached;
-  const style: CSSProperties = {
-    backgroundColor: `hsl(${avatarHue(name)}, 65%, 60%)`,
-    ...(ringColor ? ({ '--avatar-ring': ringColor } as CSSProperties) : {}),
-  };
-  avatarStyleCache.set(key, style);
-  return style;
-}
-
-// INBOX-187: rascunho por conversa em sessionStorage (texto + citação).
-// Arquivos não persistem (File não é serializável): anexos ficam em memória por conversa.
-const DRAFT_PREFIX = 'avantcrm.inbox.draft.';
-const OUTBOX_PREFIX = 'avantcrm.inbox.outbox.';
-const POLL_MAX_MS = 30000;
-
-interface StoredDraft {
-  text: string;
-  quoted: ComposerQuotedReply | null;
-  attachmentNames?: string[];
-}
-
-function readStoredDraft(cacheKey: string): StoredDraft | null {
-  try {
-    const raw = sessionStorage.getItem(DRAFT_PREFIX + cacheKey);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as StoredDraft;
-    return typeof parsed?.text === 'string' ? parsed : null;
-  } catch {
-    return null;
-  }
-}
-
-function writeStoredDraft(cacheKey: string, value: StoredDraft): void {
-  try {
-    if (!value.text && !value.quoted && !(value.attachmentNames && value.attachmentNames.length > 0)) {
-      sessionStorage.removeItem(DRAFT_PREFIX + cacheKey);
-      return;
-    }
-    sessionStorage.setItem(DRAFT_PREFIX + cacheKey, JSON.stringify(value));
-  } catch {
-    // sessionStorage indisponível (modo privado): rascunho fica só em memória
-  }
-}
-
-// INBOX-207: metadados do outbox por conversa (sem bytes do arquivo).
-interface StoredOutboxItem {
-  tempId: string;
-  text: string;
-  kind: 'text' | 'media';
-  fileName?: string;
-  quotedReply: ComposerQuotedReply | null;
-  timestamp: number;
-  chatId: string;
-  connectionId: string;
-  chatName: string;
-}
-
-function readStoredOutbox(chatId: string): StoredOutboxItem[] {
-  try {
-    const raw = sessionStorage.getItem(OUTBOX_PREFIX + chatId);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as StoredOutboxItem[];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-interface OutboxItem {
-  tempId: string;
-  text: string;
-  attachments: File[];
-  quotedReply: ComposerQuotedReply | null;
-  chatId?: string;
-  connectionId?: string;
-  chatName?: string;
-}
 
 interface LightboxMedia {
   src: string;
