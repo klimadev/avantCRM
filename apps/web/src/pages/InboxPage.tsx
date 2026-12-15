@@ -17,8 +17,9 @@ import { useInboxDeepLink } from './inbox/useInboxDeepLink';
 import { useInboxPolling } from './inbox/useInboxPolling';
 import { useInboxSend } from './inbox/useInboxSend';
 import { useInboxSelection } from './inbox/useInboxSelection';
+import { useInboxMessages } from './inbox/useInboxMessages';
 import {
-  CHAT_LIMIT, MSG_LIMIT, THREAD_RENDER_CAP, SCROLL_TOP_LOAD_PX, SEARCH_DEBOUNCE_MS,
+  CHAT_LIMIT, THREAD_RENDER_CAP, SCROLL_TOP_LOAD_PX, SEARCH_DEBOUNCE_MS,
   SCROLL_NEAR_BOTTOM_PX, CONNECTIONS_KEY,
   mediaUrl, dayLabel, mediaLabel,
   writeStoredDraft,
@@ -43,12 +44,9 @@ export function InboxPage() {
   const [liveAnnouncement, setLiveAnnouncement] = useState('');
   const [pollSummary, setPollSummary] = useState('');
   const [isNewIds, setIsNewIds] = useState<Set<string>>(new Set());
-  const [loadingOlder, setLoadingOlder] = useState(false);
-  const [hasOlder, setHasOlder] = useState(false);
   const [messages, setMessages] = useState<InboxMessageDto[]>([]);
   const [loadingConnections, setLoadingConnections] = useState(false);
   const [loadingChats, setLoadingChats] = useState(false);
-  const [loadingMessages, setLoadingMessages] = useState(false);
   const [draft, setDraft] = useState('');
   const [attachments, setAttachments] = useState<File[]>([]);
   const [sendError, setSendError] = useState<string | null>(null);
@@ -90,7 +88,6 @@ export function InboxPage() {
   const prevChatsRef = useRef<Map<string, number>>(new Map());
   const prevMsgIdsRef = useRef<Set<string>>(new Set());
   const stickToBottomRef = useRef(true);
-  const olderInFlightRef = useRef(false);
   const chatsInFlightRef = useRef(false);
   const topSentinelRef = useRef<HTMLDivElement>(null);
   const bottomSentinelRef = useRef<HTMLDivElement>(null);
@@ -114,6 +111,8 @@ export function InboxPage() {
     msgCacheRef, chatIdRef, activeConnRef, selectedChatRef,
     stickToBottomRef, filesByChatRef, composerEmptyRef, textareaRef,
   });
+  const [loadingMessages, setLoadingMessages] = useState(false);
+
   // Rodada 9: seleção de conversa (cache/draft/outbox) dono de selectedChat.
   const { selectedChat, setSelectedChat, selectChat, handleConnectionChange: clearSelectionForConnectionChange } = useInboxSelection({
     user, activeConnectionId, searchQuery, setChats, setMessages, setLoadingMessages,
@@ -130,6 +129,14 @@ export function InboxPage() {
     searchQueryRef.current = searchQuery;
     chatsLenRef.current = chats.length;
   }, [draft, attachments, quotedReply, activeConnectionId, searchQuery, chats.length, selectedChat]);
+
+  // Rodada 10: fetch/merge de mensagens extraído p/ useInboxMessages.
+  const { loadingOlder, hasOlder, fetchMessages, handleLoadOlder } = useInboxMessages({
+    setMessages, setPageError, setIsNewIds, setPollSummary, setLoadingMessages,
+    msgCacheRef, chatIdRef, chatKeyRef, activeConnRef, selectedChatRef,
+    readMarkedRef, stickToBottomRef, messagesContainerRef,
+  });
+
 
 
   const handleConnectionChange = useCallback((connectionId: string | null) => {
@@ -323,108 +330,6 @@ export function InboxPage() {
       chatsInFlightRef.current = false;
     });
   }, [fetchChatsPage, chatsTotal]);
-
-  const fetchMessages = useCallback(
-    async (older = false, before?: number, beforeId?: string) => {
-      const selectedChatId = chatIdRef.current;
-      if (!selectedChatId) return;
-      const chat = selectedChatRef.current;
-      const connectionId = chat?.connectionId ?? activeConnRef.current;
-      if (!connectionId) return;
-      // Chave composta: mesmo chatId em conexões diferentes não cruza cache.
-      const cacheKey = `${connectionId}|${selectedChatId}`;
-      if (chatKeyRef.current !== cacheKey) return;
-      const container = messagesContainerRef.current;
-      const prevScrollHeight = container?.scrollHeight ?? 0;
-      const prevScrollTop = container?.scrollTop ?? 0;
-      const isFirstLoad = !older && !msgCacheRef.current.has(cacheKey);
-      if (older && olderInFlightRef.current) return;
-      if (older) olderInFlightRef.current = true;
-      if (isFirstLoad) setLoadingMessages(true);
-      if (older) setLoadingOlder(true);
-      try {
-        const qs = new URLSearchParams({ limit: String(MSG_LIMIT) });
-        if (before !== undefined) qs.set('before', String(before));
-        if (beforeId) qs.set('beforeId', beforeId);
-        const url = `/api/inbox/connections/${encodeURIComponent(connectionId)}/chats/${encodeURIComponent(selectedChatId)}/messages?${qs}`;
-        const data = await apiRequest<{ messages: InboxMessageDto[] }>(url);
-        // Descarte resposta que não corresponde mais à conversa ativa após o await.
-        if (chatKeyRef.current !== cacheKey || chatIdRef.current !== selectedChatId) return;
-        const next = data.messages;
-        setHasOlder(next.length >= MSG_LIMIT);
-        if (older) {
-          setMessages((prev) => {
-            const merged = [...next, ...prev.filter((m) => !next.some((n) => n.id === m.id))];
-            msgCacheRef.current.set(cacheKey, merged);
-            putCachedMessages(cacheKey, merged);
-            return merged;
-          });
-          requestAnimationFrame(() => {
-            const el = messagesContainerRef.current;
-            if (el) el.scrollTop = prevScrollTop + (el.scrollHeight - prevScrollHeight);
-          });
-        } else {
-          // INBOX-170/124: merge por id preservando otimistas; novas destacadas
-          setMessages((prev) => {
-            if (prev.length === 0) {
-              msgCacheRef.current.set(cacheKey, next);
-              return next;
-            }
-            const prevIds = new Set(prev.map((m) => m.id));
-            const newIds = next.filter((m) => !prevIds.has(m.id)).map((m) => m.id);
-            if (newIds.length > 0) {
-              setIsNewIds((s) => {
-                const merged = new Set(s);
-                newIds.forEach((id) => merged.add(id));
-                return merged;
-              });
-              setTimeout(() => setIsNewIds((s) => {
-                const copy = new Set(s);
-                newIds.forEach((id) => copy.delete(id));
-                return copy;
-              }), 650);
-              setPollSummary(`${newIds.length} ${newIds.length === 1 ? 'nova mensagem' : 'novas mensagens'} em ${chat?.displayName ?? 'conversa'}`);
-            }
-            const serverIds = new Set(next.map((m) => m.id));
-            const optimistic = prev.filter((m) => !serverIds.has(m.id) && (m.status === 'pending' || m.status === 'failed'));
-            const merged = new Map<string, InboxMessageDto>();
-            for (const m of next) merged.set(m.id, m);
-            for (const m of optimistic) merged.set(m.id, m);
-            const sorted = [...merged.values()].sort((a, b) => a.timestamp - b.timestamp);
-            msgCacheRef.current.set(cacheKey, sorted);
-            putCachedMessages(cacheKey, sorted);
-            return sorted;
-          });
-          if (isFirstLoad) stickToBottomRef.current = true;
-        }
-        const incoming = next.filter((m) => !m.fromMe && m.status !== 'read');
-        const ids = incoming.filter((m) => !readMarkedRef.current.has(m.id)).map((m) => m.id);
-        ids.forEach((id) => readMarkedRef.current.add(id));
-        if (ids.length > 0) {
-          const readUrl = `/api/inbox/connections/${encodeURIComponent(connectionId)}/chats/${encodeURIComponent(selectedChatId)}/read`;
-          void apiRequest(readUrl, { method: 'POST', body: { ids } }).catch(() => {
-            // fire-and-forget: read receipts never block the UI
-          });
-        }
-      } catch (error) {
-        if (!older) setPageError(errorMessage(error));
-      } finally {
-        if (isFirstLoad) setLoadingMessages(false);
-        if (older) {
-          setLoadingOlder(false);
-          olderInFlightRef.current = false;
-        }
-      }
-    },
-    [],
-  );
-
-  const handleLoadOlder = useCallback(() => {
-    const current = msgCacheRef.current.get(chatKeyRef.current ?? '') ?? [];
-    const oldest = [...current].sort((a, b) => a.timestamp - b.timestamp)[0];
-    if (!oldest) return;
-    void fetchMessages(true, oldest.timestamp, oldest.id);
-  }, [fetchMessages]);
 
   const handleBack = useCallback(() => {
     setSelectedChat(null);
