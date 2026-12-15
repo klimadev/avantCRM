@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import type { UserDto } from '@avantcrm/contracts';
 import { useAuth } from '../auth/auth-context';
@@ -80,6 +80,86 @@ export function AppLayout() {
       return next;
     });
   }, []);
+  // Hover-peek/tooltip do protótipo (noite-refinada): flyout ancorado em
+  // overlay (left:84px) — o rail colapsado NUNCA muda de largura por causa
+  // disso (bug "não recolhe": o antigo peek :focus-within segurava 248px).
+  // Timers portados: abre 250ms, fecha com grace 140ms, tooltip 400ms mouse.
+  const asideRef = useRef<HTMLElement | null>(null);
+  const flyTimer = useRef(0);
+  const flyCloseTimer = useRef(0);
+  const tipTimer = useRef(0);
+  const [flyOpen, setFlyOpen] = useState(false);
+  const [flyTop, setFlyTop] = useState(64);
+  const [flyHl, setFlyHl] = useState<string | null>(null);
+  const [tip, setTip] = useState<{ label: string; count: string | undefined; top: number } | null>(null);
+  const tipForRef = useRef<string | null>(null);
+  const railNavRef = useRef<(HTMLElement | null)[]>([]);
+  const clearRailTimers = useCallback(() => {
+    window.clearTimeout(flyTimer.current);
+    window.clearTimeout(flyCloseTimer.current);
+    window.clearTimeout(tipTimer.current);
+  }, []);
+  const closeFlyout = useCallback(() => {
+    window.clearTimeout(flyTimer.current);
+    window.clearTimeout(flyCloseTimer.current);
+    setFlyOpen(false);
+  }, []);
+  const scheduleFlyClose = useCallback(() => {
+    window.clearTimeout(flyCloseTimer.current);
+    flyCloseTimer.current = window.setTimeout(() => setFlyOpen(false), 140);
+  }, []);
+  const openFlyoutFor = useCallback((to: string) => {
+    const aside = asideRef.current;
+    const idx = navigation.findIndex((item) => item.to === to);
+    const el = railNavRef.current[idx];
+    if (!aside || !el) return;
+    const nr = aside.getBoundingClientRect();
+    const ar = el.getBoundingClientRect();
+    const maxTop = Math.max(12, nr.height - 430);
+    setFlyTop(Math.min(maxTop, Math.max(12, ar.top - nr.top - 6)));
+    setFlyHl(to);
+    setTip(null);
+    tipForRef.current = null;
+    setFlyOpen(true);
+  }, []);
+  const showTipFor = useCallback((item: NavigationItem) => {
+    const aside = asideRef.current;
+    const idx = navigation.findIndex((n) => n.to === item.to);
+    const el = railNavRef.current[idx];
+    if (!aside || !el || typeof window.matchMedia !== 'function' || window.matchMedia('(max-width: 767px)').matches) return;
+    const nr = aside.getBoundingClientRect();
+    const ar = el.getBoundingClientRect();
+    const unread = item.to === '/novidades' && releaseFeed && releaseFeed.unreadCount > 0 ? String(releaseFeed.unreadCount) : undefined;
+    setTip({ label: item.label, count: unread, top: ar.top - nr.top + ar.height / 2 - 14 });
+    tipForRef.current = item.to;
+  }, [releaseFeed]);
+  const hideTip = useCallback(() => { setTip(null); tipForRef.current = null; }, []);
+  const onNavEnter = useCallback((item: NavigationItem) => {
+    if (!railCollapsed) return;
+    window.clearTimeout(flyCloseTimer.current);
+    if (tipForRef.current) showTipFor(item);
+    else if (!flyOpen) {
+      window.clearTimeout(tipTimer.current);
+      tipTimer.current = window.setTimeout(() => showTipFor(item), 400);
+    }
+    if (flyOpen) openFlyoutFor(item.to);
+    else {
+      window.clearTimeout(flyTimer.current);
+      flyTimer.current = window.setTimeout(() => openFlyoutFor(item.to), 250);
+    }
+  }, [railCollapsed, flyOpen, openFlyoutFor, showTipFor]);
+  const onNavLeave = useCallback(() => {
+    window.clearTimeout(tipTimer.current);
+    window.clearTimeout(flyTimer.current);
+    window.clearTimeout(flyCloseTimer.current);
+    hideTip();
+    if (flyOpen) scheduleFlyClose();
+  }, [flyOpen, hideTip, scheduleFlyClose]);
+  const onNavFocus = useCallback((item: NavigationItem) => {
+    if (railCollapsed) showTipFor(item);
+  }, [railCollapsed, showTipFor]);
+  const onNavBlur = useCallback(() => { hideTip(); }, [hideTip]);
+  useEffect(() => () => clearRailTimers(), [clearRailTimers]);
   const page = pageTitles[location.pathname] ?? pageTitles['/dashboard'];
   const closeCommand = useCallback(() => setCommandOpen(false), []);
 
@@ -127,7 +207,8 @@ export function AppLayout() {
     <div className="app-canvas" data-releases-ready={!releasesLoading}>
       <div className="app-frame">
         {menuOpen && <button className="nav-scrim" aria-label="Fechar navegação" type="button" onClick={() => setMenuOpen(false)} />}
-        <aside className={`sidebar rail${menuOpen ? ' is-open' : ''}${railCollapsed ? ' is-collapsed' : ''}`} aria-label="Navegação principal" data-collapsed={railCollapsed}>
+        <aside ref={asideRef} className={`sidebar rail${menuOpen ? ' is-open' : ''}`} aria-label="Navegação principal" data-collapsed={railCollapsed}
+          onMouseLeave={() => { window.clearTimeout(tipTimer.current); hideTip(); if (flyOpen) scheduleFlyClose(); }}>
           <div className="brand"><BrandMark /><div><strong>avantCRM</strong><span>{location.pathname === '/platform' ? 'Console SaaS' : 'Operação comercial'}</span></div></div>
           {user.isSuperAdmin && !user.impersonatedTenantId && <div className="shell-plane-switch" aria-label="Alternar plano de trabalho"><button type="button" className={location.pathname !== '/platform' ? 'is-active' : ''} onClick={() => { void navigate('/dashboard'); }}>Operação</button><button type="button" className={location.pathname === '/platform' ? 'is-active' : ''} onClick={() => { void navigate('/platform'); }}>Console SaaS</button></div>}
           <button className="shell-search-button" type="button" data-testid="command-button" aria-label="Buscar" aria-keyshortcuts="Control+k Meta+k" onClick={() => setCommandOpen(true)}><Icon name="search" size={15} /><span>Buscar…</span><kbd aria-hidden="true">Ctrl+K</kbd></button>
@@ -136,28 +217,83 @@ export function AppLayout() {
             {navigation.filter((item) => !item.show || item.show(user)).map((item) => {
               const allowedRoutes = devOnlyRoutes[item.to];
               const allowed = !allowedRoutes || allowedRoutes.includes(user.email);
-              const content = (
-                <>
-                  <span className="nav-rail" /><Icon name={item.icon} size={17} /><span className="nav-item-label">{item.label}</span>
-                  {item.badge && <span className="nav-dev-badge" aria-label="Funcionalidade em desenvolvimento">{item.badge}</span>}
-                  {item.to === '/novidades' && releaseFeed && releaseFeed.unreadCount > 0 && <span className="shell-notification-count nav-release-count" aria-label={`${releaseFeed.unreadCount} não lidas`}>{releaseFeed.unreadCount}</span>}
-                </>
-              );
+              const unread = item.to === '/novidades' && releaseFeed && releaseFeed.unreadCount > 0 ? releaseFeed.unreadCount : 0;
+              const setRowRef = (el: HTMLElement | null) => {
+                const idx = navigation.findIndex((n) => n.to === item.to);
+                if (idx >= 0) railNavRef.current[idx] = el;
+              };
+              const rowProps = {
+                onMouseEnter: () => onNavEnter(item),
+                onMouseLeave: onNavLeave,
+                onFocus: () => onNavFocus(item),
+                onBlur: onNavBlur,
+              };
               if (!allowed) {
-                return <button key={item.to} type="button" className="nav-item nav-item-dev nav-item-dev-locked" data-testid={item.testId} disabled aria-disabled="true" title="Funcionalidade em desenvolvimento" aria-label={`${item.label} — funcionalidade em desenvolvimento`}>{content}</button>;
+                return (
+                  <button key={item.to} ref={setRowRef} type="button" {...rowProps} className="nav-item nav-item-dev nav-item-dev-locked" data-testid={item.testId} disabled aria-disabled="true" title="Funcionalidade em desenvolvimento" aria-label={`${item.label} — funcionalidade em desenvolvimento`}>
+                    <span className="nav-rail" /><Icon name={item.icon} size={17} /><span className="nav-item-label">{item.label}</span>
+                    {item.badge && <span className="nav-dev-badge" aria-label="Funcionalidade em desenvolvimento">{item.badge}</span>}
+                    {unread > 0 && <span className="shell-notification-count nav-release-count" aria-label={`${unread} não lidas`}>{unread}</span>}
+                  </button>
+                );
               }
               return (
-                <NavLink key={item.to} to={item.to} data-testid={item.testId} aria-label={item.to === '/novidades' ? 'Novidades' : undefined} onClick={() => setMenuOpen(false)} className={({ isActive }) => `nav-item${isActive ? ' active' : ''}${item.badge ? ' nav-item-dev' : ''}`}>
-                  {content}
+                <NavLink key={item.to} ref={setRowRef} to={item.to} data-testid={item.testId} {...rowProps}
+                  aria-label={railCollapsed ? item.label : undefined}
+                  onClick={() => { setMenuOpen(false); closeFlyout(); }}
+                  className={({ isActive }) => `nav-item${isActive ? ' active' : ''}${item.badge ? ' nav-item-dev' : ''}`}>
+                  <span className="nav-rail" /><Icon name={item.icon} size={17} /><span className="nav-item-label">{item.label}</span>
+                  {item.badge && <span className="nav-dev-badge" aria-label="Funcionalidade em desenvolvimento">{item.badge}</span>}
+                  {unread > 0 && <span className="shell-notification-count nav-release-count" aria-label={`${unread} não lidas`}>{unread}</span>}
                 </NavLink>
               );
             })}
           </nav>
           <div className="sidebar-spacer" />
           <div className="rail-footer">
-            <button className="rail-toggle" type="button" onClick={toggleRail} aria-expanded={!railCollapsed} aria-label={railCollapsed ? 'Expandir navegação' : 'Recolher navegação'} title={railCollapsed ? 'Expandir navegação' : 'Recolher navegação'}><Icon name={railCollapsed ? 'chevrons-right' : 'chevrons-left'} size={16} /><span className="rail-label">{railCollapsed ? 'Expandir' : 'Recolher'}</span></button>
+            <button className="rail-toggle" type="button" onClick={() => { toggleRail(); clearRailTimers(); setFlyOpen(false); setTip(null); tipForRef.current = null; }} aria-expanded={!railCollapsed} aria-label={railCollapsed ? 'Expandir navegação' : 'Recolher navegação'} title={railCollapsed ? 'Expandir navegação' : 'Recolher navegação'}><Icon name={railCollapsed ? 'chevrons-right' : 'chevrons-left'} size={16} /><span className="rail-label">{railCollapsed ? 'Expandir' : 'Recolher'}</span></button>
             <div className="sidebar-user"><span className="avatar" style={{ backgroundColor: user.color }}>{user.initials}</span><div className="user-copy"><strong>{user.name}</strong><span>{user.role.name}</span></div><button className="icon-button logout-button" type="button" data-testid="logout-button" onClick={() => { void handleLogout(); }} disabled={loggingOut} aria-label={loggingOut ? 'Saindo…' : 'Sair da conta'} title="Sair da conta"><Icon name="logout" size={17} /></button></div>
           </div>
+          {railCollapsed && flyOpen && (
+            <div className="rail-flyout is-open" role="menu" aria-label="Menu expandido" style={{ top: flyTop }} data-testid="rail-flyout"
+              onMouseEnter={() => { window.clearTimeout(flyCloseTimer.current); hideTip(); }}
+              onMouseLeave={scheduleFlyClose}>
+              <div className="fly-head">avantCRM</div>
+              {navigation.filter((item) => !item.show || item.show(user)).map((item, idx) => {
+                const allowedRoutesFly = devOnlyRoutes[item.to];
+                const allowedFly = !allowedRoutesFly || allowedRoutesFly.includes(user.email);
+                const active = location.pathname === item.to;
+                const unreadFly = item.to === '/novidades' && releaseFeed && releaseFeed.unreadCount > 0 ? releaseFeed.unreadCount : 0;
+                const inner = (
+                  <>
+                    <span className="fly-ic"><Icon name={item.icon} size={18} /></span>
+                    <span className="fly-label">{item.label}</span>
+                    {item.badge && <span className="fly-badge" aria-label="Funcionalidade em desenvolvimento">{item.badge}</span>}
+                    {unreadFly > 0 && <span className="fly-count tabular-nums" aria-label={`${unreadFly} não lidas`}>{unreadFly}</span>}
+                  </>
+                );
+                const cls = `fly-item rail-fly-btn${active ? ' is-active' : ''}${flyHl === item.to ? ' hl' : ''}`;
+                const style = { '--d': `${idx * 20}ms` } as React.CSSProperties;
+                if (!allowedFly) {
+                  return (
+                    <span key={item.to} className="rail-fly-item" style={style}>
+                      <button type="button" className={cls} disabled aria-disabled="true" aria-label={`${item.label} — funcionalidade em desenvolvimento`}
+                        onMouseEnter={() => { setFlyHl(item.to); }}>{inner}</button>
+                    </span>
+                  );
+                }
+                return (
+                  <span key={item.to} className="rail-fly-item" style={style}>
+                    <NavLink to={item.to} className={cls} onMouseEnter={() => { setFlyHl(item.to); }}
+                      onClick={() => { setMenuOpen(false); closeFlyout(); }}>{inner}</NavLink>
+                  </span>
+                );
+              })}
+            </div>
+          )}
+          {railCollapsed && tip && (
+            <div className="rail-tooltip is-show" role="tooltip" style={{ top: tip.top }}>{tip.label}{tip.count && <span className="tt-count tabular-nums">· {tip.count}</span>}</div>
+          )}
         </aside>
         <div className="workspace">
           <header className="topbar">

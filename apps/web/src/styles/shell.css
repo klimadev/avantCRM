@@ -175,82 +175,89 @@ button.nav-item-dev-locked:hover { color: var(--ink-500); background: var(--bg-s
 .shell-release-remaining a { color: var(--ink-950); text-decoration: underline; font-weight: 700; }
 
 /* ── Rail flutuante Noite de Operação ──────────────────────────────────────
-   Flutuante sobre o canvas (margem 16), raio 24, única sombra forte da
-   interface. Expandido 248 / colapsado 72 com hover-peek: no colapsado o
-   hover (~250ms) abre flyout ancorado por cima — ícones não se movem, o
-   flyout espelha os destinos atuais (mesmos NavLink/testid via clone visual
-   por CSS viraria duplicação de foco; por isso o peek é o próprio rail
-   expandido em overlay, sem novos elementos focáveis/duplicados no DOM).
-   Tooltip acessível já vem do aria-label/title nativos + label oculto.
-   Mobile (<768px) mantém o drawer atual (styles.css): o rail vira painel
-   lateral fixo 248, nunca colapsa para 72 (alvos de toque). */
+   Flutuante sobre o canvas: margem 16 nos 4 lados, raio 24, única sombra
+   forte da interface (protótipo noite-refinada: .app padding 16 + gap 20;
+   aqui o gap é 20px = 16 da borda + 4 de respiro entre rail e conteúdo).
+   Expandido 248 / colapsado 72 (data-collapsed no <aside>, espelho do
+   data-rail do protótipo). Colapsar/expandir muda SOMENTE flex-basis/width
+   desta regra — hover-peek/tooltip/flyout são transitórios e JAMAIS
+   reescrevem a largura do rail (causa-raiz do bug "não recolhe": o peek
+   :focus-within ficava armado pelo foco do próprio toggle e segurava 248px).
+   Mobile (<768px) mantém o drawer (styles.css): painel fixo 248, nunca 72. */
 .app-canvas { background: var(--bg-canvas); }
-.app-frame { gap: 16px; padding: 16px 16px 16px 0; background: var(--bg-canvas); }
+.app-frame { gap: 20px; padding: 0; background: var(--bg-canvas); }
 .sidebar.rail {
-  flex: 0 0 248px; width: 248px; margin: 16px 0 16px 16px; padding: 18px 14px 12px;
-  background: var(--bg-sidebar); border: 1px solid var(--border); border-radius: 24px;
-  box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.7);
-  transition: width 260ms cubic-bezier(.32,.72,0,1), flex-basis 260ms cubic-bezier(.32,.72,0,1);
+  flex: 0 0 248px; width: 248px; margin: 16px 0 16px 16px; padding: 16px 12px 12px;
+  background: var(--bg-sidebar); border: 1px solid var(--night-line); border-radius: 24px;
+  box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.7), 0 4px 12px rgba(0, 0, 0, 0.5);
+  transition: flex-basis 260ms cubic-bezier(.32,.72,0,1);
   overflow: visible;
 }
-.sidebar.rail.is-collapsed { flex-basis: 72px; width: 72px; padding-inline: 10px; }
-.sidebar.rail .brand { padding: 2px 6px 14px; }
-.sidebar.rail .brand > div, .sidebar.rail .shell-search-button span,
-.sidebar.rail .shell-search-button kbd, .sidebar.rail .nav-section-label,
-.sidebar.rail .nav-item-label, .sidebar.rail .shell-plane-switch,
-.sidebar.rail .user-copy, .sidebar.rail .rail-toggle .rail-label { transition: opacity 160ms ease; }
-.sidebar.rail.is-collapsed .brand > div, .sidebar.rail.is-collapsed .user-copy,
-.sidebar.rail.is-collapsed .rail-toggle .rail-label { display: none; }
-.sidebar.rail.is-collapsed .shell-search-button { justify-content: center; padding-inline: 0; }
-.sidebar.rail.is-collapsed .shell-search-button span, .sidebar.rail.is-collapsed .shell-search-button kbd,
-.sidebar.rail.is-collapsed .shell-plane-switch { display: none; }
-.sidebar.rail.is-collapsed .nav-section-label { display: none; }
-.sidebar.rail.is-collapsed .nav-item { justify-content: center; padding-inline: 0; gap: 0; }
-.sidebar.rail.is-collapsed .nav-item-label, .sidebar.rail.is-collapsed .nav-dev-badge,
-.sidebar.rail.is-collapsed .nav-release-count { display: none; }
-.sidebar.rail.is-collapsed .nav-item:focus-visible { outline: 2px solid var(--night-accent-strong); outline-offset: 1px; }
-.sidebar.rail.is-collapsed .sidebar-user { justify-content: center; }
-.sidebar.rail.is-collapsed .rail-toggle { justify-content: center; }
-/* Hover-peek: rail colapsado expande em overlay sem mover os ícones âncora.
-   A largura extra nasce à direita (conteúdo) — os ícones ficam na mesma x. */
-@media (hover: hover) and (pointer: fine) {
-  .sidebar.rail.is-collapsed:hover, .sidebar.rail.is-collapsed:focus-within {
-    flex-basis: 248px; width: 248px; padding-inline: 14px; z-index: 30;
-  }
-  .sidebar.rail.is-collapsed:hover .brand > div,
-  .sidebar.rail.is-collapsed:focus-within .brand > div,
-  .sidebar.rail.is-collapsed:hover .user-copy,
-  .sidebar.rail.is-collapsed:focus-within .user-copy,
-  .sidebar.rail.is-collapsed:hover .rail-toggle .rail-label,
-  .sidebar.rail.is-collapsed:focus-within .rail-toggle .rail-label { display: grid; }
-  .sidebar.rail.is-collapsed:hover .shell-search-button span,
-  .sidebar.rail.is-collapsed:focus-within .shell-search-button span { display: inline; }
-  .sidebar.rail.is-collapsed:hover .nav-item-label,
-  .sidebar.rail.is-collapsed:focus-within .nav-item-label,
-  .sidebar.rail.is-collapsed:hover .nav-dev-badge,
-  .sidebar.rail.is-collapsed:focus-within .nav-dev-badge { display: inline; }
-  .sidebar.rail.is-collapsed:hover .nav-item,
-  .sidebar.rail.is-collapsed:focus-within .nav-item { justify-content: flex-start; padding-inline: 12px; gap: 10px; }
-}
-.rail-footer { border-top: 1px solid var(--border); padding-top: 8px; }
+.sidebar.rail[data-collapsed="true"] { flex-basis: 72px; width: 72px; padding-inline: 10px; }
+.sidebar.rail .brand { padding: 4px 8px 16px; }
+.sidebar.rail[data-collapsed="true"] .brand > div, .sidebar.rail[data-collapsed="true"] .user-copy,
+.sidebar.rail[data-collapsed="true"] .rail-toggle .rail-label { display: none; }
+.sidebar.rail[data-collapsed="true"] .shell-search-button { justify-content: center; padding-inline: 0; }
+.sidebar.rail[data-collapsed="true"] .shell-search-button span, .sidebar.rail[data-collapsed="true"] .shell-search-button kbd,
+.sidebar.rail[data-collapsed="true"] .shell-plane-switch { display: none; }
+.sidebar.rail[data-collapsed="true"] .nav-section-label { display: none; }
+.sidebar.rail[data-collapsed="true"] .nav-item { justify-content: center; padding-inline: 0; gap: 0; }
+.sidebar.rail[data-collapsed="true"] .nav-item-label, .sidebar.rail[data-collapsed="true"] .nav-dev-badge,
+.sidebar.rail[data-collapsed="true"] .nav-release-count { display: none; }
+.sidebar.rail[data-collapsed="true"] .nav-item:focus-visible { outline: 2px solid var(--night-accent-strong); outline-offset: 1px; }
+.sidebar.rail[data-collapsed="true"] .sidebar-user { justify-content: center; }
+.sidebar.rail[data-collapsed="true"] .rail-toggle { justify-content: center; }
+/* Grupo de navegação: label-alvo ≥36px, ativo = tint + barrinha 3px + 600. */
+.sidebar.rail .main-nav { display: grid; gap: 2px; }
+.sidebar.rail .nav-item { min-height: 38px; padding: 10px; }
+.sidebar.rail .nav-item.active { background: var(--night-accent-tint); font-weight: 600; }
+.sidebar.rail .nav-item.active .nav-rail { opacity: 1; transform: scaleY(1); background: var(--night-accent); }
+.sidebar.rail .nav-item .nav-rail { left: 0; top: 8px; bottom: 8px; height: auto; background: var(--night-accent); }
+.rail-footer { border-top: 1px solid var(--night-line); padding-top: 12px; }
 .rail-toggle { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; margin-bottom: 4px; color: var(--ink-500); background: transparent; border: 0; border-radius: 8px; font-size: 12px; font-weight: 600; text-align: left; }
 .rail-toggle:hover { color: var(--ink-950); background: var(--bg-subtle); }
 .rail-toggle:focus-visible { outline: 2px solid var(--night-accent-strong); outline-offset: 1px; }
-.sidebar.rail .nav-item.active { background: var(--night-accent-tint); }
-.sidebar.rail .nav-item.active .nav-rail { opacity: 1; transform: scaleY(1); background: var(--night-accent); }
+.sidebar.rail .sidebar-user { border-top: 0; padding-top: 4px; }
+/* Flyout hover-peek (protótipo: #flyout ancorado à rail, ícones imóveis).
+   Renderizado por JS (delays 250ms abre / 140ms grace fecha); NUNCA toca a
+   largura do rail — cobre o conteúdo por cima, ancorado em left:84px. */
+.rail-flyout { position: absolute; left: 84px; top: 64px; width: 232px; max-width: calc(100vw - 100px); background: var(--bg-subtle); border: 1px solid var(--night-line-2); border-radius: 12px; padding: 8px; z-index: 44; box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.75), 0 4px 12px rgba(0, 0, 0, 0.45); }
+.rail-flyout.is-open .fly-item { opacity: 1; transform: translateX(0); }
+.rail-flyout .fly-head { font-size: 11px; font-weight: 600; letter-spacing: .08em; color: var(--ink-500); padding: 6px 10px 8px; text-transform: uppercase; }
+.rail-fly-btn { display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 10px; border-radius: 8px; color: var(--ink-700); font-weight: 500; text-align: left; text-decoration: none; font-size: 13px; background: transparent; border: 0; cursor: pointer; }
+.rail-fly-btn:hover, .rail-fly-btn.is-hl { background: rgba(255, 255, 255, 0.06); color: var(--ink-950); }
+.rail-fly-btn.is-active { background: var(--night-accent-tint); color: var(--ink-950); font-weight: 600; }
+.rail-fly-btn:focus-visible { outline: 2px solid var(--night-accent-strong); outline-offset: 1px; }
+.rail-fly-btn .fly-ic { flex: 0 0 auto; display: grid; place-items: center; }
+.rail-fly-btn .fly-label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rail-fly-btn .fly-badge { flex: 0 0 auto; margin-left: auto; padding: 1px 5px; color: var(--ink-700); background: var(--bg-surface); border: 1px solid var(--night-line-2); border-radius: 4px; font-size: 8px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+.rail-fly-btn .fly-count { flex: 1 0 auto; margin-left: auto; text-align: right; color: var(--night-accent-strong); font-variant-numeric: tabular-nums; font-weight: 700; font-size: 11px; }
+.rail-fly-group { font-size: 11px; font-weight: 600; letter-spacing: .08em; color: var(--ink-500); padding: 12px 10px 4px; text-transform: uppercase; }
+.rail-fly-item { display: contents; }
+.fly-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 10px; border-radius: 8px; color: var(--ink-700); font-weight: 500; text-align: left; opacity: 0; transform: translateX(8px); transition: opacity 180ms ease, transform 260ms cubic-bezier(.32,.72,0,1); transition-delay: var(--d, 0ms); }
+.fly-item:hover, .rail-flyout .fly-item.hl { background: rgba(255, 255, 255, 0.06); color: var(--ink-950); }
+.fly-item.is-active { background: var(--night-accent-tint); font-weight: 600; }
+.fly-item .fly-label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rail-tooltip { position: absolute; left: 84px; top: 100px; z-index: 46; background: #2a2a2e; color: var(--ink-950); border: 1px solid var(--night-line-2); font-size: 12px; font-weight: 500; padding: 6px 10px; border-radius: 8px; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity 160ms ease, top 160ms ease; }
+.rail-tooltip.is-show { opacity: 1; }
+.rail-tooltip .tt-count { color: var(--ink-500); font-family: var(--mono); font-size: 11px; margin-left: 8px; font-variant-numeric: tabular-nums; }
 .topbar { background: var(--bg-surface); border-bottom: 1px solid var(--border); backdrop-filter: none; }
 .workspace { min-width: 0; }
-@media (max-width: 1100px) { .sidebar.rail { flex-basis: 224px; width: 224px; } .sidebar.rail.is-collapsed { flex-basis: 72px; width: 72px; } }
-@media (max-width: 900px) { .sidebar.rail { flex-basis: 208px; width: 208px; } .sidebar.rail.is-collapsed { flex-basis: 72px; width: 72px; } }
+@media (max-width: 1100px) { .sidebar.rail { flex-basis: 224px; width: 224px; } .sidebar.rail[data-collapsed="true"] { flex-basis: 72px; width: 72px; } }
+@media (max-width: 900px) { .sidebar.rail { flex-basis: 208px; width: 208px; } .sidebar.rail[data-collapsed="true"] { flex-basis: 72px; width: 72px; } }
 @media (max-width: 767px) {
   .app-frame { gap: 0; padding: 0; }
-  .sidebar.rail, .sidebar.rail.is-collapsed { flex-basis: 248px; width: 248px; margin: 0; border-radius: 0 24px 24px 0; }
-  .sidebar.rail.is-collapsed .brand > div, .sidebar.rail.is-collapsed .user-copy,
-  .sidebar.rail.is-collapsed .rail-toggle .rail-label { display: grid; }
-  .sidebar.rail.is-collapsed .nav-item-label, .sidebar.rail.is-collapsed .nav-dev-badge { display: inline; }
-  .sidebar.rail.is-collapsed .shell-search-button span { display: inline; }
-  .sidebar.rail.is-collapsed .shell-plane-switch { display: grid; }
-  .sidebar.rail.is-collapsed .nav-section-label { display: block; }
-  .sidebar.rail.is-collapsed .nav-item { justify-content: flex-start; padding-inline: 12px; gap: 10px; }
-  .sidebar.rail.is-collapsed:hover, .sidebar.rail.is-collapsed:focus-within { flex-basis: 248px; width: 248px; }
+  .sidebar.rail, .sidebar.rail[data-collapsed="true"] { flex-basis: 248px; width: 248px; margin: 0; border-radius: 0 24px 24px 0; }
+  .sidebar.rail[data-collapsed="true"] .brand > div, .sidebar.rail[data-collapsed="true"] .user-copy,
+  .sidebar.rail[data-collapsed="true"] .rail-toggle .rail-label { display: grid; }
+  .sidebar.rail[data-collapsed="true"] .nav-item-label, .sidebar.rail[data-collapsed="true"] .nav-dev-badge { display: inline; }
+  .sidebar.rail[data-collapsed="true"] .shell-search-button span { display: inline; }
+  .sidebar.rail[data-collapsed="true"] .shell-plane-switch { display: grid; }
+  .sidebar.rail[data-collapsed="true"] .nav-section-label { display: block; }
+  .sidebar.rail[data-collapsed="true"] .nav-item { justify-content: flex-start; padding-inline: 12px; gap: 10px; }
+  .rail-flyout, .rail-tooltip { display: none !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar.rail, .rail-flyout .fly-item, .rail-tooltip { transition: none; }
+  .fly-item { transform: none; opacity: 1; }
 }

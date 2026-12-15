@@ -60,6 +60,27 @@ describe('AppLayout escopo e logout únicos', () => {
     expect(screen.getByTestId('logout-button')).toBeTruthy();
   });
 
+  it('toggle recolhe/expande o rail e persiste o estado', () => {
+    const { container } = render(
+      <MemoryRouter initialEntries={['/dashboard']}>
+        <AuthContext.Provider value={authValue}>
+          <ReleasesContext.Provider value={releasesValue}>
+            <AppLayout />
+          </ReleasesContext.Provider>
+        </AuthContext.Provider>
+      </MemoryRouter>,
+    );
+    const aside = container.querySelector('.sidebar.rail');
+    expect(aside?.getAttribute('data-collapsed')).toBe('false');
+    fireEvent.click(screen.getByRole('button', { name: /Recolher navegação/ }));
+    expect(aside?.getAttribute('data-collapsed')).toBe('true');
+    expect(localStorage.getItem('avant-rail-collapsed')).toBe('1');
+    expect(screen.getByRole('button', { name: /Expandir navegação/ }).getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(screen.getByRole('button', { name: /Expandir navegação/ }));
+    expect(aside?.getAttribute('data-collapsed')).toBe('false');
+    expect(localStorage.getItem('avant-rail-collapsed')).toBe('0');
+  });
+
   it('menu do avatar abre sem entrada de logout', () => {
     render(
       <MemoryRouter initialEntries={['/dashboard']}>

@@ -16,6 +16,33 @@ type Kind = 'PF' | 'PF_EMPRESA' | 'PJ_EMPRESA';
 interface Filters { type: 'Todos' | ContactDto['type']; ownerId: string; companyId: string; hasDocument: '' | 'sim' | 'nao'; }
 
 const EMPTY_FILTERS: Filters = { type: 'Todos', ownerId: '', companyId: '', hasDocument: '' };
+// Ordem dos grupos do painel ancorado (protótipo): Atributo → opções com contagem real.
+const FILTER_GROUPS: { key: 'type' | 'ownerId' | 'companyId' | 'hasDocument'; label: string }[] = [
+  { key: 'ownerId', label: 'Responsável' },
+  { key: 'companyId', label: 'Empresa' },
+  { key: 'type', label: 'Tipo' },
+  { key: 'hasDocument', label: 'Documento' },
+];
+function filterValue(f: Filters, key: (typeof FILTER_GROUPS)[number]['key']): string {
+  return key === 'type' ? f.type : f[key];
+}
+function withFilterValue(f: Filters, key: (typeof FILTER_GROUPS)[number]['key'], value: string): Filters {
+  if (key === 'type') return { ...f, type: value === 'Todos' ? 'Todos' : (value as ContactDto['type']) };
+  if (key === 'hasDocument') return { ...f, hasDocument: value as Filters['hasDocument'] };
+  return { ...f, [key]: value };
+}
+function isFilterSet(f: Filters, key: (typeof FILTER_GROUPS)[number]['key']): boolean {
+  return key === 'type' ? f.type !== 'Todos' : f[key] !== '';
+}
+function filterOptionCount(list: ContactDto[], key: (typeof FILTER_GROUPS)[number]['key'], value: string): number {
+  return list.filter((c) => {
+    if (key === 'ownerId') return value === '__none__' ? !c.ownerName?.trim() : c.ownerId === value;
+    if (key === 'companyId') return value === '__none__' ? !c.companyPjId : c.companyPjId === value;
+    if (key === 'type') return value === 'Todos' || c.type === value;
+    if (key === 'hasDocument') return value === '' || (value === 'sim' ? !!docOf(c) : !docOf(c));
+    return true;
+  }).length;
+}
 const VIEWS: { key: ViewKey; label: string }[] = [
   { key: 'todos', label: 'Todos' },
   { key: 'meus', label: 'Meus contatos' },
@@ -36,6 +63,12 @@ function docOf(contact: ContactDto): { type: DocumentType; formatted: string } |
 function money(cents: number): string {
   return cents.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }
+const DEAL_STATUS_LABEL: Record<ContactProfileDto['deals'][number]['status'], string> = {
+  OPEN: 'Aberto',
+  WON: 'Ganho',
+  LOST: 'Perdido',
+  ARCHIVED: 'Arquivado',
+};
 function waHref(phone: string): string {
   const d = digits(phone);
   return `https://wa.me/${d.startsWith('55') && d.length > 11 ? d : `55${d}`}`;
@@ -66,6 +99,22 @@ export function ContactsPage() {
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<number | undefined>(undefined);
   const gridRef = useRef<HTMLDivElement | null>(null);
+  const viewsRef = useRef<HTMLDivElement | null>(null);
+  const viewBtnRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const indicatorRef = useRef<HTMLSpanElement | null>(null);
+  const filtersBtnRef = useRef<HTMLButtonElement | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const [fpQ, setFpQ] = useState('');
+  const [collapsedGroups, setCollapsedGroups] = useState<ReadonlySet<string>>(new Set());
+  // Indicador deslizante das views (protótipo: #viewIndicator, 220ms).
+  useEffect(() => {
+    const ind = indicatorRef.current;
+    const idx = VIEWS.findIndex((v) => v.key === view);
+    const btn = viewBtnRefs.current[idx];
+    if (!ind || !btn) return;
+    ind.style.left = `${btn.offsetLeft}px`;
+    ind.style.width = `${btn.offsetWidth}px`;
+  }, [view, contacts]);
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -125,7 +174,8 @@ export function ContactsPage() {
     let list = viewFiltered(contacts ?? [], view);
     list = list.filter((c) => {
       if (filters.type !== 'Todos' && c.type !== filters.type) return false;
-      if (filters.ownerId && c.ownerId !== filters.ownerId) return false;
+      if (filters.ownerId === '__none__') { if (c.ownerName?.trim()) return false; }
+      else if (filters.ownerId && c.ownerId !== filters.ownerId) return false;
       if (filters.companyId && c.companyPjId !== filters.companyId) return false;
       if (filters.hasDocument === 'sim' && !docOf(c)) return false;
       if (filters.hasDocument === 'nao' && docOf(c)) return false;
@@ -143,7 +193,7 @@ export function ContactsPage() {
 
   const chips: { label: string; clear: () => void }[] = [];
   if (filters.type !== 'Todos') chips.push({ label: `Tipo: ${filters.type}`, clear: () => setFilters((f) => ({ ...f, type: 'Todos' })) });
-  if (filters.ownerId) chips.push({ label: `Responsável: ${ownerOptions.find((o) => o.id === filters.ownerId)?.name ?? '—'}`, clear: () => setFilters((f) => ({ ...f, ownerId: '' })) });
+  if (filters.ownerId) chips.push({ label: filters.ownerId === '__none__' ? 'Responsável: Sem responsável' : `Responsável: ${ownerOptions.find((o) => o.id === filters.ownerId)?.name ?? '—'}`, clear: () => setFilters((f) => ({ ...f, ownerId: '' })) });
   if (filters.companyId) chips.push({ label: `Empresa: ${companies.find((c) => c.id === filters.companyId)?.razao ?? '—'}`, clear: () => setFilters((f) => ({ ...f, companyId: '' })) });
   if (filters.hasDocument) chips.push({ label: filters.hasDocument === 'sim' ? 'Com documento' : 'Sem documento', clear: () => setFilters((f) => ({ ...f, hasDocument: '' })) });
 
@@ -183,15 +233,81 @@ export function ContactsPage() {
         : `${targets.length - failed} excluídos; ${failed} mantidos (negócios vinculados).`);
   }
 
+  const closePanel = useCallback(() => {
+    setDraft(null);
+    filtersBtnRef.current?.focus();
+  }, []);
+  // ESC descarta o rascunho e devolve o foco ao botão Filtros (protótipo).
   useEffect(() => {
     if (!draft) return;
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setDraft(null); };
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') closePanel(); };
     document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [draft]);
+    const onPointer = (event: MouseEvent) => {
+      const panel = panelRef.current;
+      if (!panel) return;
+      const target = event.target as Node | null;
+      if (target && !panel.contains(target) && !filtersBtnRef.current?.contains(target)) closePanel();
+    };
+    document.addEventListener('mousedown', onPointer);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('mousedown', onPointer);
+    };
+  }, [draft, closePanel]);
 
-  function openFilters() { setDraft({ ...filters }); }
-  function applyDraft() { if (draft) setFilters(draft); setDraft(null); }
+  function openFilters() { setFpQ(''); setCollapsedGroups(new Set()); setDraft({ ...filters }); }
+  function applyDraft() { if (draft) setFilters(draft); setDraft(null); filtersBtnRef.current?.focus(); }
+  function toggleGroup(key: string) {
+    setCollapsedGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key); else next.add(key);
+      return next;
+    });
+  }
+  // Opções de um grupo com contagem real (viewFiltered + busca, sem os filtros).
+  function groupOptionsFor(key: (typeof FILTER_GROUPS)[number]['key']): { value: string; label: string }[] {
+    if (key === 'ownerId') {
+      return [
+        ...ownerOptions.map((o) => ({ value: o.id, label: o.name })),
+        { value: '__none__', label: 'Sem responsável' },
+        { value: '', label: 'Todos' },
+      ];
+    }
+    if (key === 'companyId') {
+      return [
+        ...companies.map((c) => ({ value: c.id, label: c.razao })),
+        { value: '__none__', label: 'Sem empresa' },
+        { value: '', label: 'Todas' },
+      ];
+    }
+    if (key === 'type') return [
+      { value: 'Lead', label: 'Lead' },
+      { value: 'Cliente', label: 'Cliente' },
+      { value: 'Todos', label: 'Todos' },
+    ];
+    return [
+      { value: 'sim', label: 'Com documento' },
+      { value: 'nao', label: 'Sem documento' },
+      { value: '', label: 'Todos' },
+    ];
+  }
+  const panelBase = useMemo(() => {
+    const base = viewFiltered(contacts ?? [], view);
+    const normalized = fpQ.trim().toLocaleLowerCase('pt-BR');
+    const digitsQuery = digits(normalized);
+    if (!normalized) return base;
+    return base.filter((c) => {
+      const doc = docOf(c);
+      const rawDocs = [c.cpf, c.cnpj].filter((v): v is string => !!v);
+      return [
+        c.name, c.email, c.phone, c.roleTitle,
+        c.company?.razao ?? '', c.company?.segment ?? '', doc?.formatted ?? '',
+      ].some((v) => v.toLocaleLowerCase('pt-BR').includes(normalized))
+        || (digitsQuery.length >= 3 && rawDocs.some((v) => v.includes(digitsQuery)));
+    });
+  }, [contacts, view, viewFiltered, fpQ]);
+  const draftActiveCount = draft ? FILTER_GROUPS.filter((g) => isFilterSet(draft, g.key)).length : 0;
+  const draftDirty = draft !== null && FILTER_GROUPS.some((g) => filterValue(draft, g.key) !== filterValue(filters, g.key));
 
   const detailContact = currentProfile?.contact ?? (contacts ?? []).find((c) => c.id === detailId) ?? null;
 
@@ -203,77 +319,133 @@ export function ContactsPage() {
   return (
     <div className="contacts-page">
       <div className="contacts-head">
-        <h2>Contatos <span className="contacts-count tabular-nums">{contacts?.length ?? 0}</span></h2>
+        <div className="contacts-head-copy">
+          <h2>Contatos <span className="contacts-count tabular-nums">· {contacts?.length ?? 0}</span></h2>
+          <p className="contacts-head-sub">Quem está na carteira e quem responde a quem.</p>
+        </div>
         {canCreate && <button type="button" className="button button-primary" onClick={() => setCreateOpen(true)}><Icon name="plus" size={15} />Novo contato</button>}
       </div>
 
-      <div className="contacts-views" role="tablist" aria-label="Visões de contatos">
-        {VIEWS.map((item) => (
+      <div className="contacts-views" role="tablist" aria-label="Visões de contatos" ref={viewsRef}>
+        <span ref={indicatorRef} className="contacts-view-indicator" aria-hidden="true" />
+        {VIEWS.map((item, idx) => (
           <button key={item.key} type="button" role="tab" aria-selected={view === item.key}
+            ref={(el) => { viewBtnRefs.current[idx] = el; }}
             className={`contacts-view${view === item.key ? ' is-active' : ''}`}
             onClick={() => setView(item.key)}>
-            {item.label} <span className="tabular-nums">{viewFiltered(contacts ?? [], item.key).length}</span>
+            {item.label} <span className="contacts-view-count tabular-nums">· {viewFiltered(contacts ?? [], item.key).length}</span>
           </button>
         ))}
       </div>
 
-      {selected.size > 0 ? (
-        <div className="contacts-bulkbar" role="region" aria-label="Ações em massa">
-          <span className="tabular-nums">{selected.size} selecionado{selected.size === 1 ? '' : 's'}</span>
-          <span className="contacts-bulk-actions">
-            <a className="contacts-bulkbtn" href={apiUrl('/api/base/export/csv?entity=contacts')} download><Icon name="download" size={14} />Exportar contatos</a>
-            {canDelete && <button type="button" className="contacts-bulkbtn is-danger" onClick={() => setConfirmDelete(bulkList)}><Icon name="trash" size={14} />Excluir</button>}
-            <button type="button" className="contacts-bulkbtn" onClick={() => setSelected(new Set())}>Limpar seleção</button>
-          </span>
-        </div>
-      ) : (
-        <div className="contacts-toolbar">
-          <label className="search-field contacts-search"><span className="sr-only">Buscar contatos</span><Icon name="search" size={16} />
-            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar por nome, empresa, e-mail ou documento" />
-          </label>
-          <button type="button" className="button button-secondary" onClick={openFilters} aria-expanded={draft !== null}><Icon name="filter" size={14} />Filtros{chips.length ? ` (${chips.length})` : ''}</button>
-          <span className="contacts-density" role="group" aria-label="Densidade da lista">
-            <button type="button" aria-pressed={density === 'comfortable'} className={density === 'comfortable' ? 'is-active' : ''} onClick={() => applyDensity('comfortable')} title="Confortável"><Icon name="list" size={14} /></button>
-            <button type="button" aria-pressed={density === 'compact'} className={density === 'compact' ? 'is-active' : ''} onClick={() => applyDensity('compact')} title="Compacta"><Icon name="grid" size={14} /></button>
-          </span>
-          <button type="button" className="icon-button bordered" onClick={reload} disabled={loading} aria-label="Atualizar contatos" title="Atualizar contatos"><Icon name="refresh" size={16} /></button>
-        </div>
-      )}
-
-      {draft && (
-        <div className="contacts-filterpanel" role="dialog" aria-label="Filtros de contatos">
-          <label className="field"><span>Tipo</span>
-            <select className="text-input" value={draft.type} onChange={(e) => setDraft({ ...draft, type: e.target.value as Filters['type'] })}>
-              <option value="Todos">Todos os tipos</option><option value="Lead">Leads</option><option value="Cliente">Clientes</option>
-            </select></label>
-          <label className="field"><span>Responsável</span>
-            <select className="text-input" value={draft.ownerId} onChange={(e) => setDraft({ ...draft, ownerId: e.target.value })}>
-              <option value="">Todos</option>{ownerOptions.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-            </select></label>
-          <label className="field"><span>Empresa</span>
-            <select className="text-input" value={draft.companyId} onChange={(e) => setDraft({ ...draft, companyId: e.target.value })}>
-              <option value="">Todas</option>{companies.map((c) => <option key={c.id} value={c.id}>{c.razao}</option>)}
-            </select></label>
-          <label className="field"><span>Documento</span>
-            <select className="text-input" value={draft.hasDocument} onChange={(e) => setDraft({ ...draft, hasDocument: e.target.value as Filters['hasDocument'] })}>
-              <option value="">Todos</option><option value="sim">Com documento</option><option value="nao">Sem documento</option>
-            </select></label>
-          <div className="contacts-filterpanel-actions">
-            <button type="button" className="button button-quiet" onClick={() => setDraft(null)}>Cancelar (Esc)</button>
-            <button type="button" className="button button-secondary" onClick={() => setDraft(EMPTY_FILTERS)}>Limpar</button>
-            <button type="button" className="button button-primary" onClick={applyDraft}>Aplicar filtros</button>
+      <div className="contacts-toolbar-zone">
+        {selected.size > 0 ? (
+          <div className="contacts-bulkbar" role="region" aria-label="Ações em massa">
+            <span className="tabular-nums contacts-bulk-count">{selected.size} selecionado{selected.size === 1 ? '' : 's'}</span>
+            <span className="contacts-bulk-actions">
+              <a className="contacts-bulkbtn contacts-bulk-primary" href={apiUrl('/api/base/export/csv?entity=contacts')} download><Icon name="download" size={14} />Exportar contatos</a>
+              {canDelete && <button type="button" className="contacts-bulkbtn is-danger" onClick={() => setConfirmDelete(bulkList)}><Icon name="trash" size={14} />Excluir</button>}
+              <button type="button" className="contacts-bulkbtn contacts-bulk-ghost" onClick={() => setSelected(new Set())}>Limpar seleção</button>
+            </span>
           </div>
-        </div>
-      )}
-
-      {chips.length > 0 && (
-        <div className="contacts-chips" aria-label="Filtros ativos">
-          {chips.map((chip) => (
-            <button key={chip.label} type="button" className="contacts-chip" onClick={chip.clear} aria-label={`Remover filtro ${chip.label}`}>{chip.label}<Icon name="close" size={12} /></button>
-          ))}
-          <button type="button" className="contacts-chip-clear" onClick={clearAll}>Limpar tudo</button>
-        </div>
-      )}
+        ) : (
+          <div className="contacts-toolbar">
+            <label className="search-field contacts-search"><span className="sr-only">Buscar contatos</span><Icon name="search" size={16} />
+              <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar por nome, telefone, e-mail ou CPF/CNPJ..." aria-label="Buscar contatos" />
+            </label>
+            <span className="contacts-filters-anchor">
+              <button ref={filtersBtnRef} type="button"
+                className={`contacts-filters-btn${chips.length > 0 ? ' has-active' : ''}${draft ? ' is-open' : ''}`}
+                onClick={() => { if (draft) closePanel(); else openFilters(); }}
+                aria-haspopup="true" aria-expanded={draft !== null} aria-controls="contacts-filter-panel"
+                aria-label={chips.length > 0 ? `Filtros (${chips.length} ativos)` : 'Filtros'}>
+                <Icon name="filter" size={15} />Filtros
+                {chips.length > 0 && <span className="contacts-fb-badge tabular-nums" aria-hidden="true">{chips.length}</span>}
+              </button>
+              {draft && (
+                <div ref={panelRef} id="contacts-filter-panel" className="contacts-filterpanel" role="dialog" aria-label="Filtros">
+                  <div className="fp2-head">
+                    <span className="fp2-title">Filtros
+                      {draftActiveCount > 0 && (
+                        <button type="button" className="fp2-countpill tabular-nums" title="Limpar filtros" aria-label="Limpar filtros do rascunho"
+                          onClick={() => setDraft(EMPTY_FILTERS)}><span>{draftActiveCount}</span><Icon name="close" size={11} /></button>
+                      )}
+                    </span>
+                    <button type="button" className="fp2-iconbtn" aria-label="Fechar filtros" onClick={closePanel}><Icon name="close" size={15} /></button>
+                  </div>
+                  <div className="fp2-searchwrap">
+                    <label className="search-field contacts-fp-search"><span className="sr-only">Buscar atributos</span><Icon name="search" size={15} />
+                      <input type="search" value={fpQ} onChange={(e) => setFpQ(e.target.value)} placeholder="Buscar atributos..." aria-label="Buscar atributos" />
+                    </label>
+                  </div>
+                  <div className="fp2-body">
+                    {FILTER_GROUPS.map((group) => {
+                      const options = groupOptionsFor(group.key).filter((o) => o.label.toLocaleLowerCase('pt-BR').includes(fpQ.trim().toLocaleLowerCase('pt-BR')));
+                      const collapsed = collapsedGroups.has(group.key);
+                      const groupSet = isFilterSet(draft, group.key);
+                      return (
+                        <div key={group.key} className={`fp2-group${collapsed ? ' is-collapsed' : ''}`}>
+                          <div className="fp2-grouphead">
+                            <button type="button" className="fp2-grouptoggle" aria-expanded={!collapsed} onClick={() => toggleGroup(group.key)}>
+                              <span>{group.label}</span>
+                              <span className="fp2-chev" aria-hidden="true"><Icon name="chevron-down" size={15} /></span>
+                            </button>
+                            {groupSet && (
+                              <button type="button" className="fp2-groupclear tabular-nums" aria-label={`Limpar filtro ${group.label}`}
+                                onClick={() => setDraft((prev) => (prev ? withFilterValue(prev, group.key, group.key === 'type' ? 'Todos' : '') : prev))}>
+                                <Icon name="close" size={11} />Limpar
+                              </button>
+                            )}
+                          </div>
+                          {!collapsed && (
+                            <div className="fp2-groupbody" role="radiogroup" aria-label={group.label}>
+                              {options.map((option) => {
+                                const checked = filterValue(draft, group.key) === option.value;
+                                const count = filterOptionCount(panelBase, group.key, option.value);
+                                return (
+                                  <label key={option.value || '__all__'} className={`fp2-opt${checked ? ' is-checked' : ''}`}>
+                                    <input type="radio" className="fp2-radio" name={`contacts-filter-${group.key}`} checked={checked}
+                                      onChange={() => setDraft((prev) => (prev ? withFilterValue(prev, group.key, option.value) : prev))} />
+                                    <span className="fp2-olabel">{option.label}</span>
+                                    <span className="fp2-ocount tabular-nums">{count}</span>
+                                  </label>
+                                );
+                              })}
+                              {options.length === 0 && <p className="fp2-noopt">Nenhum atributo encontrado.</p>}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="fp2-foot">
+                    <button type="button" className="button button-quiet" onClick={() => setDraft(EMPTY_FILTERS)}>Limpar</button>
+                    <button type="button" className="button button-primary" disabled={!draftDirty} onClick={applyDraft}>Aplicar</button>
+                  </div>
+                </div>
+              )}
+            </span>
+            <button type="button" className="contacts-density-btn" aria-pressed={density === 'compact'}
+              aria-label={density === 'compact' ? 'Densidade confortável' : 'Alternar densidade'}
+              title={density === 'compact' ? 'Confortável' : 'Compacta'}
+              onClick={() => applyDensity(density === 'compact' ? 'comfortable' : 'compact')}>
+              <span className="sr-only">{density === 'compact' ? 'Confortável' : 'Compacta'}</span><Icon name="list" size={16} />
+            </button>
+            <span className="contacts-result-count tabular-nums" aria-live="polite">{filtered.length} contato{filtered.length === 1 ? '' : 's'}</span>
+          </div>
+        )}
+        {chips.length > 0 && (
+          <div className="contacts-chips" aria-label="Filtros ativos">
+            {chips.map((chip) => (
+              <span key={chip.label} className="contacts-chip">
+                <span>{chip.label}</span>
+                <button type="button" className="contacts-chip-x" onClick={chip.clear} aria-label={`Remover filtro ${chip.label}`}><Icon name="close" size={12} /></button>
+              </span>
+            ))}
+            <button type="button" className="contacts-chip-clear" onClick={clearAll}>Limpar tudo</button>
+          </div>
+        )}
+      </div>
 
       {error && contacts && <div className="inline-error" role="alert">{error}</div>}
 
@@ -293,55 +465,69 @@ export function ContactsPage() {
               <div className="contacts-scroll" ref={gridRef}>
                 <table className={`contacts-table is-${density}`}>
                   <thead><tr>
-                    <th className="col-check"><input type="checkbox" checked={allFilteredSelected} onChange={toggleAll} aria-label="Selecionar todos os contatos visíveis" /></th>
-                    <th>Contato</th><th>Tipo</th><th>Responsável</th><th><span className="sr-only">Ações</span></th>
+                    <th className="col-check"><input type="checkbox" className="rowcheck" checked={allFilteredSelected} onChange={toggleAll} aria-label="Selecionar todos os contatos visíveis" /></th>
+                    <th>Contato</th><th>Documento</th><th>Tipo</th><th>Responsável</th><th><span className="sr-only">Ações</span></th>
                   </tr></thead>
                   <tbody>
                     {filtered.map((contact) => {
                       const doc = docOf(contact);
                       const isExpanded = expandedId === contact.id;
+                      const isSelectedRow = detailId === contact.id;
                       return [
-                        <tr key={contact.id} className={`${detailId === contact.id ? 'is-selected' : ''}${isExpanded ? ' is-expanded' : ''}`}
-                          onClick={() => setDetailId(contact.id)}>
+                        <tr key={contact.id} tabIndex={0} data-contact-row={contact.id}
+                          className={`${isSelectedRow ? 'is-selected' : ''}${isExpanded ? ' is-expanded' : ''}`}
+                          onClick={() => setDetailId(contact.id)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') { e.preventDefault(); setExpandedId(isExpanded ? null : contact.id); }
+                          }}>
                           <td className="col-check" onClick={(e) => e.stopPropagation()}>
-                            <input type="checkbox" checked={selected.has(contact.id)} onChange={() => toggleSelect(contact.id)} aria-label={`Selecionar ${contact.name}`} />
+                            <input type="checkbox" className="rowcheck" checked={selected.has(contact.id)} onChange={() => toggleSelect(contact.id)} aria-label={`Selecionar ${contact.name}`} />
                           </td>
                           <td>
                             <span className="contact-person">
-                              <span className="contact-initials" aria-hidden="true">{initials(contact.name)}</span>
+                              <span className={`contact-initials${isSelectedRow ? ' is-selected' : ''}`} aria-hidden="true">{initials(contact.name)}</span>
                               <span className="contact-person-copy">
                                 <strong>{contact.name}</strong>
                                 <span>{contact.company?.razao ?? contact.roleTitle}</span>
                               </span>
                             </span>
                           </td>
-                          <td><span className="contacts-type"><i aria-hidden="true" />{contact.type}</span></td>
+                          <td className="contacts-doc tabular-nums">{doc ? doc.formatted : '—'}</td>
+                          <td><span className="contacts-type"><i className="contacts-type-dot" aria-hidden="true" />{contact.type}</span></td>
                           <td className="contacts-owner">{contact.ownerName?.trim() ? contact.ownerName : 'Sem responsável'}</td>
                           <td className="contacts-rowactions" onClick={(e) => e.stopPropagation()}>
-                            <a className="contacts-iconbtn is-wa" href={waHref(contact.phone)} target="_blank" rel="noreferrer" aria-label={`WhatsApp de ${contact.name}`} title="WhatsApp"><Icon name="whatsapp" size={15} /></a>
-                            <a className="contacts-iconbtn" href={`tel:${digits(contact.phone)}`} aria-label={`Ligar para ${contact.name}`} title="Ligar"><Icon name="phone" size={15} /></a>
-                            {contact.email && <a className="contacts-iconbtn" href={`mailto:${contact.email}`} aria-label={`E-mail de ${contact.name}`} title="E-mail"><Icon name="mail" size={15} /></a>}
-                            <button type="button" className="contacts-iconbtn" aria-expanded={isExpanded} aria-label={isExpanded ? `Recolher ${contact.name}` : `Expandir ${contact.name}`}
-                              onClick={() => setExpandedId(isExpanded ? null : contact.id)}><Icon name={isExpanded ? 'chevron-down' : 'chevron-left'} size={15} /></button>
+                            <a className="contacts-iconbtn is-wa" href={waHref(contact.phone)} target="_blank" rel="noreferrer" aria-label={`WhatsApp de ${contact.name}`} title="WhatsApp"><Icon name="whatsapp" size={17} /></a>
+                            <a className="contacts-iconbtn" href={`tel:${digits(contact.phone)}`} aria-label={`Ligar para ${contact.name}`} title="Ligar"><Icon name="phone" size={16} /></a>
+                            {contact.email && <a className="contacts-iconbtn" href={`mailto:${contact.email}`} aria-label={`E-mail de ${contact.name}`} title="E-mail"><Icon name="mail" size={16} /></a>}
+                            <button type="button" className="contacts-iconbtn contacts-chevbtn" aria-expanded={isExpanded} aria-label={isExpanded ? `Recolher ${contact.name}` : `Expandir ${contact.name}`}
+                              onClick={() => setExpandedId(isExpanded ? null : contact.id)}><Icon name="chevron-down" size={16} /></button>
                           </td>
                         </tr>,
                         isExpanded && (
                           <tr key={`${contact.id}-expand`} className="contacts-expanded-row">
-                            <td colSpan={5}>
-                              <div className="contacts-expand-grid">
-                                <div><h4>Contato</h4>
-                                  <p>{contact.roleTitle}</p>
-                                  {contact.email ? <p><a href={`mailto:${contact.email}`}>{contact.email}</a></p> : <p className="text-muted">Sem e-mail</p>}
-                                  <p><a href={`tel:${digits(contact.phone)}`}>{contact.phone}</a></p>
-                                  {doc && <p className="tabular-nums">{doc.type}: {doc.formatted}</p>}
-                                </div>
-                                <div><h4>Empresa</h4>
-                                  {contact.company ? <><p><strong>{contact.company.razao}</strong></p><p>{contact.company.segment}</p></> : <p className="text-muted">Sem empresa vinculada</p>}
-                                </div>
-                                <div><h4>Resumo</h4>
-                                  <p>Tipo: {contact.type}</p>
-                                  <p>Responsável: {contact.ownerName?.trim() ? contact.ownerName : 'Sem responsável'}</p>
-                                  <p><button type="button" className="contacts-linkbtn" onClick={() => setDetailId(contact.id)}>Ver detalhe e negócios</button></p>
+                            <td colSpan={6}>
+                              <div className="contacts-expand">
+                                <div className="contacts-expand-grid">
+                                  <div>
+                                    <h4>Contato</h4>
+                                    <div className="contacts-xrow"><span className="contacts-xk">Cargo</span><span className="contacts-xv">{contact.roleTitle}</span></div>
+                                    <div className="contacts-xrow"><span className="contacts-xk">Telefone</span><span className="contacts-xv tabular-nums">{contact.phone}</span></div>
+                                    <div className="contacts-xrow"><span className="contacts-xk">E-mail</span><span className="contacts-xv">{contact.email ? <a href={`mailto:${contact.email}`}>{contact.email}</a> : '—'}</span></div>
+                                    {doc && <div className="contacts-xrow"><span className="contacts-xk">{doc.type}</span><span className="contacts-xv tabular-nums">{doc.formatted}</span></div>}
+                                  </div>
+                                  <div>
+                                    <h4>Empresa</h4>
+                                    {contact.company ? <>
+                                      <div className="contacts-xrow"><span className="contacts-xk">Razão</span><span className="contacts-xv">{contact.company.razao}</span></div>
+                                      <div className="contacts-xrow"><span className="contacts-xk">Segmento</span><span className="contacts-xv">{contact.company.segment}</span></div>
+                                    </> : <p className="text-muted contacts-xnote">Sem empresa vinculada</p>}
+                                  </div>
+                                  <div>
+                                    <h4>Resumo</h4>
+                                    <div className="contacts-xrow"><span className="contacts-xk">Tipo</span><span className="contacts-xv">{contact.type}</span></div>
+                                    <div className="contacts-xrow"><span className="contacts-xk">Responsável</span><span className="contacts-xv">{contact.ownerName?.trim() ? contact.ownerName : 'Sem responsável'}</span></div>
+                                    <p className="contacts-xactions"><button type="button" className="contacts-linkbtn" onClick={() => setDetailId(contact.id)}>Ver detalhe e negócios</button></p>
+                                  </div>
                                 </div>
                               </div>
                             </td>
@@ -352,45 +538,55 @@ export function ContactsPage() {
                   </tbody>
                 </table>
               </div>
-              <footer className="table-footer"><span>Exibindo {filtered.length} de {contacts?.length ?? 0} contatos</span><span>Dados limitados pelo seu escopo de acesso</span></footer>
+              <footer className="contacts-foot">
+                <span className="tabular-nums">1–{filtered.length} de {contacts?.length ?? 0}</span>
+                <span className="contacts-foot-spacer" />
+                <span>Dados limitados pelo seu escopo de acesso</span>
+              </footer>
             </>
           )}
         </section>
 
         {detailContact && (
           <aside className="contacts-detail" aria-label={`Detalhe de ${detailContact.name}`} key={detailContact.id}>
-            <header className="contacts-detail-head">
-              <span className="contact-initials contact-initials-lg" aria-hidden="true">{initials(detailContact.name)}</span>
-              <div className="contacts-detail-title">
-                <h3>{detailContact.name}</h3>
-                <p>{detailContact.roleTitle}{detailContact.company ? ` · ${detailContact.company.razao}` : ''}</p>
+            <div className="contacts-detail-fixed">
+              <header className="contacts-detail-head">
+                <span className="contact-initials contact-initials-lg" aria-hidden="true">{initials(detailContact.name)}</span>
+                <div className="contacts-detail-title">
+                  <h3>{detailContact.name}</h3>
+                  <p className="contacts-detail-role">{detailContact.roleTitle || detailContact.type}</p>
+                  {(() => { const d = docOf(detailContact); return d ? <p className="contacts-detail-doc tabular-nums">{d.type} {d.formatted}</p> : null; })()}
+                </div>
+                <button type="button" className="contacts-detail-close" aria-label="Fechar detalhe" onClick={() => setDetailId(null)}><Icon name="close" size={16} /></button>
+              </header>
+            </div>
+            <div className="contacts-detail-scroll">
+              <div className="contacts-detail-body">
+                {currentProfileError && <div className="inline-error" role="alert">{currentProfileError}</div>}
+                <InlineEditForm contact={detailContact} companies={companies} members={members} ownerOptions={ownerOptions}
+                  canDelete={canDelete}
+                  onSaved={(updated) => {
+                    setContacts((prev) => prev ? prev.map((c) => c.id === updated.id ? updated : c) : prev);
+                    setProfile((prev) => prev ? { ...prev, contact: updated } : prev);
+                    showToast(`${updated.name} atualizado.`);
+                  }}
+                  onDelete={() => setConfirmDelete([detailContact])} />
+                <section className="contacts-detail-section contacts-detail-deals" aria-label="Negócios">
+                  <h4>Negócios {currentProfile && <span className="tabular-nums contacts-deals-total">· {money(currentProfile.totalCents)}</span>}</h4>
+                  {!currentProfile ? <p className="text-muted">Carregando negócios…</p>
+                    : currentProfile.deals.length === 0 ? <p className="text-muted">Nenhum negócio vinculado.</p>
+                    : <ul>{currentProfile.deals.map((deal) => (
+                      <li key={deal.id} className="contacts-deal">
+                        <Link to={`/funnel?deal=${encodeURIComponent(deal.id)}`} className="contacts-deal-main" aria-label={`Abrir negócio ${deal.title}`}>
+                          <span className="contacts-deal-top">
+                            <span className="contacts-deal-title">{deal.title}</span>
+                            <span className="contacts-deal-val tabular-nums">{money(deal.valueCents)}</span>
+                          </span>
+                          <span className="contacts-deal-stage">{DEAL_STATUS_LABEL[deal.status]}</span>
+                        </Link>
+                      </li>))}</ul>}
+                </section>
               </div>
-              <button type="button" className="icon-button" aria-label="Fechar detalhe" onClick={() => setDetailId(null)}><Icon name="close" size={16} /></button>
-            </header>
-            {currentProfileError && <div className="inline-error" role="alert">{currentProfileError}</div>}
-            <div className="contacts-detail-body">
-              <InlineEditForm contact={detailContact} companies={companies} members={members} ownerOptions={ownerOptions}
-                canDelete={canDelete}
-                onSaved={(updated) => {
-                  setContacts((prev) => prev ? prev.map((c) => c.id === updated.id ? updated : c) : prev);
-                  setProfile((prev) => prev ? { ...prev, contact: updated } : prev);
-                  showToast(`${updated.name} atualizado.`);
-                }}
-                onDelete={() => setConfirmDelete([detailContact])} />
-              <section className="contacts-detail-deals">
-                <h4>Negócios {currentProfile && <span className="tabular-nums">· {money(currentProfile.totalCents)}</span>}</h4>
-                {!currentProfile ? <p className="text-muted">Carregando negócios…</p>
-                  : currentProfile.deals.length === 0 ? <p className="text-muted">Nenhum negócio vinculado.</p>
-                  : <ul>{currentProfile.deals.map((deal) => (
-                    <li key={deal.id} className="contacts-deal">
-                      <span className="contacts-deal-bar" aria-hidden="true" />
-                      <div>
-                        <strong>{deal.title}</strong>
-                        <span>{deal.status} · {money(deal.valueCents)}</span>
-                      </div>
-                      <Link to={`/funnel?deal=${encodeURIComponent(deal.id)}`} className="contacts-deal-open" aria-label={`Abrir negócio ${deal.title}`}><Icon name="arrow-right" size={14} /></Link>
-                    </li>))}</ul>}
-              </section>
             </div>
           </aside>
         )}
@@ -477,30 +673,47 @@ function InlineEditForm({ contact, companies, members, ownerOptions, canDelete, 
   }
 
   if (!editing) {
+    const coDoc = contact.company ? (contact.company.documentType === 'CNPJ' ? contact.company.cnpj : contact.company.cpf) : null;
+    const coDocText = contact.company && coDoc ? `${contact.company.documentType} ${formatDocument(contact.company.documentType, coDoc)}` : null;
     return (
       <div className="contacts-detail-data">
         <div className="contacts-detail-actions">
-          <a className="contacts-circlebtn is-wa" href={waHref(contact.phone)} target="_blank" rel="noreferrer" aria-label={`WhatsApp de ${contact.name}`} title="WhatsApp"><Icon name="whatsapp" size={16} /></a>
-          <a className="contacts-circlebtn" href={`tel:${digits(contact.phone)}`} aria-label={`Ligar para ${contact.name}`} title="Ligar"><Icon name="phone" size={16} /></a>
-          {contact.email && <a className="contacts-circlebtn" href={`mailto:${contact.email}`} aria-label={`E-mail de ${contact.name}`} title="E-mail"><Icon name="mail" size={16} /></a>}
-          <button type="button" className="contacts-circlebtn" aria-label="Editar contato" title="Editar" onClick={startEditing}><Icon name="edit" size={16} /></button>
+          <a className="contacts-circlebtn is-wa" href={waHref(contact.phone)} target="_blank" rel="noreferrer" aria-label={`WhatsApp de ${contact.name}`} title="WhatsApp"><Icon name="whatsapp" size={17} /></a>
+          <a className="contacts-circlebtn" href={`tel:${digits(contact.phone)}`} aria-label={`Ligar para ${contact.name}`} title="Ligar"><Icon name="phone" size={17} /></a>
+          {contact.email && <a className="contacts-circlebtn" href={`mailto:${contact.email}`} aria-label={`E-mail de ${contact.name}`} title="E-mail"><Icon name="mail" size={17} /></a>}
         </div>
-        <dl>
-          <div><dt>E-mail</dt><dd>{contact.email || '—'}</dd></div>
-          <div><dt>Telefone</dt><dd>{contact.phone || '—'}</dd></div>
-          <div><dt>Documento</dt><dd className="tabular-nums">{doc ? `${doc.type} ${doc.formatted}` : '—'}</dd></div>
-          <div><dt>Empresa</dt><dd>{contact.company?.razao ?? 'Sem empresa vinculada'}</dd></div>
-          <div><dt>Responsável</dt><dd>{contact.ownerName?.trim() ? contact.ownerName : 'Sem responsável'}</dd></div>
-          <div><dt>Tipo</dt><dd>{contact.type}</dd></div>
-        </dl>
-        {canDelete && <button type="button" className="contacts-deletebtn" onClick={onDelete}><Icon name="trash" size={14} />Excluir contato</button>}
+        <section className="contacts-detail-section" aria-label="Dados">
+          <h4>Dados</h4>
+          <div className="contacts-kv"><span className="contacts-kv-k">Telefone</span><span className="contacts-kv-v tabular-nums">{contact.phone || '—'}</span></div>
+          <div className="contacts-kv"><span className="contacts-kv-k">E-mail</span><span className="contacts-kv-v">{contact.email || '—'}</span></div>
+          <div className="contacts-kv"><span className="contacts-kv-k">Tipo</span><span className="contacts-kv-v"><span className="contacts-type-dot" aria-hidden="true" />{contact.type}</span></div>
+          <div className="contacts-kv"><span className="contacts-kv-k">Responsável</span><span className="contacts-kv-v">{contact.ownerName?.trim() ? contact.ownerName : 'Sem responsável'}</span></div>
+          <div className="contacts-kv"><span className="contacts-kv-k">Cargo</span><span className="contacts-kv-v">{contact.roleTitle || '—'}</span></div>
+        </section>
+        <section className="contacts-detail-section" aria-label="Empresa">
+          <h4>Empresa</h4>
+          {contact.company ? (
+            <>
+              <p className="contacts-co-name">{contact.company.razao}</p>
+              <p className="contacts-co-sub">{contact.company.segment}{coDocText ? ` · ${coDocText}` : ''}</p>
+            </>
+          ) : <p className="text-muted">Sem empresa vinculada</p>}
+        </section>
+        <div className="contacts-edit-actions">
+          <button type="button" className="button button-secondary" aria-label="Editar contato" onClick={startEditing}><Icon name="edit" size={14} /> Editar</button>
+          {canDelete && <button type="button" className="contacts-btn-danger-ghost" onClick={onDelete}><Icon name="trash" size={14} />Excluir</button>}
+        </div>
       </div>
     );
   }
 
   return (
     <form className="contacts-editform" onSubmit={(e) => { void save(e); }}>
-      {error && <div className="form-error" role="alert"><Icon name="warning" size={15} /><span>{error}</span></div>}
+      <div className="contacts-form-err" role="alert" aria-live="polite">
+        {error && <><Icon name="warning" size={15} /><span>{error}</span></>}
+      </div>
+      <h4 className="contacts-form-title">Editar contato</h4>
+      <p className="contacts-form-sub">{contact.name}</p>
       <label className="field"><span>Nome completo</span><input className="text-input" required minLength={2} maxLength={160} value={name} onChange={(e) => setName(e.target.value)} disabled={saving} /></label>
       <label className="field"><span>Cargo</span><input className="text-input" required minLength={2} maxLength={120} value={roleTitle} onChange={(e) => setRoleTitle(e.target.value)} disabled={saving} /></label>
       <label className="field"><span>E-mail (opcional)</span><input className="text-input" type="email" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} disabled={saving} /></label>
@@ -563,27 +776,38 @@ function ContactCreateSheet({ companies, onClose, onSaved }: { companies: Compan
   }
 
   return (
-    <Sheet open title="Novo contato" subtitle="Pessoa física, empresa ou pessoa vinculada a uma empresa." width="md" dismissDisabled={submitting} onClose={onClose}
+    <Sheet open title="Novo contato" subtitle="Escolha o modo — o documento muda junto." width="md" dismissDisabled={submitting} onClose={onClose}
       footer={<>
         <button type="button" className="button button-secondary" onClick={onClose} disabled={submitting}>Cancelar</button>
-        <button type="submit" form="contacts-create-form" className="button button-primary" disabled={submitDisabled}>{submitting ? 'Criando…' : <><Icon name="plus" size={15} />Criar contato</>}</button>
+        <button type="submit" form="contacts-create-form" className="button button-primary" disabled={submitDisabled}>{submitting ? 'Criando…' : <>Salvar contato</>}</button>
       </>}>
       <form id="contacts-create-form" className="contacts-createform" onSubmit={(e) => { void handleSubmit(e); }}>
-        {error && <div className="form-error" role="alert"><Icon name="warning" size={15} /><span>{error}</span></div>}
-        <div className="field"><span>Modo de cadastro</span>
-          <div className="contacts-kindseg" role="radiogroup" aria-label="Modo de cadastro">
-            {([['PF', 'Pessoa física'], ['PF_EMPRESA', 'Vinculada a empresa'], ['PJ_EMPRESA', 'Empresa (PJ)']] as [Kind, string][]).map(([value, label]) => (
-              <button key={value} type="button" role="radio" aria-checked={kind === value} className={kind === value ? 'is-active' : ''}
-                onClick={() => { setKind(value); setCompanyPjId(''); setDocument(''); }}>{label}</button>
-            ))}
-          </div>
+        <div className="contacts-form-err" role="alert" aria-live="polite">
+          {error && <><Icon name="warning" size={15} /><span>{error}</span></>}
         </div>
-        <label className="field"><span>Nome completo</span><input className="text-input" required minLength={2} maxLength={160} value={name} onChange={(e) => setName(e.target.value)} disabled={submitting} /></label>
-        <label className="field"><span>Cargo</span><input className="text-input" required minLength={2} maxLength={120} value={roleTitle} onChange={(e) => setRoleTitle(e.target.value)} disabled={submitting} /></label>
-        <label className="field"><span>E-mail (opcional)</span><input className="text-input" type="email" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} disabled={submitting} /></label>
-        <label className="field"><span>Telefone</span><input className="text-input" required type="tel" minLength={8} maxLength={32} value={phone} onChange={(e) => setPhone(e.target.value)} disabled={submitting} /></label>
+        <div className="contacts-mode-row" role="radiogroup" aria-label="Tipo de contato">
+          {([
+            ['PF', 'PF sem empresa', 'CPF, sem vínculo.'],
+            ['PF_EMPRESA', 'PF vinculada', 'CPF e empresa existente.'],
+            ['PJ_EMPRESA', 'PJ com CNPJ', 'Empresa é o próprio contato.'],
+          ] as [Kind, string, string][]).map(([value, title, desc]) => (
+            <button key={value} type="button" role="radio" aria-checked={kind === value} className="contacts-mode-card"
+              onClick={() => { setKind(value); setCompanyPjId(''); setDocument(''); }}>
+              <span className="contacts-mode-t">{title}</span>
+              <span className="contacts-mode-d">{desc}</span>
+            </button>
+          ))}
+        </div>
+        <label className="field"><span>Nome</span><input className="text-input" required minLength={2} maxLength={160} value={name} onChange={(e) => setName(e.target.value)} disabled={submitting} placeholder="Nome completo" /></label>
+        <label className="field"><span>Cargo</span><input className="text-input" required minLength={2} maxLength={120} value={roleTitle} onChange={(e) => setRoleTitle(e.target.value)} disabled={submitting} placeholder="Cargo / função" /></label>
+        <label className="field"><span>E-mail</span><input className="text-input" type="email" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} disabled={submitting} placeholder="nome@empresa.com.br" /></label>
+        <label className="field"><span>Telefone / WhatsApp</span><input className="text-input tabular-nums" required type="tel" minLength={8} maxLength={32} value={phone} onChange={(e) => setPhone(e.target.value)} disabled={submitting} placeholder="(11) 90000-0000" /></label>
         <label className="field"><span>{documentType}{companyRequired ? '' : ' (opcional)'}</span>
-          <input className="text-input tabular-nums" required={companyRequired} inputMode="numeric" maxLength={18} value={document} onChange={(e) => setDocument(e.target.value)} disabled={submitting} /></label>
+          <input className="text-input tabular-nums" required={companyRequired} inputMode="numeric" maxLength={18} value={document} onChange={(e) => setDocument(e.target.value)} disabled={submitting} placeholder={documentType === 'CNPJ' ? '00.000.000/0001-00' : '000.000.000-00'} /></label>
+        <label className="field"><span>Tipo</span>
+          <select className="text-input" value={type} onChange={(e) => setType(e.target.value as ContactDto['type'])} disabled={submitting}>
+            <option value="Lead">Lead</option><option value="Cliente">Cliente</option>
+          </select></label>
         {companyRequired && (
           <label className="field"><span>Empresa</span>
             <select className="text-input" required value={companyPjId} onChange={(e) => setCompanyPjId(e.target.value)} disabled={submitting || !eligibleCompanies.length}>
@@ -593,10 +817,9 @@ function ContactCreateSheet({ companies, onClose, onSaved }: { companies: Compan
             {!eligibleCompanies.length && <span className="field-hint">Cadastre uma empresa antes em Base.</span>}
           </label>
         )}
-        <label className="field"><span>Tipo</span>
-          <select className="text-input" value={type} onChange={(e) => setType(e.target.value as ContactDto['type'])} disabled={submitting}>
-            <option value="Lead">Lead</option><option value="Cliente">Cliente</option>
-          </select></label>
+        {kind === 'PJ_EMPRESA' && (
+          <p className="contacts-consequence">Modo PJ: a empresa terá a <strong>mesma razão social e o mesmo CNPJ</strong> informados.</p>
+        )}
       </form>
     </Sheet>
   );

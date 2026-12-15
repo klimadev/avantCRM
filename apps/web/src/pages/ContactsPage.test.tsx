@@ -73,7 +73,7 @@ describe('ContactsPage Noite (dados reais)', () => {
   it('busca por documento sem máscara encontra o contato', async () => {
     mockData([contact({ documentType: 'CPF', cpf: '11144477735' })]);
     render(<MemoryRouter><ContactsPage /></MemoryRouter>);
-    const input = await screen.findByPlaceholderText(/documento/);
+    const input = await screen.findByPlaceholderText(/telefone, e-mail ou CPF\/CNPJ/);
     fireEvent.change(input, { target: { value: '11144477735' } });
     expect(screen.getByText('Ana Souza')).toBeTruthy();
   });
