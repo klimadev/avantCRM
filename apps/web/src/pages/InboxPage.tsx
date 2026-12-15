@@ -14,9 +14,10 @@ import { Sheet } from '../components/Sheet';
 import { formatFileSize, formatPhone } from '../lib/format';
 import { useAuth } from '../auth/auth-context';
 import { useInboxDeepLink } from './inbox/useInboxDeepLink';
+import { useInboxPolling } from './inbox/useInboxPolling';
 import {
   CHAT_LIMIT, MSG_LIMIT, THREAD_RENDER_CAP, SCROLL_TOP_LOAD_PX, SEARCH_DEBOUNCE_MS,
-  CHATS_POLL_MS, MESSAGES_POLL_MS, SCROLL_NEAR_BOTTOM_PX, CONNECTIONS_KEY, POLL_MAX_MS,
+  SCROLL_NEAR_BOTTOM_PX, CONNECTIONS_KEY,
   mediaUrl, dayLabel, mediaLabel, OUTBOX_PREFIX,
   readStoredDraft, writeStoredDraft, readStoredOutbox,
   type OutboxItem, type StoredOutboxItem,
@@ -103,7 +104,6 @@ export function InboxPage() {
   const chatKeyRef = useRef<string | null>(null);
   const searchQueryRef = useRef('');
   const sendingRef = useRef<boolean>(false);
-  const pollBackoffRef = useRef<{ chats: number; messages: number }>({ chats: CHATS_POLL_MS, messages: MESSAGES_POLL_MS });
   const chatsLenRef = useRef(0);
   const selectedChatRef = useRef<UnifiedConversationDto | null>(null);
   const outboxRef = useRef<Map<string, OutboxItem>>(new Map());
@@ -555,58 +555,8 @@ export function InboxPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedChat?.chatId, selectedChat?.connectionId]);
 
-  // INBOX-173: backoff exponencial (5s/4s → teto 30s) + pausa offline/oculta.
-  useEffect(() => {
-    let chatsTimer: number | undefined;
-    let messagesTimer: number | undefined;
-    let cancelled = false;
-    const scheduleChats = () => {
-      if (cancelled) return;
-      chatsTimer = window.setTimeout(() => {
-        void (async () => {
-          if (document.visibilityState === 'visible' && navigator.onLine) {
-            try {
-              await fetchChatsPage();
-              pollBackoffRef.current.chats = CHATS_POLL_MS;
-            } catch {
-              pollBackoffRef.current.chats = Math.min(POLL_MAX_MS, pollBackoffRef.current.chats * 2);
-            }
-          }
-          scheduleChats();
-        })();
-      }, pollBackoffRef.current.chats);
-    };
-    const scheduleMessages = () => {
-      if (cancelled) return;
-      messagesTimer = window.setTimeout(() => {
-        void (async () => {
-          if (chatIdRef.current && document.visibilityState === 'visible' && navigator.onLine) {
-            try {
-              await fetchMessages();
-              pollBackoffRef.current.messages = MESSAGES_POLL_MS;
-            } catch {
-              pollBackoffRef.current.messages = Math.min(POLL_MAX_MS, pollBackoffRef.current.messages * 2);
-            }
-          }
-          scheduleMessages();
-        })();
-      }, pollBackoffRef.current.messages);
-    };
-    scheduleChats();
-    scheduleMessages();
-    const onOnline = () => {
-      pollBackoffRef.current.chats = CHATS_POLL_MS;
-      pollBackoffRef.current.messages = MESSAGES_POLL_MS;
-    };
-    window.addEventListener('online', onOnline);
-    return () => {
-      cancelled = true;
-      clearTimeout(chatsTimer);
-      clearTimeout(messagesTimer);
-      window.removeEventListener('online', onOnline);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fetchChatsPage]);
+  // Rodada 7: loops de polling (backoff/pausa) extraídos p/ useInboxPolling.
+  useInboxPolling({ fetchChatsPage, fetchMessages, chatIdRef });
 
   // INBOX-210: destino fixo no item — concluir marca a thread de origem mesmo
   // com outra conversa aberta; aria-live anuncia início/resultado.
