@@ -1,10 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ContactDto, DealDto, FunnelDto, TaskDto } from '@avantcrm/contracts';
+import type { DealDto, FunnelDto, TaskDto } from '@avantcrm/contracts';
 import { DealDrawer } from './DealDrawer';
 import { TaskDrawer } from './tasks/TaskDrawer';
-import { ContactProfileDrawer } from './base/ContactProfileDrawer';
 
 /* Migração Drawer legado → <Sheet> (2026-12-13): os três detalhes que
    consumiam o Drawer de Ui.tsx agora montam o Sheet (role="dialog" único,
@@ -31,11 +30,6 @@ const task = {
   done: false, runningSince: null, assigneeName: 'Ana', assigneeInitials: 'AN', assigneeColor: '#123456',
   scheduledDate: '2026-12-13', startHour: 9, durationHours: 1, dealTitle: null, notes: '', subtasks: [],
 } as unknown as TaskDto;
-
-const contact = {
-  id: 'contact-1', name: 'Carlos Silva', roleTitle: 'Gerente', type: 'Cliente',
-  email: 'carlos@test.com', phone: '11999999999',
-} as unknown as ContactDto;
 
 const noop = async () => undefined;
 
@@ -97,11 +91,3 @@ describe('TaskDrawer migrado para Sheet', () => {
   });
 });
 
-describe('ContactProfileDrawer migrado para Sheet', () => {
-  it('monta como Sheet md com subtítulo "Perfil do contato"', () => {
-    render(<ContactProfileDrawer contact={contact} funnels={[funnel]} onClose={vi.fn()} />);
-    const dialog = screen.getByTestId('contact-profile-drawer');
-    expect(dialog.className).toContain('sheet-width-md');
-    expect(screen.getByText('Perfil do contato')).toBeTruthy();
-  });
-});

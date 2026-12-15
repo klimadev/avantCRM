@@ -168,7 +168,7 @@ export function DealDrawer({ deal, funnel, busy, guard, mutationError, canArchiv
           <div className="drawer-company"><Icon name="building" size={16} /><div><strong>Contato PF (sem empresa vinculada)</strong></div></div>
         )}
         <div className="drawer-contact-links"><a href={`mailto:${deal.contact.email}`}><Icon name="mail" size={14} />{deal.contact.email}</a><a href={`tel:${deal.contact.phone.replace(/\D/g, '')}`}><Icon name="phone" size={14} />{deal.contact.phone}</a></div>
-        {deal.contactId && <Link className="contact-profile-link" to={`/base?contato=${encodeURIComponent(deal.contactId)}`}>Ver perfil do contato<Icon name="external" size={13} /></Link>}
+        {deal.contactId && <Link className="contact-profile-link" to={`/contacts?contato=${encodeURIComponent(deal.contactId)}`}>Ver perfil do contato<Icon name="external" size={13} /></Link>}
       </section>
       <section className="drawer-section" aria-labelledby="deal-products-title">
         <div className="section-heading"><div><h3 id="deal-products-title">Produtos e serviços</h3><p>Itens vinculados a este negócio.</p></div><span className="history-count">{deal.products.length}</span></div>

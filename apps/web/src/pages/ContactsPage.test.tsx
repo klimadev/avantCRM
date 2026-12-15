@@ -3,7 +3,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ContactDto } from '@avantcrm/contracts';
+import type { CompanyDto, ContactDto, ProductDto } from '@avantcrm/contracts';
 import { ContactsPage } from './ContactsPage';
 
 const { apiRequestMock } = vi.hoisted(() => ({ apiRequestMock: vi.fn() }));
@@ -47,10 +47,17 @@ function contact(overrides: Partial<ContactDto>): ContactDto {
 
 afterEach(() => { cleanup(); apiRequestMock.mockReset(); });
 
-function mockData(contacts: ContactDto[]) {
+const company: CompanyDto = {
+  id: 'company-1', razao: 'Empresa Base E2E Ltda', documentType: 'CNPJ',
+  cnpj: '11222333000144', cpf: null, segment: 'Tecnologia',
+};
+const product: ProductDto = { id: 'product-1', name: 'Produto E2E', priceCents: 123450, active: true };
+
+function mockData(contacts: ContactDto[], opts?: { companies?: CompanyDto[]; products?: ProductDto[] }) {
   apiRequestMock.mockImplementation(async (path: string) => {
     if (path === '/api/contacts') return contacts;
-    if (path === '/api/companies') return [];
+    if (path === '/api/companies') return opts?.companies ?? [];
+    if (path === '/api/products') return opts?.products ?? [];
     if (path === '/api/equipe') return { teams: [], members: [], load: null, roles: [] };
     if (path.startsWith('/api/contacts/')) return { contact: contacts[0], deals: [], totalCents: 0 };
     return [];
@@ -68,6 +75,37 @@ describe('ContactsPage Noite (dados reais)', () => {
     mockData([contact({ ownerName: null })]);
     render(<MemoryRouter><ContactsPage /></MemoryRouter>);
     expect((await screen.findAllByText('Sem responsável')).length).toBeGreaterThan(0);
+  });
+
+  it('abre na seção Empresas via ?secao= e lista a empresa real', async () => {
+    mockData([contact({ companyPjId: 'company-1', company })], { companies: [company] });
+    render(<MemoryRouter initialEntries={['/contacts?secao=empresas']}><ContactsPage /></MemoryRouter>);
+    expect(await screen.findByText(/Empresa Base E2E Ltda/)).toBeTruthy();
+    expect(screen.getByRole('tab', { name: /Empresas/ }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('button', { name: /contato de Empresa Base E2E/ })).toBeTruthy();
+  });
+
+  it('abre na seção Produtos via ?secao= e lista o produto real', async () => {
+    mockData([contact({})], { products: [product] });
+    render(<MemoryRouter initialEntries={['/contacts?secao=produtos']}><ContactsPage /></MemoryRouter>);
+    expect(await screen.findByText('Produto E2E')).toBeTruthy();
+    expect(screen.getByRole('tab', { name: /Produtos/ }).getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('empty de filtro usa o formato novo sem link para /base', async () => {
+    mockData([contact({})]);
+    render(<MemoryRouter><ContactsPage /></MemoryRouter>);
+    const input = await screen.findByPlaceholderText(/telefone, e-mail ou CPF\/CNPJ/);
+    fireEvent.change(input, { target: { value: 'zzz-sem-resultado' } });
+    expect(await screen.findByText('Nenhum contato bate com estes filtros')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /cadastro base/i })).toBeNull();
+  });
+
+  it('empty de empresas vazio orienta PJ/PF sem exigir empresa', async () => {
+    mockData([contact({})], { companies: [] });
+    render(<MemoryRouter initialEntries={['/contacts?secao=empresas']}><ContactsPage /></MemoryRouter>);
+    expect(await screen.findByText('Nenhuma empresa cadastrada')).toBeTruthy();
+    expect(screen.getByText(/Pessoas físicas sem empresa/)).toBeTruthy();
   });
 
   it('busca por documento sem máscara encontra o contato', async () => {

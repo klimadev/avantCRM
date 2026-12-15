@@ -58,7 +58,7 @@ const stepDefinitions: OnboardingStepDefinition[] = [
     purpose: 'É com quem você negocia: todo negócio nasce vinculado a uma pessoa.',
     now: 'Agora cadastre um cliente só para testar o fluxo: nome e telefone bastam.',
     ctaLabel: 'Cadastrar contato',
-    to: '/base?create=contact',
+    to: '/contacts?create=contact',
     group: 'core',
     requires: 'vendas.create',
     done: (p) => p.hasContact,

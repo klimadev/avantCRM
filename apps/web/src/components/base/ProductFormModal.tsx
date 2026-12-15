@@ -61,7 +61,7 @@ export function ProductFormModal({ product, onClose, onSaved }: ProductFormModal
         {error && <div className="form-error" role="alert"><Icon name="warning" size={17} /><span>{error}</span></div>}
         <label className="field"><span>Nome do produto ou serviço</span><input className="text-input" required minLength={2} maxLength={120} value={name} onChange={(event) => setName(event.target.value)} disabled={submitting} /></label>
         <label className="field"><span>Preço base (R$)</span><input className="text-input" required inputMode="decimal" value={price} onChange={(event) => setPrice(event.target.value)} disabled={submitting} placeholder="0,00" /></label>
-        <label className="base-active-field"><input type="checkbox" checked={active} onChange={(event) => setActive(event.target.checked)} disabled={submitting} /><span><strong>Produto ativo</strong><small>Disponível para ser associado a novos negócios.</small></span></label>
+        <label className="field"><input type="checkbox" checked={active} onChange={(event) => setActive(event.target.checked)} disabled={submitting} /> <span><strong>Produto ativo</strong><small>Disponível para ser associado a novos negócios.</small></span></label>
       </form>
     </Sheet>
   );

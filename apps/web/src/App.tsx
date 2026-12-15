@@ -4,7 +4,6 @@ import { useAuth } from './auth/auth-context';
 import { BrandMark } from './components/Icon';
 import { ErrorState } from './components/Ui';
 import { AppLayout } from './components/Layout';
-import { BasePage } from './pages/BasePage';
 import { CampaignsPage } from './pages/CampaignsPage';
 import { ConexoesPage } from './pages/ConexoesPage';
 import { ContactsPage } from './pages/ContactsPage';
@@ -63,7 +62,7 @@ function AppRoutes() {
           <Route path="/contacts" element={<ContactsPage />} />
           <Route path="/tasks" element={<TasksPage />} />
           <Route path="/team" element={<TeamPage />} />
-          <Route path="/base" element={<BasePage />} />
+          <Route path="/base" element={<BaseRedirect />} />
           <Route path="/finance" element={<FinancePage />} />
           <Route path="/campanhas" element={<RequireDevRoute path="/campanhas"><CampaignsPage /></RequireDevRoute>} />
           <Route path="/conexoes" element={<RequireDevRoute path="/conexoes"><ConexoesPage /></RequireDevRoute>} />
@@ -76,6 +75,25 @@ function AppRoutes() {
       </Routes>
     </>
   );
+}
+
+/* /base (legado) → Contatos: mapeia aba antiga (?aba=PJ|produtos) e deep links
+   (?create=company|contact|product, ?contato=) para a seção correspondente. */
+function BaseRedirect() {
+  const location = useLocation();
+  const params = new URLSearchParams(location.search);
+  const tab = params.get('aba') ?? params.get('tab');
+  const secao = tab === 'PJ' || tab === 'empresas' ? 'empresas' : tab === 'produtos' || tab === 'PRODUTOS' ? 'produtos' : undefined;
+  const next = new URLSearchParams();
+  if (secao) next.set('secao', secao);
+  const create = params.get('create');
+  if (create === 'company') next.set('create', 'company');
+  else if (create === 'product') next.set('create', 'product');
+  else if (create === 'contact') next.set('create', 'contact');
+  const contato = params.get('contato');
+  if (contato) next.set('contato', contato);
+  const qs = next.toString();
+  return <Navigate to={qs ? `/contacts?${qs}` : '/contacts'} replace />;
 }
 
 function RequireAuth() {

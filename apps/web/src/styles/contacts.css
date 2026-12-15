@@ -203,6 +203,39 @@ input.rowcheck:focus-visible { outline: 2px solid var(--night-accent-strong); ou
 .contacts-toast svg { width: 16px; height: 16px; color: var(--night-accent); flex: 0 0 auto; }
 @keyframes contactsToastIn { from { opacity: 0; transform: translate(-50%, 16px); } to { opacity: 1; transform: translate(-50%, 0); } }
 .contacts-empty-actions { display: inline-flex; gap: 8px; flex-wrap: wrap; }
+/* Seções Pessoas/Empresas/Produtos: segmented deslizante no idioma das views
+   (sem pill sólida) + painéis de catálogo. */
+.contacts-sections { position: relative; display: flex; align-items: center; gap: 2px; padding: 0 4px; border-bottom: 1px solid var(--night-line); flex: 0 0 auto; }
+.contacts-section-tab { position: relative; padding: 10px 12px; color: var(--ink-500); background: transparent; border: 0; border-radius: 8px 8px 0 0; font-size: 13px; font-weight: 500; white-space: nowrap; }
+.contacts-section-tab:hover { background: rgba(255, 255, 255, 0.04); color: var(--ink-950); }
+.contacts-section-tab.is-active { color: var(--ink-950); font-weight: 600; box-shadow: inset 0 -2px 0 var(--night-accent); }
+.contacts-section-count { font-family: var(--mono); font-size: 11.5px; color: var(--ink-500); margin-left: 6px; font-variant-numeric: tabular-nums; }
+.contacts-section-tab.is-active .contacts-section-count { color: var(--night-accent-strong); font-weight: 600; }
+.contacts-section-tab:focus-visible { outline: 2px solid var(--night-accent-strong); outline-offset: 1px; }
+.contacts-section-body { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
+.contacts-section-panel { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; gap: 16px; padding-top: 16px; }
+.contacts-catalog-toolbar { display: flex; align-items: center; gap: 8px; padding: 0 4px; flex: 0 0 auto; }
+.contacts-catalog-search { flex: 1 1 auto; min-width: 0; }
+.contacts-catalog-count { color: var(--ink-500); font-size: 12.5px; white-space: nowrap; flex: 0 0 auto; margin-left: auto; }
+.contacts-catalog-panel { flex: 1 1 auto; min-height: 0; }
+.contacts-catalog-panel .contacts-table { table-layout: auto; }
+.contacts-catalog-panel .contacts-table th:first-child { width: 38%; }
+.contacts-catalog-panel .contacts-table th { white-space: normal; }
+.contacts-company-linked { padding-inline: 0; font-size: 13px; }
+.contacts-product-name { color: var(--ink-950); font-size: 13px; font-weight: 600; }
+.contacts-product-status { display: inline-flex; align-items: center; gap: 7px; color: var(--ink-500); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.contacts-product-status.is-active { color: var(--ink-700); }
+.contacts-product-status.is-active .contacts-type-dot { background: var(--night-wa); }
+/* Empty states novos (protótipo noite-refinada `.empty`): hairline sólida,
+   respiro generoso, título 16px/700, descrição muted 13px, ícone em círculo
+   hairline. Substitui o .empty-state herdado (tracejado) nesta página. */
+.contacts-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; flex: 1 1 auto; min-height: 0; padding: 48px 24px; margin: 16px 4px 4px; text-align: center; background: var(--bg-surface); border: 1px solid var(--night-line); border-radius: 12px; }
+.contacts-empty-icon { display: grid; place-items: center; width: 48px; height: 48px; margin-bottom: 10px; color: var(--ink-500); background: var(--bg-subtle); border: 1px solid var(--night-line-2); border-radius: 50%; }
+.contacts-empty h3 { margin: 0; color: var(--ink-950); font-size: 16px; font-weight: 700; letter-spacing: -0.01em; text-wrap: balance; }
+.contacts-empty p { margin: 0; max-width: 46ch; color: var(--ink-500); font-size: 13px; line-height: 1.55; text-wrap: pretty; }
+.contacts-empty .contacts-empty-actions { margin-top: 16px; justify-content: center; }
+.contacts-empty .button { min-height: 36px; font-size: 13px; }
+@media (max-width: 767px) { .contacts-empty { padding: 36px 16px; } }
 @media (max-width: 1199px) {
   .contacts-filterpanel { left: 0; right: auto; max-height: calc(100dvh - 300px); }
   .contacts-search { min-width: 0; }
@@ -221,6 +254,14 @@ input.rowcheck:focus-visible { outline: 2px solid var(--night-accent-strong); ou
   .contacts-detail { max-height: none; }
   .contacts-mode-row { grid-template-columns: 1fr; }
   .contacts-foot { flex-wrap: wrap; }
+  /* Mobile: larguras fixas desktop (150/210px+) estouravam 390px e colunas se
+     sobrepunham. Auto + ações compactas: contato domina, tipo e ações dividem. */
+  .contacts-table { table-layout: auto; }
+  .contacts-table .col-check, .contacts-table th.col-check { width: 36px; }
+  .contacts-table th:nth-child(2) { min-width: 0; }
+  .contacts-rowactions { width: auto; }
+  .contacts-rowactions .contacts-iconbtn { width: 32px; height: 32px; margin-left: 0; }
+  .contacts-catalog-panel .contacts-table th:first-child { width: auto; }
 }
 @media (prefers-reduced-motion: reduce) {
   .contacts-bulkbar, .contacts-detail, .contacts-detail-body, .contacts-toast, .contacts-expand-grid, .contacts-filterpanel { animation: none; }

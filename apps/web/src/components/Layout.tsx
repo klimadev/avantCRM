@@ -43,8 +43,7 @@ const pageTitles: Record<string, { title: string; subtitle: string }> = {
   '/tasks': { title: 'Minhas Tarefas', subtitle: 'Cronograma, execução e tempo real' },
   '/finance': { title: 'Meu Financeiro', subtitle: 'Pipeline, receita e prontidão dos negócios' },
   '/team': { title: 'Minha Equipe & Governança', subtitle: 'Pessoas, hierarquia, carga e permissões' },
-  '/contacts': { title: 'Contatos', subtitle: 'Pessoas e empresas dentro do seu escopo' },
-  '/base': { title: 'Contatos, Empresas & Base', subtitle: 'Cadastro comercial, produtos e exportação' },
+  '/contacts': { title: 'Contatos', subtitle: 'Pessoas, empresas e produtos dentro do seu escopo' },
   '/campanhas': { title: 'Campanhas', subtitle: 'Disparos em massa via Baileygate' },
   '/conexoes': { title: 'Conexões', subtitle: 'Gerencie suas conexões WhatsApp via Baileygate' },
   '/inbox': { title: 'Caixa de entrada', subtitle: 'Atendimento e histórico de conversas WhatsApp' },
@@ -118,11 +117,14 @@ export function AppLayout() {
     const maxTop = Math.max(12, nr.height - 430);
     setFlyTop(Math.min(maxTop, Math.max(12, ar.top - nr.top - 6)));
     setFlyHl(to);
+    window.clearTimeout(tipTimer.current);
     setTip(null);
     tipForRef.current = null;
     setFlyOpen(true);
   }, []);
   const showTipFor = useCallback((item: NavigationItem) => {
+    // Tooltip NUNCA coexiste com o flyout aberto (duplicava o título no flyout).
+    if (flyOpen) return;
     const aside = asideRef.current;
     const idx = navigation.findIndex((n) => n.to === item.to);
     const el = railNavRef.current[idx];
@@ -132,7 +134,7 @@ export function AppLayout() {
     const unread = item.to === '/novidades' && releaseFeed && releaseFeed.unreadCount > 0 ? String(releaseFeed.unreadCount) : undefined;
     setTip({ label: item.label, count: unread, top: ar.top - nr.top + ar.height / 2 - 14 });
     tipForRef.current = item.to;
-  }, [releaseFeed]);
+  }, [releaseFeed, flyOpen]);
   const hideTip = useCallback(() => { setTip(null); tipForRef.current = null; }, []);
   const onNavEnter = useCallback((item: NavigationItem) => {
     if (!railCollapsed) return;
@@ -291,7 +293,7 @@ export function AppLayout() {
               })}
             </div>
           )}
-          {railCollapsed && tip && (
+          {railCollapsed && tip && !flyOpen && (
             <div className="rail-tooltip is-show" role="tooltip" style={{ top: tip.top }}>{tip.label}{tip.count && <span className="tt-count tabular-nums">· {tip.count}</span>}</div>
           )}
         </aside>

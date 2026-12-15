@@ -546,28 +546,28 @@ test.describe('deep links de configuração', () => {
   });
 });
 
-test('deep links da base abrem o diálogo e a tab corretos sem apagar contato existente', async ({ page }) => {
+test('deep links legados de /base abrem o diálogo e a seção corretos em /contacts', async ({ page }) => {
   await login(page, 'carla@avant.com.br');
 
   await page.goto('/base?create=company');
+  await expect(page).toHaveURL(/\/contacts\?secao=empresas$/);
   await expect(page.getByRole('dialog', { name: 'Nova empresa', exact: true })).toBeVisible();
-  await expect(page.getByRole('tab', { name: 'Empresas (PJ)', exact: true })).toHaveAttribute('aria-selected', 'true');
-  await expect(page).toHaveURL(/\/base$/);
+  await expect(page.getByRole('tab', { name: /Empresas/ })).toHaveAttribute('aria-selected', 'true');
   await page.getByRole('button', { name: 'Fechar janela', exact: true }).click();
   await page.goBack();
   await dismissReleaseAnnouncement(page);
   await expect(page).toHaveURL(/\/dashboard$/);
 
   await page.goto('/base?create=contact');
+  await expect(page).toHaveURL(/\/contacts$/);
   await expect(page.getByRole('dialog', { name: 'Novo contato', exact: true })).toBeVisible();
-  await expect(page.getByRole('tab', { name: 'Contatos', exact: true })).toHaveAttribute('aria-selected', 'true');
-  await expect(page).toHaveURL(/\/base$/);
+  await expect(page.getByRole('tab', { name: /Pessoas/ })).toHaveAttribute('aria-selected', 'true');
   await page.getByRole('button', { name: 'Fechar janela', exact: true }).click();
 
   await page.goto('/base?contato=c-1');
-  await expect(page.getByTestId('contact-profile-drawer')).toBeVisible();
-  await expect(page.getByRole('tab', { name: 'Contatos', exact: true })).toHaveAttribute('aria-selected', 'true');
-  await expect(page).toHaveURL(/\/base\?contato=c-1$/);
+  await expect(page).toHaveURL(/\/contacts$/);
+  await expect(page.getByRole('tab', { name: /Pessoas/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByLabel(/Detalhe de /).first()).toBeVisible();
 });
 
 test('deep link de novo negócio exige vendas.create com permissão real da API', async ({ page }) => {

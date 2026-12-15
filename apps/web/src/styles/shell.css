@@ -15,12 +15,13 @@ body { background: var(--bg-canvas); }
 .nav-item:focus-visible { outline: 3px solid var(--focus-ring-color); outline-offset: 2px; }
 .nav-item-label { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nav-rail { left: calc(-1 * var(--signature-rail-width)); height: 20px; }
-.nav-item-dev { color: var(--ink-700); background: var(--bg-subtle); border: 1px solid var(--border); }
-.nav-item-dev:hover { color: var(--ink-950); background: var(--bg-hover); }
-.nav-item-dev.active { color: var(--ink-950); background: var(--bg-surface); border-color: var(--border-strong); box-shadow: inset 0 0 0 1px var(--border); }
+/* DEV = item comum da rail: sem fundo/borda próprios (caixinha destoava dos
+   nav-items). Ficam só o badge DEV discreto e, quando locked, opacidade/cursor. */
+.nav-item-dev { color: var(--ink-700); }
+.nav-item-dev.active { color: var(--ink-950); font-weight: 600; }
 .nav-dev-badge { flex: 0 0 auto; align-self: center; margin-left: auto; padding: 1px 5px; color: var(--ink-700); background: var(--bg-surface); border: 1px solid var(--border-strong); border-radius: 4px; font-size: 8px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; line-height: 1.4; }
-button.nav-item-dev-locked { display: flex; align-items: center; width: 100%; text-align: left; border: 1px solid var(--border); font: inherit; color: var(--ink-500); background: var(--bg-subtle); cursor: not-allowed; opacity: 0.55; }
-button.nav-item-dev-locked:hover { color: var(--ink-500); background: var(--bg-subtle); }
+button.nav-item-dev-locked { display: flex; align-items: center; width: 100%; text-align: left; border: 0; font: inherit; color: var(--ink-500); background: transparent; cursor: not-allowed; opacity: 0.55; }
+button.nav-item-dev-locked:hover { color: var(--ink-500); background: transparent; }
 .nav-section-label { padding: 9px 12px 7px; font-size: 10px; }
 .topbar { min-height: 64px; padding: 10px 24px; background: rgba(253, 252, 251, 0.92); backdrop-filter: saturate(1.4); }
 .topbar-title h1 { font-size: 20px; text-wrap: balance; }
@@ -205,7 +206,11 @@ button.nav-item-dev-locked:hover { color: var(--ink-500); background: var(--bg-s
 .sidebar.rail[data-collapsed="true"] .nav-item-label, .sidebar.rail[data-collapsed="true"] .nav-dev-badge,
 .sidebar.rail[data-collapsed="true"] .nav-release-count { display: none; }
 .sidebar.rail[data-collapsed="true"] .nav-item:focus-visible { outline: 2px solid var(--night-accent-strong); outline-offset: 1px; }
-.sidebar.rail[data-collapsed="true"] .sidebar-user { justify-content: center; }
+/* Colapsado: avatar visível centralizado; nome/role (user-copy) ocultos e o
+   logout desce para a linha de baixo — na linha única os 52px úteis clipsavam
+   o avatar e só o logout aparecia. */
+.sidebar.rail[data-collapsed="true"] .sidebar-user { flex-direction: column; justify-content: center; gap: 6px; padding-inline: 0; }
+.sidebar.rail[data-collapsed="true"] .sidebar-user .avatar { width: 34px; height: 34px; font-size: 12px; }
 .sidebar.rail[data-collapsed="true"] .rail-toggle { justify-content: center; }
 /* Grupo de navegação: label-alvo ≥36px, ativo = tint + barrinha 3px + 600. */
 .sidebar.rail .main-nav { display: grid; gap: 2px; }
@@ -255,6 +260,7 @@ button.nav-item-dev-locked:hover { color: var(--ink-500); background: var(--bg-s
   .sidebar.rail[data-collapsed="true"] .shell-plane-switch { display: grid; }
   .sidebar.rail[data-collapsed="true"] .nav-section-label { display: block; }
   .sidebar.rail[data-collapsed="true"] .nav-item { justify-content: flex-start; padding-inline: 12px; gap: 10px; }
+  .sidebar.rail[data-collapsed="true"] .sidebar-user { flex-direction: row; padding-inline: 4px; }
   .rail-flyout, .rail-tooltip { display: none !important; }
 }
 @media (prefers-reduced-motion: reduce) {

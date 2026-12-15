@@ -127,10 +127,10 @@ test('módulos completos operam com dados reais, onboarding e console SaaS', asy
   expect(csvResponse.headers()['content-type']).toContain('text/csv');
   expect(await csvResponse.text()).toContain('Roberto Prado');
 
-  await page.goto('/base');
-  await page.getByRole('tab', { name: 'Produtos', exact: true }).click();
+  await page.goto('/contacts?secao=produtos');
   await expect(page.getByText('Produto E2E', { exact: true })).toBeVisible();
-  await page.getByRole('tab', { name: 'Empresas (PJ)', exact: true }).click();
+  await page.getByRole('tab', { name: /Empresas/ }).click();
+  await expect(page).toHaveURL(/\/contacts\?secao=empresas$/);
   await expect(page.getByText('Empresa Base E2E Ltda', { exact: true })).toBeVisible();
 
   const dealsResponse = await page.request.get('/api/deals');
