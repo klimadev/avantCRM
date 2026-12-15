@@ -39,7 +39,37 @@ export function InboxPage() {
 
   const [activeConnectionId, setActiveConnectionId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [isOnline, setIsOnline] = useState(() => typeof navigator === 'undefined' ? true : navigator.onLine);
+
+  // Rodada 14: Ctrl/Cmd+K foca a busca (heurística 7 da critique).
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  useEffect(() => {
+    const goOnline = () => setIsOnline(true);
+    const goOffline = () => {
+      setIsOnline(false);
+      setLiveAnnouncement('Sem conexão. As mensagens serão enviadas quando a rede voltar.');
+    };
+    window.addEventListener('online', goOnline);
+    window.addEventListener('offline', goOffline);
+    return () => {
+      window.removeEventListener('online', goOnline);
+      window.removeEventListener('offline', goOffline);
+    };
+  }, []);
   const [liveAnnouncement, setLiveAnnouncement] = useState('');
+  // Rodada 14 (harden): status de rede visível — polling já pausa offline em
+  // silêncio; agora o usuário vê por quê e quando volta.
   const [pollSummary, setPollSummary] = useState('');
   const [isNewIds, setIsNewIds] = useState<Set<string>>(new Set());
   const [messages, setMessages] = useState<InboxMessageDto[]>([]);
@@ -439,7 +469,7 @@ export function InboxPage() {
           <div className="inbox-topbar">
             <div className="inbox-search search-field">
               <Icon name="search" size={14} />
-              <label htmlFor="inbox-search" className="sr-only">Buscar conversas</label>
+                <label htmlFor="inbox-search" className="sr-only">Buscar conversas (Ctrl+K)</label>
               {/* Intenção: filtrar a lista de conversas. type=search já traz o × nativo
                   (limpa o texto e dispara onChange) — botão manual duplicava essa função
                   (cortado, limpeza 12/12); placeholder removido: repetia o label. */}
@@ -555,7 +585,14 @@ export function InboxPage() {
                   listVisible={!isMobile || !selectedChat}
                 />
 
-                <div className="inbox-banner-slot" aria-hidden={!(sendError || deepLinkErrorKey) || undefined}>
+                <div className="inbox-banner-slot" aria-hidden={!(sendError || deepLinkErrorKey || !isOnline) || undefined}>
+                  {!isOnline && (
+                    <div className="inbox-error-banner" role="status">
+                      <Icon name="warning" size={14} />
+                      <strong>Sem conexão</strong>
+                      <span>Polling pausado — o envio fica na fila e sai quando a rede voltar.</span>
+                    </div>
+                  )}
                   {sendError && (
                     <div className="inbox-error-banner" role="alert">
                       <Icon name="warning" size={14} />
