@@ -7,7 +7,6 @@ import { InboxAvatar } from '../components/InboxAvatar';
 import { InboxSyncBanner } from '../components/InboxSyncBanner';
 import { InboxContactPanel } from '../components/InboxContactPanel';
 import { apiRequest, errorMessage } from '../lib/api';
-import { putCachedMessages } from '../lib/inbox-cache';
 import { InboxComposer, type ComposerQuotedReply } from '../components/InboxComposer';
 import { MessageBubble, type LightboxMedia } from '../components/MessageBubble';
 import { Sheet } from '../components/Sheet';
@@ -18,6 +17,7 @@ import { useInboxPolling } from './inbox/useInboxPolling';
 import { useInboxSend } from './inbox/useInboxSend';
 import { useInboxSelection } from './inbox/useInboxSelection';
 import { useInboxMessages } from './inbox/useInboxMessages';
+import { useInboxMessageActions } from './inbox/useInboxMessageActions';
 import {
   CHAT_LIMIT, THREAD_RENDER_CAP, SCROLL_TOP_LOAD_PX, SEARCH_DEBOUNCE_MS,
   SCROLL_NEAR_BOTTOM_PX, CONNECTIONS_KEY,
@@ -52,11 +52,7 @@ export function InboxPage() {
   const [sendError, setSendError] = useState<string | null>(null);
   const [quotedReply, setQuotedReply] = useState<ComposerQuotedReply | null>(null);
   const [lightbox, setLightbox] = useState<LightboxMedia | null>(null);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editText, setEditText] = useState('');
   const [visibleFrom, setVisibleFrom] = useState(0);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const lightboxTriggerRef = useRef<HTMLElement | null>(null);
   const lightboxCloseRef = useRef<HTMLButtonElement>(null);
   // INBOX-174/187: arquivos não vivem no estado da página quando a conversa não
@@ -112,6 +108,14 @@ export function InboxPage() {
     stickToBottomRef, filesByChatRef, composerEmptyRef, textareaRef,
   });
   const [loadingMessages, setLoadingMessages] = useState(false);
+
+  // Rodada 11: ações de mensagem (editar/apagar/responder) — antes da seleção
+  // porque ela consome setEditingId/setEditText/setConfirmDeleteId.
+  const sortedMessagesForActions = useMemo(() => [...messages].sort((a, b) => a.timestamp - b.timestamp), [messages]);
+  const { editingId, setEditingId, editText, setEditText, deletingId, confirmDeleteId, setConfirmDeleteId, handleStartEdit, handleCancelEdit, handleSaveEdit, handleDeleteMessage, handleReplyTo } = useInboxMessageActions({
+    sortedMessages: sortedMessagesForActions, setMessages, setSendError, setLiveAnnouncement, setQuotedReply,
+    msgCacheRef, chatKeyRef, selectedChatRef, activeConnRef, textareaRef,
+  });
 
   // Rodada 9: seleção de conversa (cache/draft/outbox) dono de selectedChat.
   const { selectedChat, setSelectedChat, selectChat, handleConnectionChange: clearSelectionForConnectionChange } = useInboxSelection({
@@ -552,83 +556,6 @@ export function InboxPage() {
   const headerVisibleFrom = Math.min(visibleFrom, Math.max(0, sortedMessages.length - THREAD_RENDER_CAP));
   const visibleMessages = sortedMessages.slice(headerVisibleFrom);
   const hiddenOlderCount = sortedMessages.length - visibleMessages.length;
-
-  const handleStartEdit = useCallback((id: string) => {
-    const current = msgCacheRef.current.get(chatKeyRef.current ?? '') ?? [];
-    const found = current.find((m) => m.id === id) ?? sortedMessages.find((m) => m.id === id);
-    if (!found) return;
-    setEditingId(id);
-    setEditText(found.text ?? '');
-  }, [sortedMessages]);
-
-  const handleCancelEdit = useCallback(() => {
-    setEditingId(null);
-    setEditText('');
-  }, []);
-
-  const handleSaveEdit = useCallback(async (id: string) => {
-    const text = editText.trim();
-    const chat = selectedChatRef.current;
-    const connectionId = chat?.connectionId ?? activeConnRef.current;
-    if (!text || !connectionId) return;
-    const previous = msgCacheRef.current.get(chatKeyRef.current ?? '');
-    const applyLocal = (list: InboxMessageDto[]) => list.map((m) => (m.id === id ? { ...m, text } : m));
-    if (previous) msgCacheRef.current.set(chatKeyRef.current ?? '', applyLocal(previous));
-    setMessages((prev) => applyLocal(prev));
-    setEditingId(null);
-    try {
-      const updated = await apiRequest<InboxMessageDto>(`/api/inbox/connections/${encodeURIComponent(connectionId)}/messages/${encodeURIComponent(id)}/edit`, { method: 'POST', body: { text } });
-      const applyUpdated = (list: InboxMessageDto[]) => list.map((m) => (m.id === id ? updated : m));
-      const key = chatKeyRef.current ?? '';
-      const cachedNow = msgCacheRef.current.get(key);
-      if (cachedNow) {
-        msgCacheRef.current.set(key, applyUpdated(cachedNow));
-        putCachedMessages(key, applyUpdated(cachedNow));
-      }
-      setMessages((prev) => applyUpdated(prev));
-      setLiveAnnouncement('Mensagem editada');
-      textareaRef.current?.focus();
-    } catch (error) {
-      setSendError(errorMessage(error));
-      setLiveAnnouncement('Não foi possível editar a mensagem');
-    }
-  }, [editText]);
-
-  const handleDeleteMessage = useCallback(async (id: string) => {
-    const chat = selectedChatRef.current;
-    const connectionId = chat?.connectionId ?? activeConnRef.current;
-    if (!connectionId) return;
-    setDeletingId(id);
-    try {
-      const updated = await apiRequest<InboxMessageDto>(`/api/inbox/connections/${encodeURIComponent(connectionId)}/messages/${encodeURIComponent(id)}/delete`, { method: 'POST' });
-      const applyRevoked = (list: InboxMessageDto[]): InboxMessageDto[] =>
-        list.map((m) => (m.id === id ? { ...m, revoked: true, ...(updated.text !== undefined ? { text: updated.text } : {}) } : m));
-      const key = chatKeyRef.current ?? '';
-      const cachedNow = msgCacheRef.current.get(key);
-      if (cachedNow) {
-        msgCacheRef.current.set(key, applyRevoked(cachedNow));
-        putCachedMessages(key, applyRevoked(cachedNow));
-      }
-      setMessages((prev) => applyRevoked(prev));
-      setConfirmDeleteId(null);
-      setLiveAnnouncement('Mensagem apagada para todos');
-    } catch (error) {
-      setSendError(errorMessage(error));
-      setLiveAnnouncement('Não foi possível apagar a mensagem');
-    } finally {
-      setDeletingId(null);
-    }
-  }, []);
-
-  const handleReplyTo = useCallback((message: InboxMessageDto) => {
-    setQuotedReply({
-      messageId: message.id,
-      senderName: message.fromMe ? 'Você' : message.sender?.name ?? null,
-      text: message.text ?? null,
-      ...(message.media?.kind ? { mediaKind: message.media.kind } : {}),
-    });
-    textareaRef.current?.focus();
-  }, []);
 
   const bannerSync = useMemo<InboxSyncStateDto | null>(() => {
     if (selectedChat) return syncByConnection[selectedChat.connectionId] ?? null;
