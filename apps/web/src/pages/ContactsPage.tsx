@@ -458,8 +458,8 @@ export function ContactsPage() {
     <div className="contacts-page">
       <div className="contacts-head">
         <div className="contacts-head-copy">
-          <h2>Contatos <span className="contacts-count tabular-nums">· {contacts?.length ?? 0}</span></h2>
-          <p className="contacts-head-sub">Quem está na carteira e quem responde a quem.</p>
+          <h2>{section === 'empresas' ? 'Empresas' : section === 'produtos' ? 'Produtos' : 'Contatos'} <span className="contacts-count tabular-nums">· {section === 'empresas' ? companies.length : section === 'produtos' ? (products?.length ?? 0) : (contacts?.length ?? 0)}</span></h2>
+          <p className="contacts-head-sub">{section === 'empresas' ? 'PJ e PF cadastradas, com quem está vinculado a cada uma.' : section === 'produtos' ? 'Catálogo comercial usado nos negócios.' : 'Quem está na carteira e quem responde a quem.'}</p>
         </div>
         {canCreate && section === 'pessoas' && <button type="button" className="button button-primary" onClick={() => setCreateOpen(true)}><Icon name="plus" size={15} />Novo contato</button>}
         {canCreate && section === 'empresas' && <button type="button" className="button button-primary" onClick={() => setCompanyOpen(true)}><Icon name="plus" size={15} />Nova empresa</button>}
