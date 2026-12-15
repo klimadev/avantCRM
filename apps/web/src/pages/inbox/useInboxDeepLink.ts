@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MutableRefObject, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type MutableRefObject, type RefObject } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { apiRequest } from '../../lib/api';
 import type {
@@ -74,11 +74,18 @@ export function useInboxDeepLink(deps: UseInboxDeepLinkDeps) {
     const chatVal = selectedChat?.chatId ?? null;
     if (chatVal) {
       if (next.get('chat') !== chatVal) next.set('chat', chatVal);
-    } else if (next.has('chat') && urlSyncRef.current && deepLinkFetchedRef.current && !processingDeepLinkRef.current && !deepLinkErrorRef.current) {
+      // Rodada 9: a URL acompanha a CONEXÃO da conversa aberta (só canal específico;
+      // omnichannel 'all' com conversa selecionada não força canal).
+      const selConn = selectedChat?.connectionId ?? null;
+      if (selConn && selConn !== canalVal) next.set('canal', selConn);
+    } else if (next.has('chat') && urlSyncRef.current && deepLinkFetchedRef.current && !processingDeepLinkRef.current && !deepLinkErrorRef.current && urlCanal === canalVal) {
       // só limpa quando sincronização permitida (não durante popstate inicial)
       // Harden (rodada 2): o chat= só sai da URL depois que o deep-link já foi
       // tentado e encerrado sem erro. Antes disso (corrida no flip de
       // connectionsLoaded) apagar aqui cancelaria o fetch e sumiria o erro.
+      // Rodada 9: clique no chip troca activeConnectionId antes da URL;
+      // enquanto urlCanal ≠ canalVal o chat= fica p/ o deep-link resolver
+      // a mesma conversa na nova conexão (não some na troca de canal).
       next.delete('chat');
     }
     if (next.toString() !== searchParams.toString()) {
@@ -117,7 +124,13 @@ export function useInboxDeepLink(deps: UseInboxDeepLinkDeps) {
       processingDeepLinkRef.current = false;
       return;
     }
-    if (deepLinkFetchedRef.current === deepLinkKey) { if (deepLinkErrorRef.current === deepLinkKey) setDeepLinkErrorKey(deepLinkKey); return; }
+    // Rodada 9: fetch já feito p/ esta chave exata — não refaz (evita corrida
+    // com a seleção local do clique enquanto a URL ainda sincroniza).
+    if (deepLinkFetchedRef.current === deepLinkKey) {
+      if (deepLinkErrorRef.current === deepLinkKey) setDeepLinkErrorKey(deepLinkKey);
+      processingDeepLinkRef.current = false;
+      return;
+    }
     // Erro já registrado p/ este alvo: republica (o re-run pode ter zerado o state).
     if (deepLinkErrorRef.current === deepLinkKey) setDeepLinkErrorKey(deepLinkKey);
     deepLinkFetchedRef.current = deepLinkKey;
@@ -179,7 +192,7 @@ export function useInboxDeepLink(deps: UseInboxDeepLinkDeps) {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [urlChatId, urlCanal, chats, selectedChat?.chatId, selectedChat?.connectionId, connectionsLoaded]);
+  }, [urlChatId, urlCanal, chats, selectedChat?.chatId, selectedChat?.connectionId, connectionsLoaded, activeConnectionId]);
 
   // Deep-link sai da URL (popstate limpa chat=) ou resolve: libera a trava.
   useEffect(() => {
@@ -235,5 +248,11 @@ export function useInboxDeepLink(deps: UseInboxDeepLinkDeps) {
     setDeepLinkErrorKey(null);
   };
 
-  return { deepLinkErrorKey, dismissDeepLinkError, urlChatId, urlCanal };
+  const resetDeepLinkProcessed = useCallback(() => {
+    deepLinkFetchedRef.current = null;
+    deepLinkErrorRef.current = null;
+    processingDeepLinkRef.current = false;
+  }, []);
+
+  return { deepLinkErrorKey, dismissDeepLinkError, urlChatId, urlCanal, resetDeepLinkProcessed };
 }

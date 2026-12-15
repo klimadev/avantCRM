@@ -20,7 +20,6 @@ export interface UseInboxSendDeps {
   setAttachments: (value: File[]) => void;
   quotedReply: ComposerQuotedReply | null;
   setQuotedReply: (value: ComposerQuotedReply | null) => void;
-  selectedChat: UnifiedConversationDto | null;
   user: UserDto | null;
   setMessages: React.Dispatch<React.SetStateAction<InboxMessageDto[]>>;
   setVisibleFrom: React.Dispatch<React.SetStateAction<number>>;
@@ -39,7 +38,7 @@ export interface UseInboxSendDeps {
 export function useInboxSend(deps: UseInboxSendDeps) {
   const {
     draft, setDraft, attachments, setAttachments, quotedReply, setQuotedReply,
-    selectedChat, user, setMessages, setVisibleFrom, setSendError, setLiveAnnouncement,
+    user, setMessages, setVisibleFrom, setSendError, setLiveAnnouncement,
     msgCacheRef, chatIdRef, activeConnRef, selectedChatRef,
     stickToBottomRef, filesByChatRef, composerEmptyRef, textareaRef,
   } = deps;
@@ -147,8 +146,8 @@ export function useInboxSend(deps: UseInboxSendDeps) {
 
   const handleSend = useCallback(async () => {
     const text = draft.trim();
-    if ((!text && attachments.length === 0) || !selectedChat) return;
-    const origin = selectedChat;
+    const origin = selectedChatRef.current;
+    if ((!text && attachments.length === 0) || !origin) return;
     const originKey = `${origin.connectionId ?? ''}|${origin.chatId}`;
     const now = Date.now();
     // Anti-topo: a otimista recebe timestamp DEPOIS da última mensagem já
@@ -245,7 +244,7 @@ export function useInboxSend(deps: UseInboxSendDeps) {
       filesByChatRef.current.set(originKey, sendSnapshot.attachments);
       setQuotedReply(sendSnapshot.quotedReply);
     }
-  }, [draft, attachments, quotedReply, selectedChat, user, deliverOutboxItem, persistOutbox]);
+  }, [draft, attachments, quotedReply, user, deliverOutboxItem, persistOutbox]);
 
   return { outbox, sending, retryingId, setOutbox, handleSend, handleRetry };
 }
