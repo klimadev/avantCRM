@@ -17,7 +17,8 @@
   display: grid;
   grid-template-columns: var(--inbox-sidebar) minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
-  height: calc(100dvh - 132px);
+  height: 100%;
+  min-height: 0;
   border-radius: 20px;
   overflow: hidden;
   background: var(--bg-canvas);
@@ -790,15 +791,6 @@
   justify-content: flex-end;
 }
 
-.inbox-message.outgoing .inbox-message-bubble-wrap {
-  margin-left: auto;
-  max-width: min(72%, 560px);
-}
-
-.inbox-message-bubble-wrap {
-  max-width: min(72%, 560px);
-}
-
 .inbox-bubble.outgoing .inbox-message-time {
   margin-left: 6px;
 }
@@ -809,8 +801,9 @@
 }
 
 .inbox-message-bubble-wrap {
-  flex: 0 0 auto;
-  max-width: 72%;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: min(78%, 760px);
   position: relative;
 }
 
@@ -830,8 +823,8 @@
 }
 
 .inbox-bubble {
-  max-width: 72%;
-  padding: 7px 10px;
+  max-width: 100%;
+  padding: 8px 11px;
   border-radius: 12px;
   font-size: 12px;
   line-height: 1.5;
@@ -845,16 +838,18 @@
   box-shadow: var(--shadow-rest);
 }
 .inbox-bubble.outgoing {
-  /* --bubble definido inline como cor sólida da conexão; fundo é um tom sóbrio (18%).
-     Elevação única: sombra de repouso, sem borda redundante (referência WhatsApp). */
-  background: color-mix(in srgb, var(--bubble, var(--orange-500)) 18%, white);
-  color: var(--ink-950);
+  /* --bubble é a cor da conexão (inline); o fundo é um tom sóbrio derivado
+     dela sobre o canvas escuro, com texto escuro quente — par AA nos dois tons. */
+  background: color-mix(in srgb, var(--bubble, var(--orange-500)) 62%, #171310);
+  color: var(--bubble-outgoing-text);
+  border: 1px solid color-mix(in srgb, var(--bubble, var(--orange-500)) 38%, transparent);
   border-bottom-right-radius: 4px;
 }
 
 .inbox-bubble.incoming {
-  background: var(--bg-canvas);
-  color: var(--ink-900);
+  background: var(--bubble-incoming-bg);
+  color: var(--bubble-incoming-text);
+  border: 1px solid var(--border);
   border-bottom-left-radius: 4px;
 }
 
@@ -905,18 +900,19 @@
   color: var(--ink-700);
 }
 
-/* .inbox-media tem fundo escuro (ink-950): rótulos dentro dela são claros. */
+/* .inbox-media tem fundo escuro (ink-950): rótulos dentro dela são claros,
+   mas o texto da legenda/clipe tem de ler sobre o tom da BOLHA — nunca sobre o accent. */
 .inbox-media p {
-  color: var(--night-ink-on-accent);
+  color: inherit;
 }
 
 .inbox-media .inbox-audio-label,
 .inbox-media .inbox-media-missing {
-  color: var(--night-ink-on-accent);
+  color: inherit;
 }
 
 .inbox-media .inbox-media-missing-hint {
-  color: var(--ink-300, var(--ink-300));
+  color: var(--bubble-meta);
 }
 
 .inbox-media-missing {
@@ -987,7 +983,7 @@
 }
 
 .inbox-message-status .status-read {
-  color: var(--info);
+  color: var(--bubble-read);
 }
 
 .inbox-message-status .status-sent,
@@ -1062,22 +1058,31 @@
 }
 
 .inbox-media {
-  margin-top: 6px;
+  margin-top: 0;
   border-radius: 10px;
   overflow: hidden;
-  background: var(--ink-950);
+  background: transparent;
 }
 
 .inbox-media img,
 .inbox-media video {
   display: block;
   width: 100%;
-  max-width: 100%;
+  max-width: min(520px, 100%);
   height: auto;
-  max-height: 320px;
+  max-height: 340px;
   object-fit: contain;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 10px;
+}
+
+.inbox-sticker {
+  width: 168px !important;
+  height: 168px !important;
+  max-width: 168px !important;
+  object-fit: contain;
+  border: 0 !important;
+  background: transparent;
 }
 
 .inbox-media video {
@@ -1332,9 +1337,9 @@
   background: var(--orange-700, var(--orange-600));
 }
 
-/* Hora/ticks dentro da bolha própria em ink-700 (era ink-500, 3.75:1). */
+/* Hora/ticks dentro da bolha própria: meta escura quente sobre o tom laranja (AA). */
 .inbox-bubble.outgoing .inbox-message-time {
-  color: var(--ink-700);
+  color: color-mix(in srgb, var(--bubble-outgoing-text) 78%, transparent);
 }
 
 /* Contraste AA residual (onda 2 do revisor): ticks e hora recebida em
@@ -1342,7 +1347,17 @@
 .inbox-message-status .status-sent,
 .inbox-message-status .status-delivered,
 .inbox-message-status .status-pending {
-  color: var(--ink-700);
+  color: color-mix(in srgb, var(--bubble-outgoing-text) 78%, transparent);
+}
+
+.inbox-bubble.outgoing .inbox-message-status .status-sent,
+.inbox-bubble.outgoing .inbox-message-status .status-delivered,
+.inbox-bubble.outgoing .inbox-message-status .status-pending {
+  color: color-mix(in srgb, var(--bubble-outgoing-text) 78%, transparent);
+}
+
+.inbox-bubble.outgoing .inbox-message-status .status-read {
+  color: #0b3d5c;
 }
 
 .inbox-bubble.incoming .inbox-message-time {
@@ -1509,8 +1524,8 @@
   .inbox-page {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
-    height: calc(100dvh - 132px);
-    min-height: 480px;
+    height: 100%;
+    min-height: 0;
     border-radius: 0;
     border-width: 0 0 1px 0;
     border-bottom-color: var(--border);
@@ -1861,3 +1876,163 @@
   content-visibility: auto;
   contain-intrinsic-size: auto 48px;
 }
+
+/* ---------- Leva inbox full-screen: ações, edição, sentinelas, hints ---------- */
+
+/* Ações da bolha: visíveis ao passar o mouse/foco; em toque, sempre visíveis
+   e com alvo ≥44px. Ficam FORA da bolha (antes dela no fluxo da linha). */
+.inbox-bubble-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: 0 0 auto;
+  align-self: center;
+  margin-right: 6px;
+  opacity: 0;
+  transition: opacity 140ms var(--ease-out-expo);
+}
+
+/* Linhas outgoing usam row-reverse (avatar do lado direito): as ações ficam
+   ENTRE avatar e bolha, portanto à esquerda da bolha — sem margem extra além. */
+.inbox-message.incoming .inbox-bubble-actions {
+  margin-right: 0;
+  margin-left: 6px;
+}
+
+.inbox-message:hover .inbox-bubble-actions,
+.inbox-message:focus-within .inbox-bubble-actions {
+  opacity: 1;
+}
+
+.inbox-bubble-action {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-surface);
+  color: var(--ink-700);
+  cursor: pointer;
+  transition: background 140ms var(--ease-snappy), color 140ms var(--ease-snappy);
+}
+
+.inbox-bubble-action:hover:not(:disabled) {
+  background: var(--bg-subtle);
+  color: var(--ink-950);
+}
+
+.inbox-bubble-action:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: 2px;
+}
+
+.inbox-bubble-action:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@media (hover: none), (pointer: coarse) {
+  .inbox-bubble-actions {
+    opacity: 1;
+  }
+
+  .inbox-bubble-action {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+/* Edição inline dentro da bolha própria */
+.inbox-edit-box {
+  display: grid;
+  gap: 8px;
+  min-width: min(320px, 72vw);
+}
+
+.inbox-edit-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--bg-canvas);
+  color: var(--ink-950);
+  font: inherit;
+  font-size: 13.5px;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.inbox-edit-input:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: 2px;
+}
+
+.inbox-edit-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.inbox-edited-mark {
+  color: var(--bubble-meta);
+  font-size: 11px;
+}
+
+/* Confirmação de apagar: faixa no topo da lista (nunca modal sobre a thread) */
+.inbox-confirm-delete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--danger-border);
+  border-radius: 10px;
+  background: var(--danger-bg);
+  color: var(--ink-950);
+  font-size: 12.5px;
+}
+
+.inbox-confirm-delete p {
+  margin: 0;
+  flex: 1;
+  min-width: 220px;
+}
+
+.inbox-confirm-delete-buttons {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Sentinelas do infinite scroll: altura zero, nunca visíveis */
+.inbox-scroll-sentinel {
+  height: 1px;
+  flex: 0 0 1px;
+  pointer-events: none;
+}
+
+.inbox-older-hint,
+.inbox-load-more {
+  flex: 0 0 auto;
+  text-align: center;
+  padding: 8px 12px;
+  color: var(--ink-500);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+/* Badge de não-lidas da conversa: laranja com texto escuro legível */
+.inbox-chat-unread {
+  color: var(--night-ink-on-accent);
+  font-weight: 800;
+}
+
+/* Composer/action em toque ≥44px (já vale no desktop via .button-compact) */

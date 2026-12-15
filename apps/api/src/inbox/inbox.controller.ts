@@ -16,6 +16,7 @@ import { StreamableFile } from '@nestjs/common';
 import type { Response } from 'express';
 import { z } from 'zod';
 import {
+  editInboxMessageSchema,
   inboxReadSchema,
   sendInboxMessageSchema,
   type ChannelConnectionDto,
@@ -142,6 +143,33 @@ export class InboxController {
       caption,
       replyToId,
     });
+  }
+
+  @Post('connections/:connectionId/messages/:messageId/edit')
+  @RequirePermission('campaigns.view')
+  editMessage(
+    @CurrentUser() actor: UserDto,
+    @Param('connectionId') connectionId: string,
+    @Param('messageId') messageId: string,
+    @Body(new ZodValidationPipe(editInboxMessageSchema)) body: { text: string },
+  ): Promise<InboxMessageDto> {
+    return this.inbox.editMessage(actor, connectionId, messageId, body.text);
+  }
+
+  @Post('connections/:connectionId/messages/:messageId/delete')
+  @RequirePermission('campaigns.view')
+  deleteMessage(
+    @CurrentUser() actor: UserDto,
+    @Param('connectionId') connectionId: string,
+    @Param('messageId') messageId: string,
+  ): Promise<InboxMessageDto> {
+    return this.inbox.deleteMessage(actor, connectionId, messageId);
+  }
+
+  @Get('unread')
+  @RequirePermission('campaigns.view')
+  unreadSummary(@CurrentUser() actor: UserDto): Promise<{ unread: number; chats: number }> {
+    return this.inbox.unreadSummary(actor);
   }
 
   @Post('connections/:connectionId/chats/:chatId/read')

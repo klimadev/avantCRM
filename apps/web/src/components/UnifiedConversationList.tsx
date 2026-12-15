@@ -1,4 +1,4 @@
-import { memo, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from './Icon';
 import { InboxAvatar } from './InboxAvatar';
@@ -211,6 +211,7 @@ export function UnifiedConversationList({
   // INBOX-181: windowing simples quando >200 conversas — janela por scrollTop.
   // Limite: altura fixa de linha (ROW_HEIGHT); linhas fora da janela não montam.
   const scrollRef = useRef<HTMLDivElement>(null);
+  const sentinelRef = useRef<HTMLDivElement>(null);
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(600);
   const virtualized = individualChats.length > VIRTUALIZE_THRESHOLD;
@@ -219,6 +220,20 @@ export function UnifiedConversationList({
     ? Math.min(individualChats.length, startIndex + Math.ceil(viewportHeight / ROW_HEIGHT) + OVERSCAN * 2)
     : individualChats.length;
   const visibleChats = virtualized ? individualChats.slice(startIndex, endIndex) : individualChats;
+
+  useEffect(() => {
+    const el = sentinelRef.current;
+    const root = scrollRef.current;
+    if (!el || !root || !hasMore || loading) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) onLoadMore();
+      },
+      { root, rootMargin: '320px 0px' },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hasMore, loading, onLoadMore]);
 
   if (loading && individualChats.length === 0) {
     return (
@@ -272,6 +287,9 @@ export function UnifiedConversationList({
         onScroll={(event) => {
           setScrollTop(event.currentTarget.scrollTop);
           setViewportHeight(event.currentTarget.clientHeight || 600);
+          const target = event.currentTarget;
+          if (target.scrollHeight - target.scrollTop - target.clientHeight > 320) return;
+          onLoadMore();
         }}
       >
         {virtualized ? (
@@ -315,21 +333,14 @@ export function UnifiedConversationList({
             );
           })
         )}
+        <div ref={sentinelRef} className="inbox-scroll-sentinel" aria-hidden="true" />
+        {hasMore && individualChats.length > 0 && (
+          <div className="inbox-load-more" role="status" aria-live="polite">
+            {loading ? 'Carregando conversas…' : 'Desça para carregar mais conversas'}
+          </div>
+        )}
       </div>
       {hasGroupsHidden && <p className="inbox-groups-note">Grupos não aparecem aqui.</p>}
-      {hasMore && individualChats.length > 0 && (
-        <div className="inbox-load-more">
-          <button
-            className="button button-secondary button-compact"
-            type="button"
-            onClick={onLoadMore}
-            disabled={loading}
-            aria-label="Carregar conversas mais antigas"
-          >
-            Carregar mais conversas
-          </button>
-        </div>
-      )}
     </div>
   );
 }

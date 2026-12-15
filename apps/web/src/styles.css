@@ -55,6 +55,14 @@
   --night-rust: #ff8a3d;
   --night-danger: #ff7a6b;
   --night-wa: #3ecf8e;
+  /* Bolhas do inbox (Noite): par texto/fundo AA nos dois lados.
+     Incoming = surface #161618 com texto quase-branco; outgoing = tom de
+     laranja dessaturado com texto escuro quente (nunca o accent puro como fundo). */
+  --bubble-incoming-bg: #1a1a1d;
+  --bubble-incoming-text: #ededef;
+  --bubble-outgoing-text: #2a1503;
+  --bubble-meta: #8a8b90;
+  --bubble-read: #53bdeb;
   color-scheme: dark;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
   --space-1: 4px;
@@ -193,6 +201,8 @@ html, body, .page-content, .sheet-body, .main-nav { scrollbar-gutter: stable; }
 .button-secondary { color: var(--ink-950); background: var(--bg-surface); border: 1px solid var(--border-strong); }
 .button-quiet { color: var(--ink-700); background: var(--bg-subtle); }
 .button-compact { min-height: 44px; padding: 10px 14px; font-size: 11px; }
+.button-danger { color: #2a0e0b; background: var(--danger); border: 1px solid var(--danger); }
+.button-danger:hover:not(:disabled) { background: #ff8d7d; }
 .outcome-won { color: var(--bg-surface); background: var(--success); }
 .icon-button { display: inline-grid; width: 30px; height: 30px; place-items: center; padding: 0; color: var(--ink-700); background: transparent; border: 0; border-radius: 8px; transition: background 140ms var(--ease-snappy), color 140ms var(--ease-snappy); }
 .icon-button.bordered { border: 1px solid var(--border-strong); background: var(--bg-surface); }

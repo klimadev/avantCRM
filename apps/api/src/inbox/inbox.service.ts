@@ -84,6 +84,8 @@ interface GateChat {
   avatarUrl?: string;
   resolvedPhone?: string;
   syncing?: boolean;
+  /** Não lidas vindas do contato (badge na lista). Opcional: gate antigo não expõe. */
+  unreadCount?: number;
 }
 
 interface GateInstanceSync {
@@ -236,6 +238,7 @@ export class InboxService {
         ...(resolvedPhone ? { resolvedPhone } : {}),
         ...(chat.avatarUrl ? { avatarUrl: chat.avatarUrl } : {}),
         ...(whatsappName ? { whatsappName } : {}),
+        ...(typeof chat.unreadCount === 'number' ? { unreadCount: chat.unreadCount } : {}),
       };
     });
     return { chats, pagination: page.pagination, ...(sync ? { sync } : {}) };
@@ -307,6 +310,7 @@ export class InboxService {
             ...(resolvedPhone ? { resolvedPhone } : {}),
             ...(chat.avatarUrl ? { avatarUrl: chat.avatarUrl } : {}),
             ...(whatsappName ? { whatsappName } : {}),
+            ...(typeof chat.unreadCount === 'number' ? { unreadCount: chat.unreadCount } : {}),
           });
         }
       } catch {
@@ -384,6 +388,54 @@ export class InboxService {
       { method: 'POST', body, idempotencyKey: crypto.randomUUID() },
     );
     return message;
+  }
+
+  async editMessage(actor: UserDto, connectionId: string, messageId: string, text: string): Promise<InboxMessageDto> {
+    const conn = this.connectionOrThrow(actor, connectionId);
+    const { message } = await this.baileygate<{ message: InboxMessageDto }>(
+      conn,
+      `/v1/instances/${encodeURIComponent(conn.instance)}/messages/${encodeURIComponent(messageId)}/edit`,
+      { method: 'POST', body: { text } },
+    );
+    return message;
+  }
+
+  async deleteMessage(actor: UserDto, connectionId: string, messageId: string): Promise<InboxMessageDto> {
+    const conn = this.connectionOrThrow(actor, connectionId);
+    const { message } = await this.baileygate<{ message: InboxMessageDto }>(
+      conn,
+      `/v1/instances/${encodeURIComponent(conn.instance)}/messages/${encodeURIComponent(messageId)}/delete`,
+      { method: 'POST' },
+    );
+    return message;
+  }
+
+  async unreadSummary(actor: UserDto): Promise<{ unread: number; chats: number }> {
+    const connections = this.db
+      .select()
+      .from(channelConnections)
+      .where(and(
+        eq(channelConnections.tenantId, actor.tenantId),
+        scopeCondition(actor, channelConnections.ownerId),
+        isNull(channelConnections.deletedAt),
+      ))
+      .all();
+    let unread = 0;
+    let chats = 0;
+    for (const conn of connections) {
+      if (!conn.apiKeyEncrypted) continue;
+      try {
+        const data = await this.baileygate<{ unread: number; chats: number }>(
+          conn,
+          `/v1/instances/${encodeURIComponent(conn.instance)}/unread`,
+        );
+        unread += data.unread ?? 0;
+        chats += data.chats ?? 0;
+      } catch {
+        // Conexão indisponível não zera o contador das demais.
+      }
+    }
+    return { unread, chats };
   }
 
   async markRead(actor: UserDto, connectionId: string, chatId: string, ids: string[]): Promise<{ ok: true }> {

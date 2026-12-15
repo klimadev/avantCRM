@@ -23,6 +23,7 @@ interface RailCounts {
   deals: number | undefined;
   stale: number | undefined;
   unread: number | undefined;
+  inboxUnread: number | undefined;
 }
 
 const STALE_MS = 7 * 86_400_000;
@@ -47,7 +48,7 @@ const ITEMS: RailItem[] = [
   { id: 'financeiro', label: 'Meu Financeiro', group: 'rotina', icon: 'analytics', to: '/finance', testId: 'finance-link', show: (u) => u.role.permissions.includes('financeiro.view') },
   { id: 'equipe', label: 'Equipe', group: 'sistema', icon: 'users', to: '/team', testId: 'team-link', show: (u) => u.role.permissions.includes('equipe.view') || u.role.permissions.includes('tenant.roles') },
   { id: 'conexoes', label: 'Conexões', group: 'sistema', icon: 'chat', to: '/conexoes', testId: 'conexoes-link' },
-  { id: 'caixa', label: 'Caixa de entrada', group: 'sistema', icon: 'mail', to: '/inbox', testId: 'inbox-link' },
+  { id: 'caixa', label: 'Caixa de entrada', group: 'sistema', icon: 'mail', to: '/inbox', testId: 'inbox-link', count: (c) => (c.inboxUnread ? (c.inboxUnread > 99 ? '99+' : String(c.inboxUnread)) : undefined) },
   { id: 'novidades', label: 'Novidades', group: 'sistema', icon: 'spark', to: '/novidades', testId: 'releases-link', count: (c) => (c.unread ? String(c.unread) : undefined) },
   { id: 'console', label: 'Console SaaS', group: 'superadmin', icon: 'sliders', to: '/platform', testId: 'platform-link', show: (u) => u.isSuperAdmin },
 ];
@@ -89,7 +90,7 @@ export function Rail({ user, collapsed, onToggle, onOpenMenu, onOpenCommand, onL
   const [flyHl, setFlyHl] = useState<string | null>(null);
   const [tip, setTip] = useState<{ label: string; count: string | undefined; top: number } | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
-  const [counts, setCounts] = useState<RailCounts>({ deals: undefined, stale: undefined, unread: unreadReleases });
+  const [counts, setCounts] = useState<RailCounts>({ deals: undefined, stale: undefined, unread: unreadReleases, inboxUnread: undefined });
   /** Counts reais: negócios abertos = soma de openDeals dos funis;
    *  sem retorno = contatos com toque ≥7d. Falha de rede = sem count
    *  (undefined), nunca inventa. */
@@ -98,7 +99,8 @@ export function Rail({ user, collapsed, onToggle, onOpenMenu, onOpenCommand, onL
     void Promise.allSettled([
       apiRequest<FunnelDto[]>('/api/funnels'),
       apiRequest<ContactDto[]>('/api/contacts'),
-    ]).then(([funnels, contacts]) => {
+      apiRequest<{ unread: number; chats: number }>('/api/inbox/unread'),
+    ]).then(([funnels, contacts, inboxUnread]) => {
       if (!alive) return;
       const dealsCount = funnels.status === 'fulfilled' ? funnels.value.reduce((sum, f) => sum + (f.openDeals ?? 0), 0) : undefined;
       let stale: number | undefined;
@@ -106,9 +108,21 @@ export function Rail({ user, collapsed, onToggle, onOpenMenu, onOpenCommand, onL
         const now = Date.now();
         stale = contacts.value.filter((c) => c.lastTouch && now - Date.parse(c.lastTouch.at) >= STALE_MS).length;
       }
-      setCounts((prev) => ({ ...prev, deals: dealsCount, stale }));
+      const nextInboxUnread = inboxUnread.status === 'fulfilled' ? inboxUnread.value.unread : undefined;
+      setCounts((prev) => ({ ...prev, deals: dealsCount, stale, inboxUnread: nextInboxUnread }));
     });
     return () => { alive = false; };
+  }, []);
+  useEffect(() => {
+    let alive = true;
+    const refresh = () => {
+      void apiRequest<{ unread: number; chats: number }>('/api/inbox/unread')
+        .then((data) => { if (alive) setCounts((prev) => ({ ...prev, inboxUnread: data.unread })); })
+        .catch(() => undefined);
+    };
+    const timer = window.setInterval(refresh, 30_000);
+    window.addEventListener('focus', refresh);
+    return () => { alive = false; window.clearInterval(timer); window.removeEventListener('focus', refresh); };
   }, []);
   useEffect(() => { setCounts((prev) => ({ ...prev, unread: unreadReleases })); }, [unreadReleases]);
   useEffect(() => () => { window.clearTimeout(flyTimer.current); window.clearTimeout(flyCloseTimer.current); window.clearTimeout(tipTimer.current); }, []);

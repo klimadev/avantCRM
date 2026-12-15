@@ -7,7 +7,7 @@ export type IconName =
   | 'edit' | 'export' | 'external' | 'eye' | 'eye-off' | 'file' | 'filter' | 'finance' | 'flag'
   | 'funnel' | 'gear' | 'grid' | 'home' | 'kanban' | 'layers' | 'list'
   | 'lock' | 'logout' | 'mail' | 'menu' | 'more' | 'pause' | 'phone' | 'play' | 'plus' | 'chevron-left' | 'chevron-right' | 'paperclip'
-  | 'receipt' | 'refresh' | 'rows' | 'search' | 'send' | 'shield' | 'sliders' | 'spark' | 'target' | 'task' | 'chevrons-left' | 'chevrons-right' | 'whatsapp'
+  | 'receipt' | 'refresh' | 'reply' | 'rows' | 'search' | 'send' | 'shield' | 'sliders' | 'spark' | 'target' | 'task' | 'chevrons-left' | 'chevrons-right' | 'whatsapp'
   | 'team' | 'timer' | 'trash' | 'trophy' | 'user' | 'users' | 'warning'
   | 'x-circle';
 
@@ -58,6 +58,8 @@ function iconPath(name: IconName) {
       return <path d="m14.5 5.5-6 6.5 6 6.5" />;
     case 'chevron-right':
       return <path d="m9.5 5.5 6 6.5-6 6.5" />;
+    case 'reply':
+      return <><path d="M9 14 4 9l5-5" /><path d="M4 9h9a7 7 0 0 1 7 7v3" /></>;
     case 'paperclip':
       return <path d="m20.5 11.5-9.9 9.9a5.3 5.3 0 0 1-7.5-7.5l10.6-10.6a3.5 3.5 0 0 1 5 5l-10.6 10.6a1.8 1.8 0 0 1-2.5-2.5l9.1-9.1" />;
     case 'building':

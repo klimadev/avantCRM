@@ -1275,6 +1275,7 @@ export interface InboxMessageDto {
   fromMe: boolean;
   type: InboxMessageType;
   text?: string;
+  editedAt?: number;
   media?: {
     kind: InboxMediaKind;
     mime: string;
@@ -1317,6 +1318,8 @@ export interface InboxChatSummaryDto {
   avatarUrl?: string;
   /** Saved WhatsApp name or pushName (before CRM-contact resolution). */
   whatsappName?: string;
+  /** Não lidas vindas do contato (badge na lista). Opcional: gate antigo não expõe. */
+  unreadCount?: number;
 }
 
 export interface InboxChatsPageDto {
@@ -1350,6 +1353,7 @@ export interface UnifiedConversationDto {
   resolvedPhone?: string;
   avatarUrl?: string;
   whatsappName?: string;
+  unreadCount?: number;
 }
 
 export interface UnifiedConversationsPageDto {
@@ -1373,6 +1377,11 @@ export const inboxReadSchema = z.object({
   ids: z.array(z.string().min(1).max(256)).min(1).max(100),
 });
 
+export const editInboxMessageSchema = z.object({
+  text: z.string().trim().min(1, 'Mensagem vazia').max(4096),
+});
+
+export type EditInboxMessageInput = z.infer<typeof editInboxMessageSchema>;
 export type SendInboxMessageInput = z.infer<typeof sendInboxMessageSchema>;
 export type SendInboxMediaInput = z.infer<typeof sendInboxMediaSchema>;
 export type InboxReadInput = z.infer<typeof inboxReadSchema>;
