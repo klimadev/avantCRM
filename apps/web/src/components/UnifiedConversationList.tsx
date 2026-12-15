@@ -401,21 +401,6 @@ export function UnifiedConversationList({
           </button>
         ))}
       </div>
-      {chats.length > 0 && individualChats.length === 0 && !loading && (
-        <div className="inbox-empty state-panel empty-state" style={{ padding: '24px 12px' }}>
-          <span className="state-icon"><Icon name="chat" size={20} /></span>
-          <strong>{emptyFilterLabel ?? 'Nenhuma conversa aqui'}</strong>
-          <p>
-            {filter === 'unread'
-              ? 'Tudo lido por aqui. Novas mensagens aparecem aqui na hora.'
-              : filter === 'favorites'
-                ? 'Toque na estrela de uma conversa para fixá-la aqui.'
-                : filter === 'groups'
-                  ? 'Grupos deste canal aparecem aqui quando chegarem.'
-                  : 'Nada neste filtro agora.'}
-          </p>
-        </div>
-      )}
       <div
         ref={scrollRef}
         className="inbox-chats"
@@ -428,7 +413,21 @@ export function UnifiedConversationList({
           onLoadMore();
         }}
       >
-        {virtualized ? (
+        {individualChats.length === 0 ? (
+          <div className="inbox-empty state-panel empty-state" style={{ padding: '24px 12px' }}>
+            <span className="state-icon"><Icon name="chat" size={20} /></span>
+            <strong>{emptyFilterLabel ?? 'Nenhuma conversa aqui'}</strong>
+            <p>
+              {filter === 'unread'
+                ? 'Tudo lido por aqui. Novas mensagens aparecem aqui na hora.'
+                : filter === 'favorites'
+                  ? 'Toque na estrela de uma conversa para fixá-la aqui.'
+                  : filter === 'groups'
+                    ? 'Grupos deste canal aparecem aqui quando chegarem.'
+                    : 'Nada neste filtro agora.'}
+            </p>
+          </div>
+        ) : virtualized ? (
           <div className="inbox-chats-virtual" style={{ height: individualChats.length * ROW_HEIGHT }}>
             <div style={{ transform: `translateY(${startIndex * ROW_HEIGHT}px)` }}>
               {visibleChats.map((chat) => {
