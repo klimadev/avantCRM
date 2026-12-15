@@ -15,12 +15,13 @@ import { formatFileSize, formatPhone } from '../lib/format';
 import { useAuth } from '../auth/auth-context';
 import { useInboxDeepLink } from './inbox/useInboxDeepLink';
 import { useInboxPolling } from './inbox/useInboxPolling';
+import { useInboxSend } from './inbox/useInboxSend';
 import {
   CHAT_LIMIT, MSG_LIMIT, THREAD_RENDER_CAP, SCROLL_TOP_LOAD_PX, SEARCH_DEBOUNCE_MS,
   SCROLL_NEAR_BOTTOM_PX, CONNECTIONS_KEY,
-  mediaUrl, dayLabel, mediaLabel, OUTBOX_PREFIX,
+  mediaUrl, dayLabel, mediaLabel,
   readStoredDraft, writeStoredDraft, readStoredOutbox,
-  type OutboxItem, type StoredOutboxItem,
+  
 } from './inbox/inboxUtils';
 import '../styles/inbox.css';
 import type { ChannelConnectionDto, InboxChatSummaryDto, InboxMessageDto, InboxSyncStateDto, UnifiedConversationDto, UnifiedConversationsPageDto } from '@avantcrm/contracts';
@@ -38,7 +39,6 @@ export function InboxPage() {
   const [chatsTotal, setChatsTotal] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedChat, setSelectedChat] = useState<UnifiedConversationDto | null>(null);
-  const [retryingId, setRetryingId] = useState<string | null>(null);
   const [attachWarning, setAttachWarning] = useState<string | null>(null);
   const [liveAnnouncement, setLiveAnnouncement] = useState('');
   const [pollSummary, setPollSummary] = useState('');
@@ -49,11 +49,9 @@ export function InboxPage() {
   const [loadingConnections, setLoadingConnections] = useState(false);
   const [loadingChats, setLoadingChats] = useState(false);
   const [loadingMessages, setLoadingMessages] = useState(false);
-  const [sending, setSending] = useState(false);
   const [draft, setDraft] = useState('');
   const [attachments, setAttachments] = useState<File[]>([]);
   const [sendError, setSendError] = useState<string | null>(null);
-  const [outbox, setOutbox] = useState<Map<string, OutboxItem>>(new Map());
   const [quotedReply, setQuotedReply] = useState<ComposerQuotedReply | null>(null);
   const [lightbox, setLightbox] = useState<LightboxMedia | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -103,10 +101,8 @@ export function InboxPage() {
   const activeConnRef = useRef<string | null>(null);
   const chatKeyRef = useRef<string | null>(null);
   const searchQueryRef = useRef('');
-  const sendingRef = useRef<boolean>(false);
   const chatsLenRef = useRef(0);
   const selectedChatRef = useRef<UnifiedConversationDto | null>(null);
-  const outboxRef = useRef<Map<string, OutboxItem>>(new Map());
   const selectedChatIdValue = selectedChat?.chatId ?? null;
   useEffect(() => {
     composerEmptyRef.current = draft === '' && attachments.length === 0 && quotedReply === null;
@@ -114,11 +110,9 @@ export function InboxPage() {
     activeConnRef.current = activeConnectionId;
     chatKeyRef.current = selectedChat ? `${selectedChat.connectionId ?? ''}|${selectedChat.chatId}` : null;
     searchQueryRef.current = searchQuery;
-    sendingRef.current = sending;
     chatsLenRef.current = chats.length;
     selectedChatRef.current = selectedChat;
-    outboxRef.current = outbox;
-  }, [draft, attachments, quotedReply, selectedChatIdValue, activeConnectionId, searchQuery, sending, chats.length, selectedChat, outbox]);
+  }, [draft, attachments, quotedReply, selectedChatIdValue, activeConnectionId, searchQuery, chats.length, selectedChat]);
 
   const restoredRef = useRef(false);
   useEffect(() => {
@@ -280,27 +274,6 @@ export function InboxPage() {
     void fetchChatsPage();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fetchChatsPage lê refs de valor atuais
   }, [activeConnectionId, searchQuery]);
-
-  // INBOX-207: persiste metadados do outbox por conversa (sem bytes do File).
-  const persistOutbox = useCallback((cacheKey: string, items: OutboxItem[]) => {
-  try {
-    const stored: StoredOutboxItem[] = items.map((item) => ({
-      tempId: item.tempId,
-      text: item.text,
-      kind: item.attachments.length > 0 ? 'media' : 'text',
-      ...(item.attachments[0] ? { fileName: item.attachments[0].name } : {}),
-      quotedReply: item.quotedReply,
-      timestamp: Date.now(),
-      chatId: cacheKey,
-      connectionId: item.connectionId ?? '',
-      chatName: item.chatName ?? '',
-    }));
-    if (stored.length === 0) sessionStorage.removeItem(OUTBOX_PREFIX + cacheKey);
-    else sessionStorage.setItem(OUTBOX_PREFIX + cacheKey, JSON.stringify(stored));
-    } catch {
-      // sessionStorage indisponível: outbox fica em memória
-    }
-  }, []);
 
   const handleSearchChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     setSearchQuery(event.target.value);
@@ -558,177 +531,13 @@ export function InboxPage() {
   // Rodada 7: loops de polling (backoff/pausa) extraídos p/ useInboxPolling.
   useInboxPolling({ fetchChatsPage, fetchMessages, chatIdRef });
 
-  // INBOX-210: destino fixo no item — concluir marca a thread de origem mesmo
-  // com outra conversa aberta; aria-live anuncia início/resultado.
-  const deliverOutboxItem = useCallback(async (item: OutboxItem) => {
-    const chatId = item.chatId ?? chatIdRef.current ?? undefined;
-    const connectionId = item.connectionId ?? selectedChatRef.current?.connectionId ?? activeConnRef.current ?? undefined;
-    if (!chatId || !connectionId) throw new Error('Conexão da conversa não encontrada.');
-    const file = item.attachments[0];
-    const baseUrl = `/api/inbox/connections/${encodeURIComponent(connectionId)}/chats/${encodeURIComponent(chatId)}`;
-    let created: InboxMessageDto;
-    if (file) {
-      const formData = new FormData();
-      formData.append('file', file);
-      if (item.text) formData.append('caption', item.text);
-      if (item.quotedReply) formData.append('replyToId', item.quotedReply.messageId);
-      created = await apiRequest<InboxMessageDto>(`${baseUrl}/media`, { method: 'POST', body: formData });
-    } else {
-      created = await apiRequest<InboxMessageDto>(`${baseUrl}/messages`, {
-        method: 'POST',
-        body: { text: item.text, replyToId: item.quotedReply?.messageId },
-      });
-    }
-    setOutbox((prev) => {
-      const next = new Map(prev);
-      next.delete(item.tempId);
-      return next;
-    });
-    const itemKey = `${connectionId ?? ''}|${chatId}`;
-    persistOutbox(itemKey, [...outboxRef.current.values()].filter((i) => i.chatId === chatId && i.tempId !== item.tempId));
-    // INBOX-210/197: atualiza a conversa de origem (cache + tela se for a aberta)
-    const applyCreated = (list: InboxMessageDto[]) => list.map((m) => (m.id === item.tempId ? created : m));
-    const cached = msgCacheRef.current.get(itemKey);
-    if (cached) msgCacheRef.current.set(itemKey, applyCreated(cached));
-    const effectiveConn = activeConnRef.current ?? selectedChatRef.current?.connectionId;
-    const isActive = chatIdRef.current === chatId && effectiveConn === connectionId;
-    if (isActive) {
-      setMessages((prev) => applyCreated(prev));
-    }
-    if (!isActive) {
-      setLiveAnnouncement(`Mensagem enviada para ${item.chatName ?? 'conversa'}`);
-    }
-  }, [persistOutbox]);
-
-  const handleRetry = useCallback(async (messageId: string) => {
-    const item = outboxRef.current.get(messageId);
-    if (!item || retryingId === messageId) return;
-    setRetryingId(messageId);
-    setSendError(null);
-    const markStatus = (list: InboxMessageDto[], status: NonNullable<InboxMessageDto['status']>) =>
-      list.map((m) => (m.id === messageId ? { ...m, status } : m));
-    const targetConnectionId = item.connectionId ?? activeConnRef.current ?? null;
-    const targetChatKey = `${targetConnectionId ?? ''}|${item.chatId ?? chatIdRef.current ?? ''}`;
-    const applyStatus = (status: NonNullable<InboxMessageDto['status']>) => {
-      const isActive = chatIdRef.current === item.chatId && (activeConnRef.current ?? selectedChatRef.current?.connectionId) === targetConnectionId;
-      if (isActive) setMessages((prev) => markStatus(prev, status));
-      const cached = msgCacheRef.current.get(targetChatKey);
-      if (cached) msgCacheRef.current.set(targetChatKey, markStatus(cached, status));
-    };
-    applyStatus('pending');
-    try {
-      await deliverOutboxItem(item);
-      setLiveAnnouncement('Mensagem enviada');
-      textareaRef.current?.focus();
-    } catch (error) {
-      applyStatus('failed');
-      setSendError(errorMessage(error));
-    } finally {
-      setRetryingId(null);
-    }
-  }, [deliverOutboxItem, retryingId]);
-
-  const handleSend = useCallback(async () => {
-    const text = draft.trim();
-    if ((!text && attachments.length === 0) || !selectedChat) return;
-    const origin = selectedChat;
-    const originKey = `${origin.connectionId ?? ''}|${origin.chatId}`;
-    const now = Date.now();
-    // Anti-topo: a otimista recebe timestamp DEPOIS da última mensagem já
-    // carregada (o relógio do servidor pode estar à frente/atrás do local —
-    // sem isso ela ordenava no meio da thread ou no topo).
-    const lastTs = msgCacheRef.current.get(originKey)?.reduce((max, m) => Math.max(max, m.timestamp), 0) ?? 0;
-    const baseTs = Math.max(now, lastTs + 1);
-    const items: OutboxItem[] = [
-      ...(text
-        ? [{ tempId: `temp-${now}-text`, text, attachments: [], quotedReply, chatId: origin.chatId, connectionId: origin.connectionId, chatName: origin.displayName }]
-        : []),
-      ...attachments.map((file, index) => ({
-        tempId: `temp-${now}-${index}`,
-        text,
-        attachments: [file],
-        quotedReply,
-        chatId: origin.chatId,
-        connectionId: origin.connectionId,
-        chatName: origin.displayName,
-      })),
-    ];
-    const optimistic: InboxMessageDto[] = items.map((item, index) => ({
-      id: item.tempId,
-      instance: origin.instanceName,
-      chatId: origin.chatId,
-      sender: { id: user?.id ?? '', name: user?.name ?? 'Você' },
-      fromMe: true,
-      type: item.attachments.length > 0 ? 'media' : 'text',
-      text: item.text || item.attachments[0]?.name || '',
-      timestamp: baseTs + index,
-      status: 'pending',
-      ...(item.quotedReply ? {
-        replyTo: {
-          id: item.quotedReply.messageId,
-          ...(item.quotedReply.text ? { text: item.quotedReply.text } : {}),
-        },
-      } : {}),
-    }));
-    setOutbox((prev) => {
-      const next = new Map(prev);
-      items.forEach((item) => next.set(item.tempId, item));
-      return next;
-    });
-    persistOutbox(originKey, items);
-    const withOptimistic = (list: InboxMessageDto[]) => [...list, ...optimistic].sort((a, b) => a.timestamp - b.timestamp);
-    // Force a janela pro fim: sem isto, thread >300 rendia a fatia antiga e
-    // a otimista (no fim) ficava invisível/atrasada no topo da lista renderizada.
-    setVisibleFrom(Number.MAX_SAFE_INTEGER);
-    setMessages(withOptimistic);
-    stickToBottomRef.current = true;
-    msgCacheRef.current.set(originKey, withOptimistic(msgCacheRef.current.get(originKey) ?? []));
-    stickToBottomRef.current = true;
-    // INBOX-199: guarda o rascunho antes de limpar; se todas as tentativas falharem e o
-    // compositor ficou vazio, restaura rascunho/anexos/citação sem sobrescrever texto novo do usuário.
-    const sendSnapshot = { draft, attachments: [...attachments], quotedReply };
-    setDraft('');
-    setAttachments([]);
-    filesByChatRef.current.delete(originKey);
-    setQuotedReply(null);
-    writeStoredDraft(originKey, { text: '', quoted: null });
-    setSendError(null);
-    setSending(true);
-    sendingRef.current = true;
-    // INBOX-210: anuncia o voo para a conversa de origem
-    setLiveAnnouncement(`Enviando para ${origin.displayName}…`);
-    let allFailed = true;
-    for (const item of items) {
-      try {
-        await deliverOutboxItem(item);
-        allFailed = false;
-      } catch (error) {
-        const markFailed = (list: InboxMessageDto[]) =>
-          list.map((m) => (m.id === item.tempId ? { ...m, status: 'failed' as const } : m));
-        const effectiveConn = activeConnRef.current ?? selectedChatRef.current?.connectionId;
-        const isActive = chatIdRef.current === origin.chatId && effectiveConn === origin.connectionId;
-        if (isActive) setMessages(markFailed);
-        const cachedNow = msgCacheRef.current.get(originKey);
-        if (cachedNow) msgCacheRef.current.set(originKey, markFailed(cachedNow));
-        if (isActive) setSendError(errorMessage(error));
-      }
-    }
-    setSending(false);
-    sendingRef.current = false;
-    if (!allFailed) {
-      const effectiveConn = activeConnRef.current ?? selectedChatRef.current?.connectionId;
-      if (chatIdRef.current === origin.chatId && effectiveConn === origin.connectionId) setLiveAnnouncement('Mensagem enviada');
-    }
-    textareaRef.current?.focus();
-    const effectiveConn = activeConnRef.current ?? selectedChatRef.current?.connectionId;
-    const isActive = chatIdRef.current === origin.chatId && effectiveConn === origin.connectionId;
-    if (allFailed && composerEmptyRef.current && isActive) {
-      setDraft(sendSnapshot.draft);
-      setAttachments(sendSnapshot.attachments);
-      filesByChatRef.current.set(originKey, sendSnapshot.attachments);
-      setQuotedReply(sendSnapshot.quotedReply);
-    }
-  }, [draft, attachments, quotedReply, selectedChat, user, deliverOutboxItem, persistOutbox]);
+  // Rodada 8: envio otimista + outbox extraídos p/ useInboxSend.
+  const { sending, retryingId, setOutbox, handleSend, handleRetry } = useInboxSend({
+    draft, setDraft, attachments, setAttachments, quotedReply, setQuotedReply,
+    selectedChat, user, setMessages, setVisibleFrom, setSendError, setLiveAnnouncement,
+    msgCacheRef, chatIdRef, activeConnRef, selectedChatRef,
+    stickToBottomRef, filesByChatRef, composerEmptyRef, textareaRef,
+  });
 
   // INBOX-174: handlers estáveis (useCallback) para o memo do composer/dialogo.
   const handleTextChange = useCallback((value: string) => {
