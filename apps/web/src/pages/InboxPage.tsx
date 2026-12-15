@@ -18,6 +18,7 @@ import { useInboxSend } from './inbox/useInboxSend';
 import { useInboxSelection } from './inbox/useInboxSelection';
 import { useInboxMessages } from './inbox/useInboxMessages';
 import { useInboxMessageActions } from './inbox/useInboxMessageActions';
+import { useInboxChatList } from './inbox/useInboxChatList';
 import {
   CHAT_LIMIT, THREAD_RENDER_CAP, SCROLL_TOP_LOAD_PX, SEARCH_DEBOUNCE_MS,
   SCROLL_NEAR_BOTTOM_PX, CONNECTIONS_KEY,
@@ -35,18 +36,13 @@ export function InboxPage() {
   const [searchParams] = useSearchParams();
   const urlBusca = searchParams.get('busca') ?? searchParams.get('q');
 
-  const [connections, setConnections] = useState<ChannelConnectionDto[]>([]);
   const [activeConnectionId, setActiveConnectionId] = useState<string | null>(null);
-  const [chats, setChats] = useState<UnifiedConversationDto[]>([]);
-  const [chatsTotal, setChatsTotal] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
   const [attachWarning, setAttachWarning] = useState<string | null>(null);
   const [liveAnnouncement, setLiveAnnouncement] = useState('');
   const [pollSummary, setPollSummary] = useState('');
   const [isNewIds, setIsNewIds] = useState<Set<string>>(new Set());
   const [messages, setMessages] = useState<InboxMessageDto[]>([]);
-  const [loadingConnections, setLoadingConnections] = useState(false);
-  const [loadingChats, setLoadingChats] = useState(false);
   const [draft, setDraft] = useState('');
   const [attachments, setAttachments] = useState<File[]>([]);
   const [sendError, setSendError] = useState<string | null>(null);
@@ -62,11 +58,36 @@ export function InboxPage() {
   const msgCacheRef = useRef<Map<string, InboxMessageDto[]>>(new Map());
   const [pageError, setPageError] = useState<string | null>(null);
   const [isMobile, setIsMobile] = useState(false);
-  const [connectionsLoaded, setConnectionsLoaded] = useState(false);
-  const [syncByConnection, setSyncByConnection] = useState<Record<string, InboxSyncStateDto>>({});
   const [contactPanelOpen, setContactPanelOpen] = useState(false);
 
   const selectedChatRef = useRef<UnifiedConversationDto | null>(null);
+
+
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const prevChatsRef = useRef<Map<string, number>>(new Map());
+  const prevMsgIdsRef = useRef<Set<string>>(new Set());
+  const stickToBottomRef = useRef(true);
+  const topSentinelRef = useRef<HTMLDivElement>(null);
+  const bottomSentinelRef = useRef<HTMLDivElement>(null);
+  const readMarkedRef = useRef<Set<string>>(new Set());
+  const composerEmptyRef = useRef(false);
+  // INBOX-184: sem paramsRef espelhado — handlers leem o estado atual via refs de valor,
+  // sincronizados em efeito apenas quando o valor muda (nunca leitura em render).
+  const chatIdRef = useRef<string | null>(null);
+  const activeConnRef = useRef<string | null>(null);
+  const chatKeyRef = useRef<string | null>(null);
+  const searchQueryRef = useRef('');
+  const chatsLenRef = useRef(0);
+
+  // Rodada 12: conexões + lista extraídos p/ useInboxChatList (antes dos memos
+  // de conexão e do deep-link, que leem connections/connectionsLoaded).
+  const { connections, chats, setChats, chatsTotal, setChatsTotal, loadingConnections, loadingChats, connectionsLoaded, syncByConnection, fetchConnections, fetchChatsPage, handleSearchChange, handleClearSearch, handleLoadMoreChats } = useInboxChatList({
+    activeConnectionId, searchQuery, setPageError,
+    activeConnRef, searchQueryRef, chatsLenRef, searchInputRef,
+  });
 
   const activeConnection = useMemo(() => connections.find((c) => c.id === activeConnectionId) ?? null, [connections, activeConnectionId]);
 
@@ -77,26 +98,6 @@ export function InboxPage() {
 
   const threadRingColor = selectedChatConnection?.color ?? selectedChatRef.current?.instanceColor ?? null;
 
-  const messagesContainerRef = useRef<HTMLDivElement>(null);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
-  const searchInputRef = useRef<HTMLInputElement>(null);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const prevChatsRef = useRef<Map<string, number>>(new Map());
-  const prevMsgIdsRef = useRef<Set<string>>(new Set());
-  const stickToBottomRef = useRef(true);
-  const chatsInFlightRef = useRef(false);
-  const topSentinelRef = useRef<HTMLDivElement>(null);
-  const bottomSentinelRef = useRef<HTMLDivElement>(null);
-  const readMarkedRef = useRef<Set<string>>(new Set());
-  const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const composerEmptyRef = useRef(false);
-  // INBOX-184: sem paramsRef espelhado — handlers leem o estado atual via refs de valor,
-  // sincronizados em efeito apenas quando o valor muda (nunca leitura em render).
-  const chatIdRef = useRef<string | null>(null);
-  const activeConnRef = useRef<string | null>(null);
-  const chatKeyRef = useRef<string | null>(null);
-  const searchQueryRef = useRef('');
-  const chatsLenRef = useRef(0);
 
 
 
@@ -210,130 +211,6 @@ export function InboxPage() {
   // Rodada 9: troca de ?canal= libera o deep-link p/ resolver o mesmo
   // chatId na nova conexão (antes o fetchedRef travava a chave antiga).
   useEffect(() => { resetDeepLinkProcessed(); }, [urlCanal, resetDeepLinkProcessed]);
-
-  const fetchConnections = useCallback(async () => {
-    setLoadingConnections(true);
-    setPageError(null);
-    try {
-      const data = await apiRequest<ChannelConnectionDto[]>('/api/conexoes');
-      setConnections(data);
-    } catch (error) {
-      setPageError(errorMessage(error));
-    } finally {
-      setLoadingConnections(false);
-      setConnectionsLoaded(true);
-    }
-  }, []);
-
-  useEffect(() => {
-    void fetchConnections();
-  }, [fetchConnections]);
-
-  const fetchChatsPage = useCallback(async (append = false) => {
-    const connectionId = activeConnRef.current;
-    const q = searchQueryRef.current;
-    if (connectionId === null) {
-      setLoadingChats(true);
-      try {
-        const qs = new URLSearchParams({
-          limit: String(CHAT_LIMIT),
-          offset: String(append ? chatsLenRef.current : 0),
-          q,
-        });
-        const data = await apiRequest<UnifiedConversationsPageDto>(`/api/inbox/conversations?${qs}`);
-        if (data.syncByConnection) setSyncByConnection(data.syncByConnection);
-        if (append) {
-          setChats((prev) => [...prev, ...data.conversations]);
-        } else {
-          setChats((prev) => {
-            const merged = new Map(prev.map((chat) => [`${chat.connectionId ?? ''}|${chat.chatId}`, chat]));
-            for (const item of data.conversations) merged.set(`${item.connectionId ?? ''}|${item.chatId}`, item);
-            return [...merged.values()].sort(
-              (a, b) => (b.lastMessage?.timestamp ?? 0) - (a.lastMessage?.timestamp ?? 0),
-            );
-          });
-        }
-        setChatsTotal(data.pagination.total);
-      } catch (error) {
-        if (!append) setPageError(errorMessage(error));
-      } finally {
-        setLoadingChats(false);
-      }
-      return;
-    }
-    if (!connectionId) return;
-    setLoadingChats(true);
-    try {
-      const qs = new URLSearchParams({
-        limit: String(CHAT_LIMIT),
-        offset: String(append ? chatsLenRef.current : 0),
-        q,
-      });
-      const data = await apiRequest<{ chats: InboxChatSummaryDto[]; pagination: { limit: number; offset: number; total: number }; sync?: InboxSyncStateDto }>(
-        `/api/inbox/connections/${encodeURIComponent(connectionId)}/chats?${qs}`,
-      );
-      if (data.sync) setSyncByConnection((prev) => ({ ...prev, [connectionId]: data.sync! }));
-        const enriched: UnifiedConversationDto[] = data.chats.map((chat) => ({
-        ...chat,
-        connectionId,
-        instanceColor: activeConnection?.color ?? 'var(--conn-fallback)',
-        instancePhone: activeConnection?.phone ?? null,
-        instanceName: activeConnection?.name ?? 'WhatsApp',
-        icon: 'whatsapp' as const,
-      }));
-      if (append) {
-        setChats((prev) => [...prev, ...enriched]);
-        } else {
-          setChats((prev) => {
-            const merged = new Map(prev.map((chat) => [`${chat.connectionId ?? ''}|${chat.chatId}`, chat]));
-            for (const item of enriched) merged.set(`${item.connectionId ?? ''}|${item.chatId}`, item);
-            return [...merged.values()].sort(
-              (a, b) => (b.lastMessage?.timestamp ?? 0) - (a.lastMessage?.timestamp ?? 0),
-            );
-          });
-        }
-      setChatsTotal(data.pagination.total);
-    } catch (error) {
-      if (!append) setPageError(errorMessage(error));
-    } finally {
-      setLoadingChats(false);
-    }
-  }, [activeConnection]);
-
-  useEffect(() => {
-    void fetchChatsPage();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- fetchChatsPage lê refs de valor atuais
-  }, [activeConnectionId, searchQuery]);
-
-  const handleSearchChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    setSearchQuery(event.target.value);
-    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
-    searchDebounceRef.current = setTimeout(() => {
-      setChats([]);
-      setChatsTotal(0);
-      void fetchChatsPage();
-    }, SEARCH_DEBOUNCE_MS);
-    if (event.target.value === '') {
-      searchInputRef.current?.focus();
-    }
-  };
-
-  const handleClearSearch = () => {
-    setSearchQuery('');
-    setChats([]);
-    setChatsTotal(0);
-    clearTimeout(searchDebounceRef.current ?? undefined);
-    void fetchChatsPage();
-    searchInputRef.current?.focus();
-  };
-
-  const handleLoadMoreChats = useCallback(() => {
-    if (chatsInFlightRef.current || chatsLenRef.current >= chatsTotal || chatsLenRef.current === 0) return;
-    chatsInFlightRef.current = true;
-    void fetchChatsPage(true).finally(() => {
-      chatsInFlightRef.current = false;
-    });
-  }, [fetchChatsPage, chatsTotal]);
 
   const handleBack = useCallback(() => {
     setSelectedChat(null);
