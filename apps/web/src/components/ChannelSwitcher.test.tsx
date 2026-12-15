@@ -44,6 +44,8 @@ describe('ChannelSwitcher', () => {
       lastMessage: { id: 'message-1', instance: 'main', chatId: 'chat-1', sender: { id: 'contact-1' }, fromMe: false, type: 'text', timestamp: 1, status: 'delivered' },
     }];
     render(<ChannelSwitcher connections={connections} activeConnectionId={null} user={user('ALL')} onChange={() => undefined} chats={chats} />);
-    expect(screen.getByText('1')).toBeTruthy();
+    // Rodada 13: badge aparece no chip "Todas" E no chip do canal com não-lida.
+    expect(screen.getAllByText('1')).toHaveLength(2);
+    expect(screen.getByTestId('channel-chip-conn-1').querySelector('.inbox-badge')?.textContent).toBe('1');
   });
 });

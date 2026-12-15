@@ -55,7 +55,8 @@ export function ChannelSwitcher({
 
   const unreadCount = getUnreadCount(chats, activeConnectionId);
 
-  // INBOX-129: setas/Home/End movem seleção e foco (tabindex itinerante).
+  // INBOX-129: setas/Home/End movem só o FOCO (tabindex itinerante); a troca de
+  // canal acontece no clique/Enter — navegar pelas abas não muda de canal.
   const tabs: Array<string | null> = [
     ...(showOmnichannelChip ? [null] : []),
     ...visibleConnections.map((c) => c.id),
@@ -77,7 +78,7 @@ export function ChannelSwitcher({
     if (event.key === 'End') next = buttons.length - 1;
     event.preventDefault();
     buttons[next]?.focus();
-    handleChipClick(tabs[next] ?? null);
+    buttons.forEach((b, i) => { b.tabIndex = i === next ? 0 : -1; });
   }
 
   return (
@@ -136,6 +137,12 @@ export function ChannelSwitcher({
           {conn.phone && (
             <span className="inbox-chip-phone hidden sm:inline">{formatPhone(conn.phone)}</span>
           )}
+          {(() => {
+            const n = getUnreadCount(chats, conn.id);
+            return n > 0 ? (
+              <span className="inbox-badge" aria-hidden="true">{n > 99 ? '99+' : n}</span>
+            ) : null;
+          })()}
         </button>
       ))}
     </div>
