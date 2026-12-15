@@ -7,9 +7,10 @@ import type { ChannelConnectionDto, UserDto, UnifiedConversationDto } from '@ava
 const CONNECTIONS_KEY = 'avantcrm.inbox.connectionId';
 
 function getUnreadCount(chats: UnifiedConversationDto[], connectionId: string | null): number {
-  if (connectionId !== null) return 0;
-  // Derive unread count for omnichannel: conversations whose last message is inbound and not read
+  // Não-lidas somam por canal (ou todas, no omnichannel): canal inativo nunca
+  // esconde o badge — era o "erro silencioso" de enviar pelo número errado.
   return chats.filter((c) => {
+    if (connectionId !== null && c.connectionId !== connectionId) return false;
     const last = c.lastMessage;
     return last && !last.fromMe && last.status !== 'read';
   }).length;

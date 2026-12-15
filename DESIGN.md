@@ -1,21 +1,24 @@
 ---
 name: avantCRM
-description: Sistema visual claro e denso para operação comercial B2B multi-tenant.
+description: Sistema visual Noite de Operação: dark neutro denso para operação comercial B2B multi-tenant.
 colors:
-  primary: "#FA541C"
-  primary-strong: "#E0430E"
-  primary-soft: "#FFF0EB"
-  canvas: "#FFFFFF"
-  sidebar: "#F7F8FA"
-  subtle: "#F2F4F7"
-  border: "#E8EBF0"
-  border-strong: "#D3D8E2"
-  ink: "#111315"
-  ink-secondary: "#374151"
-  muted: "#6B7280"
-  success: "#0F8A4F"
-  warning: "#B55D05"
-  info: "#1D4ED8"
+  primary: "#FF6A2B"
+  primary-strong: "#FF8A3D"
+  canvas: "#0E0E10"
+  sidebar: "#121214"
+  surface: "#161618"
+  subtle: "#1C1C1F"
+  bubble-in: "#1A1A1D"
+  border: "rgba(255, 255, 255, 0.08)"
+  border-strong: "rgba(255, 255, 255, 0.14)"
+  ink-title: "#EDEDEF"
+  ink-value: "#C9C9CE"
+  ink-muted: "#9C9DA1"
+  ink-faint: "#8A8B90"
+  accent-ink: "#1A0E00"
+  success: "#3ECF8E"
+  danger: "#FF7A6B"
+  bubble-read: "#53BDEB"
 typography:
   headline:
     fontFamily: "Plus Jakarta Sans, system-ui, sans-serif"
@@ -48,158 +51,166 @@ typography:
     lineHeight: 1.4
     letterSpacing: "normal"
 rounded:
-  control: "10px"
-  card: "13px"
+  control: "9px"
+  card: "10px"
   panel: "16px"
 spacing:
   xs: "4px"
   sm: "8px"
   md: "12px"
   lg: "16px"
-  xl: "24px"
-  xxl: "32px"
+  xl: "20px"
 components:
   button-primary:
-    backgroundColor: "{colors.ink}"
-    textColor: "{colors.canvas}"
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.accent-ink}"
     typography: "{typography.label}"
     rounded: "{rounded.control}"
-    padding: "8px 14px"
+    padding: "9px 14px"
   button-secondary:
-    backgroundColor: "{colors.canvas}"
-    textColor: "{colors.ink}"
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink-title}"
     typography: "{typography.label}"
     rounded: "{rounded.control}"
-    padding: "7px 12px"
+    padding: "8px 12px"
   input:
-    backgroundColor: "{colors.sidebar}"
-    textColor: "{colors.ink}"
+    backgroundColor: "{colors.subtle}"
+    textColor: "{colors.ink-title}"
     typography: "{typography.body}"
     rounded: "{rounded.control}"
-    padding: "9px 12px"
-  deal-card:
-    backgroundColor: "{colors.canvas}"
-    textColor: "{colors.ink}"
-    typography: "{typography.body}"
-    rounded: "{rounded.card}"
-    padding: "13px"
-  nav-item:
-    backgroundColor: "{colors.sidebar}"
-    textColor: "{colors.muted}"
-    typography: "{typography.body}"
-    rounded: "{rounded.control}"
-    padding: "8px 14px"
-  nav-item-active:
-    backgroundColor: "{colors.canvas}"
-    textColor: "{colors.ink}"
-    typography: "{typography.body}"
-    rounded: "{rounded.control}"
-    padding: "8px 14px"
+    padding: "8px 12px"
 ---
 
 # Design System: avantCRM
 
 ## 1. Overview
 
-**Creative North Star: "Mesa de Operação Comercial"**
+**Creative North Star: "Noite de Operação"**
 
-A cena física é uma equipe comercial B2B trabalhando por horas em um escritório iluminado, comparando valores e avançando contratos: a superfície clara reduz ruído e mantém os dados legíveis. A estratégia cromática é **Restrained**, com neutros frios e um único acento laranja ocupando no máximo cerca de 10% da tela.
+O avantCRM roda em ciclos frequentes de triagem comercial em desktop, sob luz de escritório ou de madrugada — por isso o sistema é **dark neutro e denso** (decisão do usuário, 2026-12-14): canvas `#0E0E10`, superfícies em degraus de cinza (`#121214` → `#1C1C1F`), hairlines translúcidas e **um** acento laranja `#FF6A2B`. Sem neon, sem glass, sem gradiente decorativo, sem blur — a única sombra forte mora no rail flutuante. A interface deve transmitir controle operacional e clareza analítica (*"Precisa, direta e confiável"* — PRODUCT.md), nunca experiência promocional.
 
-A composição segue a referência: sidebar estreita, cabeçalho compacto, métricas alinhadas, gráfico hachurado e gauge em arco. A interface rejeita dashboards SaaS genéricos, glassmorphism, gradientes decorativos, dark mode neon e cartões excessivamente arredondados. Não apresenta módulos de IA, automações complexas ou omnichannel.
+O sistema rejeita dashboards SaaS genéricos (glassmorphism, métricas sem hierarquia, cartões arredondados infinitos) e ícones de biblioteca: todo ícone é SVG autoral. A exceção Noite vale para shell, Contatos e Inbox; as demais páginas migram para ela ao serem redesenhadas, sem redesenho forçado em bloco.
 
 **Key Characteristics:**
-- Hierarquia compacta e números tabulares.
-- Laranja reservado para seleção, ação e destaque analítico.
-- Bordas finas e elevação mínima em repouso.
-- Motion causal de 150–250 ms, desativado com reduced motion.
-- Gráficos e ícones autorais em SVG puro.
+- Dark neutro em degraus de cinza frio, hairlines `rgba(255,255,255,0.06–0.14)`.
+- Um acento só (`#FF6A2B`), reservado a ação primária, seleção e estado.
+- Densidade alta sem ruído: linhas de 52px, texto 12.5–13px, layout full-bleed nas rotas operacionais (Inbox, Contatos).
+- Nomes de token históricos (`--ink-950` etc.) são aliases: os valores são os degraus dark equivalentes.
+- Motion de estado apenas (150–250ms, ease-out), nunca coreografia de entrada.
 
 ## 2. Colors
 
-Neutros frios sustentam a leitura; o laranja sinaliza energia comercial somente onde há significado.
+Um laranja sobre cinzas frios. O cinza carrega a estrutura; o laranja só aparece quando há ação ou estado.
 
 ### Primary
-- **Laranja Avant** (`{colors.primary}`): seleção, estágio ativo, gauge e destaque do gráfico.
-- **Laranja Profundo** (`{colors.primary-strong}`): texto de estado quente e contraste em superfícies suaves.
-- **Laranja Névoa** (`{colors.primary-soft}`): fundo de seleção e feedback, nunca texto sobre fundo branco.
+- **Laranja Operação** (`#FF6A2B`): ação primária, item ativo/selecionado, sublinhado de aba ativa, trilho de assinatura de 3px. Texto sobre ele é sempre `--night-ink-on-accent` `#1A0E00` (6.6:1).
+- **Laranja Forte** (`#FF8A3D`): hover/pressão do acento e foco de campo (borda, sem halo).
 
 ### Neutral
-- **Branco de Trabalho** (`{colors.canvas}`): canvas e superfícies de dados.
-- **Cinza de Estrutura** (`{colors.sidebar}`): sidebar e campos.
-- **Tinta Principal** (`{colors.ink}`): títulos, valores e ações primárias.
-- **Tinta Secundária** (`{colors.muted}`): metadados; nunca usar tonalidade mais clara para texto essencial.
+- **Canvas** (`#0E0E10`): fundo da app.
+- **Superfície** (`#161618`): painéis e thread.
+- **Sutil** (`#1C1C1F`): inputs, hover, chips de fundo.
+- **Bolha entrada** (`#1A1A1D`): balões recebidos, texto `#EDEDEF`.
+- **Título** (`#EDEDEF`, 17.1:1 sobre surface): headings e texto primário.
+- **Valor** (`#C9C9CE`, 10.9:1): corpo secundário.
+- **Muted** (`#9C9DA1`, 6.7:1): meta-informação AA.
+- **Faint** (`#8A8B90`, 5.3:1): metadados terciários AA — piso de texto.
+- **Hairlines**: `rgba(255,255,255,0.08)` padrão, `0.14` forte, `0.06` entre linhas.
 
-**The One Voice Rule.** O laranja é o único acento dominante; cores semânticas ficam restritas a estados explícitos.
+### Semantic
+- **Sucesso/WhatsApp** (`#3ECF8E`): estado conectado, ticks de leitura junto do azul.
+- **Danger** (`#FF7A6B`): destrutivo e erro.
+- **Lido** (`#53BDEB`): tick duplo de leitura.
+
+### Named Rules
+**The One Accent Rule.** O laranja aparece em ≤10% de qualquer tela: primária, seleção, estado. Nunca como fundo decorativo nem texto sobre superfície clara.
+**The AA Floor Rule.** Nenhum texto abaixo de `--ink-400` (#8A8B90, 5.3:1). `--ink-300` é decorativo (ícones/empty glyphs), nunca texto.
 
 ## 3. Typography
 
-**Display/Body Font:** Plus Jakarta Sans, com system-ui como fallback.
-**Data Font:** JetBrains Mono, com ui-monospace como fallback.
+**Display Font:** Plus Jakarta Sans (com system-ui de fallback)
+**Body Font:** Plus Jakarta Sans (com system-ui de fallback)
+**Label/Mono Font:** JetBrains Mono (apenas dados: IDs, valores tabulares)
 
-Uma única família sans mantém vocabulário consistente; mono aparece apenas em dados técnicos e identificadores.
+**Character:** Uma família só, sem pares decorativos — escala fixa e apertada (1.125–1.2), própria de ferramenta. O mono marca dado, nunca rótulo.
 
 ### Hierarchy
-- **Headline** (700, 20px): nome da página.
-- **Title** (700, 16px): seções e valores principais.
-- **Body** (400, 13px, 1.5): controles e conteúdo operacional.
-- **Label** (600, 11px): metadados e ações compactas.
-- **Data** (500, 12px): IDs e valores técnicos, com números tabulares.
+- **Headline** (700, 20px, 1.3, −0.02em): título de página/gaveta.
+- **Title** (700, 16px, 1.35, −0.01em): cabeçalho de painel e conversa.
+- **Body** (400, 13px, 1.5): texto corrido; composer a 14px por legibilidade de digitação.
+- **Label** (600, 11–12.5px): rótulos, abas, botões. Sentence case, sem tracking largo.
+- **Data** (JetBrains Mono, 12px): IDs, contadores, valores numéricos.
 
-**The Fixed Scale Rule.** Tamanhos fixos; nada de tipografia fluida em superfícies de produto.
+### Named Rules
+**The One Family Rule.** Sem display font em label, botão ou dado. Hierarquia vem de peso e tamanho, não de fonte nova.
 
 ## 4. Elevation
 
-Superfícies são praticamente planas em repouso. Bordas separam regiões; sombras pequenas indicam hover, menu ou overlay, nunca decoração permanente.
+Profundidade por luz derivada, em 3 níveis (curta/varredura + longa/ambiente): superfícies em repouso são **planas**, separadas por hairline e degrau tonal. Sombras só em resposta a estado (flutuante, sheet, hover elevado) — nunca decorativas em repouso.
 
 ### Shadow Vocabulary
-- **Resting card** (`0 1px 2px rgba(16,24,40,0.03)`): separação mínima de negócios.
-- **Lifted card** (`0 10px 24px -10px rgba(17,19,21,0.10)`): somente hover.
-- **Focus ring** (`0 0 0 3px rgba(250,84,28,0.16)`): foco e Stage Guard.
+- **Rest** (`0 1px 1px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.04)`): único relevo de repouso permitido.
+- **Raised** (3 camadas até `0 24px 48px -24px rgba(0,0,0,.6)`): cards elevados/hover.
+- **Floating** (3 camadas até `0 32px 64px -24px rgba(0,0,0,.65)`): rail flutuante, menus, popovers.
+- **Sheet** (`-2px 0 8px rgba(0,0,0,.4), -16px 0 40px -16px rgba(0,0,0,.55)`): gavetas ancoradas à direita (projeta para a esquerda).
 
-**The Flat-By-Default Rule.** Se uma sombra não comunica estado ou camada, ela deve ser removida.
+### Named Rules
+**The Flat-By-Default Rule.** Elemento estático não recebe sombra decorativa; sombra é resposta a estado.
+**The No Ring Rule.** Foco não ganha anel/outline/halo decorativo. O estado de foco de campo é só a borda (`--night-accent-strong`); em botões e linhas, o hover/clique já comunica. (Decisão do usuário, 2026-12-15.)
 
 ## 5. Components
 
 ### Buttons
-- **Shape:** cantos discretos (10px).
-- **Primary:** tinta escura, texto branco, padding 8px 14px.
-- **Secondary:** branco, borda forte, padding 7px 12px.
-- **States:** hover com leve contraste; foco visível; disabled sem sombra e sem ação.
+- **Shape:** raio 9px (`--radius-control`), altura mínima 40px (36px só em controles densos de desktop).
+- **Primary:** fundo `#FF6A2B`, texto `#1A0E00` 11px/600, padding 9px 14px.
+- **Secondary/Ghost:** fundo `--bg-surface`, texto título, hairline; ghost sem fundo.
+- **Danger:** texto/fundo `--danger` com tint `rgba(255,122,107,.12)`.
+- **States:** hover clareia o fundo; foco **sem anel** (ver regra); disabled sem affordance de clique; loading com spinner no botão.
+
+### Chips & Tabs (filtros de lista e canal)
+- **Style:** texto simples, sem pill cheia nem fundo colorido. Inativo em `--ink-500`; ativo em `--ink-950` com sublinhado de 2px na cor do contexto (laranja ou cor da conexão).
+- **Counts:** só não-lidas ganha contador (pequeno, sobre o sublinhado); demais filtros sem contador.
+- **Channel switcher:** mesmo regime — aba de texto sublinhada na cor da conexão, ponto indicador da cor, badge de não-lidas do canal sempre visível.
 
 ### Cards / Containers
-- **Corner Style:** 13px em negócios; 16px no máximo para painéis.
-- **Background:** branco sobre branco ou sidebar fria.
-- **Border:** 1px em `{colors.border}`.
-- **Internal Padding:** 13px em cartões; 16–24px em painéis.
+- **Corner Style:** 10px cartões, 16px painéis/sheets.
+- **Background:** degraus `--bg-canvas`/`--bg-surface`/`--bg-subtle`; nunca card dentro de card.
+- **Border:** hairline 1px translúcida.
+- **Shadow Strategy:** ver Elevation (flat por padrão).
+- **Internal Padding:** escala de 4px (4/8/12/16/20).
 
 ### Inputs / Fields
-- **Style:** fundo estrutural, borda fina, cantos de 10px.
-- **Focus:** borda laranja e anel de 3px.
-- **Error/Disabled:** mensagem textual além da cor; disabled sem affordance de clique.
+- **Style:** fundo `#1C1C1F`, hairline, raio 9px, texto título, placeholder em `--ink-400` (AA).
+- **Focus:** borda `--night-accent-strong`, **sem** box-shadow/halo.
+- **Error:** mensagem textual em `--danger` além da cor; nunca só o vermelho.
 
 ### Navigation
-Sidebar clara com itens de 13px e indicador laranja de 3px no item ativo. Em telas estreitas, a sidebar recolhe sem remover o acesso à navegação.
+Rail escura (`#121214`) com itens de 13px; ativo = trilho laranja de 3px à esquerda + fundo sutil. Colapsa para ícones (248px → 64px) mantendo acesso total; FAB laranja de ação primária no rodapé. Sem topbar de título: o título mora na página.
 
-### Hatched Analytics
-SVG puro com padrão de linhas a 45°, fundo neutro e barra ativa laranja. Tooltip textual expõe mês, receita e conversão; tabela ou resumo acessível fornece os mesmos dados.
-
-### Arc Gauge
-SVG puro com trilho neutro e arco laranja. O valor numérico e o rótulo ficam no DOM, fora do traçado, para leitura sem depender do arco.
-
-### Stage Guard
-Ao tentar avançar sem requisitos, o negócio permanece na etapa original, os itens ausentes são nomeados e um shake de 280 ms reforça o bloqueio. Reduced motion substitui o shake por feedback instantâneo.
+### Signature Components
+- **Thread de conversa:** bolhas alinhadas pelo lado (entrada `#1A1A1D`/texto quase-branco; saída tom quente dessaturado/texto `#2A1503`), meta hora+tick por mensagem (enviando/enviado/recebido/lido), mídia cacheada no dispositivo (IndexedDB) com viewer, ações de editar/apagar por bolha.
+- **Composer:** pill escura de borda hairline, clipe + campo 14px + enviar circular; colar (Ctrl+V) anexa na hora; Enter envia, Shift+Enter quebra linha.
+- **Contact detail (gaveta):** cabeçalho fixo (avatar, nome, empresa), ações em círculos, edição inline no mesmo painel (salva via PATCH), responsável trocável inline na grade.
+- **Hatched Analytics / Arc Gauge:** SVG puro autoral, barra/arco laranja sobre trilho neutro, valores textuais no DOM (nunca só no SVG).
+- **Stage Guard:** avanço bloqueado nomeia os requisitos ausentes; shake de 280ms reforça (reduced-motion troca por feedback instantâneo).
 
 ## 6. Do's and Don'ts
 
 ### Do:
-- **Do** preservar `#FA541C`, Plus Jakarta Sans, grid de 4px e a composição da referência.
-- **Do** desenhar gráfico, gauge e ícones como SVGs autorais com títulos e descrições acessíveis.
-- **Do** manter foco visível e reduzir motion quando solicitado pelo sistema.
+- **Do** usar `#FF6A2B` só para primária, seleção e estado (≤10% da tela), com texto `#1A0E00` sobre ele.
+- **Do** manter todo texto em `--ink-400` (#8A8B90) ou acima — AA ≥4.5:1 em qualquer superfície.
+- **Do** usar hairlines translúcidas e degraus de cinza para separar; sombra só como resposta a estado.
+- **Do** desenhar gráficos, gauges e ícones como SVGs autorais com valores e descrições no DOM.
 - **Do** apresentar motivo e requisitos ausentes em todo bloqueio de Stage Guard.
+- **Do** respeitar `prefers-reduced-motion` e dar alternativa textual a todo estado por cor.
+- **Do** usar abas de texto sublinhadas para filtro/canal, com contador só onde há não-lidas.
 
 ### Don't:
 - **Don't** usar dashboards SaaS genéricos, gradientes decorativos, glassmorphism ou métricas sem hierarquia.
-- **Don't** usar dark mode neon, raios de 32px ou sombras difusas permanentes.
+- **Don't** usar dark mode neon, glow, blur decorativo ou sombras difusas permanentes — "Interfaces escuras neon, excesso de cartões arredondados e sombras difusas" (PRODUCT.md).
 - **Don't** usar Lucide, Heroicons, icon fonts ou imagens no lugar dos SVGs autorais.
-- **Don't** introduzir telas de IA, automações complexas ou omnichannel.
+- **Don't** introduzir telas de IA, automações complexas ou omnichannel fora do escopo — o chat é WhatsApp via Baileygate, sem inventar canais.
 - **Don't** fazer cor ou animação carregarem sozinhos o significado de um estado.
+- **Don't** desenhar anel de foco, halo ou outline decorativo em elementos interativos — foco de campo é só a borda.
+- **Don't** usar pills cheias com fundo claro para troca de canal/filtro — é texto sublinhado, sempre.
+- **Don't** usar texto abaixo do piso AA (`--ink-300` só para glifo decorativo, nunca letra).

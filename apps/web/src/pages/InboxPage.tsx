@@ -1752,7 +1752,7 @@ export function InboxPage() {
               <div className="state-panel empty-state">
                 <span className="state-icon"><Icon name="chat" size={22} /></span>
                 <h2>Selecione uma conversa</h2>
-                <p>Escolha um contato na lista ao lado para enviar e receber mensagens pelo WhatsApp.</p>
+                <p>Toque numa conversa da lista para abrir o histórico aqui. Sem conversa aberta, nada é enviado — você escolhe o canal antes de responder.</p>
               </div>
             ) : (
               <>

@@ -213,7 +213,7 @@ export function ContactsList({ contacts, deals, funnels, currentUserId, canCreat
             {item.label}<span className="view-count tabular-nums">· {viewCounts[item.key]}</span>
           </button>
         ))}
-        <button type="button" className="add-view" onClick={() => onToast('Criar view personalizada em breve.')}>+ view</button>
+        <button type="button" className="add-view" onClick={() => onToast('Views são fixadas pelos filtros — refine a busca e a lista se atualiza na hora.')}>+ view</button>
       </div>
 
       {/* Linha da imagem: busca · Filtros · densidade · "N contatos".
@@ -263,7 +263,7 @@ export function ContactsList({ contacts, deals, funnels, currentUserId, canCreat
                       onSelect(contact);
                       setExpandedId(isExpanded ? null : contact.id);
                     }}
-                    onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) { onSelect(contact); setExpandedId(isExpanded ? null : contact.id); } }}>
+                    onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); onSelect(contact); setExpandedId(isExpanded ? null : contact.id); } }}>
                     <span>
                       <input type="checkbox" className="rowcheck" checked={selected.has(contact.id)}
                         onChange={() => setSelected((prev) => { const n = new Set(prev); if (n.has(contact.id)) n.delete(contact.id); else n.add(contact.id); return n; })}
