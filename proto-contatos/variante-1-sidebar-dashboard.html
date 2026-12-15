@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Contatos — Variante 1 · Sidebar Dashboard (protótipo)</title>
+<style>
+:root{
+  --primary:#FA541C; --primary-strong:#E0430E; --primary-soft:#FFF0EB; --tint-orange:#FFF3EC; --tint-neutral:#EEF2F7;
+  --canvas:#FFFFFF; --sidebar:#F7F8FA; --subtle:#F2F4F7; --border:#E8EBF0; --border-strong:#D3D8E2;
+  --ink:#111315; --ink-2:#374151; --muted:#6B7280;
+  --success:#0B6B3E; --success-soft:#E8F5EE; --danger:#B42318; --danger-soft:#FDECEA; --info:#1D4ED8; --info-soft:#EAF0FE; --warning-soft:#FFF3E0; --warning:#8A4A00;
+  --r-control:12px; --r-card:16px; --r-panel:20px; --shadow-panel:0 12px 32px -12px rgba(17,19,21,.16);
+  --font:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+html,body{margin:0;padding:0}
+body{height:100dvh}
+body{font-family:var(--font);font-size:13px;line-height:1.5;color:var(--ink);background:var(--canvas);display:flex;flex-direction:column;overflow:hidden}
+button{font:inherit;cursor:pointer}
+button:disabled{cursor:not-allowed;opacity:.55}
+:focus-visible{outline:2px solid var(--primary-strong);outline-offset:2px;border-radius:4px}
+input,select{font:inherit;color:var(--ink)}
+.mono{font-family:var(--mono);font-size:12px;font-weight:500}
+.muted{color:var(--ink-2)}
+
+/* ---------- protótipo ---------- */
+.proto-bar{flex:0 0 auto;background:var(--ink);color:#fff;font-size:12px;padding:6px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.proto-bar b{font-weight:700}
+.proto-bar .sep{opacity:.45}
+.proto-bar .hint{color:#CBD2DC}
+.proto-bar nav{display:inline-flex;gap:12px;margin-left:auto}
+.proto-bar nav a{color:#CBD2DC;text-decoration:none}
+.proto-bar nav a:hover{color:#fff;text-decoration:underline}
+.proto-bar nav .cur{color:#fff;font-weight:700}
+
+/* ---------- shell 100dvh, sem scroll de página ---------- */
+.shell{flex:1;min-height:0;display:flex}
+.side{width:232px;flex:0 0 232px;background:var(--sidebar);border-right:1px solid var(--border);padding:16px 12px 12px;display:flex;flex-direction:column;gap:2px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#C9D1DD transparent;transition:flex-basis .22s ease-out,width .22s ease-out}
+.side.collapsed{width:64px;flex-basis:64px;padding:16px 8px 12px}
+.side.collapsed .logo .word,.side.collapsed .nav-label,.side.collapsed .nav-sec,.side.collapsed .user-meta,.side.collapsed .collapse-label{display:none}
+.side.collapsed .nav-item{justify-content:center;padding-left:8px;padding-right:8px}
+.side.collapsed .logo{text-align:center}
+.side.collapsed .user-card{justify-content:center;padding-left:6px;padding-right:6px}
+.side::-webkit-scrollbar{width:8px}
+.side::-webkit-scrollbar-thumb{background:#C9D1DD;border-radius:8px;border:2px solid transparent;background-clip:padding-box}
+.logo{display:flex;align-items:center;gap:9px;font-size:15px;font-weight:700;letter-spacing:-.01em;padding:2px 8px 16px}
+.logo span{color:var(--primary-strong)}
+.logo-mark{width:28px;height:28px;flex:0 0 28px;border-radius:9px;background:var(--primary);color:#fff;display:flex;align-items:center;justify-content:center}
+.nav-sec{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:14px 12px 5px}
+.nav-sec:first-of-type{padding-top:2px}
+.nav-item{display:flex;align-items:center;gap:10px;width:100%;min-height:38px;text-align:left;background:none;border:0;border-radius:999px;padding:8px 14px;color:var(--ink-2);font-size:13px;position:relative;transition:background .18s ease-out,color .18s ease-out}
+.nav-item:hover{background:var(--subtle);color:var(--ink)}
+.nav-item.active{background:var(--primary-soft);color:var(--primary-strong);font-weight:600}
+.nav-item.active::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:2px;background:var(--primary);animation:navSlide .22s ease-out}
+@keyframes navSlide{from{transform:scaleY(.3);opacity:0}to{transform:scaleY(1);opacity:1}}
+.nav-item svg{flex:0 0 auto}
+.nav-group .chev{margin-left:auto;transition:transform .22s ease-out}
+.nav-group[aria-expanded="false"] .chev{transform:rotate(-90deg)}
+.sub-list{display:flex;flex-direction:column;gap:2px;margin:3px 0 3px 24px}
+.sub-list[hidden]{display:none}
+.nav-sub{min-height:32px;font-size:12px;padding:6px 12px}
+.nav-sub.active::before{display:none}
+.side.collapsed{overflow:visible}
+.side.collapsed .sub-list,.side.collapsed .quick-actions{display:none}
+.side.collapsed .nav-item::after{content:attr(data-nav);position:absolute;left:calc(100% + 12px);top:50%;transform:translateY(-50%);background:var(--ink);color:#fff;font-size:11px;font-weight:600;padding:5px 10px;border-radius:999px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .15s ease-out;z-index:30}
+.side.collapsed .nav-item:hover::after,.side.collapsed .nav-item:focus-visible::after{opacity:1}
+.quick-actions{display:flex;gap:6px;margin-bottom:8px}
+.qa{display:flex;align-items:center;justify-content:center;flex:1;height:34px;border-radius:999px;border:1px solid var(--border);background:var(--canvas);color:var(--ink-2);overflow:hidden;transition:flex .22s ease-out,background .15s ease-out,color .15s ease-out,border-color .15s ease-out}
+.qa:hover{flex:2.1;color:var(--primary-strong);background:var(--primary-soft);border-color:var(--primary-soft)}
+.qa .qa-label{max-width:0;opacity:0;white-space:nowrap;font-size:11px;font-weight:600;transition:max-width .22s ease-out,opacity .22s ease-out,margin .22s ease-out}
+.qa:hover .qa-label{max-width:64px;opacity:1;margin-left:5px}
+.side-foot{margin-top:auto;padding-top:12px;border-top:1px solid var(--border)}
+.user-card{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--r-card);background:var(--tint-neutral);border:1px solid var(--border);margin-bottom:8px}
+.user-ava{width:34px;height:34px;flex:0 0 34px;border-radius:50%;background:var(--primary-soft);border:1px solid var(--border);color:var(--primary-strong);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px}
+.user-meta{flex:1;min-width:0}
+.user-meta .nm{display:block;font-weight:700;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.user-meta .rl{display:block;color:var(--ink-2);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.icon-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;width:38px;height:38px;flex:0 0 38px;border-radius:var(--r-control);border:1px solid var(--border-strong);background:var(--canvas);color:var(--ink-2);transition:background .15s ease-out,color .15s ease-out}
+.icon-btn:hover{background:var(--subtle);color:var(--ink)}
+.collapse-btn{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:7px 12px;border-radius:var(--r-control);border:1px solid var(--border);background:var(--canvas);color:var(--ink-2);font-size:12px;font-weight:600;transition:background .15s ease-out,color .15s ease-out,width .22s ease-out}
+.collapse-btn:hover{background:var(--subtle);color:var(--ink)}
+.side.collapsed .collapse-btn{justify-content:center;padding-left:6px;padding-right:6px}
+
+.main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;gap:12px;padding:16px 22px 18px}
+.content-head{flex:0 0 auto;display:flex;align-items:center;gap:14px;background:var(--canvas);border:1px solid var(--border);border-radius:var(--r-card);padding:10px 16px;box-shadow:var(--shadow-panel)}
+.content-head .crumb{font-size:13px;font-weight:600;color:var(--ink-2);white-space:nowrap}
+.content-head .crumb b{color:var(--ink)}
+.gsearch{position:relative;flex:0 1 340px;margin-left:auto;min-width:0}
+.gsearch svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
+.gsearch input{width:100%;background:var(--sidebar);border:1px solid var(--border);border-radius:var(--r-control);padding:9px 12px 9px 36px;font-size:13px}
+.head-bell{position:relative}
+.head-bell .ping{position:absolute;top:7px;right:8px;width:8px;height:8px;border-radius:50%;background:var(--primary);border:2px solid var(--canvas)}
+.page-head{flex:0 0 auto;display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap}
+.page-head h1{font-size:20px;font-weight:700;letter-spacing:-.02em;margin:0;line-height:1.3}
+.page-head .sub{color:var(--ink-2);margin-top:2px;max-width:65ch}
+.page-head .spacer{flex:1}
+
+/* ---------- botões ---------- */
+.btn{display:inline-flex;align-items:center;gap:7px;border-radius:var(--r-control);font-size:12px;font-weight:600;padding:8px 14px;border:1px solid transparent;background:none;color:var(--ink);transition:background .15s ease-out}
+.btn-primary{background:var(--ink);color:#fff}
+.btn-primary:hover{background:#2A2E33}
+.btn-secondary{background:var(--canvas);border-color:var(--border-strong)}
+.btn-secondary:hover{background:var(--sidebar)}
+.btn-danger-ghost{color:var(--danger)}
+.btn-danger-ghost:hover{background:var(--danger-soft)}
+.btn-sm{padding:6px 10px;font-size:12px}
+
+/* ---------- workspace: lista rola, ficha fixa ---------- */
+.workspace{flex:1;min-height:0;display:grid;grid-template-columns:368px minmax(0,1fr);gap:16px}
+.list-pane{display:flex;flex-direction:column;min-height:0;background:var(--sidebar);border:1px solid var(--border);border-radius:var(--r-panel);overflow:hidden;box-shadow:var(--shadow-panel)}
+.list-tools{flex:0 0 auto;background:var(--canvas);border-bottom:1px solid var(--border);padding:12px 14px 10px;display:flex;flex-direction:column;gap:9px}
+.search{position:relative}
+.search svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
+.search input{width:100%;background:var(--sidebar);border:1px solid var(--border);border-radius:var(--r-control);padding:10px 12px 10px 36px;font-size:13px;transition:border-color .15s ease-out,background .15s ease-out,box-shadow .15s ease-out}
+.search input::placeholder{color:var(--muted)}
+.search input:focus{border-color:var(--primary);outline:none;box-shadow:0 0 0 3px rgba(250,84,28,.16);background:var(--canvas)}
+.filter-row{display:flex;align-items:center;gap:8px;min-width:0}
+.segmented{display:inline-flex;background:var(--subtle);border:1px solid var(--border);border-radius:var(--r-control);padding:3px;gap:2px;flex:0 0 auto}
+.segmented button{border:0;background:none;border-radius:7px;padding:6px 12px;font-weight:600;font-size:12px;color:var(--ink-2);transition:background .15s ease-out,color .15s ease-out}
+.segmented button:hover{color:var(--ink)}
+.segmented button[aria-pressed="true"]{background:var(--canvas);color:var(--ink);box-shadow:0 1px 2px rgba(16,24,40,.08)}
+.sort-sel{margin-left:auto;flex:0 1 auto;min-width:0;max-width:136px;background:var(--canvas);border:1px solid var(--border-strong);border-radius:var(--r-control);padding:6px 8px;font-size:12px;font-weight:600;color:var(--ink-2)}
+.filter-lbl{font-size:11px;font-weight:600;color:var(--muted);flex:0 0 auto}
+.chips{display:inline-flex;gap:6px;flex-wrap:wrap;min-width:0}
+.chip{border:1px solid var(--border-strong);background:var(--canvas);border-radius:999px;padding:5px 10px;font-weight:600;font-size:11px;color:var(--ink-2);transition:border-color .15s ease-out,color .15s ease-out,background .15s ease-out}
+.chip:hover{border-color:var(--ink-2);color:var(--ink)}
+.chip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
+.list-meta{display:flex;align-items:center;gap:10px;min-height:18px}
+.count-line{font-size:12px;font-weight:600;color:var(--ink-2)}
+.clear-btn{margin-left:auto;background:none;border:0;color:var(--primary-strong);font-size:12px;font-weight:600;padding:2px 4px;border-radius:6px}
+.clear-btn:hover{text-decoration:underline}
+.list-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#C9D1DD transparent}
+.list-scroll::-webkit-scrollbar,.tab-scroll::-webkit-scrollbar{width:8px}
+.list-scroll::-webkit-scrollbar-thumb,.tab-scroll::-webkit-scrollbar-thumb{background:#C9D1DD;border-radius:8px;border:2px solid transparent;background-clip:padding-box}
+.list-scroll::-webkit-scrollbar-track,.tab-scroll::-webkit-scrollbar-track{background:transparent}
+
+.row{display:flex;gap:11px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--border);padding:12px 14px;align-items:flex-start;transition:background .15s ease-out}
+.row:last-child{border-bottom:0}
+.row:hover{background:rgba(255,255,255,.75)}
+.row.selected{background:var(--primary-soft);box-shadow:inset 2px 0 0 var(--primary)}
+.avatar{width:38px;height:38px;flex:0 0 38px;border-radius:50%;background:var(--subtle);border:1px solid var(--border);color:var(--ink-2);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;position:relative}
+.avatar.pj::after,.avatar-lg.pj::after{content:"";position:absolute;right:1px;bottom:1px;width:9px;height:9px;border-radius:50%;background:var(--primary);border:2px solid var(--canvas)}
+.row .grow{flex:1;min-width:0}
+.row .nm{display:block;font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .meta{display:block;color:var(--ink-2);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .sub{display:flex;gap:8px;align-items:center;margin-top:5px;flex-wrap:wrap}
+.row .doc{color:var(--muted);font-family:var(--mono);font-size:11px}
+.row .tot{margin-left:auto;text-align:right;flex:0 0 auto}
+.row .tot .v{font-family:var(--mono);font-size:12px;font-weight:700}
+.row .tot .l{color:var(--muted);font-size:11px;font-weight:600}
+
+/* badges: fundo neutro + ponto; texto sempre junto ao ponto */
+.badge{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:2px 9px;font-size:11px;font-weight:600;white-space:nowrap;background:var(--subtle);color:var(--ink-2);border:1px solid var(--border)}
+.badge::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--muted);flex:0 0 auto}
+.badge-lead{background:var(--canvas);border-color:var(--border-strong)}
+.badge-lead::before{background:#7C8AA5}
+.badge-cliente{background:var(--canvas);border-color:var(--border-strong)}
+.badge-cliente::before{background:var(--success)}
+.badge-kind-pj::before{background:var(--primary)}
+.badge-kind.mono::before,.badge-stage::before{display:none}
+.badge-stage{background:var(--sidebar);border:1px solid var(--border);color:var(--ink-2)}
+
+.empty{padding:28px 18px;text-align:center;color:var(--ink-2)}
+.empty .t{font-weight:700;color:var(--ink);margin-bottom:4px}
+
+/* ---------- ficha FIXA: cabeçalho+abas fora do scroll ---------- */
+.detail{display:flex;flex-direction:column;min-height:0;background:var(--canvas);border:1px solid var(--border);border-radius:var(--r-panel);overflow:hidden;box-shadow:var(--shadow-panel)}
+.detail>.empty{margin:auto}
+.detail-fixed{flex:0 0 auto;padding:20px 22px 0}
+.detail-head{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
+.avatar-lg{width:52px;height:52px;border-radius:50%;background:var(--subtle);border:1px solid var(--border);color:var(--ink-2);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:18px;flex:0 0 auto;position:relative}
+.detail-head .grow{flex:1;min-width:180px}
+.contact-name{font-size:19px;font-weight:700;letter-spacing:-.02em;margin:0;line-height:1.3}
+.contact-role{color:var(--ink-2)}
+.badges{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+.head-actions{display:flex;gap:8px;flex-wrap:wrap}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);margin-top:16px}
+.tab{border:0;background:none;padding:9px 14px;font-weight:600;font-size:13px;color:var(--ink-2);border-bottom:2px solid transparent;margin-bottom:-1px;border-radius:8px 8px 0 0;transition:color .15s ease-out}
+.tab:hover{color:var(--ink)}
+.tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--primary-strong)}
+.tab .cnt{font-family:var(--mono);font-size:11px;background:var(--subtle);border-radius:999px;padding:1px 7px;margin-left:6px;color:var(--ink-2)}
+.tab-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:18px 22px 22px;scrollbar-width:thin;scrollbar-color:#C9D1DD transparent}
+
+/* ritmo: respiro entre blocos semânticos, compacto dentro do grupo */
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px 20px}
+.fgroup label{display:block;font-size:11px;font-weight:600;color:var(--ink-2);margin-bottom:5px}
+.fgroup .val{padding:6px 0 0;font-size:13px;overflow-wrap:anywhere}
+.fgroup .val.mono{padding-top:7px}
+.fgroup input,.fgroup select{width:100%;background:var(--sidebar);border:1px solid var(--border);border-radius:var(--r-control);padding:9px 12px;font-size:13px;transition:border-color .15s ease-out,background .15s ease-out,box-shadow .15s ease-out}
+.fgroup input:focus,.fgroup select:focus{border-color:var(--primary);outline:none;box-shadow:0 0 0 3px rgba(250,84,28,.16);background:var(--canvas)}
+.fgroup .err{color:var(--danger);font-size:12px;font-weight:600;margin-top:5px;display:none}
+.fgroup.invalid input,.fgroup.invalid select{border-color:var(--danger)}
+.fgroup.invalid .err{display:block}
+.fgroup .note{color:var(--muted);font-size:12px;margin-top:5px}
+.edit-bar{display:flex;gap:9px;justify-content:flex-end;margin-top:24px;padding-top:16px;border-top:1px solid var(--border);flex-wrap:wrap}
+.view-bar{display:flex;gap:9px;justify-content:flex-end;margin-top:24px;padding-top:16px;border-top:1px solid var(--border);flex-wrap:wrap;align-items:center}
+.section-title{font-size:16px;font-weight:700;margin:0 0 4px;letter-spacing:-.01em}
+.section-title.sec-gap{margin-top:28px}
+.company-box{border:1px solid var(--border);border-radius:var(--r-card);padding:14px 16px;display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;background:var(--sidebar)}
+.company-box .grow{flex:1;min-width:200px}
+.company-box .nm{font-weight:700;font-size:14px}
+.company-box .meta{color:var(--ink-2);font-size:12px}
+.no-company{border:1px dashed var(--border-strong);border-radius:var(--r-card);padding:16px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;background:var(--sidebar)}
+.no-company .grow{flex:1;min-width:200px}
+.deal-row{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--border);border-radius:var(--r-card);margin-bottom:9px;background:var(--canvas)}
+.deal-row .grow{flex:1;min-width:0}
+.deal-row .ttl{font-weight:600}
+.deal-row .val{font-family:var(--mono);font-size:12px;font-weight:700}
+.deals-total{display:flex;justify-content:flex-end;gap:10px;padding-top:6px;font-weight:700}
+.deals-total .val{font-family:var(--mono)}
+
+/* ---------- modais/toast (inalterados da B) ---------- */
+.backdrop{position:fixed;inset:0;background:rgba(17,19,21,.44);display:none;align-items:flex-start;justify-content:center;padding:48px 16px 24px;z-index:40;overflow:auto}
+.backdrop.open{display:flex}
+.modal{background:var(--canvas);border-radius:var(--r-panel);width:100%;max-width:560px;box-shadow:0 18px 44px -12px rgba(17,19,21,.28);padding:22px}
+.modal h2{font-size:17px;font-weight:700;margin:0 0 4px;letter-spacing:-.01em}
+.modal .desc{color:var(--ink-2);margin:0 0 16px}
+.modal-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:20px;flex-wrap:wrap}
+.modal .form-grid{gap:14px 16px}
+.modal .form-grid .full{grid-column:1/-1}
+.mode-list{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}
+.mode-card{border:1px solid var(--border-strong);border-radius:var(--r-card);padding:12px;text-align:left;background:var(--canvas);transition:border-color .15s ease-out,background .15s ease-out}
+.mode-card:hover{border-color:var(--ink-2)}
+.mode-card[aria-checked="true"]{border-color:var(--primary-strong);background:var(--primary-soft);box-shadow:0 0 0 1px var(--primary-strong)}
+.mode-card .mt{font-weight:700;font-size:13px;margin-bottom:3px}
+.mode-card .md{color:var(--ink-2);font-size:12px;line-height:1.4}
+.pick-row{display:flex;width:100%;text-align:left;gap:10px;align-items:center;border:1px solid var(--border);border-radius:var(--r-card);background:var(--canvas);padding:12px 14px;margin-bottom:8px}
+.pick-row:hover{border-color:var(--border-strong);background:var(--sidebar)}
+.consequence{background:var(--sidebar);border:1px solid var(--border);border-radius:var(--r-card);padding:12px 14px;color:var(--ink-2)}
+.toast{position:fixed;right:18px;bottom:18px;background:var(--ink);color:#fff;border-radius:var(--r-card);padding:12px 16px;display:none;align-items:center;gap:10px;z-index:60;box-shadow:0 12px 28px -10px rgba(17,19,21,.4);max-width:min(420px,calc(100vw - 36px))}
+.toast.show{display:flex}
+.toast .dot{width:8px;height:8px;border-radius:50%;background:#4ADE80;flex:0 0 auto}
+.toast.error .dot{background:#F87171}
+
+/* ---------- breakpoints ---------- */
+@media (max-width:1020px){.workspace{grid-template-columns:330px minmax(0,1fr)}.gsearch{flex-basis:220px}}
+@media (max-width:900px){
+  .side{display:none}
+  .gsearch{display:none}
+  .content-head .crumb{white-space:normal}
+  .main{padding:12px 14px 14px;gap:10px}
+  .page-head .sub{display:none}
+  .page-head h1{font-size:18px}
+  .workspace{grid-template-columns:1fr;grid-template-rows:minmax(250px,40%) minmax(0,1fr)}
+  .list-tools{padding:10px 12px 8px;gap:7px}
+  .search input{padding:8px 12px 8px 34px}
+  .search input,.fgroup input,.fgroup select{font-size:16px}
+  .segmented button{padding:5px 11px}
+  .row{padding:10px 12px}
+  .count-line{font-size:11px}
+  .detail-fixed{padding:16px 16px 0}
+  .tab-scroll{padding:14px 16px 18px}
+  .form-grid{grid-template-columns:1fr}
+  .mode-list{grid-template-columns:1fr}
+}
+@media (max-width:640px){
+  .proto-bar{font-size:11px;padding:5px 12px;gap:8px}
+  .proto-bar nav{gap:9px}
+  .filter-row{flex-wrap:wrap}
+  .sort-sel{flex:1 1 120px;max-width:none}
+  .proto-bar .hint{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+
+</style>
+</head>
+<body>
+<div class="proto-bar"><b>Protótipo — Variante 1 · Sidebar Dashboard</b><span class="sep">·</span><span class="hint">dados fictícios — seções mock com toast; Contatos é a tela real; recolha a sidebar no rodapé</span><nav aria-label="Protótipos de Contatos"><a href="index.html">Índice</a><a href="direcao-b-refinada.html">B refinada</a><span class="cur" aria-current="page">V1 Sidebar</span><a href="variante-2-rail-tabs.html">V2 Rail+Tabs</a><a href="variante-3-topbar.html">V3 Topbar</a></nav></div>
+
+<div class="shell">
+<aside class="side" id="sidebar" aria-label="Navegação principal (mock)">
+    <div class="logo"><span class="logo-mark" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 2.5 13 13.5M8 2.5 3 13.5M5.4 9.5h5.2"/></svg></span><span class="word">avant<span>CRM</span></span></div>
+    <p class="nav-sec">Principal</p>
+    <button class="nav-item" type="button" data-nav="Dashboard"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg><span class="nav-label">Dashboard</span></button>
+    <button class="nav-item nav-group" type="button" data-nav="Negócios" id="negGroupBtn" aria-expanded="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="2"/><path d="M2 6.5h12M5.5 3v11"/></svg><span class="nav-label">Negócios</span><svg class="chev" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button>
+    <div class="sub-list" id="negSubList">
+      <button class="nav-item nav-sub" type="button" data-nav="Negócios · Funil de vendas"><span class="nav-label">Funil de vendas</span></button>
+      <button class="nav-item nav-sub" type="button" data-nav="Negócios · Atividades"><span class="nav-label">Negócios · Atividades</span></button>
+    </div>
+    <button class="nav-item active" type="button" data-nav="Contatos" aria-current="page"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="5.2" r="2.6"/><path d="M3 13.4c.7-2.2 2.6-3.3 5-3.3s4.3 1.1 5 3.3"/></svg><span class="nav-label">Contatos</span></button>
+    <button class="nav-item" type="button" data-nav="Campanhas"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2.5 8a5.5 5.5 0 0 1 11 0v4H6.8a3.2 3.2 0 0 1-3.2-3.2V8"/><path d="M13.5 12v1.5"/></svg><span class="nav-label">Campanhas</span></button>
+    <p class="nav-sec">Gestão</p>
+    <button class="nav-item" type="button" data-nav="Empresas"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.5" y="4" width="11" height="9.5" rx="1.5"/><path d="M5.5 4V2.8A1.3 1.3 0 0 1 6.8 1.5h2.4A1.3 1.3 0 0 1 10.5 2.8V4M2.5 8h11"/></svg><span class="nav-label">Empresas</span></button>
+    <button class="nav-item" type="button" data-nav="Produtos"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 13.5 8 8l2 2M8 3l2.2 2.2L8 7.4 5.8 5.2zM3 13.5A1.5 1.5 0 0 0 4.5 15c.6 0 1.1-.3 1.4-.9"/></svg><span class="nav-label">Produtos</span></button>
+    <button class="nav-item" type="button" data-nav="Equipe"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="5.5" cy="5.5" r="2.4"/><path d="M1.8 13c.5-1.9 1.9-2.9 3.7-2.9s3.2 1 3.7 2.9M10.8 3.4a2.4 2.4 0 0 1 2.9 2.2M13.2 10.3c.9.5 1.5 1.4 1.8 2.7"/></svg><span class="nav-label">Equipe</span></button>
+    <p class="nav-sec">Sistema</p>
+    <button class="nav-item" type="button" data-nav="Configurações"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="2"/><path d="M8 1.8v2M8 12.2v2M1.8 8h2M12.2 8h2M3.6 3.6l1.4 1.4M11 11l1.4 1.4M12.4 3.6 11 5M5 11l-1.4 1.4"/></svg><span class="nav-label">Configurações</span></button>
+    <div class="side-foot">
+      <div class="user-card"><span class="user-ava" aria-hidden="true">CR</span><span class="user-meta"><span class="nm">Camila Rocha</span><span class="rl">Administradora</span></span></div>
+      <div class="quick-actions" aria-label="Ações rápidas (protótipo)">
+        <button class="qa" type="button" data-qa="Ajuda" aria-label="Ajuda (protótipo)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="6.3"/><path d="M6.3 6.1A1.8 1.8 0 1 1 8 8.3v1.2"/><circle cx="8" cy="11.4" r=".5" fill="currentColor"/></svg><span class="qa-label">Ajuda</span></button>
+        <button class="qa" type="button" data-qa="Suporte" aria-label="Suporte (protótipo)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.5" y="3" width="11" height="8" rx="2"/><path d="M5.5 11v2.3L8.2 11"/></svg><span class="qa-label">Suporte</span></button>
+        <button class="qa" type="button" id="logoutBtn" data-qa="Sair" aria-label="Sair (protótipo)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 3H3v10h3M10.5 5.5 13 8l-2.5 2.5M13 8H6.5"/></svg><span class="qa-label">Sair</span></button>
+      </div>
+      <button class="collapse-btn" type="button" id="collapseBtn" aria-expanded="true" title="Recolher sidebar"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg><span class="collapse-label">Recolher</span></button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="content-head">
+      <span class="crumb">CRM <span aria-hidden="true">/</span> <b>Contatos</b></span>
+      <div class="gsearch"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.6 10.6 3 3"/></svg><input id="globalSearch" type="search" placeholder="Busca global (mock) — Enter filtra Contatos" aria-label="Busca global (protótipo)"></div>
+      <button class="icon-btn head-bell" type="button" id="bellBtn" aria-label="Notificações (protótipo)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 1.8a4.5 4.5 0 0 1 4.5 4.5c0 3 .8 4 1.5 5H2c.7-1 1.5-2 1.5-5A4.5 4.5 0 0 1 4.5 1.8zM6.8 13.2a1.5 1.5 0 0 0 2.4 0"/></svg><span class="ping" aria-hidden="true"></span></button>
+      <span class="user-ava" aria-hidden="true">CR</span>
+    </div>
+    <div class="page-head">
+      <div>
+        <h1>Contatos</h1>
+        <div class="sub">Triagem pela lista; detalhe completo na ficha com abas <b>Dados</b> e <b>Negócios</b>.</div>
+      </div>
+      <div class="spacer"></div>
+      <button class="btn btn-primary" id="btnNew" type="button">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 2v10M2 7h10"/></svg>
+        Novo contato
+      </button>
+    </div>
+
+    <div class="workspace">
+      <section class="list-pane" aria-label="Lista de contatos">
+        <div class="list-tools" role="search">
+          <div class="search">
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.6 10.6 3 3"/></svg>
+            <input id="q" type="search" placeholder="Buscar por nome, e-mail, telefone ou documento…" aria-label="Buscar contatos por nome, e-mail, telefone ou documento">
+          </div>
+          <div class="filter-row">
+            <div class="segmented" role="group" aria-label="Filtrar por tipo">
+              <button type="button" data-type="" aria-pressed="true">Todos</button>
+              <button type="button" data-type="Lead" aria-pressed="false">Lead</button>
+              <button type="button" data-type="Cliente" aria-pressed="false">Cliente</button>
+            </div>
+            <select id="sortSel" class="sort-sel" aria-label="Ordenar contatos">
+              <option value="cadastro" selected>Ordem do cadastro</option>
+              <option value="nome">Nome A–Z</option>
+              <option value="valor-desc">Maior valor</option>
+              <option value="valor-asc">Menor valor</option>
+              <option value="tipo">Tipo</option>
+            </select>
+          </div>
+          <div class="filter-row">
+            <span class="filter-lbl" id="linkLbl">Vínculo</span>
+            <div class="chips" role="group" aria-labelledby="linkLbl">
+              <button type="button" class="chip" data-link="all" aria-pressed="true">Todos</button>
+              <button type="button" class="chip" data-link="none" aria-pressed="false">Sem empresa</button>
+              <button type="button" class="chip" data-link="linked" aria-pressed="false">Com empresa</button>
+            </div>
+          </div>
+          <div class="list-meta">
+            <span class="count-line" id="countLine" aria-live="polite"></span>
+            <button type="button" class="clear-btn" id="clearFiltersBtn" hidden>Limpar filtros</button>
+          </div>
+        </div>
+        <div class="list-scroll" id="listScroll"><div id="list"></div></div>
+      </section>
+      <section class="detail" id="detail" aria-live="polite"></section>
+    </div>
+  </main>
+
+</div>
+
+<!-- Criar contato -->
+<div class="backdrop" id="createBackdrop">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="createTitle">
+    <h2 id="createTitle">Novo contato</h2>
+    <p class="desc">Escolha o tipo de vínculo. O documento define se o cadastro é PF ou PJ.</p>
+    <div class="mode-list" role="radiogroup" aria-label="Modo do contato" id="modeList">
+      <button type="button" class="mode-card" role="radio" aria-checked="true" data-mode="pf-sem"><div class="mt">PF sem empresa</div><div class="md">CPF, sem vínculo.</div></button>
+      <button type="button" class="mode-card" role="radio" aria-checked="false" data-mode="pf-vinc"><div class="mt">PF vinculada</div><div class="md">CPF e empresa existente.</div></button>
+      <button type="button" class="mode-card" role="radio" aria-checked="false" data-mode="pj"><div class="mt">PJ com CNPJ</div><div class="md">Empresa é o próprio contato.</div></button>
+    </div>
+    <form id="createForm" novalidate>
+      <div class="form-grid">
+        <div class="fgroup full" id="g-name"><label for="f-name">Nome completo *</label><input id="f-name" autocomplete="off"><div class="err">Informe o nome.</div></div>
+        <div class="fgroup" id="g-role"><label for="f-role">Cargo</label><input id="f-role" autocomplete="off" placeholder="Ex.: Gerente comercial"></div>
+        <div class="fgroup" id="g-type"><label for="f-type">Tipo</label><select id="f-type"><option>Lead</option><option>Cliente</option></select></div>
+        <div class="fgroup" id="g-doc"><label for="f-doc" id="docLabel">CPF</label><input id="f-doc" class="mono" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00"><div class="err" id="docErr">Documento inválido.</div></div>
+        <div class="fgroup" id="g-phone"><label for="f-phone">Telefone</label><input id="f-phone" autocomplete="off" placeholder="(11) 90000-0000"></div>
+        <div class="fgroup full" id="g-email"><label for="f-email">E-mail</label><input id="f-email" type="email" autocomplete="off" placeholder="nome@empresa.com.br"></div>
+        <div class="fgroup full" id="g-owner"><label for="f-owner">Responsável</label><select id="f-owner"></select></div>
+        <div class="fgroup full" id="g-company" style="display:none"><label for="f-company">Empresa vinculada</label><select id="f-company"></select></div>
+        <div class="fgroup full" id="g-pjnote" style="display:none"><div class="consequence">Modo PJ: a empresa terá a <b>mesma razão social e o mesmo CNPJ</b> informados.</div></div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" id="createCancel">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Salvar contato</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Vincular empresa -->
+<div class="backdrop" id="linkBackdrop">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="linkTitle">
+    <h2 id="linkTitle">Vincular empresa</h2>
+    <p class="desc" id="linkDesc">Escolha a empresa deste contato.</p>
+    <div id="linkList"></div>
+    <div class="modal-actions"><button type="button" class="btn btn-secondary" id="linkCancel">Cancelar</button></div>
+  </div>
+</div>
+
+<!-- Excluir -->
+<div class="backdrop" id="deleteBackdrop">
+  <div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="delTitle" aria-describedby="delDesc" style="max-width:480px">
+    <h2 id="delTitle">Excluir contato?</h2>
+    <p class="desc" id="delDesc"></p>
+    <div class="consequence" id="delConsequence"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-secondary" id="delCancel">Cancelar</button>
+      <button type="button" class="btn btn-primary" id="delConfirm" style="background:var(--danger)">Excluir contato</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"><span class="dot"></span><span id="toastText"></span></div>
+
+<script>
+"use strict";
+var OWNERS=["Camila Rocha","Bruno Melo","Larissa Prado"];
+var COMPANIES=[
+  {id:"vetor",name:"Vetor Logística Ltda",segment:"Logística e transporte",docType:"CNPJ",doc:"12345678000195"},
+  {id:"santa-rita",name:"Clínica Santa Rita",segment:"Saúde",docType:"CNPJ",doc:"08123456000112"},
+  {id:"agil",name:"Grupo Ágil Serviços",segment:"Facilities e manutenção",docType:"CNPJ",doc:"45678901000133"},
+  {id:"alto-prado",name:"Construtora Alto Prado Ltda",segment:"Construção civil",docType:"CNPJ",doc:"98765432000140"},
+  {id:"jpa-me",name:"João Pedro Almeida ME",segment:"Consultoria (autônomo)",docType:"CPF",doc:"27638491052"}
+];
+var contacts=[
+  {id:1,name:"Marina Lopes",role:"Gerente comercial",email:"marina.lopes@exemplo.com.br",phone:"(11) 98765-1042",type:"Lead",docType:"CPF",doc:"38492165007",companyId:null,owner:"Camila Rocha",deals:[]},
+  {id:2,name:"Rafael Duarte",role:"Coordenador de operações",email:"rafael.duarte@vetorlogistica.com.br",phone:"(11) 97654-2210",type:"Cliente",docType:"CPF",doc:"52998224725",companyId:"vetor",owner:"Bruno Melo",deals:[{title:"Implantação de rotas",stage:"Proposta",value:184000},{title:"Renovação de frota",stage:"Negociação",value:96500}]},
+  {id:3,name:"Vetor Logística Ltda",role:"Empresa",email:"contato@vetorlogistica.com.br",phone:"(11) 4002-8922",type:"Cliente",docType:"CNPJ",doc:"12345678000195",companyId:"vetor",owner:"Bruno Melo",deals:[{title:"Contrato anual de transporte",stage:"Fechamento",value:720000},{title:"Seguro de carga ampliado",stage:"Proposta",value:88000}]},
+  {id:4,name:"Clínica Santa Rita",role:"Empresa",email:"financeiro@clinicars.com.br",phone:"(11) 3555-0140",type:"Cliente",docType:"CNPJ",doc:"08123456000112",companyId:"santa-rita",owner:"Camila Rocha",deals:[{title:"Credenciamento de convênios",stage:"Contrato",value:240000}]},
+  {id:5,name:"Paula Nunes",role:"Coordenadora administrativa",email:"paula.nunes@clinicars.com.br",phone:"(11) 96543-7781",type:"Lead",docType:"CPF",doc:"44718293065",companyId:"santa-rita",owner:"Camila Rocha",deals:[{title:"Padronização de agenda",stage:"Qualificação",value:37500}]},
+  {id:6,name:"Grupo Ágil Serviços",role:"Empresa",email:"comercial@grupoagil.com.br",phone:"(11) 4222-9034",type:"Lead",docType:"CNPJ",doc:"45678901000133",companyId:"agil",owner:"Larissa Prado",deals:[{title:"Facility predial — novo condomínio",stage:"Proposta",value:132000},{title:"Manutenção preventiva",stage:"Qualificação",value:48000}]},
+  {id:7,name:"João Pedro Almeida",role:"Consultor autônomo",email:"contato@jpalmeida.com.br",phone:"(11) 99876-5432",type:"Cliente",docType:"CPF",doc:"27638491052",companyId:"jpa-me",owner:"Larissa Prado",deals:[{title:"Consultoria de processos",stage:"Fechamento",value:56000},{title:"Treinamento de equipe",stage:"Proposta",value:21000}]},
+  {id:8,name:"Beatriz Costa",role:"Analista de compras",email:"bia.costa@exemplo.com.br",phone:"(11) 95432-1187",type:"Cliente",docType:"CPF",doc:"63829107455",companyId:null,owner:"Bruno Melo",deals:[{title:"Compra recorrente de insumos",stage:"Ativo",value:18900}]},
+  {id:9,name:"Construtora Alto Prado Ltda",role:"Empresa",email:"obras@altoprado.com.br",phone:"(11) 3666-2098",type:"Cliente",docType:"CNPJ",doc:"98765432000140",companyId:"alto-prado",owner:"Larissa Prado",deals:[{title:"Fornecimento para obra Alphaville",stage:"Negociação",value:510000}]},
+  {id:10,name:"Thiago Ramos",role:"Engenheiro de obras",email:"thiago.ramos@altoprado.com.br",phone:"(11) 98712-6650",type:"Lead",docType:"CPF",doc:"30541798233",companyId:"alto-prado",owner:"Bruno Melo",deals:[{title:"Reforma do galpão logístico",stage:"Qualificação",value:89000}]}
+];
+var nextId=11, selectedId=2, filterType="", filterLink="all", query="", sortMode="cadastro", activeTab="dados", editing=false, toastTimer=null;
+
+function digits(s){return String(s||"").replace(/\D/g,"");}
+function fmtDoc(digitsStr,type){
+  var d=digits(digitsStr);
+  if(type==="CNPJ"&&d.length===14) return d.slice(0,2)+"."+d.slice(2,5)+"."+d.slice(5,8)+"/"+d.slice(8,12)+"-"+d.slice(12);
+  if(d.length===11) return d.slice(0,3)+"."+d.slice(3,6)+"."+d.slice(6,9)+"-"+d.slice(9);
+  return d;
+}
+function fmtDocAuto(raw){
+  var d=digits(raw);
+  if(d.length>11) return fmtDoc(d,"CNPJ");
+  return fmtDoc(d,"CPF");
+}
+function companyOf(c){ if(!c.companyId) return null; for(var i=0;i<COMPANIES.length;i++) if(COMPANIES[i].id===c.companyId) return COMPANIES[i]; return null; }
+function kindLabel(c){
+  if(c.docType==="CNPJ") return "PJ · empresa";
+  return c.companyId ? "PF · com empresa" : "PF · sem empresa";
+}
+function isPJ(c){return c.docType==="CNPJ";}
+function initials(name){
+  var parts=String(name||"?").trim().split(/\s+/).filter(Boolean);
+  if(parts.length===1) return parts[0].slice(0,2).toUpperCase();
+  return (parts[0][0]+parts[parts.length-1][0]).toUpperCase();
+}
+function totalDeals(c){return c.deals.reduce(function(s,d){return s+d.value;},0);}
+function brl(v){return v.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(ch){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch];});}
+function norm(s){return String(s||"").toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[\u0300-\u036f]/g,"");}
+function byId(id){for(var i=0;i<contacts.length;i++) if(contacts[i].id===id) return contacts[i]; return null;}
+function toast(msg,isError){
+  var t=document.getElementById("toast");
+  document.getElementById("toastText").textContent=msg;
+  t.classList.toggle("error",!!isError);
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(function(){t.classList.remove("show");},3400);
+}
+function matches(c){
+  if(filterType && c.type!==filterType) return false;
+  if(filterLink==="none" && c.companyId) return false;
+  if(filterLink==="linked" && !c.companyId) return false;
+  if(!query) return true;
+  var q=digits(query), nq=norm(query);
+  var hay=norm(c.name+" "+c.email+" "+c.phone+" "+(companyOf(c)?companyOf(c).name:""));
+  if(nq && hay.indexOf(nq)>=0) return true;
+  if(q && (digits(c.doc).indexOf(q)>=0 || digits(c.phone).indexOf(q)>=0)) return true;
+  return false;
+}
+function filtered(){
+  var items=contacts.filter(matches);
+  if(sortMode==="valor-desc") items.sort(function(a,b){return totalDeals(b)-totalDeals(a);});
+  else if(sortMode==="valor-asc") items.sort(function(a,b){return totalDeals(a)-totalDeals(b);});
+  else if(sortMode==="tipo") items.sort(function(a,b){return a.type<b.type?-1:a.type>b.type?1:(norm(a.name)<norm(b.name)?-1:norm(a.name)>norm(b.name)?1:0);});
+  else if(sortMode==="nome") items.sort(function(a,b){return norm(a.name)<norm(b.name)?-1:norm(a.name)>norm(b.name)?1:0;});
+  return items;
+}
+
+function renderList(){
+  var list=document.getElementById("list");
+  var items=filtered();
+  var lc=document.getElementById("listCount"); if(lc) lc.textContent=items.length+" de "+contacts.length;
+  var n=items.length;
+  var cl=document.getElementById("countLine");
+  if(cl) cl.textContent=n+(n===1?" contato":" contatos")+(n!==contacts.length?" de "+contacts.length:"");
+  var cfBtn=document.getElementById("clearFiltersBtn");
+  if(cfBtn) cfBtn.hidden=!(query||filterType||filterLink!=="all");
+  if(!items.length){
+    list.innerHTML='<div class="empty"><div class="t">Nenhum contato encontrado</div>Confira a busca ou limpe os filtros.<br><br><button type="button" class="btn btn-secondary btn-sm" id="clearFilters">Limpar filtros</button></div>';
+    var cf=document.getElementById("clearFilters");
+    if(cf) cf.addEventListener("click",clearFilters);
+    return;
+  }
+  list.innerHTML=items.map(function(c){
+    var co=companyOf(c);
+    var tot=totalDeals(c);
+    return '<button type="button" class="row'+(c.id===selectedId?" selected":"")+'" data-id="'+c.id+'" aria-current="'+(c.id===selectedId)+'">'
+      +'<span class="avatar'+(isPJ(c)?" pj":"")+'" aria-hidden="true">'+esc(initials(c.name))+"</span>"
+      +'<span class="grow"><span class="nm">'+esc(c.name)+'</span><br><span class="meta">'+esc(c.role||"—")+" · "+esc(co?co.name:"Sem empresa")+"</span>"
+      +'<span class="sub"><span class="badge '+(c.type==="Lead"?"badge-lead":"badge-cliente")+'">'+esc(c.type)+'</span><span class="doc">'+esc(fmtDoc(c.doc,c.docType))+"</span></span></span>"
+      +'<span class="tot"><span class="v">'+esc(brl(tot))+'</span><br><span class="l">em negócios</span></span>'
+      +"</button>";
+  }).join("");
+  list.querySelectorAll(".row").forEach(function(el){
+    el.addEventListener("click",function(){selectedId=Number(el.getAttribute("data-id"));editing=false;renderList();renderDetail();});
+  });
+}
+function clearFilters(){
+  query="";filterType="";filterLink="all";sortMode="cadastro";
+  document.getElementById("q").value="";
+  var ss=document.getElementById("sortSel"); if(ss) ss.value="cadastro";
+  document.querySelectorAll("[data-type]").forEach(function(b){b.setAttribute("aria-pressed",String(b.getAttribute("data-type")===""));});
+  document.querySelectorAll("[data-link]").forEach(function(b){b.setAttribute("aria-pressed",String(b.getAttribute("data-link")==="all"));});
+  renderList();
+}
+
+function companySectionHTML(c,inEdit){
+  var co=companyOf(c);
+  if(co){
+    var selfCompany=isPJ(c)&&digits(co.doc)===digits(c.doc);
+    return '<div class="company-box"><span class="grow"><span class="nm">'+esc(co.name)+'</span> '
+      +'<span class="badge '+(selfCompany?"badge-kind-pj":"badge-kind")+'">'+(selfCompany?"Empresa do contato":"Empresa vinculada")+"</span><br>"
+      +'<span class="meta">'+esc(co.segment)+" · "+esc(co.docType)+" "+esc(fmtDoc(co.doc,co.docType))+"</span></span>"
+      +(selfCompany?"":'<button type="button" class="btn btn-secondary btn-sm" id="unlinkBtn"'+(inEdit?"":" disabled")+' title="'+(inEdit?"Desvincular":"Edite o contato para alterar o vínculo. Novos vínculos usam a aba Dados → Editar → Vincular.")+'">Desvincular</button>')
+      +"</div>";
+  }
+  return '<div class="no-company"><span class="grow"><b>Pessoa física — sem empresa vinculada</b><br><span class="muted">Este CPF não está ligado a nenhuma empresa do cadastro.</span></span>'
+    +'<button type="button" class="btn btn-secondary" id="linkBtn"'+(inEdit?"":" disabled")+' title="'+(inEdit?"Vincular empresa":"Edite o contato para vincular.")+'">Vincular empresa…</button></div>';
+}
+
+function dadosTabHTML(c){
+  var co=companyOf(c);
+  if(!editing){
+    var rows=[
+      ["Nome",esc(c.name),false],
+      ["Cargo",esc(c.role||"—"),false],
+      ["E-mail",esc(c.email||"—"),false],
+      ["Telefone",esc(c.phone||"—"),false],
+      ["Tipo",'<span class="badge '+(c.type==="Lead"?"badge-lead":"badge-cliente")+'">'+esc(c.type)+"</span>",false],
+      ["Documento ("+c.docType+")",'<span class="mono">'+esc(fmtDoc(c.doc,c.docType))+"</span>",true],
+      ["Responsável",esc(c.owner),false],
+      ["Vínculo",esc(kindLabel(c))+'<div class="note">Derivado do documento + empresa.</div>',false]
+    ];
+    var grid=rows.map(function(r){
+      return '<div class="fgroup"><label>'+esc(r[0])+'</label><div class="val'+(r[2]?" mono":"")+'">'+r[1]+"</div></div>";
+    }).join("");
+    return '<div class="form-grid">'+grid+"</div>"
+      +'<h3 class="section-title sec-gap">Empresa</h3><p class="muted" style="margin:0 0 10px">Quem é a empresa dona deste contato.</p>'
+      +companySectionHTML(c,false)
+      +'<div class="view-bar"><span class="muted" style="margin-right:auto">Vínculo e documento são conferidos na edição.</span><button type="button" class="btn btn-primary" id="editBtn">Editar</button></div>';
+  }
+  /* edição */
+  var typeOpts=["Lead","Cliente"].map(function(t){return '<option value="'+t+'"'+(t===c.type?" selected":"")+">"+t+"</option>";}).join("");
+  var ownerOpts=OWNERS.map(function(o){return '<option value="'+esc(o)+'"'+(o===c.owner?" selected":"")+">"+esc(o)+"</option>";}).join("");
+  return '<form id="editForm" novalidate><div class="form-grid">'
+    +'<div class="fgroup" id="e-g-name"><label for="e-name">Nome completo *</label><input id="e-name" value="'+esc(c.name)+'"><div class="err">Nome é obrigatório.</div></div>'
+    +'<div class="fgroup"><label for="e-role">Cargo</label><input id="e-role" value="'+esc(isPJ(c)?"":(c.role||""))+'" placeholder="Ex.: Gerente comercial"'+(isPJ(c)?" disabled":"")+'></div>'
+    +'<div class="fgroup" id="e-g-email"><label for="e-email">E-mail</label><input id="e-email" type="email" value="'+esc(c.email||"")+'"><div class="err">E-mail inválido.</div></div>'
+    +'<div class="fgroup"><label for="e-phone">Telefone</label><input id="e-phone" value="'+esc(c.phone||"")+'"></div>'
+    +'<div class="fgroup"><label for="e-type">Tipo</label><select id="e-type">'+typeOpts+'</select></div>'
+    +'<div class="fgroup"><label for="e-owner">Responsável (transferir)</label><select id="e-owner">'+ownerOpts+'</select><div class="note">Trocar aqui transfere a carteira deste contato.</div></div>'
+    +'<div class="fgroup" id="e-g-doc"><label for="e-doc">Documento ('+esc(c.docType)+')</label><input id="e-doc" class="mono" inputmode="numeric" value="'+esc(fmtDoc(c.doc,c.docType))+'"><div class="err" id="e-doc-err">Documento inválido.</div><div class="note">Formato conferido ao digitar; vale '+(c.docType==="CNPJ"?"14":"11")+' dígitos.</div></div>'
+    +'<div class="fgroup"><label>Vínculo</label><div class="val">'+esc(kindLabel(c))+'<div class="note">Mude a empresa na seção abaixo.</div></div></div>'
+    +"</div>"
+    +'<h3 class="section-title sec-gap">Empresa</h3><p class="muted" style="margin:0 0 10px">Vincule ou desvinculhe sem sair da edição.</p>'
+    +companySectionHTML(c,true)
+    +'<div class="edit-bar"><button type="button" class="btn btn-secondary" id="cancelEdit">Cancelar</button><button type="submit" class="btn btn-primary">Salvar alterações</button></div>'
+    +"</form>";
+}
+
+function negociosTabHTML(c){
+  if(!c.deals.length){
+    return '<div class="empty" style="border:1px dashed var(--border-strong);border-radius:var(--r-card)"><div class="t">Nenhum negócio ainda</div>Este contato ainda não tem oportunidades ligadas.<br><br><button type="button" class="btn btn-secondary btn-sm" id="newDealBtn">+ Novo negócio</button></div>';
+  }
+  var rows=c.deals.map(function(d){
+    return '<div class="deal-row"><span class="grow"><span class="ttl">'+esc(d.title)+'</span></span><span class="badge badge-stage">'+esc(d.stage)+'</span><span class="val">'+esc(brl(d.value))+"</span></div>";
+  }).join("");
+  return rows+'<div class="deals-total"><span>Total em negócios</span><span class="val">'+esc(brl(totalDeals(c)))+"</span></div>"
+    +'<div style="margin-top:12px"><button type="button" class="btn btn-secondary btn-sm" id="newDealBtn">+ Novo negócio</button></div>';
+}
+
+function renderDetail(){
+  var host=document.getElementById("detail");
+  var c=byId(selectedId);
+  if(!c){host.innerHTML='<div class="empty"><div class="t">Selecione um contato</div>Escolha um contato da lista para ver a ficha.</div>';return;}
+  var pj=isPJ(c);
+  var tabBody=(activeTab==="negocios")?negociosTabHTML(c):dadosTabHTML(c);
+  host.innerHTML=
+    '<div class="detail-fixed"><div class="detail-head"><span class="avatar-lg'+(pj?" pj":"")+'" aria-hidden="true">'+esc(initials(c.name))+"</span>"
+    +'<div class="grow"><h2 class="contact-name">'+esc(c.name)+'</h2><div class="contact-role">'+esc(c.role||"—")+"</div>"
+    +'<div class="badges"><span class="badge '+(c.type==="Lead"?"badge-lead":"badge-cliente")+'">'+esc(c.type)+"</span>"
+    +'<span class="badge '+(pj?"badge-kind-pj":"badge-kind")+'">'+esc(kindLabel(c))+"</span>"
+    +'<span class="badge badge-kind mono">'+esc(fmtDoc(c.doc,c.docType))+"</span></div></div>"
+    +'<div class="head-actions"><button type="button" class="btn btn-danger-ghost btn-sm" id="deleteBtn">Excluir</button></div></div>'
+    +'<div class="tabs" role="tablist" aria-label="Abas da ficha">'
+    +'<button type="button" class="tab" role="tab" data-tab="dados" aria-selected="'+(activeTab==="dados")+'">Dados</button>'
+    +'<button type="button" class="tab" role="tab" data-tab="negocios" aria-selected="'+(activeTab==="negocios")+'">Negócios<span class="cnt">'+c.deals.length+"</span></button>"
+    +"</div></div>"
+    +'<div class="tab-scroll"><div class="tab-body" role="tabpanel">'+tabBody+"</div></div>";
+
+  host.querySelectorAll("[data-tab]").forEach(function(b){
+    b.addEventListener("click",function(){
+      if(editing && activeTab==="dados" && b.getAttribute("data-tab")!=="dados"){
+        if(!window.confirm("Descartar alterações não salvas?"))return;
+        editing=false;
+      }
+      activeTab=b.getAttribute("data-tab"); renderDetail();
+    });
+  });
+  var delBtn=document.getElementById("deleteBtn"); if(delBtn) delBtn.addEventListener("click",function(){openDelete(c);});
+  var nd=document.getElementById("newDealBtn"); if(nd) nd.addEventListener("click",function(){toast("Protótipo: abriria o fluxo de novo negócio para "+c.name+".");});
+  var linkBtn=document.getElementById("linkBtn");
+  if(linkBtn) linkBtn.addEventListener("click",function(){openLink(c,true);});
+  var unlink=document.getElementById("unlinkBtn");
+  if(unlink) unlink.addEventListener("click",function(){c.companyId=null;renderList();renderDetail();toast("Empresa desvinculada de "+c.name+".");});
+  var editBtn=document.getElementById("editBtn");
+  if(editBtn) editBtn.addEventListener("click",function(){editing=true;activeTab="dados";renderDetail();var f=document.getElementById("e-name");if(f){f.focus();f.select();}});
+  var cancelBtn=document.getElementById("cancelEdit");
+  if(cancelBtn) cancelBtn.addEventListener("click",function(){editing=false;renderDetail();toast("Edição cancelada.");});
+  var docInput=document.getElementById("e-doc");
+  if(docInput) docInput.addEventListener("input",function(){var p=docInput.selectionStart;docInput.value=fmtDocAuto(docInput.value);try{docInput.setSelectionRange(p,p);}catch(e){}});
+  var form=document.getElementById("editForm");
+  if(form) form.addEventListener("submit",function(e){
+    e.preventDefault();
+    var ok=true;
+    var name=document.getElementById("e-name").value.trim();
+    document.getElementById("e-g-name").classList.toggle("invalid",!name); if(!name)ok=false;
+    var email=document.getElementById("e-email").value.trim();
+    var emailBad=!!email&&email.indexOf("@")<0;
+    document.getElementById("e-g-email").classList.toggle("invalid",emailBad); if(emailBad)ok=false;
+    var d=digits(document.getElementById("e-doc").value);
+    var need=(c.docType==="CNPJ")?14:11;
+    var docOk=d.length===need;
+    document.getElementById("e-g-doc").classList.toggle("invalid",!docOk);
+    document.getElementById("e-doc-err").textContent=(c.docType==="CNPJ")?"CNPJ deve ter 14 dígitos.":"CPF deve ter 11 dígitos.";
+    if(!docOk)ok=false;
+    if(!ok){toast("Confira os campos destacados.",true);return;}
+    var prevOwner=c.owner;
+    c.name=name;
+    if(!isPJ(c)) c.role=document.getElementById("e-role").value.trim()||"—";
+    c.email=email||"—";
+    c.phone=document.getElementById("e-phone").value.trim()||"—";
+    c.type=document.getElementById("e-type").value;
+    c.doc=d;
+    c.owner=document.getElementById("e-owner").value;
+    editing=false;
+    renderList(); renderDetail();
+    toast(prevOwner!==c.owner?("Salvo. Responsável transferido para "+c.owner+"."):"Alterações salvas.");
+  });
+}
+
+/* ---------- Vincular empresa ---------- */
+function openLink(c,fromEdit){
+  document.getElementById("linkDesc").textContent="Escolha a empresa de "+c.name+".";
+  var host=document.getElementById("linkList");
+  host.innerHTML=COMPANIES.map(function(co){
+    return '<button type="button" class="pick-row" data-comp="'+co.id+'"><span style="flex:1;min-width:0"><b>'+esc(co.name)+'</b><br><span class="muted">'+esc(co.segment)+'</span></span><span class="mono muted">'+esc(co.docType)+" "+esc(fmtDoc(co.doc,co.docType))+"</span></button>";
+  }).join("");
+  host.querySelectorAll("[data-comp]").forEach(function(b){
+    b.addEventListener("click",function(){
+      c.companyId=b.getAttribute("data-comp");
+      closeBackdrop("linkBackdrop");
+      renderList(); renderDetail();
+      toast("Empresa vinculada a "+c.name+".");
+    });
+  });
+  openBackdrop("linkBackdrop");
+}
+
+/* ---------- Excluir ---------- */
+var pendingDelete=null;
+function openDelete(c){
+  pendingDelete=c;
+  document.getElementById("delDesc").textContent='“'+c.name+'” será removido dos contatos.';
+  var n=c.deals.length;
+  document.getElementById("delConsequence").innerHTML=n
+    ? "<b>"+n+(n===1?" negócio vinculado":" negócios vinculados")+"</b> permanecerão na carteira, sem este contato como vínculo. O histórico não é apagado neste protótipo."
+    : "Este contato não tem negócios vinculados. Nada mais é afetado.";
+  openBackdrop("deleteBackdrop");
+  document.getElementById("delCancel").focus();
+}
+
+/* ---------- Criar contato ---------- */
+var createMode="pf-sem";
+function ownerOptions(sel){document.getElementById("f-owner").innerHTML=OWNERS.map(function(o){return '<option'+(o===sel?" selected":"")+">"+esc(o)+"</option>";}).join("");}
+function companyOptions(){document.getElementById("f-company").innerHTML=COMPANIES.map(function(co){return '<option value="'+co.id+'">'+esc(co.name)+" — "+esc(fmtDoc(co.doc,co.docType))+"</option>";}).join("");}
+function applyMode(){
+  document.querySelectorAll(".mode-card").forEach(function(b){b.setAttribute("aria-checked",String(b.getAttribute("data-mode")===createMode));});
+  var isPJMode=(createMode==="pj");
+  document.getElementById("docLabel").textContent=isPJMode?"CNPJ":"CPF";
+  document.getElementById("f-doc").placeholder=isPJMode?"00.000.000/0000-00":"000.000.000-00";
+  document.getElementById("g-company").style.display=(createMode==="pf-vinc")?"":"none";
+  document.getElementById("g-pjnote").style.display=isPJMode?"":"none";
+  document.getElementById("g-role").style.display=isPJMode?"none":"";
+}
+function resetCreateForm(){
+  createMode="pf-sem";
+  ["f-name","f-role","f-doc","f-phone","f-email"].forEach(function(id){document.getElementById(id).value="";});
+  document.getElementById("f-type").value="Lead";
+  ownerOptions("Camila Rocha"); companyOptions();
+  ["g-name","g-doc","g-email"].forEach(function(id){document.getElementById(id).classList.remove("invalid");});
+  applyMode();
+}
+function openCreate(){resetCreateForm();openBackdrop("createBackdrop");setTimeout(function(){document.getElementById("f-name").focus();},30);}
+
+/* ---------- Modal helpers ---------- */
+function openBackdrop(id){var b=document.getElementById(id);b.classList.add("open");var f=b.querySelector("button,input,select");if(f&&id!=="deleteBackdrop")f.focus();}
+function closeBackdrop(id){document.getElementById(id).classList.remove("open");}
+["createBackdrop","linkBackdrop","deleteBackdrop"].forEach(function(id){
+  document.getElementById(id).addEventListener("click",function(e){if(e.target===this)closeBackdrop(id);});
+});
+document.addEventListener("keydown",function(e){
+  if(e.key!=="Escape")return;
+  ["createBackdrop","linkBackdrop","deleteBackdrop"].forEach(function(id){closeBackdrop(id);});
+});
+
+/* ---------- Wire up ---------- */
+document.getElementById("q").addEventListener("input",function(e){query=e.target.value;renderList();});
+document.getElementById("sortSel").addEventListener("change",function(e){sortMode=e.target.value;renderList();});
+var _cfb=document.getElementById("clearFiltersBtn"); if(_cfb) _cfb.addEventListener("click",clearFilters);
+document.querySelectorAll("[data-type]").forEach(function(b){
+  b.addEventListener("click",function(){
+    filterType=b.getAttribute("data-type");
+    document.querySelectorAll("[data-type]").forEach(function(x){x.setAttribute("aria-pressed",String(x===b));});
+    renderList();
+  });
+});
+document.querySelectorAll("[data-link]").forEach(function(b){
+  b.addEventListener("click",function(){
+    filterLink=b.getAttribute("data-link");
+    document.querySelectorAll("[data-link]").forEach(function(x){x.setAttribute("aria-pressed",String(x===b));});
+    renderList();
+  });
+});
+document.getElementById("btnNew").addEventListener("click",openCreate);
+document.querySelectorAll(".mode-card").forEach(function(b){b.addEventListener("click",function(){createMode=b.getAttribute("data-mode");applyMode();});});
+document.getElementById("f-doc").addEventListener("input",function(e){e.target.value=fmtDocAuto(e.target.value);});
+document.getElementById("createCancel").addEventListener("click",function(){closeBackdrop("createBackdrop");});
+document.getElementById("createForm").addEventListener("submit",function(e){
+  e.preventDefault();
+  var name=document.getElementById("f-name").value.trim();
+  var docDigits=digits(document.getElementById("f-doc").value);
+  var ok=true;
+  document.getElementById("g-name").classList.toggle("invalid",!name); if(!name)ok=false;
+  var need=(createMode==="pj")?14:11;
+  var docOk=docDigits.length===need;
+  document.getElementById("g-doc").classList.toggle("invalid",!docOk);
+  document.getElementById("docErr").textContent=(createMode==="pj")?"Informe um CNPJ com 14 dígitos.":"Informe um CPF com 11 dígitos.";
+  if(!docOk)ok=false;
+  var email=document.getElementById("f-email").value.trim();
+  var emailBad=!!email&&email.indexOf("@")<0;
+  document.getElementById("g-email").classList.toggle("invalid",emailBad); if(emailBad)ok=false;
+  if(!ok){toast("Confira os campos destacados.",true);return;}
+  var docType=(createMode==="pj")?"CNPJ":"CPF";
+  var companyId=null, role=document.getElementById("f-role").value.trim();
+  if(createMode==="pf-vinc") companyId=document.getElementById("f-company").value;
+  if(createMode==="pj"){
+    role="Empresa";
+    var newId="emp-"+docDigits;
+    if(!COMPANIES.some(function(co){return co.id===newId;})) COMPANIES.push({id:newId,name:name,segment:"Empresa (PJ)",docType:"CNPJ",doc:docDigits});
+    companyId=newId;
+  }
+  var nc={id:nextId++,name:name,role:role||"—",email:email||"—",phone:document.getElementById("f-phone").value.trim()||"—",type:document.getElementById("f-type").value,docType:docType,doc:docDigits,companyId:companyId,owner:document.getElementById("f-owner").value,deals:[]};
+  contacts.push(nc);
+  selectedId=nc.id; editing=false; activeTab="dados";
+  closeBackdrop("createBackdrop");
+  clearFilters(); renderDetail();
+  toast("Contato criado: "+nc.name+".");
+});
+document.getElementById("linkCancel").addEventListener("click",function(){closeBackdrop("linkBackdrop");});
+document.getElementById("delCancel").addEventListener("click",function(){closeBackdrop("deleteBackdrop");pendingDelete=null;});
+document.getElementById("delConfirm").addEventListener("click",function(){
+  if(!pendingDelete)return;
+  var nm=pendingDelete.name;
+  contacts=contacts.filter(function(x){return x.id!==pendingDelete.id;});
+  pendingDelete=null; editing=false;
+  closeBackdrop("deleteBackdrop");
+  if(!byId(selectedId)){var f=filtered();selectedId=f.length?f[0].id:null;}
+  renderList(); renderDetail();
+  toast("Contato excluído: "+nm+".");
+});
+document.querySelectorAll(".nav-item").forEach(function(b){
+  b.addEventListener("click",function(){
+    if(b.classList.contains("nav-group")){
+      var open=b.getAttribute("aria-expanded")==="true";
+      b.setAttribute("aria-expanded",String(!open));
+      var sl=document.getElementById("negSubList"); if(sl) sl.hidden=open;
+      return;
+    }
+    var nm=b.getAttribute("data-nav")||b.textContent.trim();
+    document.querySelectorAll(".nav-item").forEach(function(x){x.classList.toggle("active",x===b);if(x===b){x.setAttribute("aria-current","page");}else{x.removeAttribute("aria-current");}});
+    if(nm==="Contatos"){return;}
+    toast("Protótipo de Contatos: “"+nm+"” não faz parte desta tela.");
+  });
+});
+var _sb=document.getElementById("sidebar"), _cb=document.getElementById("collapseBtn");
+if(_sb&&_cb){
+  _cb.addEventListener("click",function(){
+    var c=_sb.classList.toggle("collapsed");
+    _cb.setAttribute("aria-expanded",String(!c));
+    _cb.setAttribute("title",c?"Expandir sidebar":"Recolher sidebar");
+    _cb.querySelector(".collapse-label").textContent=c?"Expandir":"Recolher";
+    document.querySelectorAll(".nav-item").forEach(function(x){x.removeAttribute("title");});
+  });
+}
+var _lo=document.getElementById("logoutBtn"); if(_lo) _lo.addEventListener("click",function(){toast("Protótipo: sair não faz parte desta tela.");});
+document.querySelectorAll(".qa[data-qa]").forEach(function(b){
+  b.addEventListener("click",function(){if(b.id==="logoutBtn")return;toast("Protótipo: “"+b.getAttribute("data-qa")+"” não faz parte desta tela.");});
+});
+var _be=document.getElementById("bellBtn"); if(_be) _be.addEventListener("click",function(){toast("Protótipo: notificações não fazem parte desta tela.");});
+var _gs=document.getElementById("globalSearch");
+if(_gs) _gs.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();var qv=document.getElementById("q");qv.value=_gs.value;query=_gs.value;qv.focus();renderList();}});
+
+ownerOptions("Camila Rocha"); companyOptions();
+renderList(); renderDetail();
+</script>
+</body>
+</html>

@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Protótipos — Contatos · avantCRM</title>
+<style>
+:root{--primary:#FA541C;--primary-strong:#E0430E;--primary-soft:#FFF0EB;--canvas:#FFFFFF;--sidebar:#F7F8FA;--subtle:#F2F4F7;--border:#E8EBF0;--border-strong:#D3D8E2;--ink:#111315;--ink-2:#374151;--muted:#6B7280;--font:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:var(--font);font-size:13px;line-height:1.55;color:var(--ink);background:var(--sidebar);min-height:100dvh}
+:focus-visible{outline:2px solid var(--primary-strong);outline-offset:2px;border-radius:4px}
+.wrap{max-width:760px;margin:0 auto;padding:40px 20px 64px}
+.logo{font-size:17px;font-weight:700;letter-spacing:-.01em;margin-bottom:6px}
+.logo span{color:var(--primary-strong)}
+h1{font-size:22px;font-weight:700;letter-spacing:-.02em;margin:0 0 6px}
+.sub{color:var(--ink-2);margin:0 0 28px;max-width:62ch}
+.card{display:flex;gap:14px;align-items:flex-start;background:var(--canvas);border:1px solid var(--border);border-radius:16px;padding:18px 20px;margin-bottom:12px;text-decoration:none;color:var(--ink);box-shadow:0 8px 24px -14px rgba(17,19,21,.18);transition:border-color .15s ease-out,background .15s ease-out}
+.card:hover{border-color:var(--border-strong);background:var(--primary-soft)}
+.card .tag{flex:0 0 auto;font-size:11px;font-weight:700;background:var(--subtle);border:1px solid var(--border);border-radius:999px;padding:3px 10px;color:var(--ink-2);margin-top:1px}
+.card .tag.hot{background:var(--primary);border-color:var(--primary);color:#fff}
+.card .t{font-size:15px;font-weight:700}
+.card .d{color:var(--ink-2);font-size:12px;margin-top:2px}
+.card .go{margin-left:auto;flex:0 0 auto;color:var(--primary-strong);font-weight:700;font-size:12px;margin-top:2px}
+.note{color:var(--muted);font-size:12px;margin-top:24px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="logo">avant<span>CRM</span></div>
+  <h1>Protótipos de Contatos</h1>
+  <p class="sub">Protótipo vigente é a <b>v2</b> (rail flutuante colapsável + hover-peek Northwind + tooltips Zush + lista com views, chips removíveis, linha expansível, bulk bar, densidade 60/44 e split-view com mini-calendário — spec do pack garimpado). As variantes abaixo ficam como histórico.</p>
+
+  <a class="card" href="v2/index.html">
+    <span class="tag hot">v2</span>
+    <span><span class="t">Contatos v2 — pack (spec Sara)</span><div class="d">Reconstruída do zero a partir do README do pack: rail flutuante 248/72 com flyout e tooltip com contador, views Todos/Meus/Quentes/Sem retorno, filtros como chips, linha que expande no lugar, bulk bar no lugar da toolbar, split-view com histórico neutro de faixinha 3px e mini-calendário que filtra. Design System novo em v2/DESIGN-SYSTEM.md.</div></span>
+    <span class="go">Abrir →</span>
+  </a>
+
+  <a class="card" href="direcao-b-refinada.html">
+    <span class="tag">BASE</span>
+    <span><span class="t">Direção B refinada</span><div class="d">Ficha em abas aprovada — referência funcional de todas as variantes.</div></span>
+    <span class="go">Abrir →</span>
+  </a>
+
+  <a class="card" href="variante-1-sidebar-dashboard.html">
+    <span class="tag">V1</span>
+    <span><span class="t">Sidebar Dashboard</span><div class="d">Sidebar 232px agrupada, pill ativa com barra animada, card do usuário, recolhe para rail 64px.</div></span>
+    <span class="go">Abrir →</span>
+  </a>
+
+  <a class="card" href="variante-2-rail-tabs.html">
+    <span class="tag hot">V2</span>
+    <span><span class="t">Rail + Tab bar animada</span><div class="d">Rail de ícones expansível, tabs de seção com indicador deslizante (também nas abas da ficha), bottom bar no mobile.</div></span>
+    <span class="go">Abrir →</span>
+  </a>
+
+  <a class="card" href="variante-3-topbar.html">
+    <span class="tag">V3</span>
+    <span><span class="t">Topbar</span><div class="d">Sem sidebar: topbar 56px com underline animado, busca global e avatar; produto respirando horizontal.</div></span>
+    <span class="go">Abrir →</span>
+  </a>
+
+  <a class="card" href="v2/DESIGN-SYSTEM.md">
+    <span class="tag hot">DS·v2</span>
+    <span><span class="t">Design System v2 (novo, do pack)</span><div class="d">Substitui o DESIGN-SYSTEM.md antigo: tokens (régua de espaçamento, 1 acento, raios), sistema de movimento §4, anti-referências e decisões de produto fechadas.</div></span>
+    <span class="go">Ler →</span>
+  </a>
+
+  <a class="card" href="DESIGN-SYSTEM.md">
+    <span class="tag">DS·old</span>
+    <span><span class="t">Design System antigo (substituído)</span><div class="d">Versão das variantes 1/2/3, mantida como histórico.</div></span>
+    <span class="go">Ler →</span>
+  </a>
+
+  <p class="note">Protótipos estáticos, sem rede e sem backend — dados fictícios. Servidos localmente na porta 8091.</p>
+</div>
+</body>
+</html>
