@@ -25,11 +25,11 @@
   grid-template-rows: auto minmax(0, 1fr);
   height: 100%;
   min-height: 0;
-  border-radius: 20px;
+  border-radius: 0;
   overflow: hidden;
   background: var(--bg-canvas);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow-rest, 0 1px 2px rgba(22, 24, 27, 0.06));
+  border: 0;
+  box-shadow: none;
   min-width: 0;
 }
 
@@ -291,14 +291,24 @@
   align-items: center;
   gap: 10px;
   min-width: 0;
-  padding: 8px 4px;
+  padding: 8px 12px;
   border-bottom: 1px solid var(--border);
   background: var(--bg-canvas);
+  overflow: hidden;
 }
 
 .inbox-topbar .inbox-search {
-  flex: 1 1 220px;
+  flex: 0 1 420px;
+  min-width: 0;
   max-width: 420px;
+}
+
+.inbox-topbar .inbox-channel-switcher {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 2px;
 }
 
 .inbox-topbar .inbox-search input {
@@ -637,92 +647,76 @@
   flex-wrap: wrap;
 }
 
-.inbox-thread-call {
-  display: inline-grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--bg-surface);
-  color: var(--ink-700);
-  text-decoration: none;
-  transition: background 140ms var(--ease-snappy), color 140ms var(--ease-snappy);
-}
 
-.inbox-thread-call:hover {
-  background: var(--bg-subtle);
-  color: var(--ink-950);
-}
-
-.inbox-thread-call:focus-visible {
-  outline: var(--focus-outline);
-  outline-offset: 2px;
-}
-
-/* Filtros da lista (WhatsApp): pills Tudo · Não lidas · Favoritas · Grupos */
+/* Filtros da lista (WhatsApp Web): texto sublinhado, sem pill cheia.
+   Ativo = sublinhado laranja + texto claro; inativo = cinza discreto.
+   Contador só no Não lidas, como pontinho numérico ao lado. */
 .inbox-chat-filters {
   display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-  padding: 10px 12px 2px;
+  gap: 2px;
+  align-items: center;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding: 6px 10px 0;
+  border-bottom: 1px solid var(--border);
+  scrollbar-width: none;
+}
+
+.inbox-chat-filters::-webkit-scrollbar {
+  display: none;
 }
 
 .inbox-chat-filter {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 8px 14px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--bg-surface);
-  color: var(--ink-700);
+  gap: 5px;
+  min-height: 40px;
+  padding: 8px 10px 10px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink-500);
   font-size: 12.5px;
-  font-weight: 700;
+  font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
-  transition: background 140ms var(--ease-snappy), color 140ms var(--ease-snappy), border-color 140ms var(--ease-snappy);
+  transition: color 140ms var(--ease-snappy), border-color 140ms var(--ease-snappy);
 }
 
 .inbox-chat-filter:hover {
-  background: var(--bg-subtle);
   color: var(--ink-950);
 }
 
 .inbox-chat-filter.is-active {
-  background: var(--orange-500);
-  border-color: var(--orange-500);
-  color: #1a0e00;
+  color: var(--ink-950);
+  border-bottom-color: var(--orange-500);
 }
 
 .inbox-chat-filter:focus-visible {
   outline: var(--focus-outline);
-  outline-offset: 2px;
+  outline-offset: -3px;
 }
 
 .inbox-chat-filter-count {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
   border-radius: 999px;
-  background: #1a0e00;
-  color: #fff;
-  font-size: 10.5px;
+  background: var(--orange-500);
+  color: #1a0e00;
+  font-size: 10px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
 
 .inbox-chat-filter-count.is-soft {
-  background: var(--bg-subtle);
-  color: var(--ink-700);
-}
-
-.inbox-chat-filter.is-active .inbox-chat-filter-count.is-soft {
-  background: rgba(26, 14, 0, 0.18);
-  color: #1a0e00;
+  display: none;
 }
 
 /* Estrela da conversa: favoritar sem abrir; marcada fica visível */
@@ -1392,10 +1386,11 @@
 }
 
 .inbox-textarea-wrap:focus-within {
+  /* Um anel só, colado na borda do pill (offset 0): outline + offset + sombra
+     empilhados faziam o anel “torto”/duplo da print. */
   border-color: var(--orange-500);
   box-shadow: var(--focus-ring);
-  outline: var(--focus-outline);
-  outline-offset: 2px;
+  outline: none;
 }
 
 .inbox-textarea {
@@ -1409,7 +1404,7 @@
   border: 0;
   border-radius: 8px;
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.5;
   resize: none;
   outline: none;

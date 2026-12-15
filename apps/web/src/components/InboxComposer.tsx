@@ -106,6 +106,17 @@ export const InboxComposer = memo(function InboxComposer({
     event.target.value = '';
   };
 
+  // Colar (Ctrl+V) imagem/documento direto no campo: vira anexo na hora,
+  // mesmo caminho do botão de clipe (handleFiles valida tipo/tamanho).
+  const handlePaste = (event: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const files = Array.from(event.clipboardData?.files ?? []).filter((f) =>
+      f.type.startsWith('image/') || f.type.startsWith('video/') || f.type.startsWith('audio/') || f.type === 'application/pdf',
+    );
+    if (files.length === 0) return;
+    event.preventDefault();
+    onFiles(files);
+  };
+
   /* Intenção (composer): escrever/enviar na conversa aberta. Citação e anexos ficam
      junto ao texto (decisão conjunta: o que vai ser enviado); contador + motivo de envio
      desabilitado (sr-only) dizem o limite e o porquê sem competir com o primário Enviar. */
@@ -199,6 +210,7 @@ export const InboxComposer = memo(function InboxComposer({
               el.style.height = `${Math.min(el.scrollHeight, 130)}px`;
             }}
             onKeyDown={onKeyDown}
+            onPaste={handlePaste}
             enterKeyHint="send"
             rows={1}
               aria-describedby={sendDisabledReason ? 'inbox-send-reason' : undefined}

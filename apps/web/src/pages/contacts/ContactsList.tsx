@@ -94,7 +94,13 @@ export interface ContactsListProps {
   funnels: FunnelDto[];
   currentUserId: string;
   canCreate: boolean;
+  canEdit?: boolean;
+  canDelete?: boolean;
+  ownerOptions?: { id: string; name: string }[];
   onSelect: (contact: ContactDto) => void;
+  onEdit: (contact: ContactDto) => void;
+  onDelete: (contact: ContactDto) => void;
+  onReassign: (contact: ContactDto, ownerId: string) => Promise<void>;
   onOpenCreate: () => void;
   onMoveDeal: (deal: DealDto, targetStageId: string) => Promise<void>;
   onRecordTouch: (contact: ContactDto, channel: TouchChannel) => Promise<void>;
@@ -105,7 +111,7 @@ export interface ContactsListProps {
   detailSlot?: React.ReactNode;
 }
 
-export function ContactsList({ contacts, deals, funnels, currentUserId, canCreate, onSelect, onOpenCreate, onMoveDeal, onRecordTouch, onToast, toolbarSlot, detailSlot }: ContactsListProps) {
+export function ContactsList({ contacts, deals, funnels, currentUserId, canCreate, canEdit = false, canDelete = false, ownerOptions = [], onSelect, onOpenCreate, onMoveDeal, onRecordTouch, onToast, onEdit, onDelete, onReassign, toolbarSlot, detailSlot }: ContactsListProps) {
   const [view, setView] = useState<ContactsView>('todos');
   const [pageSize, setPageSize] = useState(25);
   const [page, setPage] = useState(0);
@@ -113,6 +119,8 @@ export function ContactsList({ contacts, deals, funnels, currentUserId, canCreat
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [compact, setCompact] = useState(false);
   const [moving, setMoving] = useState<string | null>(null);
+  const [reassigning, setReassigning] = useState<string | null>(null);
+  const [menuFor, setMenuFor] = useState<string | null>(null);
   const viewsRef = useRef<HTMLDivElement | null>(null);
   const btnRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const indRef = useRef<HTMLSpanElement | null>(null);
@@ -154,6 +162,20 @@ export function ContactsList({ contacts, deals, funnels, currentUserId, canCreat
     ind.style.left = `${btn.offsetLeft}px`;
     ind.style.width = `${btn.offsetWidth}px`;
   }, [view, contacts.length]);
+
+  const handleReassign = async (contact: ContactDto, ownerId: string) => {
+    if (!ownerId || ownerId === contact.ownerId) return;
+    setReassigning(contact.id);
+    try {
+      await onReassign(contact, ownerId);
+      const name = ownerOptions.find((o) => o.id === ownerId)?.name ?? 'novo responsável';
+      onToast(`${contact.name} agora é de ${name}.`);
+    } catch {
+      onToast('Não foi possível trocar o responsável.');
+    } finally {
+      setReassigning(null);
+    }
+  };
 
   const toggleAll = () => {
     const all = pageItems.length > 0 && pageItems.every((c) => selected.has(c.id));
@@ -276,8 +298,17 @@ export function ContactsList({ contacts, deals, funnels, currentUserId, canCreat
                         </>
                       ) : <span className="c-cell">—</span>}
                     </span>
-                    <span className="c-cell last-col">
-                      {ownerName ? (
+                    <span className="c-cell last-col" onClick={(e) => { if ((e.target as HTMLElement).closest('select')) e.stopPropagation(); }}>
+                      {canEdit && ownerOptions.length > 0 ? (
+                        <select className="owner-sel" value={contact.ownerId} disabled={reassigning === contact.id}
+                          aria-label={`Responsável de ${contact.name}`}
+                          title="Trocar responsável"
+                          onClick={(e) => e.stopPropagation()}
+                          onChange={(e) => { void handleReassign(contact, e.target.value); }}>
+                          {ownerName ? null : <option value={contact.ownerId}>Sem responsável</option>}
+                          {ownerOptions.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+                        </select>
+                      ) : ownerName ? (
                         <>
                           <span className="c-owner-name">{ownerName}</span>
                           <span className="c-owner-avatar" aria-hidden="true">{initials(ownerName)}</span>
@@ -291,11 +322,28 @@ export function ContactsList({ contacts, deals, funnels, currentUserId, canCreat
                         <Icon name="whatsapp" size={18} />
                       </a>
                     </span>
-                    <span>
-                      <button type="button" className="icon-btn" aria-label={`Mais ações de ${contact.name}`}
-                        onClick={(e) => { e.stopPropagation(); onSelect(contact); setExpandedId(isExpanded ? null : contact.id); }}>
+                    <span className="row-menu-cell">
+                      <button type="button" className="icon-btn" aria-label={`Mais ações de ${contact.name}`} aria-haspopup="menu" aria-expanded={menuFor === contact.id}
+                        onClick={(e) => { e.stopPropagation(); setMenuFor(menuFor === contact.id ? null : contact.id); }}>
                         <Icon name="more" size={18} />
                       </button>
+                      {menuFor === contact.id && (
+                        <span className="row-menu" role="menu" aria-label={`Ações de ${contact.name}`} onClick={(e) => e.stopPropagation()}>
+                          <button type="button" className="row-menu-item" role="menuitem" onClick={() => { setMenuFor(null); onSelect(contact); setExpandedId(contact.id); }}>
+                            <Icon name="eye" size={14} /> Abrir detalhe
+                          </button>
+                          {canEdit && (
+                            <button type="button" className="row-menu-item" role="menuitem" onClick={() => { setMenuFor(null); onEdit(contact); }}>
+                              <Icon name="edit" size={14} /> Editar contato
+                            </button>
+                          )}
+                          {canDelete && (
+                            <button type="button" className="row-menu-item is-danger" role="menuitem" onClick={() => { setMenuFor(null); onDelete(contact); }}>
+                              <Icon name="trash" size={14} /> Excluir contato
+                            </button>
+                          )}
+                        </span>
+                      )}
                     </span>
                   </div>
                   {isExpanded && (
@@ -329,6 +377,9 @@ export function ContactsList({ contacts, deals, funnels, currentUserId, canCreat
                         </div>
                       </div>
                     </div>
+                  )}
+                  {menuFor && (
+                    <button type="button" className="row-menu-scrim" aria-label="Fechar menu" onClick={(e) => { e.stopPropagation(); setMenuFor(null); }} />
                   )}
                 </div>
               );

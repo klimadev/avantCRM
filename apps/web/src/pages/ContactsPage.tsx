@@ -247,6 +247,12 @@ export function ContactsPage() {
     } catch { /* toque é best-effort: nunca bloqueia a ação principal */ }
   }, []);
 
+  const reassignContact = useCallback(async (contact: ContactDto, ownerId: string) => {
+    const updated = await apiRequest<ContactDto>(`/api/contacts/${encodeURIComponent(contact.id)}`, { method: 'PATCH', body: { ownerId } });
+    setContacts((prev) => prev ? prev.map((c) => (c.id === updated.id ? updated : c)) : prev);
+    setProfile((prev) => (prev && prev.value.contact.id === updated.id ? { ...prev, value: { ...prev.value, contact: updated } } : prev));
+  }, []);
+
   const moveDeal = useCallback(async (deal: DealDto, targetStageId: string) => {
     const updated = await apiRequest<DealDto>(`/api/deals/${encodeURIComponent(deal.id)}/stage`, { method: 'PATCH', body: { targetStageId } });
     setDeals((prev) => prev.map((d) => d.id === updated.id ? updated : d));
@@ -344,7 +350,13 @@ export function ContactsPage() {
             funnels={funnels}
             currentUserId={user?.id ?? ''}
             canCreate={canCreate}
+            canEdit={canCreate}
+            canDelete={canDelete}
+            ownerOptions={ownerOptions}
             onSelect={(c) => setDetailId(c.id)}
+            onEdit={(c) => setDetailId(c.id)}
+            onDelete={(c) => setConfirmDelete([c])}
+            onReassign={reassignContact}
             onOpenCreate={() => setCreateOpen(true)}
             onMoveDeal={moveDeal}
             onRecordTouch={recordTouch}

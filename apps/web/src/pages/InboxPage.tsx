@@ -1786,24 +1786,6 @@ export function InboxPage() {
                     </div>
                   </div>
                   <div className="inbox-thread-meta">
-                    <a
-                      className="inbox-thread-call"
-                      href={`tel:${selectedChat.resolvedPhone ?? selectedChat.chatId.split('@')[0] ?? ''}`}
-                      aria-label={`Ligar para ${selectedChat.displayName}`}
-                      title="Ligar (abre o discador do dispositivo)"
-                    >
-                      <Icon name="phone" size={16} />
-                    </a>
-                    <a
-                      className="inbox-thread-call"
-                      href={`https://wa.me/${selectedChat.resolvedPhone ?? selectedChat.chatId.split('@')[0] ?? ''}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={`Chamada de vídeo com ${selectedChat.displayName} no WhatsApp Web`}
-                      title="Vídeo (abre o WhatsApp no navegador)"
-                    >
-                      <Icon name="videocam" size={16} />
-                    </a>
                     <button
                       type="button"
                       className="inbox-contact-toggle"
