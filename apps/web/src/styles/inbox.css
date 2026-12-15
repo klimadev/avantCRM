@@ -276,7 +276,7 @@
   cursor: pointer;
 }
 
-.inbox-contact-toggle:focus-visible { outline: var(--focus-outline); outline-offset: 2px; }
+.inbox-contact-toggle:focus-visible  { outline: none; outline-offset: 2px; }
 
 .inbox-thread-phone {
   margin-left: 6px;
@@ -315,8 +315,7 @@
   width: 100%;
 }
 
-.inbox-topbar .search-field:focus-within {
-  outline: var(--focus-outline);
+.inbox-topbar .search-field:focus-within  { outline: none;
   outline-offset: 2px;
 }
 
@@ -412,8 +411,7 @@
 }
 
 
-.inbox-chat:focus-visible {
-  outline: var(--focus-outline);
+.inbox-chat:focus-visible  { outline: none;
   outline-offset: 2px;
   background: var(--bg-subtle);
 }
@@ -695,8 +693,7 @@
   border-bottom-color: var(--orange-500);
 }
 
-.inbox-chat-filter:focus-visible {
-  outline: var(--focus-outline);
+.inbox-chat-filter:focus-visible  { outline: none;
   outline-offset: -3px;
 }
 
@@ -801,50 +798,67 @@
   display: inline-block;
 }
 
+/* Canal = aba de texto simples (mesmo regime dos filtros): nada de pill cheia,
+   indicador deslizante ou fundo claro. Ativo = sublinhado da cor da conexão. */
 .inbox-chip {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  min-height: 44px;
-  padding: 10px 12px;
-  border-radius: 999px;
-  border: 1px solid transparent;
-  font-size: 11px;
-  font-weight: 700;
+  gap: 6px;
+  min-height: 40px;
+  padding: 8px 10px 10px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink-500);
+  font-size: 12.5px;
+  font-weight: 600;
   white-space: nowrap;
-  transition:
-    background 150ms var(--ease-snappy),
-    border-color 150ms var(--ease-snappy),
-    color 150ms var(--ease-snappy);
+  cursor: pointer;
+  transition: color 150ms var(--ease-snappy), border-color 150ms var(--ease-snappy);
 }
 
-/* Assinatura aplicada ao switcher: trilho laranja ancorado à esquerda do chip
-   ativo (mesma geometria da sidebar). O indicador é um span posicionado pelo
-   ChannelSwitcher — desliza 200ms ease-out-expo entre chips. */
-.inbox-chip { position: relative; }
-.inbox-chip-indicator {
-  position: absolute;
-  top: 50%;
-  width: var(--signature-rail-width);
-  border-radius: 0 3px 3px 0;
-  background: var(--orange-500);
-  transform: translateY(-50%);
-  transition: left 200ms var(--ease-out-expo), height 200ms var(--ease-out-expo), opacity 150ms var(--ease-out-expo);
-  pointer-events: none;
-  z-index: 1;
-}
-.inbox-channel-switcher { position: relative; }
-.inbox-chip.is-active {
-  background: color-mix(in srgb, var(--conn-color, var(--orange-500)) 18%, white);
-  border-color: var(--conn-color, var(--orange-500));
+.inbox-chip:hover {
   color: var(--ink-950);
-  box-shadow: var(--shadow-rest);
+  background: transparent;
+}
+
+.inbox-chip-indicator {
+  display: none;
+}
+
+.inbox-channel-switcher {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0 2px;
+  scrollbar-width: none;
+}
+
+.inbox-channel-switcher::-webkit-scrollbar {
+  display: none;
+}
+
+.inbox-chip.is-active {
+  color: var(--ink-950);
+  border-bottom-color: var(--conn-color, var(--orange-500));
+  background: transparent;
+  box-shadow: none;
+}
+
+.inbox-chip.is-active:hover {
+  background: transparent;
 }
 
 
 
-.inbox-chip:focus-visible {
-  outline: var(--focus-outline);
+.inbox-chip:focus-visible  { outline: none;
   outline-offset: 2px;
 }
 
@@ -852,21 +866,20 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
   border-radius: 999px;
-  background: var(--orange-700);
-  color: var(--night-ink-on-accent);
-  font-size: 11px;
-  font-weight: 700;
+  background: var(--orange-500);
+  color: #1a0e00;
+  font-size: 10.5px;
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
   flex-shrink: 0;
 }
 
 .inbox-chip.group {
-  color: var(--orange-700);
-  background: var(--orange-100);
+  color: var(--ink-500);
 }
 
 /* ---------- Messages ---------- */
@@ -901,10 +914,9 @@
   z-index: 0;
 }
 
-.inbox-messages[role="log"]:focus-visible {
-  outline: var(--focus-outline);
+.inbox-messages[role="log"]:focus-visible  { outline: none;
   outline-offset: -3px;
-  box-shadow: var(--focus-ring);
+  box-shadow: none;
 }
 
 .inbox-day {
@@ -1193,8 +1205,7 @@
 }
 
 
-.inbox-retry:focus-visible {
-  outline: var(--focus-outline);
+.inbox-retry:focus-visible  { outline: none;
   outline-offset: 2px;
 }
 
@@ -1278,8 +1289,7 @@
 }
 
 
-.inbox-document:focus-visible {
-  outline: var(--focus-outline);
+.inbox-document:focus-visible  { outline: none;
   outline-offset: 2px;
 }
 
@@ -1380,8 +1390,7 @@
   flex: 0 0 auto;
 }
 
-.inbox-textarea-wrap .inbox-attach:focus-visible {
-  outline: var(--focus-outline);
+.inbox-textarea-wrap .inbox-attach:focus-visible  { outline: none;
   outline-offset: 0;
 }
 
@@ -1389,7 +1398,7 @@
   /* Um anel só, colado na borda do pill (offset 0): outline + offset + sombra
      empilhados faziam o anel “torto”/duplo da print. */
   border-color: var(--orange-500);
-  box-shadow: var(--focus-ring);
+  box-shadow: none;
   outline: none;
 }
 
@@ -1462,8 +1471,7 @@
 }
 
 .inbox-back:focus-visible,
-.inbox-contact-panel-close:focus-visible {
-  outline: var(--focus-outline);
+.inbox-contact-panel-close:focus-visible  { outline: none;
   outline-offset: 2px;
 }
 
@@ -1615,12 +1623,10 @@
   transition: background 140ms var(--ease-snappy), border-color 140ms var(--ease-snappy);
 }
 
-.inbox-attach:focus {
-  outline: none;
+.inbox-attach:focus  { outline: none;
 }
 
-.inbox-attach:focus-visible {
-  outline: 3px solid var(--orange-600);
+.inbox-attach:focus-visible  { outline: none;
   outline-offset: 2px;
   border-color: var(--orange-500);
 }
@@ -1978,8 +1984,7 @@
   transition: background 140ms var(--ease-snappy);
 }
 
-.inbox-video .inbox-media-zoom:focus-visible {
-  outline: var(--focus-outline);
+.inbox-video .inbox-media-zoom:focus-visible  { outline: none;
   outline-offset: 2px;
 }
 
@@ -1998,8 +2003,7 @@
   text-align: left;
 }
 
-.inbox-media-zoom:focus-visible {
-  outline: var(--focus-outline);
+.inbox-media-zoom:focus-visible  { outline: none;
   outline-offset: 2px;
 }
 
@@ -2094,8 +2098,7 @@
   color: var(--ink-950);
 }
 
-.inbox-bubble-action:focus-visible {
-  outline: var(--focus-outline);
+.inbox-bubble-action:focus-visible  { outline: none;
   outline-offset: 2px;
 }
 
@@ -2138,8 +2141,7 @@
   resize: vertical;
 }
 
-.inbox-edit-input:focus-visible {
-  outline: var(--focus-outline);
+.inbox-edit-input:focus-visible  { outline: none;
   outline-offset: 2px;
 }
 

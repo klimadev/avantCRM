@@ -219,6 +219,7 @@ export function UnifiedConversationList({
   const connectionMap = useMemo(() => new Map(connections.map((c) => [c.id, c])), [connections]);
 
   const [filter, setFilter] = useState<ChatFilter>('all');
+  const [renderFilter, setRenderFilter] = useState<ChatFilter>('all');
   const [favorites, setFavorites] = useState<Set<string>>(() => loadFavorites());
 
   const toggleFavorite = useCallback((key: string) => {
@@ -244,23 +245,30 @@ export function UnifiedConversationList({
   const groupChats = useMemo(() => baseChats.filter((c) => c.isGroup || c.chatId.endsWith('@g.us')), [baseChats]);
   const individualChats = useMemo(
     () =>
-      filter === 'unread'
+      renderFilter === 'unread'
         ? unreadOnly
-        : filter === 'favorites'
+        : renderFilter === 'favorites'
           ? favoriteChats
-          : filter === 'groups'
+          : renderFilter === 'groups'
             ? groupChats
             : baseChats.filter((chat) => !chat.isGroup && !chat.chatId.endsWith('@g.us')),
-    [filter, baseChats, unreadOnly, favoriteChats, groupChats],
+    [renderFilter, baseChats, unreadOnly, favoriteChats, groupChats],
   );
+
+  // Troca de filtro: no mesmo clique, esvazia a área rolável e só então
+  // publica o novo filtro — sem fresta com lista antiga + empty juntos.
+  const applyFilter = (next: ChatFilter) => {
+    scrollRef.current?.scrollTo({ top: 0 });
+    setScrollTop(0);
+    setRenderFilter(next);
+    setFilter(next);
+  };
+
+  useEffect(() => {
+    setRenderFilter(filter);
+  }, [filter, chats]);
   const hasGroupsHidden = filter !== 'groups' && groupChats.length > 0;
   const unreadTotal = useMemo(() => unreadOnly.reduce((sum, c) => sum + (c.unreadCount ?? 0), 0), [unreadOnly]);
-  const filterCounts: Record<ChatFilter, number> = {
-    all: baseChats.filter((c) => !c.isGroup && !c.chatId.endsWith('@g.us')).length,
-    unread: unreadOnly.length,
-    favorites: favoriteChats.length,
-    groups: groupChats.length,
-  };
   const emptyFilterLabel =
     filter === 'unread'
       ? 'Nenhuma conversa não lida'
@@ -386,17 +394,11 @@ export function UnifiedConversationList({
             role="tab"
             aria-selected={filter === key}
             className={`inbox-chat-filter${filter === key ? ' is-active' : ''}`}
-            onClick={() => setFilter(key)}
+            onClick={() => applyFilter(key)}
           >
             {label}
             {key === 'unread' && unreadTotal > 0 && (
               <span className="inbox-chat-filter-count">{unreadTotal > 99 ? '99+' : unreadTotal}</span>
-            )}
-            {key !== 'unread' && filterCounts[key] > 0 && filter !== key && (
-              <span className="inbox-chat-filter-count is-soft">{filterCounts[key] > 99 ? '99+' : filterCounts[key]}</span>
-            )}
-            {key !== 'unread' && filterCounts[key] > 0 && filter === key && (
-              <span className="inbox-chat-filter-count is-soft">{filterCounts[key] > 99 ? '99+' : filterCounts[key]}</span>
             )}
           </button>
         ))}
@@ -477,7 +479,6 @@ export function UnifiedConversationList({
           </div>
         )}
       </div>
-      {hasGroupsHidden && <p className="inbox-groups-note">Grupos não aparecem aqui.</p>}
     </div>
   );
 }
