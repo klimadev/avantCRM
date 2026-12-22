@@ -1,0 +1,62 @@
+/* IA (F3): badgets, menu IA do inbox, follow-ups, agentes na equipe —
+   só o que não se resolve com classes existentes (button/input/field/chip). */
+.badge-ai { display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; border-radius: 999px; font-size: 10px; font-weight: 700; letter-spacing: .02em; background: color-mix(in srgb, var(--night-accent) 18%, transparent); color: var(--night-accent-strong); border: 1px solid color-mix(in srgb, var(--night-accent) 45%, transparent); vertical-align: middle; white-space: nowrap; }
+.badge-ai.campaign { background: var(--bg-subtle); color: var(--ink-500); border-color: var(--night-line-2); }
+.bubble-origin-badge { margin-right: 6px; }
+
+/* Select único no header da conversa: Modo humano + agentes. */
+.ai-chat-control { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 4px; min-width: 0; }
+.ai-chat-control select { height: 34px; padding: 0 8px; font-size: 12.5px; }
+.ai-mode-select { flex: 0 1 auto; width: min(220px, 42vw); min-width: 0; }
+.ai-chat-noagent { font-size: 12px; color: var(--ink-500); white-space: nowrap; }
+.ai-menu-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.ai-chat-hint { margin: 0; max-width: 320px; }
+.ai-chat-handoff { position: absolute; top: calc(100% + 8px); left: 0; right: 0; z-index: 30; }
+.ai-handoff-banner { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 12px; border-radius: 10px; background: color-mix(in srgb, var(--night-accent) 14%, transparent); border: 1px solid color-mix(in srgb, var(--night-accent) 40%, transparent); font-size: 12.5px; }
+.ai-handoff-banner .spacer { flex: 1; }
+
+.followup-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.followup-item { display: flex; align-items: flex-start; gap: 8px; padding: 10px; border: 1px solid var(--night-line); border-radius: 10px; background: var(--bg-subtle); }
+.followup-item-main { flex: 1; min-width: 0; }
+.followup-item-msg { margin: 0 0 2px; font-size: 13px; overflow-wrap: anywhere; }
+.followup-item-meta { margin: 0; font-size: 11.5px; color: var(--ink-500); }
+.followup-form { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; padding: 12px; border: 1px solid var(--night-line); border-radius: 12px; background: var(--bg-surface); }
+.followup-form textarea, .followup-form input, .contact-from-chat-form input, .contact-from-chat-form select { width: 100%; }
+.followup-quick { display: flex; flex-wrap: wrap; gap: 6px; }
+.followup-error { color: var(--night-rust, #e0654a); font-size: 12.5px; margin: 0; }
+.contact-from-chat-form { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; padding: 12px; border: 1px solid var(--night-line); border-radius: 12px; }
+.contact-from-chat-form h4 { margin: 0; font-size: 13px; }
+.contact-from-chat-form label { font-size: 12px; color: var(--ink-500); display: flex; flex-direction: column; gap: 4px; }
+
+.ai-agents-panel { display: flex; flex-direction: column; gap: 12px; }
+/* Linhas achatadas dentro do .team-card: hairline entre agentes, sem
+   card-dentro-de-card (sem borda lateral/radial duplicada). */
+.ai-agent-card { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px; border-top: 1px solid var(--night-line); background: var(--bg-surface); }
+.ai-agent-disable { color: var(--danger); }
+.ai-agent-disable:hover:not(:disabled) { background: var(--danger-bg); }
+.ai-agent-card-main { flex: 1; min-width: 200px; }
+.ai-agent-card-main strong { display: inline-flex; align-items: center; gap: 6px; }
+.ai-agent-card-meta { margin: 2px 0 0; font-size: 12px; color: var(--ink-500); }
+.ai-agent-card-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.ai-agent-kb { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px dashed var(--night-line-2); border-radius: 10px; }
+/* Upload KB: botão-alvo ≥44px sobre o input .sr-only (label htmlFor dispara o input). */
+.ai-kb-upload-disabled { pointer-events: none; opacity: .55; }
+/* Foco do input invisível espelhado no label visível (mesmo fundo de foco
+   do sheet, sem anel): só enquanto o input está habilitado. */
+.sheet-panel .ai-agent-kb input[type="file"].sr-only:focus-visible ~ div > label { background: var(--bg-subtle); }
+.ai-agent-kb .plain-note { margin: 0; }
+
+.agenda-followup-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px; border-radius: 6px; font-size: 11px; font-weight: 600; background: color-mix(in srgb, var(--night-accent) 16%, transparent); color: var(--night-accent-strong); border: 1px solid color-mix(in srgb, var(--night-accent) 40%, transparent); }
+.agenda-followup-detail { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid var(--night-line); border-radius: 10px; background: var(--bg-subtle); margin-bottom: 8px; }
+.agenda-followup-detail .msg { flex: 1; min-width: 180px; margin: 0; font-size: 13px; }
+.agenda-followup-detail .meta { font-size: 11.5px; color: var(--ink-500); }
+
+.ai-connection-pin { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ai-connection-pin select { min-width: 180px; }
+.campaign-ai-select { width: 100%; }
+/* Chips da análise (o painel do copilot vive no composer; ver inbox.css). */
+.copilot-handoff { margin: 0; font-size: 12px; color: var(--warning, #d97706); }
+.copilot-text { margin: 0; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; white-space: pre-wrap; }
+.copilot-analysis { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.copilot-chip { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; background: color-mix(in srgb, var(--night-accent) 16%, transparent); color: var(--night-accent-strong); }
+.copilot-next { margin: 0; flex-basis: 100%; font-size: 12.5px; color: var(--ink-700); }

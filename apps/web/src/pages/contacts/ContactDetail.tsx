@@ -7,6 +7,8 @@ import { apiRequest, errorMessage, fieldErrorsOf } from '../../lib/api';
 import { updateContactSchema } from '@avantcrm/contracts';
 import { FieldError, validateForm } from '../../components/FieldErrors';
 import { digits, docOf, followLabel, initials, lastTouchLabel, moneyCents } from './ContactsList';
+import { FollowUpList } from '../../components/ai/FollowUpList';
+import { useAuth } from '../../auth/auth-context';
 
 /* ── Split-view fiel à imagem do protótipo ────────────────────────────────
    Cabeçalho fixo (avatar, nome, cargo, documento) + 5 ações circulares +
@@ -34,6 +36,8 @@ function waHref(phone: string): string {
 }
 
 export function ContactDetail({ contact, profile, profileError, companies, ownerOptions, canEdit, canDelete, onClose, onSaved, onDelete, onToast, onRecordTouch }: ContactDetailProps) {
+  const { user } = useAuth();
+  const canUseAi = user?.role.permissions.includes('ia.use') ?? false;
   const [editing, setEditing] = useState(false);
   const [calCursor, setCalCursor] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
   const doc = docOf(contact);
@@ -157,6 +161,13 @@ export function ContactDetail({ contact, profile, profileError, companies, owner
                   picked={contact.nextFollowUp?.date ?? null}
                 />
               </section>
+
+              {canUseAi && (
+                <section className="sp-section" aria-label="Follow-ups automáticos">
+                  <h4>Follow-ups automáticos</h4>
+                  <FollowUpList match={(f) => f.contactId === contact.id} compact />
+                </section>
+              )}
             </>
           )}
         </div>

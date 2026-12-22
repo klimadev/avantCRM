@@ -163,20 +163,23 @@ export function useInboxSend(deps: UseInboxSendDeps) {
     // sem isso ela ordenava no meio da thread ou no topo).
     const lastTs = msgCacheRef.current.get(originKey)?.reduce((max, m) => Math.max(max, m.timestamp), 0) ?? 0;
     const baseTs = Math.max(now, lastTs + 1);
-    const items: OutboxItem[] = [
-      ...(text
-        ? [{ tempId: `temp-${now}-text`, text, attachments: [], quotedReply, chatId: origin.chatId, connectionId: origin.connectionId, chatName: origin.displayName }]
-        : []),
-      ...attachments.map((file, index) => ({
-        tempId: `temp-${now}-${index}`,
-        text,
-        attachments: [file],
-        quotedReply,
-        chatId: origin.chatId,
-        connectionId: origin.connectionId,
-        chatName: origin.displayName,
-      })),
-    ];
+    // Foto/vídeo com legenda vão em UMA mensagem de mídia por arquivo (o texto
+    // fica como legenda do primeiro), nunca texto separado seguido da foto.
+    // Vários anexos geram uma mensagem de mídia cada — nenhum é descartado.
+    // Sem anexo, é mensagem de texto.
+    const items: OutboxItem[] = attachments.length > 0
+      ? attachments.map((file, index) => ({
+          tempId: `temp-${now}-${index}`,
+          text: index === 0 ? text : '',
+          attachments: [file],
+          quotedReply: index === 0 ? quotedReply : null,
+          chatId: origin.chatId,
+          connectionId: origin.connectionId,
+          chatName: origin.displayName,
+        }))
+      : text
+        ? [{ tempId: `temp-${now}`, text, attachments: [], quotedReply, chatId: origin.chatId, connectionId: origin.connectionId, chatName: origin.displayName }]
+        : [];
     const optimistic: InboxMessageDto[] = items.map((item, index) => ({
       id: item.tempId,
       instance: origin.instanceName,

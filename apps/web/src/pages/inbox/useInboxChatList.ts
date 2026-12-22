@@ -4,13 +4,25 @@ import type {
   UnifiedConversationDto, UnifiedConversationsPageDto,
 } from '@avantcrm/contracts';
 import { apiRequest, errorMessage } from '../../lib/api';
-import { CHAT_LIMIT, SEARCH_DEBOUNCE_MS } from './inboxUtils';
+import { CHAT_LIMIT } from './inboxUtils';
+
+/** Paginação por offset pode repetir uma conversa quando sua última mensagem muda
+ * de posição entre páginas. A identidade composta é a única dona da linha. */
+export function mergeConversationPages(
+  previous: UnifiedConversationDto[],
+  incoming: UnifiedConversationDto[],
+): UnifiedConversationDto[] {
+  const merged = new Map(previous.map((chat) => [`${chat.connectionId ?? ''}|${chat.chatId}`, chat]));
+  for (const item of incoming) merged.set(`${item.connectionId ?? ''}|${item.chatId}`, item);
+  return [...merged.values()].sort((a, b) => (b.lastMessage?.timestamp ?? 0) - (a.lastMessage?.timestamp ?? 0));
+}
 
 /**
  * Conexões + lista de conversas do inbox (extraído do InboxPage na rodada 12):
- * carrega conexões, pagina/busca a lista (omnichannel ou por canal) e mantém
- * o estado de sincronização por conexão. A restauração do canal inicial
- * (URL/localStorage) permanece na página/deep-link.
+ * carrega conexões, pagina a lista (omnichannel ou por canal) e mantém
+ * o estado de sincronização por conexão. A busca textual é client-side na
+ * página (o `q` do gate não casa o displayName do CRM). A restauração do
+ * canal inicial (URL/localStorage) permanece na página/deep-link.
  */
 
 export interface UseInboxChatListDeps {
@@ -19,7 +31,6 @@ export interface UseInboxChatListDeps {
   setSearchQuery: (value: string) => void;
   setPageError: (error: string | null) => void;
   activeConnRef: RefObject<string | null>;
-  searchQueryRef: RefObject<string>;
   chatsLenRef: RefObject<number>;
   searchInputRef: RefObject<HTMLInputElement | null>;
 }
@@ -27,7 +38,7 @@ export interface UseInboxChatListDeps {
 export function useInboxChatList(deps: UseInboxChatListDeps) {
   const {
     activeConnectionId, searchQuery, setSearchQuery, setPageError,
-    activeConnRef, searchQueryRef, chatsLenRef, searchInputRef,
+    activeConnRef, chatsLenRef, searchInputRef,
   } = deps;
 
 
@@ -38,9 +49,11 @@ export function useInboxChatList(deps: UseInboxChatListDeps) {
   const [loadingChats, setLoadingChats] = useState(false);
   const [connectionsLoaded, setConnectionsLoaded] = useState(false);
   const [syncByConnection, setSyncByConnection] = useState<Record<string, InboxSyncStateDto>>({});
-  const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeConnection = useMemo(() => connections.find((c) => c.id === activeConnectionId) ?? null, [connections, activeConnectionId]);
   const chatsInFlightRef = useRef(false);
+  // Guarda de sequência: polling/load-more/busca concorrem; resposta antiga
+  // nunca sobrescreve a mais nova (era fonte de lista/contadores oscilando).
+  const chatsFetchSeqRef = useRef(0);
 
   const fetchConnections = useCallback(async () => {
     setLoadingConnections(true);
@@ -60,35 +73,30 @@ export function useInboxChatList(deps: UseInboxChatListDeps) {
     void fetchConnections();
   }, [fetchConnections]);
 
+  // A lista é buscada SEM `q`: o gate/Baileygate não casa o `displayName`
+  // resolvido no CRM (contato salvo > nome WhatsApp), então "Fabiano" voltava
+  // vazio do servidor. A busca textual filtra client-side sobre os dados já
+  // carregados (InboxPage.filteredChats), paginando até completar (abaixo).
   const fetchChatsPage = useCallback(async (append = false) => {
     const connectionId = activeConnRef.current;
-    const q = searchQueryRef.current;
+    const seq = ++chatsFetchSeqRef.current;
+    const isCurrent = () => seq === chatsFetchSeqRef.current;
     if (connectionId === null) {
       setLoadingChats(true);
       try {
         const qs = new URLSearchParams({
           limit: String(CHAT_LIMIT),
           offset: String(append ? chatsLenRef.current : 0),
-          q,
         });
         const data = await apiRequest<UnifiedConversationsPageDto>(`/api/inbox/conversations?${qs}`);
+        if (!isCurrent()) return;
         if (data.syncByConnection) setSyncByConnection(data.syncByConnection);
-        if (append) {
-          setChats((prev) => [...prev, ...data.conversations]);
-        } else {
-          setChats((prev) => {
-            const merged = new Map(prev.map((chat) => [`${chat.connectionId ?? ''}|${chat.chatId}`, chat]));
-            for (const item of data.conversations) merged.set(`${item.connectionId ?? ''}|${item.chatId}`, item);
-            return [...merged.values()].sort(
-              (a, b) => (b.lastMessage?.timestamp ?? 0) - (a.lastMessage?.timestamp ?? 0),
-            );
-          });
-        }
+        setChats((prev) => mergeConversationPages(prev, data.conversations));
         setChatsTotal(data.pagination.total);
       } catch (error) {
-        if (!append) setPageError(errorMessage(error));
+        if (!append && isCurrent()) setPageError(errorMessage(error));
       } finally {
-        setLoadingChats(false);
+        if (isCurrent()) setLoadingChats(false);
       }
       return;
     }
@@ -98,11 +106,11 @@ export function useInboxChatList(deps: UseInboxChatListDeps) {
       const qs = new URLSearchParams({
         limit: String(CHAT_LIMIT),
         offset: String(append ? chatsLenRef.current : 0),
-        q,
       });
       const data = await apiRequest<{ chats: InboxChatSummaryDto[]; pagination: { limit: number; offset: number; total: number }; sync?: InboxSyncStateDto }>(
         `/api/inbox/connections/${encodeURIComponent(connectionId)}/chats?${qs}`,
       );
+      if (!isCurrent()) return;
       if (data.sync) setSyncByConnection((prev) => ({ ...prev, [connectionId]: data.sync! }));
         const enriched: UnifiedConversationDto[] = data.chats.map((chat) => ({
         ...chat,
@@ -112,38 +120,24 @@ export function useInboxChatList(deps: UseInboxChatListDeps) {
         instanceName: activeConnection?.name ?? 'WhatsApp',
         icon: 'whatsapp' as const,
       }));
-      if (append) {
-        setChats((prev) => [...prev, ...enriched]);
-        } else {
-          setChats((prev) => {
-            const merged = new Map(prev.map((chat) => [`${chat.connectionId ?? ''}|${chat.chatId}`, chat]));
-            for (const item of enriched) merged.set(`${item.connectionId ?? ''}|${item.chatId}`, item);
-            return [...merged.values()].sort(
-              (a, b) => (b.lastMessage?.timestamp ?? 0) - (a.lastMessage?.timestamp ?? 0),
-            );
-          });
-        }
+      setChats((prev) => mergeConversationPages(prev, enriched));
       setChatsTotal(data.pagination.total);
     } catch (error) {
-      if (!append) setPageError(errorMessage(error));
+      if (!append && isCurrent()) setPageError(errorMessage(error));
     } finally {
-      setLoadingChats(false);
+      if (isCurrent()) setLoadingChats(false);
     }
   }, [activeConnection]);
 
   useEffect(() => {
     void fetchChatsPage();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- fetchChatsPage lê refs de valor atuais
-  }, [activeConnectionId, searchQuery]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fetchChatsPage lê refs de valor atuais; busca é client-side, não refetch
+  }, [activeConnectionId]);
 
   const handleSearchChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    // Só o termo muda: a lista carregada fica intacta (contadores não zeram) e
+    // o filtro client-side em InboxPage reage na hora, sem request novo.
     setSearchQuery(event.target.value);
-    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
-    searchDebounceRef.current = setTimeout(() => {
-      setChats([]);
-      setChatsTotal(0);
-      void fetchChatsPage();
-    }, SEARCH_DEBOUNCE_MS);
     if (event.target.value === '') {
       searchInputRef.current?.focus();
     }
@@ -151,10 +145,6 @@ export function useInboxChatList(deps: UseInboxChatListDeps) {
 
   const handleClearSearch = () => {
     setSearchQuery('');
-    setChats([]);
-    setChatsTotal(0);
-    clearTimeout(searchDebounceRef.current ?? undefined);
-    void fetchChatsPage();
     searchInputRef.current?.focus();
   };
 
@@ -165,6 +155,14 @@ export function useInboxChatList(deps: UseInboxChatListDeps) {
       chatsInFlightRef.current = false;
     });
   }, [fetchChatsPage, chatsTotal]);
+
+  // Com busca ativa, pagina até cobrir o total para o filtro client-side poder
+  // encontrar conversa fora da primeira página (endpoint/paginação existentes).
+  useEffect(() => {
+    if (!searchQuery.trim()) return;
+    if (chats.length === 0 || chats.length >= chatsTotal) return;
+    handleLoadMoreChats();
+  }, [searchQuery, chats.length, chatsTotal, handleLoadMoreChats]);
 
   return { connections, setConnections, chats, setChats, chatsTotal, setChatsTotal, loadingConnections, loadingChats, connectionsLoaded, syncByConnection, fetchConnections, fetchChatsPage, handleSearchChange, handleClearSearch, handleLoadMoreChats };
 }

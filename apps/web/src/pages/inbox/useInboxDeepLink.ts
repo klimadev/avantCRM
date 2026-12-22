@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type MutableRefObject, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { apiRequest } from '../../lib/api';
 import type {
@@ -29,10 +29,10 @@ export interface UseInboxDeepLinkDeps {
   setChats: React.Dispatch<React.SetStateAction<UnifiedConversationDto[]>>;
   selectedChat: UnifiedConversationDto | null;
   setSelectedChat: (chat: UnifiedConversationDto | null) => void;
-  setSendError: (error: string | null) => void;
   setMessages: React.Dispatch<React.SetStateAction<InboxMessageDto[]>>;
-  msgCacheRef: RefObject<Map<string, InboxMessageDto[]>>;
-  stickToBottomRef: MutableRefObject<boolean>;
+  setSendError: (error: string | null) => void;
+  /** Seleção da fonte da verdade (clique): URL + estado + cache + chatKeyRef. */
+  selectChat: (chat: UnifiedConversationDto) => void;
 }
 
 export function useInboxDeepLink(deps: UseInboxDeepLinkDeps) {
@@ -46,15 +46,18 @@ export function useInboxDeepLink(deps: UseInboxDeepLinkDeps) {
     setChats,
     selectedChat,
     setSelectedChat,
-    setSendError,
     setMessages,
-    msgCacheRef,
-    stickToBottomRef,
+    setSendError,
+    selectChat,
   } = deps;
 
   const [searchParams, setSearchParams] = useSearchParams();
   const urlChatId = searchParams.get('chat');
   const urlCanal = searchParams.get('canal');
+  // Alvo do deep-link já resolvido nesta rodada da URL (evita re-aplicar a
+  // mesma conversa a cada re-render de polling da lista).
+  const deepLinkResolvedRef = useRef<string | null>(null);
+  const observedDeepLinkRef = useRef<string | null>(null);
 
   // Harden (rodada 2): deep-link ?chat= que não resolve — chave do alvo falho,
   // pra mostrar aviso visível em vez de silêncio.
@@ -112,15 +115,30 @@ export function useInboxDeepLink(deps: UseInboxDeepLinkDeps) {
     const deepLinkKey = `${urlChatId}|${deepLinkConnId ?? ''}`;
     processingDeepLinkRef.current = true;
     if (deepLinkErrorRef.current !== deepLinkKey) { deepLinkErrorRef.current = null; setDeepLinkErrorKey(null); }
-    if (selectedChat?.chatId === urlChatId && (!deepLinkConnId || selectedChat.connectionId === deepLinkConnId)) { processingDeepLinkRef.current = false; return; }
+    // Clique muda a seleção antes do React Router publicar a URL: nesse
+    // render intermediário a URL antiga não pode reverter a thread. Já em
+    // voltar/avançar a URL mudou de verdade e volta a ser a fonte da verdade.
+    const urlChanged = observedDeepLinkRef.current !== deepLinkKey;
+    observedDeepLinkRef.current = deepLinkKey;
+    if (selectedChat && !urlChanged &&
+      !(selectedChat.chatId === urlChatId && (!deepLinkConnId || selectedChat.connectionId === deepLinkConnId))
+    ) {
+      processingDeepLinkRef.current = false;
+      return;
+    }
+    if (selectedChat?.chatId === urlChatId && (!deepLinkConnId || selectedChat.connectionId === deepLinkConnId)) {
+      deepLinkResolvedRef.current = deepLinkKey;
+      processingDeepLinkRef.current = false;
+      return;
+    }
     const found = chats.find((c) => c.chatId === urlChatId && (!deepLinkConnId || c.connectionId === deepLinkConnId));
     if (found) {
-      setSelectedChat(found);
+      // Centraliza na seleção: restaura cache/draft/outbox, atualiza chatKeyRef,
+      // busca foto preguiçosa e sincroniza a URL (sem loop: alvo já está nela).
+      selectChat(found);
       setSendError(null);
-      const cached = msgCacheRef.current?.get(`${found.connectionId ?? ''}|${found.chatId}`);
-      setMessages(cached ?? []);
-      stickToBottomRef.current = true;
       deepLinkFetchedRef.current = deepLinkKey;
+      deepLinkResolvedRef.current = deepLinkKey;
       processingDeepLinkRef.current = false;
       return;
     }
@@ -174,11 +192,12 @@ export function useInboxDeepLink(deps: UseInboxDeepLinkDeps) {
           if (cancelled || !conversation) continue;
           // Rejeita conexão divergente antes de selecionar (garante o canal solicitado).
           if (deepLinkConnId && conversation.connectionId !== deepLinkConnId) continue;
-          setSelectedChat(conversation);
+          // Centraliza na seleção (mesmo caminho do clique: cache/draft/outbox,
+          // chatKeyRef coerente, foto preguiçosa, URL sincronizada).
+          selectChat(conversation);
           setSendError(null);
-          const cached = msgCacheRef.current?.get(`${conversation.connectionId ?? ''}|${conversation.chatId}`);
-          setMessages(cached ?? []);
-          stickToBottomRef.current = true;
+          deepLinkFetchedRef.current = deepLinkKey;
+          deepLinkResolvedRef.current = deepLinkKey;
           setChats((prev) => (prev.some((c) => `${c.connectionId ?? ''}|${c.chatId}` === `${conversation.connectionId ?? ''}|${conversation.chatId}`) ? prev : [conversation, ...prev]));
           return;
         } catch {
@@ -192,11 +211,19 @@ export function useInboxDeepLink(deps: UseInboxDeepLinkDeps) {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [urlChatId, urlCanal, chats, selectedChat?.chatId, selectedChat?.connectionId, connectionsLoaded, activeConnectionId]);
+  }, [urlChatId, urlCanal, chats, selectedChat?.chatId, selectedChat?.connectionId, connectionsLoaded, activeConnectionId, selectChat]);
 
   // Deep-link sai da URL (popstate limpa chat=) ou resolve: libera a trava.
+  // Sem alvo na URL, nenhuma resolução fica marcada — a mesma conversa
+  // voltar a ser alvo da URL deve ser resolvida de novo.
   useEffect(() => {
-    if (!urlChatId) processingDeepLinkRef.current = false;
+    if (!urlChatId) {
+      processingDeepLinkRef.current = false;
+      deepLinkFetchedRef.current = null;
+      deepLinkErrorRef.current = null;
+      deepLinkResolvedRef.current = null;
+      setDeepLinkErrorKey(null);
+    }
   }, [urlChatId]);
 
   // INBOX-195: mudanças de canal na URL (sem mudar conversa) sincronizam a conexão ativa,
@@ -244,6 +271,7 @@ export function useInboxDeepLink(deps: UseInboxDeepLinkDeps) {
   const dismissDeepLinkError = () => {
     deepLinkErrorRef.current = null;
     deepLinkFetchedRef.current = null;
+    deepLinkResolvedRef.current = null;
     processingDeepLinkRef.current = false;
     setDeepLinkErrorKey(null);
   };
