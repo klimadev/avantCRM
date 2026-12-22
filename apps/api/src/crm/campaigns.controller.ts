@@ -5,12 +5,19 @@ import {
   createCampaignFromContactsSchema,
   createCampaignFromCsvSchema,
   createChannelConnectionSchema,
+  generatePendingMessagesSchema,
+  generateRecipientMessageSchema,
+  reviewRecipientSchema,
   updateCampaignSchema,
   type CampaignDto,
   type CampaignRecipientsQuery,
   type ChannelConnectionDto,
   type CreateCampaignResult,
   type CreateChannelConnectionInput,
+  type CampaignRecipientDto,
+  type GeneratePendingMessagesInput,
+  type GenerateRecipientMessageInput,
+  type ReviewRecipientInput,
   type RecipientPage,
   type UpdateCampaignInput,
   type UserDto,
@@ -104,6 +111,38 @@ export class CampaignsController {
   @RequirePermission('campaigns.manage')
   resume(@CurrentUser() actor: UserDto, @Param('id') id: string): Promise<CampaignDto> {
     return this.campaigns.resumeCampaign(actor, id);
+  }
+
+  @Post(':id/recipients/:recipientId/generate')
+  @RequirePermission('campaigns.manage')
+  generateRecipient(
+    @CurrentUser() actor: UserDto,
+    @Param('id') id: string,
+    @Param('recipientId') recipientId: string,
+    @Body(new ZodValidationPipe(generateRecipientMessageSchema)) input: GenerateRecipientMessageInput,
+  ): Promise<CampaignRecipientDto> {
+    return this.campaigns.generateRecipientMessage(actor, id, recipientId, input.aiAgentId);
+  }
+
+  @Post(':id/generate-pending')
+  @RequirePermission('campaigns.manage')
+  generatePending(
+    @CurrentUser() actor: UserDto,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(generatePendingMessagesSchema)) input: GeneratePendingMessagesInput,
+  ): Promise<{ generated: number; failed: number }> {
+    return this.campaigns.generatePendingMessages(actor, id, input.aiAgentId, input.limit ?? 50);
+  }
+
+  @Patch(':id/recipients/:recipientId/review')
+  @RequirePermission('campaigns.manage')
+  reviewRecipient(
+    @CurrentUser() actor: UserDto,
+    @Param('id') id: string,
+    @Param('recipientId') recipientId: string,
+    @Body(new ZodValidationPipe(reviewRecipientSchema)) input: ReviewRecipientInput,
+  ): Promise<CampaignRecipientDto> {
+    return this.campaigns.reviewRecipient(actor, id, recipientId, input);
   }
 
   @Get(':id/recipients')

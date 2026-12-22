@@ -61,15 +61,25 @@ export class CampaignsWorker implements OnModuleInit, OnModuleDestroy {
   ): Promise<void> {
     const apiKey = await this.campaignsService.getConnectionApiKey(campaign.connection.id);
     const baseUrl = campaign.connection.baseUrl.replace(/\/$/, '');
-    if (campaign.messageVariants.length === 0) throw new Error('Campanha sem variantes de mensagem');
+    const isAi = campaign.sendMode === 'ai';
+    if (!isAi && campaign.messageVariants.length === 0) throw new Error('Campanha sem variantes de mensagem');
+    // Modo IA auto: gera o texto de cada destinatário antes de reservar/enviar.
+    // Revisão obrigatória nunca chega aqui sem approve (trava também em reservePendingForSending).
+    if (isAi && campaign.reviewMode === 'auto') {
+      try { await this.campaignsService.generatePendingForWorker(campaign.id, campaign.dailyLimit); }
+      catch (error) { this.logger.warn(`Geração IA da campanha ${campaign.id} falhou: ${error instanceof Error ? error.message : String(error)}`); }
+    }
 
     while (campaign.status === 'running') {
       const [recipient] = await this.campaignsService.reservePendingForSending(campaign.id, 1);
       if (!recipient) break;
 
-      const variant = campaign.messageVariants[Math.floor(Math.random() * campaign.messageVariants.length)]!;
+      const variant = isAi ? 'IA' : campaign.messageVariants[Math.floor(Math.random() * campaign.messageVariants.length)]!;
       try {
-        const rendered = this.renderMessage(variant, recipient.context);
+        const rendered = isAi
+          ? (recipient.renderedMessage ?? recipient.aiMessage ?? '')
+          : this.renderMessage(variant, recipient.context);
+        if (isAi && !rendered.trim()) throw new Error('Mensagem IA ausente para o destinatário');
         this.db.update(campaignRecipients)
           .set({ chosenVariant: variant, renderedMessage: rendered, lastError: null })
           .where(and(eq(campaignRecipients.id, recipient.id), eq(campaignRecipients.status, 'sending')))

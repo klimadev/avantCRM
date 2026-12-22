@@ -6,7 +6,7 @@ import { toUserDto } from '../src/auth/user-dto.js';
 import { newId } from '../src/common/ids.js';
 import { encryptApiKey } from '../src/common/crypto.js';
 import { createDatabase, type AppDatabase } from '../src/database/database.js';
-import { campaignDailyUsage, campaignRecipients, campaigns, channelConnections, contacts, roles, users } from '../src/database/schema.js';
+import { aiAgents, campaignDailyUsage, campaignRecipients, campaigns, channelConnections, contacts, roles, users } from '../src/database/schema.js';
 import { seedDatabase } from '../src/database/seed.js';
 import { CampaignsService } from '../src/crm/campaigns.service.js';
 import { CampaignsWorker } from '../src/crm/campaigns.worker.js';
@@ -370,6 +370,7 @@ Lucas,11444444444,lucas@test.com,SC`;
         contactIds,
         dailyLimit: 10,
         messageVariants: ['Olá {{name}}, tudo bem?', 'Oi {{name}}, como vai?'],
+        timezone: 'America/Sao_Paulo', sendMode: 'template' as const, reviewMode: 'required' as const,
       });
 
       expect(result.campaign.name).toBe('Campanha Teste');
@@ -402,6 +403,7 @@ Lucas,11444444444,lucas@test.com,SC`;
         contactIds: [id1, id2],
         dailyLimit: 10,
         messageVariants: ['Test {{name}}'],
+        timezone: 'America/Sao_Paulo', sendMode: 'template' as const, reviewMode: 'required' as const,
       });
 
       expect(result.importSummary.created).toBe(1);
@@ -427,6 +429,7 @@ Lucas,11444444444,lucas@test.com,SC`;
         contactIds: [id1, id2],
         dailyLimit: 10,
         messageVariants: ['Test'],
+        timezone: 'America/Sao_Paulo', sendMode: 'template' as const, reviewMode: 'required' as const,
       });
 
       expect(result.importSummary.created).toBe(1);
@@ -444,6 +447,7 @@ Lucas,11444444444,lucas@test.com,SC`;
         contactIds: [contactRows[0]!.id],
         dailyLimit: 10,
         messageVariants: ['Test'],
+        timezone: 'America/Sao_Paulo', sendMode: 'template' as const, reviewMode: 'required' as const,
       });
 
       const afterCount = db.select({ count: count() }).from(contacts).get()?.count ?? 0;
@@ -467,6 +471,7 @@ Maria,11888888888,maria@test.com,RJ`;
         phoneColumn: 'phone',
         dailyLimit: 10,
         messageVariants: ['Olá {{name}} de {{city}}'],
+        timezone: 'America/Sao_Paulo', sendMode: 'template' as const, reviewMode: 'required' as const,
       }, file);
 
       expect(result.campaign.sourceType).toBe('csv');
@@ -488,6 +493,7 @@ João,11999999999,joao@test.com,SP,valor1`;
         phoneColumn: 'phone',
         dailyLimit: 10,
         messageVariants: ['{{customField}}'],
+        timezone: 'America/Sao_Paulo', sendMode: 'template' as const, reviewMode: 'required' as const,
       }, file);
 
       const recipients = await service.getRecipients(actor(owner), result.campaign.id, { page: 1, pageSize: 50 });
@@ -500,8 +506,9 @@ João,11999999999,joao@test.com,SP,valor1`;
         connectionId,
         name: 'Quoted CSV',
         sourceType: 'csv',
-        phoneColumn: 'telefone',
+        phoneColumn: 'telefone', dailyLimit: 10,
         messageVariants: ['Olá {{nome}}'],
+        timezone: 'America/Sao_Paulo', sendMode: 'template' as const, reviewMode: 'required' as const,
       }, { buffer: Buffer.from(csv), size: Buffer.byteLength(csv) });
 
       const recipients = await service.getRecipients(actor(owner), result.campaign.id, { page: 1, pageSize: 50 });
@@ -524,6 +531,7 @@ Maria,11999999999`;
         phoneColumn: 'phone',
         dailyLimit: 10,
         messageVariants: ['Test'],
+        timezone: 'America/Sao_Paulo', sendMode: 'template' as const, reviewMode: 'required' as const,
       }, file);
 
       expect(result.importSummary.created).toBe(1);
@@ -537,7 +545,8 @@ João,joao@test.com`;
       const file = { buffer: Buffer.from(csv), size: csv.length };
 
       await expect(service.createFromCsv(actor(owner), {
-        connectionId, name: 'Test', sourceType: 'csv', phoneColumn: 'phone', dailyLimit: 10, messageVariants: ['Test']
+        connectionId, name: 'Test', sourceType: 'csv', phoneColumn: 'phone', dailyLimit: 10, messageVariants: ['Test'],
+        timezone: 'America/Sao_Paulo', sendMode: 'template' as const, reviewMode: 'required' as const,
       }, file)).rejects.toThrow(BadRequestException);
     });
 
@@ -546,7 +555,8 @@ João,joao@test.com`;
       const file = { buffer: Buffer.from(csv), size: csv.length };
 
       const result = await service.createFromCsv(actor(owner), {
-        connectionId, name: 'Default Limit', sourceType: 'csv', phoneColumn: 'phone', messageVariants: ['Test']
+        connectionId, name: 'Default Limit', sourceType: 'csv', phoneColumn: 'phone', dailyLimit: 10, messageVariants: ['Test'],
+        timezone: 'America/Sao_Paulo', sendMode: 'template' as const, reviewMode: 'required' as const,
       }, file);
 
       expect(result.campaign.dailyLimit).toBe(10);
@@ -559,7 +569,8 @@ João,joao@test.com`;
     beforeEach(async () => {
       const result = await service.createFromContacts(actor(owner), {
         connectionId, name: 'CRUD Campaign', sourceType: 'contacts',
-        contactIds: [contactRows[0]!.id], dailyLimit: 10, messageVariants: ['Test {{name}}']
+        contactIds: [contactRows[0]!.id], dailyLimit: 10, messageVariants: ['Test {{name}}'],
+        timezone: 'America/Sao_Paulo', sendMode: 'template' as const, reviewMode: 'required' as const,
       });
       campaignId = result.campaign.id;
     });
@@ -624,7 +635,8 @@ João,joao@test.com`;
     beforeEach(async () => {
       const result = await service.createFromContacts(actor(owner), {
         connectionId, name: 'Recipient Campaign', sourceType: 'contacts',
-        contactIds: contactRows.slice(0, 5).map(c => c.id), dailyLimit: 10, messageVariants: ['Test']
+        contactIds: contactRows.slice(0, 5).map(c => c.id), dailyLimit: 10, messageVariants: ['Test'],
+        timezone: 'America/Sao_Paulo', sendMode: 'template' as const, reviewMode: 'required' as const,
       });
       campaignId = result.campaign.id;
     });
@@ -653,7 +665,8 @@ João,joao@test.com`;
     it('enforces daily limit', async () => {
       const result = await service.createFromContacts(actor(owner), {
         connectionId, name: 'Limit Test', sourceType: 'contacts',
-        contactIds: contactRows.slice(0, 15).map(c => c.id), dailyLimit: 5, messageVariants: ['Test']
+        contactIds: contactRows.slice(0, 15).map(c => c.id), dailyLimit: 5, messageVariants: ['Test'],
+        timezone: 'America/Sao_Paulo', sendMode: 'template' as const, reviewMode: 'required' as const,
       });
 
       // Use the campaign's timezone for the daily usage record
@@ -670,7 +683,8 @@ João,joao@test.com`;
     it('blocks campaign on 429 with Retry-After', async () => {
       const result = await service.createFromContacts(actor(owner), {
         connectionId, name: '429 Test', sourceType: 'contacts',
-        contactIds: [contactRows[0]!.id], dailyLimit: 10, messageVariants: ['Test']
+        contactIds: [contactRows[0]!.id], dailyLimit: 10, messageVariants: ['Test'],
+        timezone: 'America/Sao_Paulo', sendMode: 'template' as const, reviewMode: 'required' as const,
       });
 
       await service.blockCampaign(result.campaign.id, 60);
@@ -689,6 +703,7 @@ João,joao@test.com`;
         contactIds: contactRows.slice(0, 3).map((contact) => contact.id),
         dailyLimit: 2,
         messageVariants: ['Olá {{nome}}'],
+        timezone: 'America/Sao_Paulo', sendMode: 'template' as const, reviewMode: 'required' as const,
       });
       const fetchMock = vi.fn<typeof fetch>().mockImplementation(async () => new Response(JSON.stringify({ message: { id: 'provider-id' } }), { status: 201 }));
       vi.stubGlobal('fetch', fetchMock);
@@ -721,6 +736,7 @@ João,joao@test.com`;
         contactIds: contactRows.slice(0, 4).map((contact) => contact.id),
         dailyLimit: 2,
         messageVariants: ['Test'],
+        timezone: 'America/Sao_Paulo', sendMode: 'template' as const, reviewMode: 'required' as const,
       });
 
       const [first, second] = await Promise.all([
@@ -743,6 +759,7 @@ João,joao@test.com`;
         contactIds: contactRows.slice(0, 2).map((contact) => contact.id),
         dailyLimit: 10,
         messageVariants: ['Test'],
+        timezone: 'America/Sao_Paulo', sendMode: 'template' as const, reviewMode: 'required' as const,
       });
       const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 429, headers: { 'Retry-After': '120' } }));
       vi.stubGlobal('fetch', fetchMock);
@@ -765,6 +782,7 @@ João,joao@test.com`;
         contactIds: [contactRows[0]!.id],
         dailyLimit: 10,
         messageVariants: ['Olá {{coluna_inexistente}}'],
+        timezone: 'America/Sao_Paulo', sendMode: 'template' as const, reviewMode: 'required' as const,
       });
       const fetchMock = vi.fn<typeof fetch>();
       vi.stubGlobal('fetch', fetchMock);
@@ -784,6 +802,7 @@ João,joao@test.com`;
         contactIds: [contactRows[0]!.id],
         dailyLimit: 10,
         messageVariants: ['Test'],
+        timezone: 'America/Sao_Paulo', sendMode: 'template' as const, reviewMode: 'required' as const,
       });
       const fetchMock = vi.fn<typeof fetch>().mockRejectedValue(new DOMException('timeout', 'TimeoutError'));
       vi.stubGlobal('fetch', fetchMock);
@@ -802,7 +821,8 @@ João,joao@test.com`;
     it('recovers stuck sending recipients on restart', async () => {
       const result = await service.createFromContacts(actor(owner), {
         connectionId, name: 'Recovery Test', sourceType: 'contacts',
-        contactIds: contactRows.slice(0, 3).map(c => c.id), dailyLimit: 10, messageVariants: ['Test']
+        contactIds: contactRows.slice(0, 3).map(c => c.id), dailyLimit: 10, messageVariants: ['Test'],
+        timezone: 'America/Sao_Paulo', sendMode: 'template' as const, reviewMode: 'required' as const,
       });
 
       // Set one to sending (simulating crash mid-send)
@@ -821,7 +841,8 @@ João,joao@test.com`;
     it('marks interrupted sends uncertain even when the campaign is paused', async () => {
       const result = await service.createFromContacts(actor(owner), {
         connectionId, name: 'Recovery Test 2', sourceType: 'contacts',
-        contactIds: [contactRows[0]!.id], dailyLimit: 10, messageVariants: ['Test']
+        contactIds: [contactRows[0]!.id], dailyLimit: 10, messageVariants: ['Test'],
+        timezone: 'America/Sao_Paulo', sendMode: 'template' as const, reviewMode: 'required' as const,
       });
 
       db.update(campaigns).set({ status: 'paused' }).where(eq(campaigns.id, result.campaign.id)).run();
@@ -833,6 +854,84 @@ João,joao@test.com`;
       expect(recovered).toBe(1);
       const after = await service.getRecipients(actor(owner), result.campaign.id, { page: 1, pageSize: 50 });
       expect(after.items[0]!.status).toBe('failed');
+    });
+  });
+
+  describe('AI message/reply decoupling', () => {
+    function insertTestAgent(id: string, name: string) {
+      const userId = `${id}-user`;
+      db.insert(users).values({
+        id: userId, tenantId: owner.tenantId, teamId: owner.teamId, roleId: owner.role.id,
+        email: `${id}@test.local`, name: `${name} shadow`, initials: 'IA', color: '#000000',
+        isSuperAdmin: false, kind: 'ai', passwordHash: 'x',
+      }).run();
+      db.insert(aiAgents).values({
+        id, tenantId: owner.tenantId, userId, ownerId: owner.id, name,
+        model: 'test-model', instructions: '', kbText: '', kbFileName: null,
+        enabled: true, maxDealValueCents: 0,
+        createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+      }).run();
+      return id;
+    }
+
+    it('AI mode with message agent and NO reply agent creates (no auto-reply)', async () => {
+      const msgAgent = insertTestAgent('aia-msg-only', 'Mensagem');
+      const result = await service.createFromContacts(actor(owner), {
+        connectionId, name: 'IA Sem Resposta', sourceType: 'contacts',
+        contactIds: contactRows.slice(0, 1).map((c) => c.id), dailyLimit: 10,
+        timezone: 'America/Sao_Paulo', messageVariants: [],
+        sendMode: 'ai', reviewMode: 'required', aiBriefing: 'Apresente a proposta', aiAgentId: msgAgent,
+      });
+      expect(result.campaign.aiAgentId).toBe(msgAgent);
+      expect(result.campaign.replyAiAgentId).toBeNull();
+    });
+
+    it('message agent and reply agent may differ and persist independently', async () => {
+      const msgAgent = insertTestAgent('aia-msg2', 'Mensagem 2');
+      const replyAgent = insertTestAgent('aia-reply2', 'Respostas 2');
+      const result = await service.createFromContacts(actor(owner), {
+        connectionId, name: 'IA Agentes Distintos', sourceType: 'contacts',
+        contactIds: contactRows.slice(0, 1).map((c) => c.id), dailyLimit: 10,
+        timezone: 'America/Sao_Paulo', messageVariants: [],
+        sendMode: 'ai', reviewMode: 'required', aiBriefing: 'Objetivo', aiAgentId: msgAgent, replyAiAgentId: replyAgent,
+      });
+      expect(result.campaign.aiAgentId).toBe(msgAgent);
+      expect(result.campaign.replyAiAgentId).toBe(replyAgent);
+    });
+
+    it('template mode with reply agent only is allowed', async () => {
+      const replyAgent = insertTestAgent('aia-reply-only', 'Respostas');
+      const result = await service.createFromContacts(actor(owner), {
+        connectionId, name: 'Template Com Resposta IA', sourceType: 'contacts',
+        contactIds: contactRows.slice(0, 1).map((c) => c.id), dailyLimit: 10,
+        timezone: 'America/Sao_Paulo', messageVariants: ['Olá!'],
+        sendMode: 'template', reviewMode: 'required', aiBriefing: null, replyAiAgentId: replyAgent,
+      });
+      expect(result.campaign.replyAiAgentId).toBe(replyAgent);
+      expect(result.campaign.aiAgentId).toBeNull();
+    });
+
+    it('AI mode without MESSAGE agent is still rejected', async () => {
+      await expect(service.createFromContacts(actor(owner), {
+        connectionId, name: 'IA Sem Agente Msg', sourceType: 'contacts',
+        contactIds: contactRows.slice(0, 1).map((c) => c.id), dailyLimit: 10,
+        timezone: 'America/Sao_Paulo', messageVariants: [],
+        sendMode: 'ai', reviewMode: 'required', aiBriefing: 'objetivo',
+      })).rejects.toThrow(BadRequestException);
+    });
+
+    it('update can clear the reply agent with null', async () => {
+      const msgAgent = insertTestAgent('aia-msg3', 'Mensagem 3');
+      const replyAgent = insertTestAgent('aia-reply3', 'Respostas 3');
+      const created = await service.createFromContacts(actor(owner), {
+        connectionId, name: 'IA Para Limpar Resposta', sourceType: 'contacts',
+        contactIds: contactRows.slice(0, 1).map((c) => c.id), dailyLimit: 10,
+        timezone: 'America/Sao_Paulo', messageVariants: [],
+        sendMode: 'ai', reviewMode: 'required', aiBriefing: 'Objetivo', aiAgentId: msgAgent, replyAiAgentId: replyAgent,
+      });
+      const updated = await service.updateCampaign(actor(owner), created.campaign.id, { replyAiAgentId: null });
+      expect(updated.replyAiAgentId).toBeNull();
+      expect(updated.aiAgentId).toBe(msgAgent);
     });
   });
 
@@ -864,6 +963,7 @@ João,joao@test.com`;
         contactIds: [foreignContact!.id],
         dailyLimit: 10,
         messageVariants: ['Test'],
+        timezone: 'America/Sao_Paulo', sendMode: 'template' as const, reviewMode: 'required' as const,
       })).rejects.toThrow(BadRequestException);
     });
   });
