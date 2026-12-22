@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS users (
   initials TEXT NOT NULL,
   color TEXT NOT NULL,
   is_super_admin INTEGER NOT NULL DEFAULT 0,
+  kind TEXT NOT NULL DEFAULT 'human' CHECK(kind IN ('human', 'ai')),
   password_hash TEXT NOT NULL
 );
 CREATE UNIQUE INDEX IF NOT EXISTS users_email_unique ON users(email);
@@ -283,6 +284,7 @@ CREATE TABLE IF NOT EXISTS channel_connections (
   instance TEXT NOT NULL,
   provider TEXT NOT NULL DEFAULT 'baileygate',
   base_url TEXT NOT NULL,
+  ai_agent_id TEXT REFERENCES ai_agents(id),
   api_key_encrypted TEXT,
   phone TEXT,
   color TEXT NOT NULL DEFAULT '#2563EB',
@@ -303,6 +305,14 @@ CREATE TABLE IF NOT EXISTS campaigns (
   daily_limit INTEGER NOT NULL DEFAULT 10,
   timezone TEXT NOT NULL DEFAULT 'America/Sao_Paulo',
   message_variants TEXT NOT NULL,
+  ai_agent_id TEXT REFERENCES ai_agents(id),
+  reply_ai_agent_id TEXT REFERENCES ai_agents(id),
+  send_mode TEXT NOT NULL DEFAULT 'template' CHECK(send_mode IN ('template', 'ai')),
+  review_mode TEXT NOT NULL DEFAULT 'required' CHECK(review_mode IN ('required', 'auto')),
+  ai_briefing TEXT,
+  starts_at TEXT,
+  window_start_hour INTEGER,
+  window_end_hour INTEGER,
   blocked_until TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
@@ -319,10 +329,14 @@ CREATE TABLE IF NOT EXISTS campaign_recipients (
   phone TEXT NOT NULL,
   chat_id TEXT NOT NULL,
   context TEXT NOT NULL,
-  status TEXT NOT NULL CHECK(status IN ('pending', 'sending', 'sent', 'failed')) DEFAULT 'pending',
+  status TEXT NOT NULL CHECK(status IN ('pending', 'sending', 'sent', 'failed', 'replied', 'awaiting_review', 'rejected')) DEFAULT 'pending',
   attempts INTEGER NOT NULL DEFAULT 0,
   chosen_variant TEXT,
   rendered_message TEXT,
+  review_status TEXT NOT NULL DEFAULT 'none' CHECK(review_status IN ('none', 'awaiting', 'approved', 'rejected')),
+  ai_message TEXT,
+  reviewed_at TEXT,
+  replied_at TEXT,
   provider_message_id TEXT,
   sent_at TEXT,
   last_error TEXT
@@ -338,11 +352,116 @@ CREATE TABLE IF NOT EXISTS campaign_daily_usage (
   sent INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY(campaign_id, day)
 );
+CREATE TABLE IF NOT EXISTS ai_agents (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL REFERENCES tenants(id),
+  user_id TEXT NOT NULL REFERENCES users(id),
+  owner_id TEXT NOT NULL REFERENCES users(id),
+  name TEXT NOT NULL,
+  model TEXT NOT NULL,
+  instructions TEXT NOT NULL DEFAULT '',
+  kb_text TEXT NOT NULL DEFAULT '',
+  kb_file_name TEXT,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  max_deal_value_cents INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ai_agents_user_unique ON ai_agents(user_id);
+CREATE INDEX IF NOT EXISTS ai_agents_tenant_idx ON ai_agents(tenant_id);
+CREATE INDEX IF NOT EXISTS ai_agents_owner_idx ON ai_agents(owner_id);
+CREATE TABLE IF NOT EXISTS ai_chat_state (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL REFERENCES tenants(id),
+  connection_id TEXT NOT NULL REFERENCES channel_connections(id),
+  chat_id TEXT NOT NULL,
+  contact_id TEXT REFERENCES contacts(id),
+  agent_id TEXT REFERENCES ai_agents(id),
+  mode TEXT NOT NULL DEFAULT 'off' CHECK(mode IN ('off', 'ai', 'human', 'handoff')),
+  handoff_reason TEXT,
+  last_seen_provider_msg_id TEXT,
+  last_incoming_at TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ai_chat_state_connection_chat_unique ON ai_chat_state(connection_id, chat_id);
+CREATE INDEX IF NOT EXISTS ai_chat_state_tenant_idx ON ai_chat_state(tenant_id);
+CREATE TABLE IF NOT EXISTS message_origins (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL REFERENCES tenants(id),
+  connection_id TEXT NOT NULL REFERENCES channel_connections(id),
+  provider_message_id TEXT NOT NULL,
+  origin TEXT NOT NULL CHECK(origin IN ('human', 'ai', 'campaign')),
+  actor_id TEXT REFERENCES users(id),
+  created_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS message_origins_connection_provider_unique ON message_origins(connection_id, provider_message_id);
+CREATE INDEX IF NOT EXISTS message_origins_provider_idx ON message_origins(provider_message_id);
+CREATE TABLE IF NOT EXISTS follow_ups (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL REFERENCES tenants(id),
+  contact_id TEXT REFERENCES contacts(id),
+  connection_id TEXT NOT NULL REFERENCES channel_connections(id),
+  chat_id TEXT NOT NULL,
+  message TEXT NOT NULL,
+  run_at TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'sent', 'cancelled', 'failed')),
+  idempotency_key TEXT UNIQUE,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  created_by TEXT NOT NULL REFERENCES users(id),
+  sent_at TEXT,
+  cancelled_reason TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS follow_ups_status_run_idx ON follow_ups(status, run_at);
+CREATE INDEX IF NOT EXISTS follow_ups_tenant_run_idx ON follow_ups(tenant_id, run_at);
+CREATE TABLE IF NOT EXISTS webhook_deliveries (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT REFERENCES tenants(id),
+  connection_id TEXT REFERENCES channel_connections(id),
+  provider_message_id TEXT,
+  event TEXT NOT NULL,
+  instance TEXT NOT NULL,
+  received_at TEXT NOT NULL,
+  processed_at TEXT,
+  status TEXT NOT NULL CHECK(status IN ('received', 'processed', 'ignored', 'failed')),
+  error TEXT
+);
 UPDATE roles SET permissions = json_insert(permissions, '$[#]', 'campaigns.view')
 WHERE level = 4 AND NOT EXISTS (SELECT 1 FROM json_each(roles.permissions) WHERE json_each.value = 'campaigns.view');
 UPDATE roles SET permissions = json_insert(permissions, '$[#]', 'campaigns.manage')
 WHERE level = 4 AND NOT EXISTS (SELECT 1 FROM json_each(roles.permissions) WHERE json_each.value = 'campaigns.manage');
-PRAGMA user_version = 7;
+UPDATE roles SET permissions = json_insert(permissions, '$[#]', 'ia.manage')
+WHERE level = 4 AND NOT EXISTS (SELECT 1 FROM json_each(roles.permissions) WHERE json_each.value = 'ia.manage');
+UPDATE roles SET permissions = json_insert(permissions, '$[#]', 'ia.use')
+WHERE level = 4 AND NOT EXISTS (SELECT 1 FROM json_each(roles.permissions) WHERE json_each.value = 'ia.use');
+CREATE TABLE IF NOT EXISTS ai_llm_calls (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL REFERENCES tenants(id),
+  agent_id TEXT REFERENCES ai_agents(id),
+  run_id TEXT NOT NULL,
+  connection_id TEXT NOT NULL REFERENCES channel_connections(id),
+  chat_id TEXT NOT NULL,
+  contact_id TEXT REFERENCES contacts(id),
+  model TEXT NOT NULL,
+  step INTEGER NOT NULL,
+  attempt INTEGER NOT NULL,
+  max_completion_tokens INTEGER NOT NULL,
+  finish_reason TEXT,
+  outcome TEXT NOT NULL CHECK(outcome IN ('ok','empty','length','provider_error','timeout','no_tools','no_choice')),
+  prompt_tokens INTEGER,
+  completion_tokens INTEGER,
+  total_tokens INTEGER,
+  content_chars INTEGER NOT NULL DEFAULT 0,
+  tool_call_count INTEGER NOT NULL DEFAULT 0,
+  latency_ms INTEGER NOT NULL,
+  error TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ai_llm_calls_run_idx ON ai_llm_calls(run_id);
+CREATE INDEX IF NOT EXISTS ai_llm_calls_tenant_created_idx ON ai_llm_calls(tenant_id, created_at);
+CREATE INDEX IF NOT EXISTS ai_llm_calls_created_idx ON ai_llm_calls(created_at);
+PRAGMA user_version = 11;
 `;
 
 const columnMigrations = [
@@ -380,6 +499,23 @@ const columnMigrations = [
   ['deal_products', 'quantity', "ALTER TABLE deal_products ADD COLUMN quantity INTEGER NOT NULL DEFAULT 1"],
   ['channel_connections', 'deleted_at', "ALTER TABLE channel_connections ADD COLUMN deleted_at TEXT"],
   ['channel_connections', 'provider', "ALTER TABLE channel_connections ADD COLUMN provider TEXT NOT NULL DEFAULT 'baileygate'"],
+  ['users', 'kind', "ALTER TABLE users ADD COLUMN kind TEXT NOT NULL DEFAULT 'human' CHECK(kind IN ('human', 'ai'))"],
+  ['channel_connections', 'ai_agent_id', "ALTER TABLE channel_connections ADD COLUMN ai_agent_id TEXT REFERENCES ai_agents(id)"],
+  ['channel_connections', 'webhook_secret', "ALTER TABLE channel_connections ADD COLUMN webhook_secret TEXT"],
+  ['campaigns', 'ai_agent_id', "ALTER TABLE campaigns ADD COLUMN ai_agent_id TEXT REFERENCES ai_agents(id)"],
+  ['campaigns', 'reply_ai_agent_id', "ALTER TABLE campaigns ADD COLUMN reply_ai_agent_id TEXT REFERENCES ai_agents(id)"],
+  ['campaigns', 'send_mode', "ALTER TABLE campaigns ADD COLUMN send_mode TEXT NOT NULL DEFAULT 'template'"],
+  ['campaigns', 'review_mode', "ALTER TABLE campaigns ADD COLUMN review_mode TEXT NOT NULL DEFAULT 'required'"],
+  ['campaigns', 'ai_briefing', "ALTER TABLE campaigns ADD COLUMN ai_briefing TEXT"],
+  ['campaigns', 'starts_at', "ALTER TABLE campaigns ADD COLUMN starts_at TEXT"],
+  ['campaigns', 'window_start_hour', "ALTER TABLE campaigns ADD COLUMN window_start_hour INTEGER"],
+  ['campaigns', 'window_end_hour', "ALTER TABLE campaigns ADD COLUMN window_end_hour INTEGER"],
+  ['campaign_recipients', 'replied_at', "ALTER TABLE campaign_recipients ADD COLUMN replied_at TEXT"],
+  ['campaign_recipients', 'review_status', "ALTER TABLE campaign_recipients ADD COLUMN review_status TEXT NOT NULL DEFAULT 'none'"],
+  ['campaign_recipients', 'ai_message', "ALTER TABLE campaign_recipients ADD COLUMN ai_message TEXT"],
+  ['campaign_recipients', 'reviewed_at', "ALTER TABLE campaign_recipients ADD COLUMN reviewed_at TEXT"],
+  ['ai_agents', 'max_deal_value_cents', "ALTER TABLE ai_agents ADD COLUMN max_deal_value_cents INTEGER NOT NULL DEFAULT 0"],
+  ['webhook_deliveries', 'provider_message_id', "ALTER TABLE webhook_deliveries ADD COLUMN provider_message_id TEXT"],
 ] as const;
 
 function columnIsNotNull(db: AppDatabase, table: string, column: string): boolean {
@@ -404,7 +540,14 @@ export function migrateDatabase(db: AppDatabase): void {
     db.$client.exec(migration);
     for (const [table, column, ddl] of columnMigrations) {
       const columns = db.$client.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>;
-      if (!columns.some((row) => row.name === column)) db.$client.exec(ddl);
+      const justAdded = !columns.some((row) => row.name === column);
+      if (justAdded) db.$client.exec(ddl);
+      // reply_ai_agent_id: backfill só quando a coluna acaba de ser criada —
+      // campanhas existentes herdam o agente de mensagem (comportamento legado).
+      // Nunca re-preenche depois: reply_ai_agent_id apagado intencionalmente fica nulo.
+      if (justAdded && table === 'campaigns' && column === 'reply_ai_agent_id') {
+        db.$client.exec(`UPDATE campaigns SET reply_ai_agent_id = ai_agent_id`);
+      }
     }
 
     // Upgrade channel_connections if needed (old schema: no owner_id, api_key_encrypted NOT NULL, no phone/color)
@@ -415,6 +558,8 @@ export function migrateDatabase(db: AppDatabase): void {
     const hasColor = ccColumns.some((c) => c.name === 'color');
     const hasDeletedAt = ccColumns.some((c) => c.name === 'deleted_at');
     const hasProvider = ccColumns.some((c) => c.name === 'provider');
+    const aiAgentIdPresent = ccColumns.some((c) => c.name === 'ai_agent_id');
+    const webhookSecretPresent = ccColumns.some((c) => c.name === 'webhook_secret');
 
     if (!hasOwnerId || apiKeyNotNull || !hasPhone || !hasColor || !hasDeletedAt || !hasProvider) {
       const ownerLookup = `(
@@ -429,6 +574,8 @@ export function migrateDatabase(db: AppDatabase): void {
       const colorExpression = hasColor ? 'cc.color' : `'#2563EB'`;
       const deletedAtExpression = hasDeletedAt ? 'cc.deleted_at' : 'NULL';
       const providerExpression = hasProvider ? `COALESCE(NULLIF(cc.provider, ''), 'baileygate')` : `'baileygate'`;
+      const aiAgentIdExpression = aiAgentIdPresent ? 'cc.ai_agent_id' : 'NULL';
+      const webhookSecretExpression = webhookSecretPresent ? 'cc.webhook_secret' : 'NULL';
 
       db.$client.exec(`
         CREATE TABLE channel_connections_new (
@@ -439,6 +586,8 @@ export function migrateDatabase(db: AppDatabase): void {
           instance TEXT NOT NULL,
           provider TEXT NOT NULL DEFAULT 'baileygate',
           base_url TEXT NOT NULL,
+          ai_agent_id TEXT REFERENCES ai_agents(id),
+          webhook_secret TEXT,
           api_key_encrypted TEXT,
           phone TEXT,
           color TEXT NOT NULL DEFAULT '#2563EB',
@@ -449,8 +598,8 @@ export function migrateDatabase(db: AppDatabase): void {
       `);
 
       db.$client.exec(`
-        INSERT INTO channel_connections_new (id, tenant_id, owner_id, name, instance, provider, base_url, api_key_encrypted, phone, color, status, created_at, deleted_at)
-        SELECT cc.id, cc.tenant_id, ${ownerExpression}, cc.name, cc.instance, ${providerExpression}, cc.base_url,
+        INSERT INTO channel_connections_new (id, tenant_id, owner_id, name, instance, provider, base_url, ai_agent_id, webhook_secret, api_key_encrypted, phone, color, status, created_at, deleted_at)
+        SELECT cc.id, cc.tenant_id, ${ownerExpression}, cc.name, cc.instance, ${providerExpression}, cc.base_url, ${aiAgentIdExpression}, ${webhookSecretExpression},
           cc.api_key_encrypted, ${phoneExpression}, ${colorExpression}, cc.status, cc.created_at, ${deletedAtExpression}
         FROM channel_connections cc
       `);
@@ -460,6 +609,35 @@ export function migrateDatabase(db: AppDatabase): void {
       db.$client.exec(`CREATE INDEX IF NOT EXISTS channel_connections_tenant_idx ON channel_connections(tenant_id)`);
     }
     db.$client.exec(`CREATE INDEX IF NOT EXISTS channel_connections_owner_idx ON channel_connections(owner_id)`);
+    // Dedup webhook por mensagem do provedor (B1) + unicidade de instance ativa (I1).
+    // Índices parciais aditivos; se um DB legado já tiver duplicatas a criação falha —
+    // ignoramos (dedup em código por lastSeenProviderMsgId segue valendo) em vez de
+    // derrubar a migração inteira. Pendência: limpar duplicatas legadas e recriar.
+    try { db.$client.exec(`CREATE UNIQUE INDEX IF NOT EXISTS webhook_deliveries_conn_provider_unique ON webhook_deliveries(connection_id, provider_message_id) WHERE provider_message_id IS NOT NULL`); } catch { /* duplicatas legadas */ }
+    try { db.$client.exec(`CREATE UNIQUE INDEX IF NOT EXISTS channel_connections_instance_active_unique ON channel_connections(instance) WHERE deleted_at IS NULL AND provider = 'baileygate'`); } catch { /* duplicatas legadas */ }
+    // follow_ups: claim atômico pending→sending (I4) exige 'sending' no CHECK.
+    const followUpsSql = (db.$client.prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'follow_ups'`).get() as { sql?: string } | undefined)?.sql ?? '';
+    if (!followUpsSql.includes("'sending'")) {
+      const followUpCols = ['id', 'tenant_id', 'contact_id', 'connection_id', 'chat_id', 'message', 'run_at', 'status', 'idempotency_key', 'attempts', 'created_by', 'sent_at', 'cancelled_reason', 'created_at'];
+      relaxNotNull(db, 'follow_ups', `CREATE TABLE follow_ups_new (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL REFERENCES tenants(id),
+        contact_id TEXT REFERENCES contacts(id),
+        connection_id TEXT NOT NULL REFERENCES channel_connections(id),
+        chat_id TEXT NOT NULL,
+        message TEXT NOT NULL,
+        run_at TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'sending', 'sent', 'cancelled', 'failed')),
+        idempotency_key TEXT UNIQUE,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        created_by TEXT NOT NULL REFERENCES users(id),
+        sent_at TEXT,
+        cancelled_reason TEXT,
+        created_at TEXT NOT NULL
+      )`, followUpCols);
+      db.$client.exec('CREATE INDEX IF NOT EXISTS follow_ups_status_run_idx ON follow_ups(status, run_at)');
+      db.$client.exec('CREATE INDEX IF NOT EXISTS follow_ups_tenant_run_idx ON follow_ups(tenant_id, run_at)');
+    }
     if (columnIsNotNull(db, 'contacts', 'company_pj_id')) {
       relaxNotNull(db, 'contacts', `CREATE TABLE contacts_new (
         id TEXT PRIMARY KEY,
@@ -488,6 +666,34 @@ export function migrateDatabase(db: AppDatabase): void {
         segment TEXT NOT NULL
       )`, ['id', 'tenant_id', 'razao', 'document_type', 'cnpj', 'cpf', 'segment']);
       db.$client.exec('CREATE UNIQUE INDEX IF NOT EXISTS companies_tenant_document_unique ON companies(tenant_id, document_type, cnpj, cpf)');
+    }
+    // campaign_recipients: aceitar novos status no CHECK quando o DDL antigo não os tem.
+    const recipientsSql = (db.$client.prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'campaign_recipients'`).get() as { sql?: string } | undefined)?.sql ?? '';
+    if (!recipientsSql.includes("'awaiting_review'")) {
+      const recipientsCols = ['id', 'campaign_id', 'contact_id', 'phone', 'chat_id', 'context', 'status', 'attempts', 'chosen_variant', 'rendered_message', 'review_status', 'ai_message', 'reviewed_at', 'replied_at', 'provider_message_id', 'sent_at', 'last_error'];
+      relaxNotNull(db, 'campaign_recipients', `CREATE TABLE campaign_recipients_new (
+        id TEXT PRIMARY KEY,
+        campaign_id TEXT NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+        contact_id TEXT REFERENCES contacts(id),
+        phone TEXT NOT NULL,
+        chat_id TEXT NOT NULL,
+        context TEXT NOT NULL,
+        status TEXT NOT NULL CHECK(status IN ('pending', 'sending', 'sent', 'failed', 'replied', 'awaiting_review', 'rejected')) DEFAULT 'pending',
+        attempts INTEGER NOT NULL DEFAULT 0,
+        chosen_variant TEXT,
+        rendered_message TEXT,
+        review_status TEXT NOT NULL DEFAULT 'none' CHECK(review_status IN ('none', 'awaiting', 'approved', 'rejected')),
+        ai_message TEXT,
+        reviewed_at TEXT,
+        replied_at TEXT,
+        provider_message_id TEXT,
+        sent_at TEXT,
+        last_error TEXT
+      )`, recipientsCols);
+      db.$client.exec('CREATE INDEX IF NOT EXISTS campaign_recipients_campaign_idx ON campaign_recipients(campaign_id)');
+      db.$client.exec('CREATE INDEX IF NOT EXISTS campaign_recipients_status_idx ON campaign_recipients(status)');
+      db.$client.exec('CREATE INDEX IF NOT EXISTS campaign_recipients_phone_idx ON campaign_recipients(phone)');
+      db.$client.exec('CREATE UNIQUE INDEX IF NOT EXISTS campaign_recipients_campaign_phone_unique ON campaign_recipients(campaign_id, phone)');
     }
     db.$client.exec('COMMIT');
   } catch (error) {

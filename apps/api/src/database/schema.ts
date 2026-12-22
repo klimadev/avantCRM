@@ -1,5 +1,5 @@
 import type { DataScope, DealStatus, FinancialStatus, Permission, Plan } from '@avantcrm/contracts';
-import { relations } from 'drizzle-orm';
+import { relations, sql } from 'drizzle-orm';
 import {
   index,
   integer,
@@ -57,6 +57,7 @@ export const users = sqliteTable('users', {
   initials: text('initials').notNull(),
   color: text('color').notNull(),
   isSuperAdmin: integer('is_super_admin', { mode: 'boolean' }).notNull().default(false),
+  kind: text('kind', { enum: ['human', 'ai'] }).notNull().default('human'),
   passwordHash: text('password_hash').notNull(),
   managerId: text('manager_id'),
   lastLoginAt: text('last_login_at'),
@@ -357,6 +358,8 @@ export const channelConnections = sqliteTable('channel_connections', {
   instance: text('instance').notNull(),
   provider: text('provider', { enum: ['baileygate', 'instagram'] }).notNull().default('baileygate'),
   baseUrl: text('base_url').notNull(),
+  aiAgentId: text('ai_agent_id').references(() => aiAgents.id),
+  webhookSecret: text('webhook_secret'),
   apiKeyEncrypted: text('api_key_encrypted'),
   phone: text('phone'),
   color: text('color').notNull().default('#2563EB'),
@@ -380,6 +383,15 @@ export const campaigns = sqliteTable('campaigns', {
   dailyLimit: integer('daily_limit').notNull().default(10),
   timezone: text('timezone').notNull().default('America/Sao_Paulo'),
   messageVariants: text('message_variants', { mode: 'json' }).notNull().$type<string[]>(),
+  aiAgentId: text('ai_agent_id').references(() => aiAgents.id),
+  /** Agente de resposta automática: nulo = campanha não força IA nas respostas. */
+  replyAiAgentId: text('reply_ai_agent_id').references(() => aiAgents.id),
+  sendMode: text('send_mode', { enum: ['template', 'ai'] }).notNull().default('template'),
+  reviewMode: text('review_mode', { enum: ['required', 'auto'] }).notNull().default('required'),
+  aiBriefing: text('ai_briefing'),
+  startsAt: text('starts_at'),
+  windowStartHour: integer('window_start_hour'),
+  windowEndHour: integer('window_end_hour'),
   blockedUntil: text('blocked_until'),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
@@ -398,10 +410,14 @@ export const campaignRecipients = sqliteTable('campaign_recipients', {
   phone: text('phone').notNull(),
   chatId: text('chat_id').notNull(),
   context: text('context', { mode: 'json' }).notNull().$type<Record<string, string>>(),
-  status: text('status', { enum: ['pending', 'sending', 'sent', 'failed'] }).notNull().default('pending'),
+  status: text('status', { enum: ['pending', 'sending', 'sent', 'failed', 'replied', 'awaiting_review', 'rejected'] }).notNull().default('pending'),
   attempts: integer('attempts').notNull().default(0),
   chosenVariant: text('chosen_variant'),
   renderedMessage: text('rendered_message'),
+  reviewStatus: text('review_status', { enum: ['none', 'awaiting', 'approved', 'rejected'] }).notNull().default('none'),
+  aiMessage: text('ai_message'),
+  reviewedAt: text('reviewed_at'),
+  repliedAt: text('replied_at'),
   providerMessageId: text('provider_message_id'),
   sentAt: text('sent_at'),
   lastError: text('last_error'),
@@ -410,6 +426,121 @@ export const campaignRecipients = sqliteTable('campaign_recipients', {
   index('campaign_recipients_status_idx').on(table.status),
   index('campaign_recipients_phone_idx').on(table.phone),
   uniqueIndex('campaign_recipients_campaign_phone_unique').on(table.campaignId, table.phone),
+]);
+
+export const aiAgents = sqliteTable('ai_agents', {
+  id: text('id').primaryKey(),
+  tenantId: text('tenant_id').notNull().references(() => tenants.id),
+  userId: text('user_id').notNull().references(() => users.id),
+  ownerId: text('owner_id').notNull().references(() => users.id),
+  name: text('name').notNull(),
+  model: text('model').notNull(),
+  instructions: text('instructions').notNull().default(''),
+  kbText: text('kb_text').notNull().default(''),
+  kbFileName: text('kb_file_name'),
+  enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
+  maxDealValueCents: integer('max_deal_value_cents').notNull().default(0),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+}, (table) => [
+  uniqueIndex('ai_agents_user_unique').on(table.userId),
+  index('ai_agents_tenant_idx').on(table.tenantId),
+  index('ai_agents_owner_idx').on(table.ownerId),
+]);
+
+export const aiChatState = sqliteTable('ai_chat_state', {
+  id: text('id').primaryKey(),
+  tenantId: text('tenant_id').notNull().references(() => tenants.id),
+  connectionId: text('connection_id').notNull().references(() => channelConnections.id),
+  chatId: text('chat_id').notNull(),
+  contactId: text('contact_id').references(() => contacts.id),
+  agentId: text('agent_id').references(() => aiAgents.id),
+  mode: text('mode', { enum: ['off', 'ai', 'human', 'handoff'] }).notNull().default('off'),
+  handoffReason: text('handoff_reason'),
+  lastSeenProviderMsgId: text('last_seen_provider_msg_id'),
+  lastIncomingAt: text('last_incoming_at'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+}, (table) => [
+  uniqueIndex('ai_chat_state_connection_chat_unique').on(table.connectionId, table.chatId),
+  index('ai_chat_state_tenant_idx').on(table.tenantId),
+]);
+
+export const messageOrigins = sqliteTable('message_origins', {
+  id: text('id').primaryKey(),
+  tenantId: text('tenant_id').notNull().references(() => tenants.id),
+  connectionId: text('connection_id').notNull().references(() => channelConnections.id),
+  providerMessageId: text('provider_message_id').notNull(),
+  origin: text('origin', { enum: ['human', 'ai', 'campaign'] }).notNull(),
+  actorId: text('actor_id').references(() => users.id),
+  createdAt: text('created_at').notNull(),
+}, (table) => [
+  uniqueIndex('message_origins_connection_provider_unique').on(table.connectionId, table.providerMessageId),
+  index('message_origins_provider_idx').on(table.providerMessageId),
+]);
+
+export const followUps = sqliteTable('follow_ups', {
+  id: text('id').primaryKey(),
+  tenantId: text('tenant_id').notNull().references(() => tenants.id),
+  contactId: text('contact_id').references(() => contacts.id),
+  connectionId: text('connection_id').notNull().references(() => channelConnections.id),
+  chatId: text('chat_id').notNull(),
+  message: text('message').notNull(),
+  runAt: text('run_at').notNull(),
+  status: text('status', { enum: ['pending', 'sending', 'sent', 'cancelled', 'failed'] }).notNull().default('pending'),
+  idempotencyKey: text('idempotency_key').unique(),
+  attempts: integer('attempts').notNull().default(0),
+  createdBy: text('created_by').notNull().references(() => users.id),
+  sentAt: text('sent_at'),
+  cancelledReason: text('cancelled_reason'),
+  createdAt: text('created_at').notNull(),
+}, (table) => [
+  index('follow_ups_status_run_idx').on(table.status, table.runAt),
+  index('follow_ups_tenant_run_idx').on(table.tenantId, table.runAt),
+]);
+
+export const webhookDeliveries = sqliteTable('webhook_deliveries', {
+  id: text('id').primaryKey(),
+  tenantId: text('tenant_id').references(() => tenants.id),
+  connectionId: text('connection_id').references(() => channelConnections.id),
+  providerMessageId: text('provider_message_id'),
+  event: text('event').notNull(),
+  instance: text('instance').notNull(),
+  receivedAt: text('received_at').notNull(),
+  processedAt: text('processed_at'),
+  status: text('status', { enum: ['received', 'processed', 'ignored', 'failed'] }).notNull(),
+  error: text('error'),
+}, (table) => [
+  uniqueIndex('webhook_deliveries_conn_provider_unique').on(table.connectionId, table.providerMessageId).where(sql`${table.providerMessageId} IS NOT NULL`),
+]);
+
+/** Telemetria por chamada ao provedor de IA: cada tentativa (incl. retries) gera uma linha. */
+export const aiLlmCalls = sqliteTable('ai_llm_calls', {
+  id: text('id').primaryKey(),
+  tenantId: text('tenant_id').notNull().references(() => tenants.id),
+  agentId: text('agent_id').references(() => aiAgents.id),
+  runId: text('run_id').notNull(),
+  connectionId: text('connection_id').notNull().references(() => channelConnections.id),
+  chatId: text('chat_id').notNull(),
+  contactId: text('contact_id').references(() => contacts.id),
+  model: text('model').notNull(),
+  step: integer('step').notNull(),
+  attempt: integer('attempt').notNull(),
+  maxCompletionTokens: integer('max_completion_tokens').notNull(),
+  finishReason: text('finish_reason'),
+  outcome: text('outcome', { enum: ['ok', 'empty', 'length', 'provider_error', 'timeout', 'no_tools', 'no_choice'] }).notNull(),
+  promptTokens: integer('prompt_tokens'),
+  completionTokens: integer('completion_tokens'),
+  totalTokens: integer('total_tokens'),
+  contentChars: integer('content_chars').notNull().default(0),
+  toolCallCount: integer('tool_call_count').notNull().default(0),
+  latencyMs: integer('latency_ms').notNull(),
+  error: text('error'),
+  createdAt: text('created_at').notNull(),
+}, (table) => [
+  index('ai_llm_calls_run_idx').on(table.runId),
+  index('ai_llm_calls_tenant_created_idx').on(table.tenantId, table.createdAt),
+  index('ai_llm_calls_created_idx').on(table.createdAt),
 ]);
 
 export const campaignDailyUsage = sqliteTable('campaign_daily_usage', {
@@ -459,4 +590,10 @@ export const schema = {
   campaigns,
   campaignRecipients,
   campaignDailyUsage,
+  aiAgents,
+  aiChatState,
+  messageOrigins,
+  followUps,
+  webhookDeliveries,
+  aiLlmCalls,
 };
