@@ -24,7 +24,8 @@ import type {
 } from '@avantcrm/contracts';
 import { and, asc, eq, gt, inArray, isNull } from 'drizzle-orm';
 import { DATABASE, type AppDatabase } from '../database/database.js';
-import { deals, invites, roles, tasks, teams, users } from '../database/schema.js';
+import { aiAgents, deals, invites, roles, tasks, teams, users } from '../database/schema.js';
+import { toAiAgentDto } from '../ai/ai-agents.service.js';
 import { newId, newToken } from '../common/ids.js';
 import { requirePermission } from '../common/authorization.js';
 import { scopeCondition } from '../crm/data-scope.js';
@@ -61,7 +62,15 @@ export class EquipeService {
       managerName: memberRows.find((row) => row.user.id === team.managerId)?.user.name ?? null,
       members: members.filter((member) => member.teamId === team.id),
     }));
-    return { teams: teamRows, members, load: this.load(actor, memberRows), roles: this.listRoles(actor) };
+    const agentRows = this.db
+      .select()
+      .from(aiAgents)
+      .where(and(eq(aiAgents.tenantId, actor.tenantId), scopeCondition(actor, aiAgents.ownerId)))
+      .orderBy(asc(aiAgents.name))
+      .all();
+    const ownerNameById = new Map(memberRows.map((row) => [row.user.id, row.user.name]));
+    const agents = agentRows.map((row) => toAiAgentDto(row, ownerNameById.get(row.ownerId) ?? null));
+    return { teams: teamRows, members, load: this.load(actor, memberRows), roles: this.listRoles(actor), agents };
   }
 
   createTeam(actor: UserDto, input: CreateTeamInput): TeamDto {
@@ -244,7 +253,7 @@ export class EquipeService {
       const last = user.lastSeenAt ? Date.parse(user.lastSeenAt) : 0;
       const status: MemberStatus = last && now - last < 10 * 60 * 1000 ? 'Online' : running ? 'Em tarefa' : last && now - last < 24 * 60 * 60 * 1000 ? 'Ativo' : 'Inativo';
       const manager = rows.find((row) => row.user.id === user.managerId)?.user.name ?? null;
-      return { id: user.id, isSuperAdmin: user.isSuperAdmin, name: user.name, email: user.email, initials: user.initials, color: user.color, roleId: role.id, roleName: role.name, level: role.level, dataScope: role.dataScope, teamId: team.id, teamName: team.name, managerId: user.managerId, managerName: manager, status, lastLoginAt: user.lastLoginAt, openDeals: ownedDeals.length, openTasks: assigned.filter((task) => !task.done).length, pipelineCents: ownedDeals.reduce((sum, deal) => sum + deal.valueCents, 0), trackedSeconds: assigned.reduce((sum, task) => sum + task.elapsedSeconds + (task.runningSince ? Math.max(0, Math.floor((now - Date.parse(task.runningSince)) / 1000)) : 0), 0) };
+      return { id: user.id, kind: user.kind, isSuperAdmin: user.isSuperAdmin, name: user.name, email: user.email, initials: user.initials, color: user.color, roleId: role.id, roleName: role.name, level: role.level, dataScope: role.dataScope, teamId: team.id, teamName: team.name, managerId: user.managerId, managerName: manager, status, lastLoginAt: user.lastLoginAt, openDeals: ownedDeals.length, openTasks: assigned.filter((task) => !task.done).length, pipelineCents: ownedDeals.reduce((sum, deal) => sum + deal.valueCents, 0), trackedSeconds: assigned.reduce((sum, task) => sum + task.elapsedSeconds + (task.runningSince ? Math.max(0, Math.floor((now - Date.parse(task.runningSince)) / 1000)) : 0), 0) };
     });
   }
 

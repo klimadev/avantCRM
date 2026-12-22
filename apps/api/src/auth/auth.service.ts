@@ -35,7 +35,8 @@ export class AuthService {
     const valid = row
       ? await verifyPassword(row.user.passwordHash, input.password).catch(() => false)
       : await verifyPassword(await this.dummyHash, input.password).catch(() => false);
-    if (!row || !valid) throw invalidCredentials();
+    // Usuário-sombra da IA (kind='ai') nunca autentica, mesmo com a senha certa.
+    if (!row || row.user.kind === 'ai' || !valid) throw invalidCredentials();
 
     const token = randomBytes(32).toString('base64url');
     const maxAge = this.sessionTtlMs();
