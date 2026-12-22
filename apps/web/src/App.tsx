@@ -10,18 +10,18 @@ import { ContactsPage } from './pages/ContactsPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { FinancePage } from './pages/FinancePage';
 import { FunnelPage } from './pages/FunnelPage';
-import { InboxPage } from './pages/InboxPage';
 import { JoinPage } from './pages/JoinPage';
 import { LoginPage } from './pages/LoginPage';
 import { PlatformConsolePage } from './pages/PlatformConsolePage';
+import { InboxPage } from './pages/InboxPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { ReleasesPage } from './pages/ReleasesPage';
 import { SetupPage } from './pages/SetupPage';
 import { AgendaPage } from './pages/AgendaPage';
 import { TasksPage } from './pages/TasksPage';
 import { TeamPage } from './pages/TeamPage';
+import { ComposerSandboxPage } from './pages/ComposerSandboxPage';
 import { ReleasesProvider } from './releases/ReleasesContext';
-import { canAccessDevRoute } from './lib/dev-routes';
 
 export default function App() {
   return <AuthProvider><AppRoutes /></AuthProvider>;
@@ -33,6 +33,8 @@ function AppRoutes() {
   const isPublicInvite = /^\/(?:registro\/[^/]+|entrar(?:\/[^/]+)?)\/?$/.test(location.pathname);
   const successMessage = (location.state as { successMessage?: unknown } | null)?.successMessage;
   const hasOnboardingSuccess = typeof successMessage === 'string';
+  const from = (location.state as { from?: unknown } | null)?.from;
+  const loginDestination = typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') && from !== '/login' ? from : '/dashboard';
 
   if (loading && !isPublicInvite) {
     return <main className="auth-loading"><BrandMark size={44} /><div className="loading-line shimmer" /><p>Restaurando sua sessão…</p></main>;
@@ -45,7 +47,7 @@ function AppRoutes() {
     <>
       {user && typeof successMessage === 'string' && <div className="form-success" role="status">{successMessage}</div>}
       <Routes>
-      <Route path="/login" element={user && !hasOnboardingSuccess ? <Navigate to="/dashboard" replace /> : <LoginPage />} />
+      <Route path="/login" element={user && !hasOnboardingSuccess ? <Navigate to={loginDestination} replace /> : <LoginPage />} />
       <Route path="/setup" element={needsSetup === null ? (
         <main className="auth-loading"><BrandMark size={44} /><div className="loading-line shimmer" /><p>Preparando primeiro acesso…</p></main>
       ) : needsSetup === true && !user ? (
@@ -68,11 +70,12 @@ function AppRoutes() {
           <Route path="/base" element={<BaseRedirect />} />
 
           <Route path="/finance" element={<FinancePage />} />
-          <Route path="/campanhas" element={<RequireDevRoute path="/campanhas"><CampaignsPage /></RequireDevRoute>} />
-          <Route path="/conexoes" element={<RequireDevRoute path="/conexoes"><ConexoesPage /></RequireDevRoute>} />
-          <Route path="/inbox" element={<RequireDevRoute path="/inbox"><InboxPage /></RequireDevRoute>} />
+          <Route path="/campanhas" element={<CampaignsPage />} />
+          <Route path="/conexoes" element={<ConexoesPage />} />
           <Route path="/novidades" element={<ReleasesPage />} />
           <Route path="/platform" element={<PlatformConsolePage />} />
+          <Route path="/sandbox/composer" element={<ComposerSandboxPage />} />
+          <Route path="/inbox" element={<InboxPage />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to={user ? '/dashboard' : '/login'} replace />} />
@@ -107,8 +110,3 @@ function RequireAuth() {
   return <Outlet />;
 }
 
-function RequireDevRoute({ path, children }: { path: string; children: React.ReactNode }) {
-  const { user } = useAuth();
-  if (!canAccessDevRoute(path, user?.email)) return <Navigate to="/dashboard" replace />;
-  return <>{children}</>;
-}

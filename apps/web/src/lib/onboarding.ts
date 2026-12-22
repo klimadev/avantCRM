@@ -1,5 +1,4 @@
 import type { OnboardingProgressDto, Permission, UserDto } from '@avantcrm/contracts';
-import { canAccessDevRoute } from './dev-routes';
 
 export type OnboardingStepKey =
   | 'funnel'
@@ -32,7 +31,7 @@ export interface OnboardingStep extends OnboardingStepDefinition {
 }
 
 export interface OnboardingPlan {
-  /** Passos visíveis nesta conta (permissão/dev-route ok), na ordem do caminho crítico. */
+  /** Passos visíveis nesta conta (permissão ok), na ordem do caminho crítico. */
   steps: OnboardingStep[];
   /** Primeiro passo incompleto visível (uma única ação primária). */
   next: OnboardingStep | null;
@@ -131,16 +130,15 @@ const stepDefinitions: OnboardingStepDefinition[] = [
   },
 ];
 
-/* Regra dos passos de expansão (5/6): só aparecem quando a rota está liberada para este
-   usuário (dev-route) E a permissão do CTA existe. Sem conexão, campanha/inbox ficam
-   como dependentes visíveis com o motivo (nunca CTA morto): o caminho mostra o que falta. */
+/* Regra dos passos de expansão (5/6): só aparecem quando a permissão do CTA existe.
+   Sem conexão, campanha/inbox ficam como dependentes visíveis com o motivo
+   (nunca CTA morto): o caminho mostra o que falta. */
 export function buildOnboardingPlan(progress: OnboardingProgressDto, user: UserDto | null): OnboardingPlan {
   const permissions = user?.role.permissions ?? [];
   const steps = stepDefinitions
     .filter((step) => {
       if (!user) return false;
       if (step.requires && !permissions.includes(step.requires)) return false;
-      if (!canAccessDevRoute(step.to.split('?')[0] ?? step.to, user.email)) return false;
       return true;
     })
     .map((step) => ({ ...step, isDone: step.done(progress) }));

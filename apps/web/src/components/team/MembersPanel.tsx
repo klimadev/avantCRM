@@ -57,7 +57,7 @@ export function MembersPanel({ data, canManage, highlightedMemberId, onEditMembe
         <div className="team-member-cell">
           <span className="avatar" style={{ backgroundColor: member.color }}>{member.initials}</span>
           <div>
-            <strong>{member.name}</strong>
+            <strong>{member.name}{member.kind === 'ai' && <span className="badge-ai">IA</span>}</strong>
             <span>{member.email}</span>
           </div>
         </div>

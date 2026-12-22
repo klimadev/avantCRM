@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import type { ContactDto, FunnelDto, UserDto } from '@avantcrm/contracts';
 import { apiRequest } from '../../lib/api';
-import { devOnlyRoutes } from '../../lib/dev-routes';
+import { useReleases } from '../../releases/releases-context';
 import { DotLogo, Icon, type IconName } from '../Icon';
 
 interface RailItem {
@@ -77,6 +77,7 @@ interface RailProps {
  *  menu de criação. Colapsada: flyout hover-peek (ícones imóveis, nunca
  *  muda a largura) + tooltip — timers do protótipo (250/140/400ms). */
 export function Rail({ user, collapsed, onToggle, onOpenMenu, onOpenCommand, onLogout, loggingOut, unreadReleases }: RailProps) {
+  const { feed: releaseFeed, loading: releasesLoading } = useReleases();
   const location = useLocation();
   const navigate = useNavigate();
   const asideRef = useRef<HTMLElement | null>(null);
@@ -128,12 +129,6 @@ export function Rail({ user, collapsed, onToggle, onOpenMenu, onOpenCommand, onL
   useEffect(() => () => { window.clearTimeout(flyTimer.current); window.clearTimeout(flyCloseTimer.current); window.clearTimeout(tipTimer.current); }, []);
 
   const visible = useMemo(() => ITEMS.filter((i) => !i.show || i.show(user)), [user]);
-  const allowed = (item: RailItem) => {
-    if (!item.to) return false;
-    const path = item.to.split('?')[0]!;
-    const routes = devOnlyRoutes[path];
-    return !routes || routes.includes(user.email);
-  };
 
   const isActive = (item: RailItem) => {
     if (!item.to) return false;
@@ -213,6 +208,10 @@ export function Rail({ user, collapsed, onToggle, onOpenMenu, onOpenCommand, onL
         <DotLogo size={26} />
         <span className="rail-brand-text">avant<b>CRM</b></span>
       </div>
+      <div className="rail-version" data-testid="rail-version" title="Versão em Closed Beta">
+        <span className="rail-version-dot" aria-hidden="true" />
+        {releasesLoading ? 'Closed Beta' : releaseFeed ? `v${releaseFeed.currentVersion} · Closed Beta` : 'Closed Beta'}
+      </div>
       <button type="button" className="shell-search-button rail-search" data-testid="command-button" aria-label="Buscar" aria-keyshortcuts="Control+k Meta+k" onClick={onOpenCommand}>
         <Icon name="search" size={16} /><span className="rail-search-label">Buscar…</span><kbd aria-hidden="true">Ctrl+K</kbd>
       </button>
@@ -228,14 +227,6 @@ export function Rail({ user, collapsed, onToggle, onOpenMenu, onOpenCommand, onL
                 onFocus: () => { if (collapsed) showTipFor(item); },
                 onBlur: hideTip,
               };
-              if (!allowed(item)) {
-                return (
-                  <button key={item.id} ref={setRef} type="button" {...handlers} className="nav-item is-locked" data-testid={item.testId} disabled aria-disabled="true"
-                    title="Funcionalidade em desenvolvimento" aria-label={`${item.label} — funcionalidade em desenvolvimento`}>
-                    {rowContent(item)}
-                  </button>
-                );
-              }
               return (
                 <NavLink key={item.id} ref={setRef} to={item.to!} {...handlers} data-testid={item.testId}
                   aria-label={collapsed ? item.label : undefined}
@@ -302,17 +293,6 @@ export function Rail({ user, collapsed, onToggle, onOpenMenu, onOpenCommand, onL
                 const active = isActive(item);
                 const globalIdx = visible.findIndex((v) => v.id === item.id);
                 const style = { '--d': `${globalIdx * 20}ms` } as React.CSSProperties;
-                if (!allowed(item)) {
-                  return (
-                    <span key={item.id} className="rail-fly-item" style={style}>
-                      <button type="button" className={`fly-item${active ? ' is-active' : ''}`} disabled aria-disabled="true"
-                        aria-label={`${item.label} — funcionalidade em desenvolvimento`} onMouseEnter={() => setFlyHl(item.id)}>
-                        <span className="fly-ic"><Icon name={item.icon} size={18} /></span>
-                        <span className="fly-texts"><span className="fly-label">{item.label}</span>{sub && <span className="fly-sub">{sub}</span>}</span>
-                      </button>
-                    </span>
-                  );
-                }
                 return (
                   <span key={item.id} className="rail-fly-item" style={style}>
                     <NavLink to={item.to!} className={`fly-item${active ? ' is-active' : ''}${flyHl === item.id ? ' hl' : ''}`}

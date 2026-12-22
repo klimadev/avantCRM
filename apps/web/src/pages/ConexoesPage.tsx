@@ -5,11 +5,13 @@ import { ParearConexaoSheet } from '../components/ParearConexaoSheet';
 import { DataTable, DataTableColumn, DataTableRowAction } from '../components/DataTable/DataTable';
 import { Icon } from '../components/Icon';
 import { Sheet } from '../components/Sheet';
+import { AiAgentConnectionPin } from '../components/ai/AiAgentConnectionPin';
+import { fetchEquipeAgents, fetchAiAgents } from '../components/ai/aiApi';
 import '../styles/conexoes.css';
 import { apiRequest, errorMessage } from '../lib/api';
 import { formatPhone } from '../lib/format';
 import { useAuth } from '../auth/auth-context';
-import type { ChannelConnectionDto, UserDto } from '@avantcrm/contracts';
+import type { AiAgentDto, ChannelConnectionDto, UserDto } from '@avantcrm/contracts';
 
 function getStatusClass(status: ChannelConnectionDto['status']): string {
   switch (status) {
@@ -49,6 +51,13 @@ function getOwnerLabel(user: UserDto | null, connection: ChannelConnectionDto): 
 export function ConexoesPage() {
   const { user } = useAuth();
   const [connections, setConnections] = useState<ChannelConnectionDto[]>([]);
+  const [aiAgents, setAiAgents] = useState<AiAgentDto[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    const load = user?.role.permissions.includes('ia.manage') ? fetchAiAgents() : fetchEquipeAgents();
+    load.then((list) => { if (!cancelled) setAiAgents(list.filter((a) => a.enabled)); }).catch(() => { if (!cancelled) setAiAgents([]); });
+    return () => { cancelled = true; };
+  }, [user]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [novaConexaoOpen, setNovaConexaoOpen] = useState(false);
@@ -222,6 +231,17 @@ export function ConexoesPage() {
       header: 'Telefone',
       render: (_, connection) => (
         <span className="font-data tabular-nums conexoes-muted">{formatPhone(connection.phone)}</span>
+      ),
+    },
+    {
+      key: 'aiAgent',
+      header: 'Agente IA padrão',
+      render: (_, connection) => (
+        <AiAgentConnectionPin
+          connection={connection}
+          agents={aiAgents}
+          onPinned={(updated) => setConnections((prev) => prev.map((c) => (c.id === updated.id ? updated : c)))}
+        />
       ),
     },
     {

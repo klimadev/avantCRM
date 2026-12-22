@@ -15,6 +15,7 @@ import { useAuth } from '../auth/auth-context';
 import { Icon } from '../components/Icon';
 import type { IconName } from '../components/Icon';
 import { EmptyState, ErrorState, LoadingSkeleton } from '../components/Ui';
+import { AiAgentsPanel } from '../components/team/AiAgentsPanel';
 import { InvitesPanel } from '../components/team/InvitesPanel';
 import { MembersPanel } from '../components/team/MembersPanel';
 import { RolesPanel } from '../components/team/RolesPanel';
@@ -23,7 +24,7 @@ import { TeamsPanel } from '../components/team/TeamsPanel';
 import { apiRequest, errorMessage, toggleSuperAdmin } from '../lib/api';
 import '../styles/team.css';
 
-type TeamTab = 'members' | 'teams' | 'roles' | 'invites';
+type TeamTab = 'members' | 'teams' | 'roles' | 'invites' | 'ai';
 
 export function TeamPage() {
   const { user } = useAuth();
@@ -149,6 +150,7 @@ export function TeamPage() {
     { id: 'teams', label: 'Equipes', icon: 'team' },
     { id: 'roles', label: 'Cargos & Permissões', icon: 'shield', permission: 'tenant.roles' },
     { id: 'invites', label: 'Convites', icon: 'mail', permission: 'equipe.manage' },
+    { id: 'ai', label: 'Agentes de IA', icon: 'spark' },
   ];
 
   return (
@@ -188,6 +190,9 @@ export function TeamPage() {
       </section>
       <section id="team-panel-invites" className="team-tabpanel" role="tabpanel" aria-labelledby="team-tab-invites" hidden={activeTab !== 'invites'}>
         {activeTab === 'invites' && <InvitesPanel invites={invites} canManage={canManage} onCreate={() => setInviteModalOpen(true)} onRevoke={revokeInvite} />}
+      </section>
+      <section id="team-panel-ai" className="team-tabpanel" role="tabpanel" aria-labelledby="team-tab-ai" hidden={activeTab !== 'ai'}>
+        {activeTab === 'ai' && <AiAgentsPanel agents={data.agents ?? []} canManage={user?.role.permissions.includes('ia.manage') ?? false} onRefresh={reload} />}
       </section>
       {teamModalOpen && <CreateTeamModal members={data.members} onClose={closeTeamModal} onSubmit={createTeam} />}
 

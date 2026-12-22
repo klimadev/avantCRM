@@ -1,16 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { TaskDto } from '@avantcrm/contracts';
+import type { AgendaItemDto, TaskDto } from '@avantcrm/contracts';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/auth-context';
 import { Icon } from '../components/Icon';
 import { EmptyState, ErrorState, LoadingSkeleton } from '../components/Ui';
 import { localDateInputValue } from '../components/tasks/task-utils';
+import { cancelFollowUp } from '../components/ai/aiApi';
+import { formatDateTime } from '../lib/format';
 import { apiRequest, errorMessage } from '../lib/api';
 
-/* ── Agenda: calendário mensal REAL de tarefas (/api/tasks?month=) ───────
-   Cada dia com tarefas abre a lista do dia em Atividades (/tasks?date=).
-   Hoje destacado; atrasadas abertas em rust. Sem mock: mês vazio mostra
-   o grid vazio com a contagem honesta. */
+/* ── Agenda: calendário mensal de tarefas (/api/tasks?month=) + follow-ups
+   de IA (/api/agenda?month=, perm ia.use — sem permissão, só tarefas).
+   Cada dia abre a lista do dia em Atividades (/tasks?date=). */
 function isoDay(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
@@ -23,6 +24,8 @@ export function AgendaPage() {
   const initial = /^\d{4}-\d{2}$/.test(requestedMonth) ? requestedMonth : `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
   const [monthKey, setMonthKey] = useState(initial);
   const [tasks, setTasks] = useState<TaskDto[] | null>(null);
+  const [aiFollowUps, setAiFollowUps] = useState<Array<Extract<AgendaItemDto, { kind: 'follow_up' }>>>([]);
+  const [agendaError, setAgendaError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const today = localDateInputValue(new Date());
@@ -37,6 +40,22 @@ export function AgendaPage() {
       });
     return () => controller.abort();
   }, [monthKey, attempt]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const canAi = user?.role.permissions.includes('ia.use') ?? false;
+    if (!canAi) { setAiFollowUps([]); return; }
+    apiRequest<AgendaItemDto[]>(`/api/agenda?month=${encodeURIComponent(monthKey)}`, { signal: controller.signal })
+      .then((value) => {
+        setAiFollowUps(value.filter((i): i is Extract<AgendaItemDto, { kind: 'follow_up' }> => i.kind === 'follow_up'));
+        setAgendaError(null);
+      })
+      .catch((reason: unknown) => {
+        if (reason instanceof DOMException && reason.name === 'AbortError') return;
+        setAgendaError(errorMessage(reason));
+      });
+    return () => controller.abort();
+  }, [monthKey, attempt, user]);
 
   const [year, mon] = monthKey.split('-').map(Number);
   const first = new Date(year!, mon! - 1, 1);
@@ -56,6 +75,27 @@ export function AgendaPage() {
 
   const openCount = (tasks ?? []).filter((t) => !t.done).length;
   const overdueCount = (tasks ?? []).filter((t) => !t.done && t.scheduledDate < today).length;
+  const followUpsByDay = useMemo(() => {
+    const map = new Map<string, typeof aiFollowUps>();
+    for (const f of aiFollowUps) {
+      const day = f.runAt.slice(0, 10);
+      const list = map.get(day) ?? [];
+      list.push(f);
+      map.set(day, list);
+    }
+    return map;
+  }, [aiFollowUps]);
+  const pendingFollowUps = aiFollowUps.filter((f) => f.status === 'pending').length;
+
+  async function handleCancelFollowUp(followUp: Extract<AgendaItemDto, { kind: 'follow_up' }>) {
+    if (!window.confirm('Cancelar este follow-up agendado?')) return;
+    try {
+      const updated = await cancelFollowUp(followUp.id);
+      setAiFollowUps((prev) => prev.map((f) => (f.id === updated.id ? { ...f, status: updated.status } : f)));
+    } catch (reason) {
+      setAgendaError(errorMessage(reason));
+    }
+  }
 
   const stepMonth = (delta: number) => {
     const d = new Date(year!, mon! - 1 + delta, 1);
@@ -70,7 +110,7 @@ export function AgendaPage() {
       <header className="pagehead agenda-head">
         <div>
           <h1>Agenda <span className="hcount tabular-nums">· {title}</span></h1>
-          <p className="sub">{tasks === null ? 'Carregando o mês…' : `${tasks.length} tarefa${tasks.length === 1 ? '' : 's'} no mês · ${openCount} aberta${openCount === 1 ? '' : 's'}${overdueCount ? ` · ${overdueCount} atrasada${overdueCount === 1 ? '' : 's'}` : ''}. Clique num dia para ver as atividades.`}</p>
+          <p className="sub">{tasks === null ? 'Carregando o mês…' : `${tasks.length} tarefa${tasks.length === 1 ? '' : 's'} no mês · ${openCount} aberta${openCount === 1 ? '' : 's'}${overdueCount ? ` · ${overdueCount} atrasada${overdueCount === 1 ? '' : 's'}` : ''}${pendingFollowUps ? ` · ${pendingFollowUps} follow-up${pendingFollowUps === 1 ? '' : 's'} da IA` : ''}. Clique num dia para ver as atividades.`}</p>
         </div>
         <div className="agenda-nav">
           <button type="button" className="mc-nav" aria-label="Mês anterior" onClick={() => stepMonth(-1)}><Icon name="chevron-left" size={16} /></button>
@@ -107,6 +147,9 @@ export function AgendaPage() {
                   {dayTasks.slice(0, 2).map((t) => (
                     <span key={t.id} className={`agenda-chip${t.done ? ' is-done' : ''}`}>{t.title}</span>
                   ))}
+                  {(followUpsByDay.get(iso) ?? []).slice(0, 1).map((f) => (
+                    <span key={f.id} className="agenda-followup-chip"><Icon name="timer" size={11} aria-hidden="true" />{f.message}</span>
+                  ))}
                 </Link>
               );
             })}
@@ -117,8 +160,23 @@ export function AgendaPage() {
           </footer>
         </section>
       )}
-      {tasks !== null && tasks.length === 0 && (
+      {tasks !== null && tasks.length === 0 && aiFollowUps.length === 0 && (
         <EmptyState title="Nenhuma tarefa neste mês" description="Agende a primeira atividade em Atividades para ela aparecer aqui." action={<Link to="/tasks" className="btn btn-primary"><Icon name="task" size={16} />Ir para Atividades</Link>} />
+      )}
+      {agendaError && <p className="inline-error" role="alert">{agendaError}</p>}
+      {aiFollowUps.length > 0 && (
+        <section aria-label="Follow-ups de IA do mês">
+          <h2>Follow-ups de IA</h2>
+          {aiFollowUps.map((f) => (
+            <div key={f.id} className="agenda-followup-detail">
+              <Icon name="spark" size={14} aria-hidden="true" />
+              <span className="msg">{f.message}</span>
+              <span className="meta">{formatDateTime(new Date(f.runAt).getTime())} · {f.status}{f.chatId ? ` · conversa ${f.chatId.split('@')[0]}` : ''}</span>
+              <Link to="/inbox" className="button button-secondary button-compact">Abrir no Inbox</Link>
+              {f.status === 'pending' && <button type="button" className="button button-secondary button-compact" onClick={() => void handleCancelFollowUp(f)}>Cancelar</button>}
+            </div>
+          ))}
+        </section>
       )}
     </div>
   );
