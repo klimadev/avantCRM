@@ -182,6 +182,27 @@
 .permission-note { color: var(--ink-500); font-size: 11px; line-height: 1.45; margin: 0; }
 .inline-error-actions { display: inline-flex; gap: 8px; flex-shrink: 0; }
 
+/* Escrita com IA: escolha de modo/agente/revisão + fila por destinatário.
+   Motion só em transform/opacity, 150-200ms ease-out-expo (tokens globais). */
+.ai-mode-fieldset { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.ai-config { display: grid; gap: 12px; animation: aiConfigIn var(--motion-fast) var(--ease-out-expo); }
+@keyframes aiConfigIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+.badge-ai { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); background: var(--orange-50); color: var(--ink-700); font-size: 11px; font-weight: 700; }
+.ai-review-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; margin-bottom: 12px; background: var(--orange-50); border: 1px solid var(--orange-200); border-radius: 10px; }
+.ai-review-banner p { margin: 0; color: var(--ink-700); font-size: 11px; line-height: 1.5; }
+.recipient-review { grid-column: 1 / -1; grid-row: 6; display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--border); }
+.recipient-review-hint { margin: 0; color: var(--ink-500); font-size: 11px; line-height: 1.5; }
+.recipient-review-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.recipient-reject { color: var(--danger); }
+.recipient-status.awaiting_review { color: var(--orange-600); border-color: rgba(255, 106, 43, 0.45); background: var(--orange-50); }
+.recipient-status.rejected { color: var(--danger); }
+@media (hover: hover) and (pointer: fine) {
+  .recipient-review-actions .button { transition: transform var(--motion-fast) var(--ease-out-expo), background var(--motion-fast) var(--ease-out-expo), border-color var(--motion-fast) var(--ease-out-expo); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ai-config { animation: none; }
+}
+
 @media (max-width: 700px) {
   .campaigns-summary { flex-direction: column; align-items: flex-start; }
   .campaign-status-counts { width: 100%; justify-content: space-between; }
@@ -203,3 +224,13 @@
   .radio-option, .csv-dropzone, .step-indicator, .stat-card, .recipient-item, .campaigns-summary, .status-count, .status-badge, .blocked-badge { transition: none; animation: none; }
   /* .step-content removida (variante B usa .sheet-step-enter global). */
 }
+
+/* Badges derivadas de agendamento/janela — reutilizam status-badge; sem cor nova. */
+.status-badge.agendada { color: var(--ink-700); background: var(--bg-subtle); border-color: var(--border); }
+.status-badge.fora-horario { color: var(--ink-700); background: var(--bg-subtle); border-color: var(--border); }
+
+.next-send { color: var(--ink-500); font-size: 11px; font-weight: 600; margin-left: 8px; white-space: nowrap; }
+
+.contact-link { color: var(--ink-700); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; }
+.contact-link:hover { text-decoration: underline; }
+.contact-link strong { font-weight: 700; }

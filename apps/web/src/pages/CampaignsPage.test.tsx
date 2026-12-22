@@ -52,12 +52,18 @@ const mockCampaigns: CampaignDto[] = [
     dailyLimit: 50,
     timezone: 'America/Sao_Paulo',
     messageVariants: ['Olá {{nome}}, promoção!'],
+    sendMode: 'template',
+    reviewMode: 'required',
+    aiBriefing: null,
     blockedUntil: null,
     createdAt: '2024-11-01T10:00:00Z',
     updatedAt: '2024-11-01T10:00:00Z',
+    startsAt: null,
+    windowStartHour: null,
+    windowEndHour: null,
     ownerId: 'user-1',
     teamId: 'team-1',
-    stats: { total: 100, pending: 50, sending: 10, sent: 30, failed: 10 },
+    stats: { total: 100, pending: 50, sending: 10, sent: 30, failed: 10, replied: 5 },
     today: { attempts: 40, sent: 30, limit: 50, remaining: 20 },
   },
   {
@@ -69,10 +75,16 @@ const mockCampaigns: CampaignDto[] = [
     dailyLimit: 20,
     timezone: 'America/Sao_Paulo',
     messageVariants: ['Feliz Natal {{nome}}!'],
+    sendMode: 'template',
+    reviewMode: 'required',
+    aiBriefing: null,
     blockedUntil: null,
     createdAt: '2024-12-01T10:00:00Z',
     updatedAt: '2024-12-01T10:00:00Z',
-    stats: { total: 50, pending: 30, sending: 0, sent: 20, failed: 0 },
+    startsAt: null,
+    windowStartHour: null,
+    windowEndHour: null,
+    stats: { total: 50, pending: 30, sending: 0, sent: 20, failed: 0, replied: 2 },
     today: { attempts: 20, sent: 20, limit: 20, remaining: 0 },
     ownerId: 'user-1',
     teamId: 'team-1',
@@ -86,12 +98,18 @@ const mockCampaigns: CampaignDto[] = [
     dailyLimit: 100,
     timezone: 'America/Sao_Paulo',
     messageVariants: ['Feliz Ano Novo!'],
+    sendMode: 'template',
+    reviewMode: 'required',
+    aiBriefing: null,
     blockedUntil: null,
     createdAt: '2025-01-01T10:00:00Z',
     updatedAt: '2025-01-01T10:00:00Z',
+    startsAt: null,
+    windowStartHour: null,
+    windowEndHour: null,
     ownerId: 'user-1',
     teamId: 'team-1',
-    stats: { total: 200, pending: 0, sending: 0, sent: 195, failed: 5 },
+    stats: { total: 200, pending: 0, sending: 0, sent: 195, failed: 5, replied: 20 },
     today: { attempts: 0, sent: 0, limit: 100, remaining: 100 },
   },
 ];
@@ -154,6 +172,7 @@ describe('CampaignsPage', () => {
     apiRequestMock.mockImplementation(async (path: string) => {
       if (path === '/api/campaigns') return mockCampaigns;
       if (path === '/api/channel-connections') return mockConnections;
+      if (path === '/api/equipe' || path === '/api/ai/agents') return [];
       if (path === '/api/campaigns/camp-1') return primaryCampaign;
       if (path.startsWith('/api/campaigns/camp-1/recipients')) {
         return { items: [], page: 1, pageSize: 20, total: 0 };
@@ -206,10 +225,15 @@ describe('CampaignsPage', () => {
   });
 
   it('shows blocked badge when campaign is blocked', async () => {
-    const blockedCampaigns = [{ ...primaryCampaign, blockedUntil: '2024-12-31T23:59:59Z' }, ...mockCampaigns.slice(1)];
-    apiRequestMock
-      .mockResolvedValueOnce(blockedCampaigns)
-      .mockResolvedValueOnce(mockConnections);
+    const blockedCampaign: CampaignDto = { ...primaryCampaign, blockedUntil: '2024-12-31T23:59:59Z' };
+    apiRequestMock.mockImplementation(async (path: string) => {
+      if (path === '/api/campaigns') return [blockedCampaign, ...mockCampaigns.slice(1)];
+      if (path === '/api/channel-connections') return mockConnections;
+      if (path === '/api/equipe' || path === '/api/ai/agents') return [];
+      if (path === '/api/campaigns/camp-1') return blockedCampaign;
+      if (path.startsWith('/api/campaigns/camp-1/recipients')) return { items: [], page: 1, pageSize: 20, total: 0 };
+      throw new Error(`Unexpected request: ${path}`);
+    });
 
     renderPage();
 
@@ -217,9 +241,12 @@ describe('CampaignsPage', () => {
   });
 
   it('shows empty state when no campaigns', async () => {
-    apiRequestMock
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce(mockConnections);
+    apiRequestMock.mockImplementation(async (path: string) => {
+      if (path === '/api/campaigns') return [];
+      if (path === '/api/channel-connections') return mockConnections;
+      if (path === '/api/equipe' || path === '/api/ai/agents') return [];
+      throw new Error(`Unexpected request: ${path}`);
+    });
 
     renderPage();
 
@@ -296,7 +323,9 @@ describe('CampaignsPage', () => {
     await completeCsvSourceStep();
 
     // Wait for message step
-    await waitFor(() => expect(screen.getByText('Variantes de mensagem')).toBeTruthy());
+    await waitFor(() => expect(screen.getAllByText('Mensagem').length).toBeGreaterThan(0));
+    expect(screen.getByText('Escrever variantes')).toBeTruthy();
+    expect(screen.getByText('Escrever com IA')).toBeTruthy();
     expect(screen.getByPlaceholderText('Olá {{nome}}, tudo bem?')).toBeTruthy();
     expect(screen.getByText('Pré-visualização da interpolação')).toBeTruthy();
   });
@@ -317,18 +346,22 @@ describe('CampaignsPage', () => {
     await waitFor(() => expect(screen.getAllByText('Revisão').length).toBeGreaterThan(0));
     expect(screen.getByText('Test Campaign')).toBeTruthy();
     expect(screen.getAllByText('Principal').length).toBeGreaterThan(0);
+    expect(screen.getByText('Início do envio')).toBeTruthy();
+    expect(screen.getByText('Horário comercial')).toBeTruthy();
     expect(screen.getByRole('button', { name: /Criar campanha e iniciar envios/i })).toBeTruthy();
   });
 
   it('opens detail drawer when clicking campaign row', async () => {
-    const detailCampaign = { ...primaryCampaign, stats: { ...primaryCampaign.stats, total: 100 } };
+    const detailCampaign: CampaignDto = { ...primaryCampaign, stats: { ...primaryCampaign.stats, total: 100 } };
     const detailRecipients = { items: [], page: 1, pageSize: 20, total: 0 };
-
-    apiRequestMock
-      .mockResolvedValueOnce(mockCampaigns)
-      .mockResolvedValueOnce(mockConnections)
-      .mockResolvedValueOnce(detailCampaign)
-      .mockResolvedValueOnce(detailRecipients);
+    apiRequestMock.mockImplementation(async (path: string) => {
+      if (path === '/api/campaigns') return mockCampaigns;
+      if (path === '/api/channel-connections') return mockConnections;
+      if (path === '/api/equipe' || path === '/api/ai/agents') return [];
+      if (path === '/api/campaigns/camp-1') return detailCampaign;
+      if (path.startsWith('/api/campaigns/camp-1/recipients')) return detailRecipients;
+      throw new Error(`Unexpected request: ${path}`);
+    });
 
     renderPage();
 
@@ -372,14 +405,16 @@ describe('CampaignsPage', () => {
   });
 
   it('shows edit button in detail drawer', async () => {
-    const detailCampaign = { ...primaryCampaign, stats: { ...primaryCampaign.stats } };
+    const detailCampaign: CampaignDto = primaryCampaign;
     const detailRecipients = { items: [], page: 1, pageSize: 20, total: 0 };
-
-    apiRequestMock
-      .mockResolvedValueOnce(mockCampaigns)
-      .mockResolvedValueOnce(mockConnections)
-      .mockResolvedValueOnce(detailCampaign)
-      .mockResolvedValueOnce(detailRecipients);
+    apiRequestMock.mockImplementation(async (path: string) => {
+      if (path === '/api/campaigns') return mockCampaigns;
+      if (path === '/api/channel-connections') return mockConnections;
+      if (path === '/api/equipe' || path === '/api/ai/agents') return [];
+      if (path === '/api/campaigns/camp-1') return detailCampaign;
+      if (path.startsWith('/api/campaigns/camp-1/recipients')) return detailRecipients;
+      throw new Error(`Unexpected request: ${path}`);
+    });
 
     renderPage();
 

@@ -1,6 +1,6 @@
-import { memo } from 'react';
+import { memo, useState } from 'react';
 import type {
-  CampaignDto, CampaignRecipientDto, ContactDto,
+  AiAgentDto, CampaignDto, CampaignRecipientDto, ContactDto,
 } from '@avantcrm/contracts';
 import type { DataTableColumn, DataTableRowAction } from '../../components/DataTable';
 import { Icon } from '../../components/Icon';
@@ -33,6 +33,9 @@ export const RECIPIENT_STATUS_LABELS: Record<RecipientStatus, string> = {
   sending: 'Enviando',
   sent: 'Enviado',
   failed: 'Falhou',
+  replied: 'Respondeu',
+  awaiting_review: 'Aguardando revisão',
+  rejected: 'Rejeitado',
 };
 
 export const createSteps = [
@@ -72,6 +75,18 @@ export const STEP_PREV_LABEL: Record<string, string> = {
 };
 
 /** Linhas "Falta: …" do passo atual — mesma fonte dos erros de submitCampaign. */
+/** Validação do passo Mensagem conforme o modo: template exige variantes; IA exige agente + briefing. */
+export function messageStepMissing(state: CreateCampaignState): string[] {
+  if (state.sendMode === 'ai') {
+    const missing: string[] = [];
+    if (!state.aiAgentId) missing.push('Falta: escolher o agente de IA');
+    if (!state.aiBriefing?.trim()) missing.push('Falta: descrever o objetivo da mensagem');
+    return missing;
+  }
+  const idx = state.messageVariants.findIndex((v) => !v.trim());
+  return idx >= 0 ? [`Falta: escrever o texto da variante ${idx + 1}`] : [];
+}
+
 export function missingForStep(state: CreateCampaignState): string[] {
   if (state.step === 'connection') {
     const missing: string[] = [];
@@ -89,9 +104,18 @@ export function missingForStep(state: CreateCampaignState): string[] {
     }
     return state.selectedContactIds.length === 0 ? ['Falta: selecionar pelo menos 1 contato'] : [];
   }
-  if (state.step === 'message') {
-    const idx = state.messageVariants.findIndex((v) => !v.trim());
-    return idx >= 0 ? [`Falta: escrever o texto da variante ${idx + 1}`] : [];
+  if (state.step === 'message') return messageStepMissing(state);
+  if (state.step === 'review') {
+    const missing: string[] = [];
+    const { windowStartHour, windowEndHour } = state;
+    if ((windowStartHour == null) !== (windowEndHour == null)) {
+      missing.push('Falta: informe início e fim da janela comercial (ou deixe sem limite).');
+      return missing;
+    }
+    if (windowStartHour != null && (windowEndHour ?? -1) <= windowStartHour) {
+      missing.push('Falta: o fim da janela deve ser depois do início.');
+    }
+    return missing;
   }
   return [];
 }
@@ -111,8 +135,22 @@ export function firstInvalidFieldId(state: CreateCampaignState): string | null {
     return state.selectedContactIds.length === 0 ? 'campaign-error-summary' : null;
   }
   if (state.step === 'message') {
+    if (state.sendMode === 'ai') {
+      if (!state.aiAgentId) return 'campaign-ai-agent-message';
+      if (!state.aiBriefing?.trim()) return 'campaign-ai-briefing';
+      return null;
+    }
     const idx = state.messageVariants.findIndex((v) => !v.trim());
     return idx >= 0 ? `variant-${idx + 1}` : null;
+  }
+  if (state.step === 'review') {
+    if ((state.windowStartHour == null) !== (state.windowEndHour == null)) {
+      return state.windowStartHour == null ? 'campaign-window-start' : 'campaign-window-end';
+    }
+    if (state.windowStartHour != null && (state.windowEndHour ?? -1) <= state.windowStartHour) {
+      return 'campaign-window-end';
+    }
+    return null;
   }
   return null;
 }
@@ -125,8 +163,13 @@ export function isCreateDirty(state: CreateCampaignState): boolean {
     state.csvPreview ||
     state.phoneColumn ||
     state.selectedContactIds.length > 0 ||
+    !!state.aiAgentId ||
+    !!state.replyAiAgentId ||
     state.messageVariants.some((v) => v.trim()) ||
-    state.messageVariants.length !== 1
+    state.messageVariants.length !== 1 ||
+    state.startsAt != null ||
+    state.windowStartHour != null ||
+    state.windowEndHour != null
   );
 }
 
@@ -139,13 +182,33 @@ export function FieldErrorRow({ id, message }: { id: string; message: string }) 
   );
 }
 
-export const RecipientRow = memo(function RecipientRow({ recipient }: { recipient: CampaignRecipientDto }) {
+export interface RecipientRowProps {
+  recipient: CampaignRecipientDto;
+  isAiCampaign?: boolean;
+  canReview?: boolean;
+  onGenerate?: ((recipientId: string) => Promise<void>) | undefined;
+  onReview?: ((recipientId: string, action: 'approve' | 'reject' | 'edit', message: string | undefined) => Promise<void>) | undefined;
+}
+
+export const RecipientRow = memo(function RecipientRow({ recipient, isAiCampaign = false, canReview = false, onGenerate, onReview }: RecipientRowProps) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [busy, setBusy] = useState(false);
+  const act = async (fn?: () => Promise<void>) => { if (busy) return; setBusy(true); try { await fn?.(); } finally { setBusy(false); } };
+  const generatedText = recipient.aiMessage ?? recipient.renderedMessage ?? '';
+  const canAct = canReview && recipient.status !== 'sent' && recipient.status !== 'sending' && recipient.status !== 'rejected';
   const statusIcon = recipient.status === 'sent' ? 'check' : recipient.status === 'sending' ? 'timer' : recipient.status === 'failed' ? 'warning' : 'clock';
   return (
     <article className="recipient-item">
       <div className="recipient-avatar" aria-hidden="true">{recipient.chatId.match(/[A-Za-z0-9]/)?.[0].toUpperCase() ?? '?'}</div>
       <div className="recipient-contact">
-        <strong>{recipient.chatId}</strong>
+        {recipient.contactId ? (
+          <a href={`/contacts?contato=${recipient.contactId}`} className="contact-link">
+            <strong>Ver contato</strong>
+          </a>
+        ) : (
+          <strong>{recipient.context?.nome ?? recipient.context?.name ?? recipient.chatId}</strong>
+        )}
         <span>{recipient.phone}</span>
       </div>
       <span className={`recipient-status ${recipient.status}`}>
@@ -155,11 +218,42 @@ export const RecipientRow = memo(function RecipientRow({ recipient }: { recipien
       <div className="recipient-meta">
         <span className="tabular-nums">{formatNumber(recipient.attempts)} {recipient.attempts === 1 ? 'tentativa' : 'tentativas'}</span>
         <span>{recipient.sentAt ? `Enviado em ${formatDate(recipient.sentAt)}` : 'Ainda não enviado'}</span>
+        {recipient.repliedAt && <span>Respondeu em {formatRepliedIn(recipient.sentAt, recipient.repliedAt)}</span>}
       </div>
       {(recipient.renderedMessage ?? recipient.chosenVariant) && (
         <p className="recipient-message">{recipient.renderedMessage ?? recipient.chosenVariant}</p>
       )}
       {recipient.lastError && <p className="recipient-error">{recipient.lastError}</p>}
+      {isAiCampaign && canAct && onGenerate && onReview && (
+        <div className="recipient-review">
+          {editing ? (
+            <>
+              <label className="field-label" htmlFor={`review-${recipient.id}`}>Mensagem para {recipient.chatId}</label>
+              <textarea id={`review-${recipient.id}`} className="text-input" rows={4} value={draft} onChange={(e) => setDraft(e.target.value)} disabled={busy} />
+              <div className="recipient-review-actions">
+                <button type="button" className="button button-primary" disabled={busy || !draft.trim()} onClick={() => void act(async () => { await onReview(recipient.id, 'edit', draft.trim()); setEditing(false); })}>Salvar e aprovar</button>
+                <button type="button" className="button button-quiet" disabled={busy} onClick={() => setEditing(false)}>Cancelar</button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="recipient-review-hint">{generatedText ? 'Mensagem gerada — revise antes de aprovar.' : 'Nenhuma mensagem gerada ainda.'}</p>
+              <div className="recipient-review-actions" role="group" aria-label={`Ações para ${recipient.chatId}`}>
+                <button type="button" className="button button-quiet" disabled={busy} aria-busy={busy} onClick={() => void act(() => onGenerate(recipient.id))}>
+                  <Icon name="refresh" size={13} aria-hidden="true" />{generatedText ? 'Regenerar' : 'Gerar com IA'}
+                </button>
+                <button type="button" className="button button-quiet" disabled={busy} onClick={() => { setDraft(generatedText); setEditing(true); }}>Editar</button>
+                <button type="button" className="button button-primary" disabled={busy || !generatedText.trim()} onClick={() => void act(() => onReview(recipient.id, 'approve', undefined))}>
+                  <Icon name="check" size={13} aria-hidden="true" />Aprovar
+                </button>
+                <button type="button" className="button button-quiet recipient-reject" disabled={busy} onClick={() => void act(() => onReview(recipient.id, 'reject', undefined))}>
+                  <Icon name="close" size={13} aria-hidden="true" />Rejeitar
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
     </article>
   );
 });
@@ -173,8 +267,23 @@ export interface SourceStepState {
   selectedContactIds: string[];
   contacts: ContactDto[];
 }
-export interface MessageStepState { messageVariants: string[]; }
-export interface ReviewStepState { dailyLimit: string; timezone: string; }
+export interface MessageStepState {
+  messageVariants: string[];
+  sendMode?: 'template' | 'ai';
+  reviewMode?: 'required' | 'auto';
+  aiBriefing?: string;
+}
+export interface ReviewStepState {
+  dailyLimit: string;
+  timezone: string;
+  /** Agente que ESCREVE a mensagem (modo IA). */
+  aiAgentId?: string | null;
+  /** Agente de IA que responde automaticamente (qualquer modo). Nulo = sem respostas automáticas. */
+  replyAiAgentId?: string | null;
+  startsAt: string | null;
+  windowStartHour: number | null;
+  windowEndHour: number | null;
+}
 
 export function buildCreateState(
   step: CreateStepKey,
@@ -192,7 +301,13 @@ export function buildCreateState(
     sourceType: source.sourceType,
     dailyLimit: review.dailyLimit,
     timezone: review.timezone,
+    startsAt: review.startsAt,
+    windowStartHour: review.windowStartHour,
+    windowEndHour: review.windowEndHour,
     messageVariants: message.messageVariants,
+    sendMode: message.sendMode ?? 'template',
+    reviewMode: message.reviewMode ?? 'required',
+    aiBriefing: message.aiBriefing ?? '',
     csvFile: source.csvFile,
     csvPreview: source.csvPreview,
     phoneColumn: source.phoneColumn,
@@ -200,6 +315,8 @@ export function buildCreateState(
     contacts: source.contacts,
     error,
     busy,
+    aiAgentId: review.aiAgentId ?? null,
+    replyAiAgentId: review.replyAiAgentId ?? null,
   };
 }
 
@@ -211,6 +328,12 @@ export interface CreateCampaignState {
   dailyLimit: string;
   timezone: string;
   messageVariants: string[];
+  sendMode?: 'template' | 'ai';
+  reviewMode?: 'required' | 'auto';
+  aiBriefing?: string;
+  startsAt: string | null;
+  windowStartHour: number | null;
+  windowEndHour: number | null;
   csvFile: File | null;
   csvPreview: { headers: string[]; rows: Record<string, string>[] } | null;
   phoneColumn: string | null;
@@ -218,7 +341,11 @@ export interface CreateCampaignState {
   contacts: ContactDto[];
   error: string | null;
   busy: boolean;
+  aiAgentId?: string | null;
+  replyAiAgentId?: string | null;
 }
+
+export type { AiAgentDto };
 
 export interface CampaignDetailState {
   campaign: CampaignDto | null;
@@ -229,7 +356,7 @@ export interface CampaignDetailState {
   pageSize: number;
   total: number;
   statusFilter: RecipientStatus | 'all';
-  editing: { name?: string; dailyLimit?: string; messageVariants?: string[] } | null;
+  editing: { name?: string; dailyLimit?: string; messageVariants?: string[]; aiAgentId?: string | null; replyAiAgentId?: string | null; sendMode?: 'template' | 'ai'; reviewMode?: 'required' | 'auto'; aiBriefing?: string | null; startsAt?: string | null; windowStartHour?: number | null; windowEndHour?: number | null } | null;
 }
 
 export function renderInterpolatedPreview(template: string, csvRow?: Record<string, string>, contact?: ContactDto) {
@@ -274,6 +401,83 @@ export function timezoneOptions(current: string) {
   return ids.map((id) => ({ id, label: timezoneLabel(id) }));
 }
 
+export function pad2(n: number): string {
+  return String(n).padStart(2, '0');
+}
+
+/** Texto legível da linha "Envio" do resumo de revisão. */
+export function reviewScheduleText(state: {
+  startsAt: string | null;
+  windowStartHour: number | null;
+  windowEndHour: number | null;
+  timezone: string;
+}): string {
+  const { startsAt, windowStartHour, windowEndHour, timezone } = state;
+  const hasWindow = windowStartHour != null && windowEndHour != null;
+  const windowText = hasWindow ? `${pad2(windowStartHour)}h–${pad2(windowEndHour)}h` : null;
+  if (!startsAt) {
+    return windowText ? `Imediato, ${windowText} (${timezone})` : 'Imediato';
+  }
+  const scheduled = `Agendada para ${formatScheduleDayTime(startsAt)}`;
+  if (!windowText) return `${scheduled} · sem limite de horário`;
+  return `${scheduled}, ${windowText}`;
+}
+
+export function formatScheduleDayTime(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+
+/** Diferença sentAt → repliedAt formatada de forma humana (s / min / h / dias). */
+export function formatRepliedIn(sentAt: string | null, repliedAt: string | null): string | null {
+  if (!sentAt || !repliedAt) return null;
+  const seconds = Math.max(0, Math.round((new Date(repliedAt).getTime() - new Date(sentAt).getTime()) / 1000));
+  if (seconds < 60) return `${seconds}s`;
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours} h`;
+  return `${Math.round(hours / 24)} dias`;
+}
+
+export interface CampaignScheduleBadge {
+  key: 'agendada' | 'fora-horario';
+  label: string;
+}
+
+function currentHourInTimezone(timezone: string, now: number): number {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', { timeZone: timezone, hour: 'numeric', hour12: false }).formatToParts(new Date(now));
+    const hour = parts.find((p) => p.type === 'hour')?.value;
+    return hour != null ? parseInt(hour, 10) : new Date(now).getHours();
+  } catch {
+    return new Date(now).getHours();
+  }
+}
+
+/** Badge derivada do agendamento/janela da campanha, reutilizando status-badge. */
+export function campaignScheduleBadge(campaign: CampaignDto, now: number = Date.now()): CampaignScheduleBadge | null {
+  if (campaign.startsAt) {
+    const startsAt = new Date(campaign.startsAt).getTime();
+    if (!Number.isNaN(startsAt) && startsAt > now) return { key: 'agendada', label: 'Agendada' };
+  }
+  const { windowStartHour, windowEndHour, timezone } = campaign;
+  if (windowStartHour != null && windowEndHour != null) {
+    const hour = currentHourInTimezone(timezone, now);
+    if (hour < windowStartHour || hour >= windowEndHour) {
+      return { key: 'fora-horario', label: 'Fora do horário' };
+    }
+  }
+  return null;
+}
+
+export const WINDOW_PRESETS: Array<{ label: string; start: number; end: number }> = [
+  { label: 'Comercial (8h–18h)', start: 8, end: 18 },
+  { label: '9h–17h', start: 9, end: 17 },
+  { label: '8h–20h', start: 8, end: 20 },
+];
+
 export const DRAFT_STORAGE_KEY = 'avantcrm:campaign-draft';
 export interface CampaignDraft {
   step: CreateStepKey;
@@ -286,6 +490,14 @@ export interface CampaignDraft {
   phoneColumn: string | null;
   selectedContactIds: string[];
   csvFileName?: string | null;
+  sendMode?: 'template' | 'ai';
+  reviewMode?: 'required' | 'auto';
+  aiBriefing?: string;
+  aiAgentId?: string | null;
+  replyAiAgentId?: string | null;
+  startsAt?: string | null;
+  windowStartHour?: number | null;
+  windowEndHour?: number | null;
 }
 export function readCampaignDraft(): CampaignDraft | null {
   try {
@@ -301,13 +513,18 @@ export function isDraftDirty(draft: CampaignDraft | null): boolean {
   return Boolean(draft.name.trim() || draft.connectionId || draft.phoneColumn || (draft.csvFileName ?? '') || draft.selectedContactIds.length > 0 || draft.messageVariants.some((v) => v.trim()) || draft.messageVariants.length !== 1);
 }
 
+export function isMessageStepValid(state: CreateCampaignState): boolean {
+  return messageStepMissing(state).length === 0;
+}
+
 export function canProceed(step: CreateCampaignState['step'], state: CreateCampaignState): boolean {
   if (step === 'connection') return !!state.connectionId && !!state.name.trim();
   if (step === 'source') {
     if (state.sourceType === 'csv') return !!state.csvFile && !!state.phoneColumn && !!state.csvPreview;
     return state.selectedContactIds.length > 0;
   }
-  if (step === 'message') return state.messageVariants.every((v) => v.trim().length > 0);
+  if (step === 'message') return isMessageStepValid(state);
+  if (step === 'review') return missingForStep(state).length === 0;
   return true;
 }
 
