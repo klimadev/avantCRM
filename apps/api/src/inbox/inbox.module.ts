@@ -7,5 +7,6 @@ import { InboxService } from './inbox.service.js';
   imports: [AuthModule],
   controllers: [InboxController],
   providers: [InboxService],
+  exports: [InboxService],
 })
 export class InboxModule {}

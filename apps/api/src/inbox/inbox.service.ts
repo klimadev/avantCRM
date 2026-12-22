@@ -6,7 +6,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import { scopeCondition } from '../crm/data-scope.js';
 import type {
   ChannelConnectionDto,
@@ -20,7 +20,8 @@ import type {
   UserDto,
 } from '@avantcrm/contracts';
 import { DATABASE, type AppDatabase } from '../database/database.js';
-import { channelConnections, contacts } from '../database/schema.js';
+import { channelConnections, contacts, messageOrigins } from '../database/schema.js';
+import { newId } from '../common/ids.js';
 import { decryptApiKey } from '../common/crypto.js';
 
 const BAILEYGATE_TIMEOUT_MS = 20_000;
@@ -36,6 +37,7 @@ function toConnectionDto(row: ConnectionRow): ChannelConnectionDto {
     provider: row.provider,
     baseUrl: row.baseUrl,
     ownerId: row.ownerId,
+    aiAgentId: row.aiAgentId ?? null,
     phone: row.phone ?? null,
     color: row.color,
     status: row.status,
@@ -102,6 +104,15 @@ function digitsOfJid(jid: string | undefined): string | undefined {
 export class InboxService {
   constructor(@Inject(DATABASE) private readonly db: AppDatabase) {}
 
+  /** Fixa/desfixa o agente padrão da conexão (pin) + garante webhook no worker. */
+  setConnectionAiAgent(actor: UserDto, connectionId: string, agentId: string | null): ChannelConnectionDto {
+    const conn = this.connectionOrThrow(actor, connectionId);
+    this.db.update(channelConnections).set({ aiAgentId: agentId }).where(eq(channelConnections.id, conn.id)).run();
+    const updated = this.db.select().from(channelConnections).where(eq(channelConnections.id, conn.id)).get();
+    if (!updated) throw new NotFoundException({ statusCode: 404, message: 'Conexão não encontrada' });
+    return toConnectionDto(updated);
+  }
+
   listConnections(actor: UserDto): ChannelConnectionDto[] {
     return this.db
       .select()
@@ -116,7 +127,7 @@ export class InboxService {
       .map(toConnectionDto);
   }
 
-  private connectionOrThrow(actor: UserDto, connectionId: string): ConnectionRow {
+  connectionOrThrow(actor: UserDto, connectionId: string): ConnectionRow {
     const row = this.db
       .select()
       .from(channelConnections)
@@ -131,7 +142,7 @@ export class InboxService {
     return row;
   }
 
-  private async baileygate<T>(
+  async baileygate<T>(
     conn: ConnectionRow,
     path: string,
     init?: { method?: string; body?: unknown; idempotencyKey?: string },
@@ -212,9 +223,9 @@ export class InboxService {
       this.syncStateOf(conn),
     ]);
     const contactsByPhone = this.contactMatcher(actor.tenantId, page.chats.map((chat) => chat.chatId));
-    // CRM inbox is 1:1 only: groups/newsletters/broadcast stay in the gate.
+    // Conversas diretas e grupos; newsletters/broadcast ficam fora do Inbox.
     const chats = page.chats.filter(
-      (chat) => chat.chatId.endsWith('@s.whatsapp.net') || chat.chatId.endsWith('@lid'),
+      (chat) => chat.chatId.endsWith('@s.whatsapp.net') || chat.chatId.endsWith('@lid') || chat.chatId.endsWith('@g.us'),
     ).map((chat) => {
       const isGroup = chat.chatId.endsWith('@g.us');
       const resolvedPhone = digitsOfJid(chat.resolvedPhone);
@@ -241,6 +252,12 @@ export class InboxService {
         ...(typeof chat.unreadCount === 'number' ? { unreadCount: chat.unreadCount } : {}),
       };
     });
+    const lastMessageIds = chats.map((chat) => chat.lastMessage.id);
+    const origins = this.originsFor(connectionId, lastMessageIds);
+    for (const chat of chats) {
+      const origin = origins.get(chat.lastMessage.id);
+      if (origin) chat.lastMessage = { ...chat.lastMessage, origin };
+    }
     return { chats, pagination: page.pagination, ...(sync ? { sync } : {}) };
   }
 
@@ -283,7 +300,7 @@ export class InboxService {
         const contactsByPhone = this.contactMatcher(actor.tenantId, page.chats.map((chat) => chat.chatId));
 
         for (const chat of page.chats.filter(
-          (entry) => entry.chatId.endsWith('@s.whatsapp.net') || entry.chatId.endsWith('@lid'),
+          (entry) => entry.chatId.endsWith('@s.whatsapp.net') || entry.chatId.endsWith('@lid') || entry.chatId.endsWith('@g.us'),
         )) {
           const isGroup = chat.chatId.endsWith('@g.us');
           const resolvedPhone = digitsOfJid(chat.resolvedPhone);
@@ -348,14 +365,19 @@ export class InboxService {
       this.baileygate<InboxMessagesPageDto>(conn, `/v1/instances/${encodeURIComponent(conn.instance)}/messages?${params.toString()}`),
       this.syncStateOf(conn),
     ]);
-    return { messages: page.messages, ...(sync ? { sync } : {}) };
+    const origins = this.originsFor(connectionId, page.messages.map((message) => message.id));
+    const messages = page.messages.map((message) => {
+      const origin = origins.get(message.id);
+      return origin ? { ...message, origin } : message;
+    });
+    return { messages, ...(sync ? { sync } : {}) };
   }
 
   async sendText(
     actor: UserDto,
     connectionId: string,
     chatId: string,
-    input: { text: string; replyToId?: string },
+    input: { text: string; replyToId?: string; idempotencyKey?: string; origin?: 'human' | 'ai'; actorId?: string },
   ): Promise<InboxMessageDto> {
     const conn = this.connectionOrThrow(actor, connectionId);
     const body: Record<string, unknown> = { chatId, text: input.text };
@@ -363,9 +385,42 @@ export class InboxService {
     const { message } = await this.baileygate<{ message: InboxMessageDto }>(
       conn,
       `/v1/instances/${encodeURIComponent(conn.instance)}/messages`,
-      { method: 'POST', body, idempotencyKey: crypto.randomUUID() },
+      { method: 'POST', body, idempotencyKey: input.idempotencyKey ?? crypto.randomUUID() },
     );
-    return message;
+    this.recordOrigin(conn.id, message.id, input.origin ?? 'human', input.actorId ?? actor.id);
+    return { ...message, origin: input.origin ?? 'human' };
+  }
+
+  /** Origens ('ai'|'human'|'campaign') das mensagens já enviadas pelo CRM. */
+  recordOrigin(connectionId: string, providerMessageId: string, origin: 'human' | 'ai' | 'campaign', actorId: string | null): void {
+    const conn = this.db.select().from(channelConnections).where(eq(channelConnections.id, connectionId)).get();
+    if (!conn) return;
+    this.db.insert(messageOrigins).values({
+      id: newId('mor'),
+      tenantId: conn.tenantId,
+      connectionId,
+      providerMessageId,
+      origin,
+      actorId,
+      createdAt: new Date().toISOString(),
+    }).onConflictDoNothing().run();
+  }
+
+  originsFor(connectionId: string, providerMessageIds: string[]): Map<string, 'human' | 'ai' | 'campaign'> {
+    const map = new Map<string, 'human' | 'ai' | 'campaign'>();
+    const ids = [...new Set(providerMessageIds.filter(Boolean))];
+    if (ids.length === 0) return map;
+    const rows = this.db.select({ providerMessageId: messageOrigins.providerMessageId, origin: messageOrigins.origin })
+      .from(messageOrigins)
+      .where(and(eq(messageOrigins.connectionId, connectionId), inArray(messageOrigins.providerMessageId, ids)))
+      .all();
+    for (const row of rows) map.set(row.providerMessageId, row.origin);
+    return map;
+  }
+
+  /** Contatos do tenant ordenados (match por telefone tail-9 usado na UI). */
+  contactsOfTenant(tenantId: string) {
+    return this.db.select().from(contacts).where(eq(contacts.tenantId, tenantId)).orderBy(asc(contacts.name)).all();
   }
 
   async sendMedia(
@@ -491,7 +546,7 @@ export class InboxService {
     }
   }
 
-  private contactMatcher(tenantId: string, chatIds: string[]): (chatId: string) => InboxContactMatchDto | null {
+  contactMatcher(tenantId: string, chatIds: string[]): (chatId: string) => InboxContactMatchDto | null {
     // LID-only pages still match: callers pass the resolved PN JID as the key.
     const wants = chatIds.some((id) => id.endsWith('@s.whatsapp.net') || id.endsWith('@lid'));
     if (!wants) return () => null;

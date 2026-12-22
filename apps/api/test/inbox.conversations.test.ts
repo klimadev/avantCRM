@@ -62,7 +62,7 @@ describe('InboxService unified conversations', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     const result = await service.listAllConversations(owner, { limit: 1, offset: 1 });
-    expect(result.conversations.map((conversation) => conversation.chatId)).toEqual(['5511000000002@s.whatsapp.net']);
+    expect(result.conversations.map((conversation) => conversation.chatId)).toEqual(['5511000000003@s.whatsapp.net']);
     expect(result.pagination).toEqual({ limit: 1, offset: 1, total: 6 });
     expect(result.syncByConnection?.['conn-1']).toEqual({ state: 'synced', progress: 100 });
     for (const call of fetchMock.mock.calls.filter(([input]) => String(input).includes('/chats?'))) {
@@ -103,6 +103,22 @@ describe('InboxService unified conversations', () => {
     expect(conversation?.resolvedPhone).toBe('5572992985993261');
     expect(conversation?.avatarUrl).toBe('https://pps.whatsapp.net/avatar.jpg');
     expect(result.syncByConnection?.['conn-1']?.state).toBe('syncing');
+  });
+
+  it('includes groups with subject and per-chat unread count, but not newsletters', async () => {
+    const group = { ...chat('120363@g.us', 400), unreadCount: 2 };
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('/sync')) return new Response(JSON.stringify({ sync: { state: 'synced' } }), { status: 200 });
+      if (url.includes('/groups')) return new Response(JSON.stringify({ groups: [{ jid: '120363@g.us', subject: 'Clientes VIP' }] }), { status: 200 });
+      const chats = url.includes('/instances/one/') ? [group, chat('120363@newsletter', 350)] : [];
+      return new Response(JSON.stringify({ chats, pagination: { limit: 30, offset: 0, total: chats.length } }), { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await service.listAllConversations(owner, { limit: 30, offset: 0 });
+    expect(result.conversations).toHaveLength(1);
+    expect(result.conversations[0]).toMatchObject({ chatId: '120363@g.us', displayName: 'Clientes VIP', isGroup: true, unreadCount: 2, contact: null });
   });
 
   it('rejects direct access outside the actor OWN scope', async () => {
