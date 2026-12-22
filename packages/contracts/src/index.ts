@@ -14,6 +14,12 @@ export function friendlyIssueMessage(issue: { code: string; path: (string | numb
     document: 'Documento', companyPjId: 'Empresa', ownerId: 'Responsável',
     type: 'Tipo', origin: 'Origem', title: 'Título', valueCents: 'Valor',
     scheduledDate: 'Data', stageId: 'Etapa',
+    windowStartHour: 'Hora de início da janela', windowEndHour: 'Hora de fim da janela',
+    startsAt: 'Início agendado', messageVariants: 'Mensagem', aiAgentId: 'Agente de IA',
+    replyAiAgentId: 'Agente de IA (respostas)', aiBriefing: 'Objetivo da mensagem',
+    sendMode: 'Modo de mensagem', reviewMode: 'Revisão', connectionId: 'Conexão',
+    timezone: 'Fuso horário', phoneColumn: 'Coluna de telefone', dailyLimit: 'Limite diário',
+    sourceType: 'Origem',
   };
   const name = label[field] ?? 'Campo';
   switch (issue.code) {
@@ -53,6 +59,8 @@ export const permissions = [
   'vendas.exportCsv',
   'campaigns.view',
   'campaigns.manage',
+  'ia.manage',
+  'ia.use',
   'tarefas.self',
   'tarefas.manage',
   'financeiro.view',
@@ -155,6 +163,8 @@ export const rolePresetMetadata = {
       'vendas.funnels',
       'campaigns.view',
       'campaigns.manage',
+      'ia.manage',
+      'ia.use',
       'tarefas.self',
       'tarefas.manage',
       'financeiro.view',
@@ -169,7 +179,7 @@ export const rolePresetMetadata = {
     description: 'Cria e edita os próprios negócios e tarefas.',
     level: 1,
     dataScope: 'OWN',
-    permissions: ['vendas.create', 'tarefas.self', 'campaigns.view'],
+    permissions: ['vendas.create', 'tarefas.self', 'campaigns.view', 'ia.use'],
     system: false,
     immutable: false,
   },
@@ -352,8 +362,12 @@ export interface TaskDto {
   createdAt: string;
 }
 
+/** Usuário humano ou usuário-sombra da IA (sem login). Ausente = legado/humano. */
+export type UserKind = 'human' | 'ai';
+
 export interface MemberDto {
   id: string;
+  kind?: UserKind;
   name: string;
   email: string;
   initials: string;
@@ -527,6 +541,7 @@ export interface EquipeOverviewDto {
   members: MemberDto[];
   load: TeamLoadDto;
   roles: RoleDto[];
+  agents?: AiAgentDto[];
 }
 
 export interface RegistrationResultDto {
@@ -748,11 +763,42 @@ export function toContractingParty(contact: ContactDto): ContractingPartyDto {
 
 export const campaignStatuses = ['running', 'paused', 'finished'] as const;
 export const campaignSourceTypes = ['csv', 'contacts'] as const;
-export const recipientStatuses = ['pending', 'sending', 'sent', 'failed'] as const;
+export const recipientStatuses = ['pending', 'sending', 'sent', 'failed', 'replied', 'awaiting_review', 'rejected'] as const;
+export const campaignSendModes = ['template', 'ai'] as const;
+export const campaignReviewModes = ['required', 'auto'] as const;
+export const recipientReviewStatuses = ['none', 'awaiting', 'approved', 'rejected'] as const;
 
 export type CampaignStatus = (typeof campaignStatuses)[number];
 export type CampaignSourceType = (typeof campaignSourceTypes)[number];
 export type RecipientStatus = (typeof recipientStatuses)[number];
+export type CampaignSendMode = (typeof campaignSendModes)[number];
+export type CampaignReviewMode = (typeof campaignReviewModes)[number];
+export type RecipientReviewStatus = (typeof recipientReviewStatuses)[number];
+
+/** Janela comercial da campanha: hora do dia (0-23) no fuso da campanha em que
+    o envio é permitido. Nula = sem limite (envia a qualquer hora). */
+export const campaignHourSchema = z.number().int().min(0).max(23);
+
+/** Aceita hora enviada como string (multipart/FormData) ou número (JSON).
+ *  String vazia vira null (sem limite); valores como 'abc' são rejeitados pelo schema de hora. */
+export const campaignHourInputSchema = z.preprocess(
+  (v) => (typeof v === 'string' ? (v.trim() === '' ? null : Number(v)) : v),
+  campaignHourSchema.nullable().optional()
+);
+
+/** datetime-local do navegador ('2026-12-21T09:00', com ou sem segundos) sem fuso vira UTC-Z;
+ *  strings já com Z/offset e não-strings passam adiante; ''/undefined viram null. */
+export const campaignStartsAtInputSchema = z.preprocess((v) => {
+  if (v === undefined || v === null || v === '') return null;
+  if (typeof v !== 'string') return v;
+  const s = v.trim();
+  if (!s) return null;
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(s)) {
+    // Sem fuso: interpreta como UTC (Z). '...:mm' precisa dos segundos; '...:ss' só ganha o Z.
+    return /:\d{2}:\d{2}$/.test(s) ? s + 'Z' : s + ':00Z';
+  }
+  return s;
+}, z.string().datetime().nullable().optional());
 
 /** Provedores de canal suportados na criação de conexões. Só `baileygate` está
     ativo; os demais entram no catálogo como "em breve" para a seleção já nascer
@@ -777,6 +823,7 @@ export interface ChannelConnectionDto {
   provider: ChannelConnectionProvider;
   baseUrl: string;
   ownerId: string;
+  aiAgentId?: string | null;
   phone: string | null;
   color: string;
   status: 'connected' | 'disconnected' | 'error' | 'connecting';
@@ -790,6 +837,9 @@ export interface CampaignStatsDto {
   sending: number;
   sent: number;
   failed: number;
+  replied: number;
+  awaitingReview?: number;
+  rejected?: number;
 }
 
 export interface CampaignTodayDto {
@@ -808,6 +858,20 @@ export interface CampaignDto {
   dailyLimit: number;
   timezone: string;
   messageVariants: string[];
+  /** Agente de IA que ESCREVE a mensagem da campanha (modo IA). Independente do agente de resposta. */
+  aiAgentId?: string | null;
+  /** Agente de IA que responde automaticamente aos leads que respondem à campanha.
+   *  Nulo/ausente = campanha não força respostas por IA (atendimento humano). */
+  replyAiAgentId?: string | null;
+  sendMode: CampaignSendMode;
+  reviewMode: CampaignReviewMode;
+  aiBriefing: string | null;
+  /** Início do envio (ISO). Nulo = imediato (envia assim que a campanha roda). */
+  startsAt: string | null;
+  /** Janela comercial diária no fuso da campanha (hora 0-23, inclusiva no início,
+      exclusiva no fim). Nulo = sem limite de horário. */
+  windowStartHour: number | null;
+  windowEndHour: number | null;
   blockedUntil: string | null;
   createdAt: string;
   updatedAt: string;
@@ -830,6 +894,11 @@ export interface CampaignRecipientDto {
   providerMessageId: string | null;
   sentAt: string | null;
   lastError: string | null;
+  reviewStatus: RecipientReviewStatus;
+  aiMessage: string | null;
+  reviewedAt: string | null;
+  /** Primeira resposta do lead nesta campanha (ISO), para medir tempo até resposta. */
+  repliedAt: string | null;
 }
 
 export interface RecipientPage {
@@ -870,6 +939,27 @@ export const campaignCsvPreviewSchema = z.object({
 });
 
 const campaignMessageVariantsSchema = z.array(z.string().trim().min(1).max(4096)).min(1).max(10);
+const campaignSendModeSchema = z.enum(campaignSendModes).optional().default('template');
+const campaignReviewModeSchema = z.enum(campaignReviewModes).optional().default('required');
+const campaignAiBriefingSchema = z.string().trim().max(2000).nullable().optional();
+export const reviewRecipientSchema = z.object({
+  action: z.enum(['approve', 'reject', 'edit']),
+  message: z.string().trim().min(1).max(4096).optional(),
+}).superRefine((data, ctx) => {
+  if (data.action === 'edit' && !data.message) {
+    ctx.addIssue({ code: 'custom', path: ['message'], message: 'Informe o texto editado.' });
+  }
+});
+export const generateRecipientMessageSchema = z.object({
+  aiAgentId: z.string().min(1).optional(),
+});
+export const generatePendingMessagesSchema = z.object({
+  aiAgentId: z.string().min(1).optional(),
+  limit: z.coerce.number().int().min(1).max(200).optional().default(50),
+});
+export type ReviewRecipientInput = z.infer<typeof reviewRecipientSchema>;
+export type GenerateRecipientMessageInput = z.infer<typeof generateRecipientMessageSchema>;
+export type GeneratePendingMessagesInput = z.infer<typeof generatePendingMessagesSchema>;
 const campaignTimezoneSchema = z.string().trim().min(1).max(80).default('America/Sao_Paulo');
 
 function parseMultipartJson(value: unknown): unknown {
@@ -888,7 +978,23 @@ export const createCampaignFromContactsSchema = z.object({
   contactIds: z.array(z.string().min(1)).min(1).max(10000),
   dailyLimit: z.number().int().min(1).max(10000).default(10),
   timezone: campaignTimezoneSchema,
-  messageVariants: campaignMessageVariantsSchema,
+  messageVariants: campaignMessageVariantsSchema.optional(),
+  aiAgentId: z.string().min(1).nullable().optional(),
+  replyAiAgentId: z.string().min(1).nullable().optional(),
+  sendMode: campaignSendModeSchema,
+  reviewMode: campaignReviewModeSchema,
+  aiBriefing: campaignAiBriefingSchema,
+  startsAt: campaignStartsAtInputSchema,
+  windowStartHour: campaignHourInputSchema,
+  windowEndHour: campaignHourInputSchema,
+}).superRefine((data, ctx) => {
+  validateCampaignSchedule(data, ctx);
+  if (data.sendMode === 'ai') {
+    if (!data.aiAgentId) ctx.addIssue({ code: 'custom', path: ['aiAgentId'], message: 'Escolha o agente de IA.' });
+    if (!data.aiBriefing?.trim()) ctx.addIssue({ code: 'custom', path: ['aiBriefing'], message: 'Descreva o objetivo da mensagem.' });
+  } else if (!data.messageVariants?.length) {
+    ctx.addIssue({ code: 'custom', path: ['messageVariants'], message: 'Escreva ao menos uma variante.' });
+  }
 });
 
 export const createCampaignFromCsvSchema = z.object({
@@ -898,14 +1004,60 @@ export const createCampaignFromCsvSchema = z.object({
   phoneColumn: z.string().min(1),
   dailyLimit: z.coerce.number().int().min(1).max(10000).default(10),
   timezone: campaignTimezoneSchema,
-  messageVariants: z.preprocess(parseMultipartJson, campaignMessageVariantsSchema),
+  messageVariants: z.preprocess((v) => (v === undefined || v === '' || v === '[]' ? [] : parseMultipartJson(v)), z.array(z.string().trim().min(1).max(4096)).max(10)),
+  aiAgentId: z.string().min(1).nullable().optional(),
+  replyAiAgentId: z.string().min(1).nullable().optional(),
+  sendMode: z.preprocess((v) => (v === undefined ? 'template' : v), z.enum(campaignSendModes).default('template')),
+  reviewMode: z.preprocess((v) => (v === undefined ? 'required' : v), z.enum(campaignReviewModes).default('required')),
+  aiBriefing: campaignAiBriefingSchema,
+  startsAt: campaignStartsAtInputSchema,
+  windowStartHour: campaignHourInputSchema,
+  windowEndHour: campaignHourInputSchema,
+}).superRefine((data, ctx) => {
+  validateCampaignSchedule(data, ctx);
+  if (data.sendMode === 'ai') {
+    if (!data.aiAgentId) ctx.addIssue({ code: 'custom', path: ['aiAgentId'], message: 'Escolha o agente de IA.' });
+    if (!data.aiBriefing?.trim()) ctx.addIssue({ code: 'custom', path: ['aiBriefing'], message: 'Descreva o objetivo da mensagem.' });
+  } else if (!data.messageVariants?.length) {
+    ctx.addIssue({ code: 'custom', path: ['messageVariants'], message: 'Escreva ao menos uma variante.' });
+  }
 });
 
 export const updateCampaignSchema = z.object({
   name: z.string().trim().min(1).max(120).optional(),
   dailyLimit: z.number().int().min(1).max(10000).optional(),
   messageVariants: campaignMessageVariantsSchema.optional(),
-});
+  aiAgentId: z.string().min(1).nullable().optional(),
+  replyAiAgentId: z.string().min(1).nullable().optional(),
+  sendMode: z.enum(campaignSendModes).optional(),
+  reviewMode: z.enum(campaignReviewModes).optional(),
+  aiBriefing: z.string().trim().max(2000).nullable().optional(),
+  startsAt: campaignStartsAtInputSchema,
+  windowStartHour: campaignHourInputSchema,
+  windowEndHour: campaignHourInputSchema,
+}).superRefine((data, ctx) => validateCampaignSchedule(data, ctx));
+
+function validateCampaignSchedule(
+  data: { windowStartHour?: number | null | undefined; windowEndHour?: number | null | undefined },
+  ctx: z.RefinementCtx,
+): void {
+  const { windowStartHour, windowEndHour } = data;
+  if ((windowStartHour == null) !== (windowEndHour == null)) {
+    ctx.addIssue({
+      code: 'custom',
+      path: [windowStartHour == null ? 'windowStartHour' : 'windowEndHour'],
+      message: 'Informe início e fim da janela comercial (ou deixe sem limite).',
+    });
+    return;
+  }
+  if (windowStartHour != null && windowEndHour != null && windowEndHour <= windowStartHour) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['windowEndHour'],
+      message: 'O fim da janela deve ser depois do início.',
+    });
+  }
+}
 
 export const campaignRecipientsQuerySchema = z.object({
   status: z.enum(recipientStatuses).optional(),
@@ -972,8 +1124,8 @@ export interface PairingCodeDto {
   retryable?: boolean;
 }
 export type CampaignCsvPreview = z.infer<typeof campaignCsvPreviewSchema>;
-export type CreateCampaignFromContactsInput = z.input<typeof createCampaignFromContactsSchema>;
-export type CreateCampaignFromCsvInput = z.input<typeof createCampaignFromCsvSchema>;
+export type CreateCampaignFromContactsInput = z.infer<typeof createCampaignFromContactsSchema>;
+export type CreateCampaignFromCsvInput = z.infer<typeof createCampaignFromCsvSchema>;
 export type UpdateCampaignInput = z.infer<typeof updateCampaignSchema>;
 export type CampaignRecipientsQuery = z.infer<typeof campaignRecipientsQuerySchema>;
 
@@ -1267,8 +1419,12 @@ export type InboxMessageType = 'text' | 'media' | 'poll' | 'reaction' | 'contact
 export type InboxMediaKind = 'image' | 'video' | 'audio' | 'sticker' | 'document';
 export type InboxMessageStatus = 'pending' | 'sent' | 'delivered' | 'read' | 'failed';
 
+/** Quem enviou a mensagem no CRM. Ausente/null = legado ou externo (inbound). */
+export type MessageOrigin = 'human' | 'ai' | 'campaign';
+
 export interface InboxMessageDto {
   id: string;
+  origin?: MessageOrigin | null;
   instance: string;
   chatId: string;
   sender: { id: string; name?: string };
@@ -1320,6 +1476,8 @@ export interface InboxChatSummaryDto {
   whatsappName?: string;
   /** Não lidas vindas do contato (badge na lista). Opcional: gate antigo não expõe. */
   unreadCount?: number;
+  /** Origem da última mensagem, quando conhecida no CRM. */
+  origin?: MessageOrigin | null;
 }
 
 export interface InboxChatsPageDto {
@@ -1385,3 +1543,160 @@ export type EditInboxMessageInput = z.infer<typeof editInboxMessageSchema>;
 export type SendInboxMessageInput = z.infer<typeof sendInboxMessageSchema>;
 export type SendInboxMediaInput = z.infer<typeof sendInboxMediaSchema>;
 export type InboxReadInput = z.infer<typeof inboxReadSchema>;
+
+// IA no inbox (agente por usuário-sombra kind='ai'; actor RBAC = owner criador)
+export const aiChatModes = ['off', 'ai', 'human', 'handoff'] as const;
+export type AiChatMode = (typeof aiChatModes)[number];
+
+export const followUpStatuses = ['pending', 'sending', 'sent', 'cancelled', 'failed'] as const;
+export type FollowUpStatus = (typeof followUpStatuses)[number];
+
+export interface AiAgentDto {
+  id: string;
+  userId: string;
+  name: string;
+  model: string;
+  instructions: string;
+  kbFileName: string | null;
+  hasKnowledge: boolean;
+  enabled: boolean;
+  /** Teto (centavos) p/ `create_deal` da IA; 0 = deal apenas sem valor. */
+  maxDealValueCents: number;
+  ownerId: string;
+  ownerName?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AiChatStateDto {
+  id: string;
+  connectionId: string;
+  chatId: string;
+  contactId: string | null;
+  agentId: string | null;
+  /** Nome do agente vinculado (preenchido no join, sem N+1). */
+  agentName: string | null;
+  mode: AiChatMode;
+  handoffReason: string | null;
+  /** true enquanto o AiRunnerService tem execução atual para connectionId+chatId. */
+  processing: boolean;
+  lastIncomingAt: string | null;
+  updatedAt: string;
+}
+
+export const aiCopilotActions = ['suggest', 'analyze', 'rewrite'] as const;
+export type AiCopilotAction = (typeof aiCopilotActions)[number];
+
+/** Copilot do inbox: gera texto para o atendente revisar — nunca envia. */
+export const aiCopilotActionSchema = z.object({
+  action: z.enum(aiCopilotActions),
+  draft: z.string().trim().max(4096).optional(),
+}).refine((data) => data.action !== 'rewrite' || !!data.draft, {
+  message: 'Informe o texto a melhorar.',
+  path: ['draft'],
+});
+export type AiCopilotActionInput = z.infer<typeof aiCopilotActionSchema>;
+
+export interface AiCopilotResultDto {
+  action: AiCopilotAction;
+  /** Rascunho utilizável; em `analyze`, o resumo da conversa. */
+  text: string;
+  summary?: string;
+  intent?: string;
+  sentiment?: string;
+  nextStep?: string;
+}
+
+export interface FollowUpDto {
+  id: string;
+  contactId: string | null;
+  connectionId: string;
+  chatId: string;
+  message: string;
+  runAt: string;
+  status: FollowUpStatus;
+  createdBy: string;
+  createdAt: string;
+}
+
+const aiAgentNameSchema = z.string().trim().min(1, 'Informe o nome do agente.').max(120);
+const aiAgentModelSchema = z.string().trim().min(1, 'Informe o modelo.').max(120);
+const aiAgentInstructionsSchema = z.string().trim().max(20000);
+
+/** Teto de valor (centavos) que a IA pode lançar num deal; 0 = sem valor. */
+export const aiAgentMaxDealValueSchema = z.number().int().min(0).max(1_000_000_000_000);
+
+export const createAiAgentSchema = z.object({
+  name: aiAgentNameSchema,
+  model: aiAgentModelSchema,
+  instructions: aiAgentInstructionsSchema.optional(),
+  maxDealValueCents: aiAgentMaxDealValueSchema.optional(),
+});
+
+export const updateAiAgentSchema = z.object({
+  name: aiAgentNameSchema.optional(),
+  model: aiAgentModelSchema.optional(),
+  instructions: aiAgentInstructionsSchema.optional(),
+  maxDealValueCents: aiAgentMaxDealValueSchema.optional(),
+  enabled: z.boolean().optional(),
+}).refine((data) => Object.keys(data).length > 0, { message: 'Informe ao menos um campo para atualizar' });
+
+export const setConnectionAiAgentSchema = z.object({
+  agentId: z.string().min(1).nullable(),
+});
+
+export const setAiChatModeSchema = z.object({
+  mode: z.enum(aiChatModes),
+  agentId: z.string().min(1).nullable().optional(),
+}).refine((data) => data.mode !== 'ai' || !!data.agentId, {
+  message: 'Informe o agente para ligar a IA nesta conversa.',
+  path: ['agentId'],
+});
+
+/** GET /api/ai/chats/states: `chatIds` vem como CSV (máx. 200) num único
+ *  query param; o schema já devolve o array normalizado e validado. */
+export const chatStatesQuerySchema = z.object({
+  connectionId: z.string().min(1, 'Informe a conexão.'),
+  chatIds: z
+    .string()
+    .trim()
+    .min(1, 'Informe ao menos um chat.')
+    .transform((value) =>
+      value.split(',').map((id) => id.trim()).filter(Boolean),
+    )
+    .pipe(z.array(z.string().min(1).max(256, 'ID de chat muito longo.')).max(200, 'Máximo de 200 chats por consulta.')),
+});
+export type ChatStatesQueryInput = z.infer<typeof chatStatesQuerySchema>;
+
+export const createFollowUpSchema = z.object({
+  connectionId: z.string().min(1),
+  chatId: z.string().trim().min(1).max(256),
+  contactId: z.string().min(1).optional(),
+  message: z.string().trim().min(1, 'Mensagem vazia').max(4096),
+  runAt: z.iso.datetime({ offset: true }),
+});
+
+export const createContactFromChatSchema = z.object({
+  name: z.string().trim().min(2, 'Informe ao menos 2 caracteres.').max(160, 'Nome muito longo (máx. 160).'),
+  phone: z.string().trim().min(8, 'Telefone curto demais: informe DDD + número.').max(20).regex(/^[0-9+()\- ]+$/, 'Informe um número válido com DDD, ex.: 11 99999-9999.'),
+  type: z.enum(['Lead', 'Cliente']).default('Lead'),
+});
+
+export type CreateAiAgentInput = z.infer<typeof createAiAgentSchema>;
+export type UpdateAiAgentInput = z.infer<typeof updateAiAgentSchema>;
+export type SetConnectionAiAgentInput = z.infer<typeof setConnectionAiAgentSchema>;
+export type SetAiChatModeInput = z.infer<typeof setAiChatModeSchema>;
+export type CreateFollowUpInput = z.infer<typeof createFollowUpSchema>;
+export type CreateContactFromChatInput = z.infer<typeof createContactFromChatSchema>;
+
+/** Retorno do upload de base de conhecimento (kb truncada = chars originais > limite guardado). */
+export interface AiKnowledgeUploadResultDto {
+  agent: AiAgentDto;
+  truncated: boolean;
+  originalChars: number;
+}
+
+/** Item unificado do calendário (GET /agenda): tarefa existente ou follow-up da IA. */
+export type AgendaItemDto =
+  | { kind: 'task'; id: string; title: string; scheduledDate: string; done: boolean; contactId: string | null; chatId: string | null; status: string }
+  | { kind: 'follow_up'; id: string; message: string; runAt: string; contactId: string | null; chatId: string; status: FollowUpStatus };
