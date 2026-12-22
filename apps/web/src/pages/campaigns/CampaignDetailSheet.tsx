@@ -5,7 +5,7 @@ import type {
 import { Icon } from '../../components/Icon';
 import { EmptyState } from '../../components/Ui';
 import { formatDate, formatDateTime, formatNumber } from '../../lib/format';
-import { RecipientRow, STATUS_LABELS, type RecipientStatus, campaignScheduleBadge } from './campaignUtils';
+import { RecipientRow, STATUS_LABELS, type RecipientStatus, campaignScheduleBadge, isCampaignBlocked } from './campaignUtils';
 
 /**
  * Detalhe da campanha (extraído de CampaignsPage na rodada 17): stats,
@@ -129,7 +129,7 @@ export function CampaignDetailSheet({
         <span className="status-chip">{STATUS_LABELS[campaign.status]} · {connection?.name ?? '—'}</span>
         {campaign.aiAgentId && <span className="badge-ai"><Icon name="spark" size={11} aria-hidden="true" />{aiAgents.find((a) => a.id === campaign.aiAgentId)?.name ?? 'IA'}{isAiCampaign ? ` · escrita com IA · ${campaign.reviewMode === 'auto' ? 'auto-envio' : 'revisão obrigatória'}` : ''}</span>}
         {campaign.replyAiAgentId && <span className="badge-ai"><Icon name="spark" size={11} aria-hidden="true" />{aiAgents.find((a) => a.id === campaign.replyAiAgentId)?.name ?? 'IA'} · respostas automáticas</span>}
-        {campaign.blockedUntil && <span className="blocked-note">Bloqueada até {formatDate(campaign.blockedUntil)}</span>}
+        {isCampaignBlocked(campaign) && campaign.blockedUntil && <span className="blocked-note">Bloqueada até {formatDate(campaign.blockedUntil)}</span>}
         {scheduleBadge && (
           <span className={`status-badge ${scheduleBadge.key}`} title={scheduleBadge.key === 'agendada' ? 'Envio ainda não iniciado' : 'Fora da janela comercial de envio'}>
             <Icon name="clock" size={11} aria-hidden="true" />{scheduleBadge.label}
@@ -141,7 +141,7 @@ export function CampaignDetailSheet({
       </div>
 
       <div className="detail-stats">
-        <div className={`stat-card${campaign.blockedUntil ? ' blocked' : ''}`}>
+        <div className={`stat-card${isCampaignBlocked(campaign) ? ' blocked' : ''}`}>
           <dt>Total</dt><dd className="tabular-nums">{formatNumber(campaign.stats?.total ?? 0)}</dd>
         </div>
         <div className="stat-card">
@@ -150,6 +150,11 @@ export function CampaignDetailSheet({
         <div className="stat-card">
           <dt>Falhou</dt><dd className="tabular-nums">{formatNumber(campaign.stats?.failed ?? 0)}</dd>
         </div>
+        {(campaign.stats?.skipped ?? 0) > 0 && (
+          <div className="stat-card">
+            <dt>Ignorados</dt><dd className="tabular-nums">{formatNumber(campaign.stats?.skipped ?? 0)}</dd>
+          </div>
+        )}
         <div className="stat-card">
           <dt>Respondeu</dt><dd className="tabular-nums">{formatNumber(campaign.stats?.replied ?? 0)}</dd>
         </div>
@@ -291,6 +296,7 @@ export function CampaignDetailSheet({
                 <option value="sending">Enviando</option>
                 <option value="sent">Enviado</option>
                 <option value="failed">Falhou</option>
+                <option value="skipped">Ignorado</option>
                 <option value="rejected">Rejeitado</option>
               </select>
               <Icon name="chevron-down" size={14} />

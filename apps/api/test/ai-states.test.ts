@@ -159,7 +159,7 @@ function services(db: AppDatabase) {
   insertTenant(db, 'tenant-outro');
   db.update(channelConnections).set({ tenantId: 'tenant-outro', ownerId: 'u-other-owner' }).where(eq(channelConnections.id, 'conn-other')).run();
   const agents = new AiAgentsService(db);
-  const tools: AiToolsService = {} as AiToolsService;
+  const tools: AiToolsService = { dynamicContext: () => '' } as AiToolsService;
   const inbox: InboxService = {} as InboxService;
   const contactsService: ContactsService = {} as ContactsService;
   const tasksService: TasksService = {} as TasksService;
@@ -311,7 +311,7 @@ describe('AiChatsService.getStates (lote)', () => {
 
 describe('AiRunnerService.isProcessing', () => {
   it('false sem flight, true com flight ativo, false após abort', () => {
-    const tools: AiToolsService = {} as AiToolsService;
+    const tools: AiToolsService = { dynamicContext: () => '' } as AiToolsService;
     const inbox: InboxService = {} as InboxService;
     const runner = new AiRunnerService(tools, inbox);
     expect(runner.isProcessing('conn', 'chat')).toBe(false);

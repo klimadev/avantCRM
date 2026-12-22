@@ -1,4 +1,4 @@
-import { renderToStaticMarkup } from 'react-dom/server';
+import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { RoleDto, TeamDto } from '@avantcrm/contracts';
 import { AuthContext } from '../../auth/auth-context';
@@ -46,7 +46,7 @@ function renderInviteModal(level: 1 | 4): string {
     retry: () => undefined,
   };
 
-  return renderToStaticMarkup(
+  render(
     <AuthContext.Provider value={auth}>
       <InviteMemberModal
         roles={roles}
@@ -56,6 +56,8 @@ function renderInviteModal(level: 1 | 4): string {
       />
     </AuthContext.Provider>,
   );
+  // O portal do Sheet monta direto em document.body; assertions rodam sobre o markup real.
+  return document.body.innerHTML;
 }
 
 describe('InviteMemberModal', () => {

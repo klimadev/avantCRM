@@ -97,6 +97,7 @@ function toCampaignDto(
     windowStartHour: row.windowStartHour,
     windowEndHour: row.windowEndHour,
     blockedUntil: row.blockedUntil,
+    skipLandlines: row.skipLandlines,
     createdAt: row.createdAt,
     ownerId: row.ownerId,
     teamId: row.teamId,
@@ -702,6 +703,7 @@ export class CampaignsService {
 
     for (const contact of contactRows) {
       const normalized = normalizePhone(contact.phone);
+      if (input.skipLandlines && normalized.length >= 5 && normalized.slice(4, 5) === '3') { invalid++; continue; }
       if (normalized.length < 12 || normalized.length > 15) { invalid++; continue; }
       if (seenPhones.has(normalized)) { duplicates++; continue; }
       seenPhones.add(normalized);
@@ -789,6 +791,7 @@ export class CampaignsService {
         windowStartHour: input.windowStartHour ?? null,
         windowEndHour: input.windowEndHour ?? null,
         blockedUntil: null,
+        skipLandlines: input.skipLandlines ?? false,
         createdAt: now,
         updatedAt: now,
       }).run();
@@ -834,6 +837,7 @@ export class CampaignsService {
 
     for (const row of rows) {
       const normalized = normalizePhone(row[input.phoneColumn] ?? '');
+      if (input.skipLandlines && normalized.length >= 5 && normalized.slice(4, 5) === '3') { invalid++; continue; }
       if (normalized.length < 12 || normalized.length > 15) { invalid++; continue; }
       if (seenPhones.has(normalized)) { duplicates++; continue; }
       seenPhones.add(normalized);
@@ -879,6 +883,7 @@ export class CampaignsService {
       windowStartHour,
       windowEndHour,
       blockedUntil: null,
+      skipLandlines: input.skipLandlines ?? false,
       createdAt: now,
       updatedAt: now,
     };
@@ -955,7 +960,7 @@ export class CampaignsService {
       .groupBy(campaignRecipients.status)
       .all();
 
-    const stats: CampaignStatsDto = { total: 0, pending: 0, sending: 0, sent: 0, failed: 0, replied: 0, awaitingReview: 0, rejected: 0 };
+    const stats: CampaignStatsDto = { total: 0, pending: 0, sending: 0, sent: 0, failed: 0, replied: 0, awaitingReview: 0, rejected: 0, skipped: 0 };
     for (const r of rows) {
       stats.total += r.count;
       if (r.status === 'replied') stats.replied = r.count;
@@ -1335,6 +1340,13 @@ export class CampaignsService {
       .run();
   }
 
+  async markSkipped(recipientId: string, reason: string): Promise<void> {
+    this.db.update(campaignRecipients)
+      .set({ status: 'skipped', lastError: reason })
+      .where(and(eq(campaignRecipients.id, recipientId), eq(campaignRecipients.status, 'sending')))
+      .run();
+  }
+
   async incrementDailySent(campaignId: string, timezone: string): Promise<void> {
     const day = getTodayInTimezone(timezone);
     this.db.update(campaignDailyUsage)
@@ -1347,10 +1359,14 @@ export class CampaignsService {
     const campaign = this.db.select().from(campaigns).where(eq(campaigns.id, campaignId)).get();
     if (!campaign) return;
     const stats = await this.computeStats(campaignId);
+    if (campaign.blockedUntil && new Date(campaign.blockedUntil).getTime() <= Date.now()) {
+      campaign.blockedUntil = null;
+      this.db.update(campaigns).set({ blockedUntil: null, updatedAt: new Date().toISOString() }).where(eq(campaigns.id, campaignId)).run();
+    }
     const hasPending = stats.pending > 0 || stats.sending > 0 || (stats.awaitingReview ?? 0) > 0;
     if (hasPending && !isWithinSendSchedule(campaign.startsAt, campaign.windowStartHour, campaign.windowEndHour, campaign.timezone)) return;
     if (stats.pending === 0 && stats.sending === 0 && (stats.awaitingReview ?? 0) === 0 && stats.total > 0) {
-      this.db.update(campaigns).set({ status: 'finished', updatedAt: new Date().toISOString() }).where(eq(campaigns.id, campaignId)).run();
+      this.db.update(campaigns).set({ status: 'finished', blockedUntil: null, updatedAt: new Date().toISOString() }).where(eq(campaigns.id, campaignId)).run();
     }
   }
 

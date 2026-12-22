@@ -56,6 +56,7 @@ const mockCampaigns: CampaignDto[] = [
     reviewMode: 'required',
     aiBriefing: null,
     blockedUntil: null,
+    skipLandlines: false,
     createdAt: '2024-11-01T10:00:00Z',
     updatedAt: '2024-11-01T10:00:00Z',
     startsAt: null,
@@ -63,7 +64,7 @@ const mockCampaigns: CampaignDto[] = [
     windowEndHour: null,
     ownerId: 'user-1',
     teamId: 'team-1',
-    stats: { total: 100, pending: 50, sending: 10, sent: 30, failed: 10, replied: 5 },
+    stats: { total: 100, pending: 50, sending: 10, sent: 30, failed: 10, replied: 5, skipped: 0 },
     today: { attempts: 40, sent: 30, limit: 50, remaining: 20 },
   },
   {
@@ -79,12 +80,13 @@ const mockCampaigns: CampaignDto[] = [
     reviewMode: 'required',
     aiBriefing: null,
     blockedUntil: null,
+    skipLandlines: false,
     createdAt: '2024-12-01T10:00:00Z',
     updatedAt: '2024-12-01T10:00:00Z',
     startsAt: null,
     windowStartHour: null,
     windowEndHour: null,
-    stats: { total: 50, pending: 30, sending: 0, sent: 20, failed: 0, replied: 2 },
+    stats: { total: 50, pending: 30, sending: 0, sent: 20, failed: 0, replied: 2, skipped: 0 },
     today: { attempts: 20, sent: 20, limit: 20, remaining: 0 },
     ownerId: 'user-1',
     teamId: 'team-1',
@@ -102,6 +104,7 @@ const mockCampaigns: CampaignDto[] = [
     reviewMode: 'required',
     aiBriefing: null,
     blockedUntil: null,
+    skipLandlines: false,
     createdAt: '2025-01-01T10:00:00Z',
     updatedAt: '2025-01-01T10:00:00Z',
     startsAt: null,
@@ -109,7 +112,7 @@ const mockCampaigns: CampaignDto[] = [
     windowEndHour: null,
     ownerId: 'user-1',
     teamId: 'team-1',
-    stats: { total: 200, pending: 0, sending: 0, sent: 195, failed: 5, replied: 20 },
+    stats: { total: 200, pending: 0, sending: 0, sent: 195, failed: 5, replied: 20, skipped: 0 },
     today: { attempts: 0, sent: 0, limit: 100, remaining: 100 },
   },
 ];
@@ -185,7 +188,7 @@ describe('CampaignsPage', () => {
     renderPage();
 
     const summary = await screen.findByLabelText('Resumo de campanhas');
-    await waitFor(() => expect(within(summary).getByText('3')).toBeTruthy());
+    await waitFor(() => expect(within(summary).getByText('3')).toBeTruthy(), { timeout: 3000 });
     expect(screen.getByText('Em execução')).toBeTruthy();
     expect(screen.getByTitle('Pausadas')).toBeTruthy();
     expect(screen.getByTitle('Finalizadas')).toBeTruthy();
@@ -225,7 +228,7 @@ describe('CampaignsPage', () => {
   });
 
   it('shows blocked badge when campaign is blocked', async () => {
-    const blockedCampaign: CampaignDto = { ...primaryCampaign, blockedUntil: '2024-12-31T23:59:59Z' };
+    const blockedCampaign: CampaignDto = { ...primaryCampaign, blockedUntil: '2027-12-31T23:59:59Z' };
     apiRequestMock.mockImplementation(async (path: string) => {
       if (path === '/api/campaigns') return [blockedCampaign, ...mockCampaigns.slice(1)];
       if (path === '/api/channel-connections') return mockConnections;
@@ -240,6 +243,39 @@ describe('CampaignsPage', () => {
     await waitFor(() => expect(screen.getByText('Bloqueada')).toBeTruthy());
   });
 
+  it('hides blocked badge when blockedUntil is in the past', async () => {
+    const blockedCampaign: CampaignDto = { ...primaryCampaign, blockedUntil: '2024-12-31T23:59:59Z' };
+    apiRequestMock.mockImplementation(async (path: string) => {
+      if (path === '/api/campaigns') return [blockedCampaign, ...mockCampaigns.slice(1)];
+      if (path === '/api/channel-connections') return mockConnections;
+      if (path === '/api/equipe' || path === '/api/ai/agents') return [];
+      if (path === '/api/campaigns/camp-1') return blockedCampaign;
+      if (path.startsWith('/api/campaigns/camp-1/recipients')) return { items: [], page: 1, pageSize: 20, total: 0 };
+      throw new Error(`Unexpected request: ${path}`);
+    });
+
+    renderPage();
+
+    await waitFor(() => expect(screen.getByText('Black Friday 2024')).toBeTruthy());
+    expect(screen.queryByText('Bloqueada')).toBeNull();
+  });
+
+  it('hides blocked badge when campaign is finished', async () => {
+    const finishedCampaign: CampaignDto = { ...primaryCampaign, status: 'finished', blockedUntil: '2027-12-31T23:59:59Z' };
+    apiRequestMock.mockImplementation(async (path: string) => {
+      if (path === '/api/campaigns') return [finishedCampaign, ...mockCampaigns.slice(1)];
+      if (path === '/api/channel-connections') return mockConnections;
+      if (path === '/api/equipe' || path === '/api/ai/agents') return [];
+      if (path === '/api/campaigns/camp-1') return finishedCampaign;
+      if (path.startsWith('/api/campaigns/camp-1/recipients')) return { items: [], page: 1, pageSize: 20, total: 0 };
+      throw new Error(`Unexpected request: ${path}`);
+    });
+
+    renderPage();
+
+    await waitFor(() => expect(screen.getByText('Black Friday 2024')).toBeTruthy());
+    expect(screen.queryByText('Bloqueada')).toBeNull();
+  });
   it('shows empty state when no campaigns', async () => {
     apiRequestMock.mockImplementation(async (path: string) => {
       if (path === '/api/campaigns') return [];

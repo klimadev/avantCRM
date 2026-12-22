@@ -105,6 +105,10 @@ export class CampaignsWorker implements OnModuleInit, OnModuleDestroy {
 
         if (!response.ok) {
           const errorText = await response.text().catch(() => 'Unknown error');
+          if (response.status === 422 && /UNREACHEABLE_TARGET/i.test(errorText)) {
+            await this.campaignsService.markSkipped(recipient.id, 'Número não existe no WhatsApp (UNREACHEABLE_TARGET)');
+            continue;
+          }
           await this.campaignsService.markFailed(recipient.id, `HTTP ${response.status}: ${errorText}`);
           continue;
         }

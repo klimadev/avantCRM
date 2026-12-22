@@ -48,23 +48,22 @@ describe('UnifiedConversationList IA', () => {
     const aguardando = aiState({ mode: 'ai', processing: false });
     const estados = new Map([['conn-1|5511999999999@s.whatsapp.net', aguardando]]);
     renderList([chat()], estados);
-    expect(screen.getByText('IA aguardando')).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'aguardando mensagem' })).toBeTruthy();
   });
 
   it('mostra IA respondendo quando processing=true', () => {
     const respondendo = aiState({ mode: 'ai', processing: true, agentName: 'Suporte IA' });
     const estados = new Map([['conn-1|5511999999999@s.whatsapp.net', respondendo]]);
     renderList([chat()], estados);
-    expect(screen.getByText('IA respondendo…')).toBeTruthy();
-    expect(screen.getByLabelText(/Suporte IA · respondendo/)).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Suporte IA · respondendo…' })).toBeTruthy();
   });
 
   it('não mostra indicador para state off', () => {
     const off = aiState({ mode: 'off' });
     const estados = new Map([['conn-1|5511999999999@s.whatsapp.net', off]]);
     renderList([chat()], estados);
-    expect(screen.queryByText('IA aguardando')).toBeNull();
-    expect(screen.queryByText('IA respondendo…')).toBeNull();
+    expect(screen.queryByRole('img', { name: /aguardando mensagem/ })).toBeNull();
+    expect(screen.queryByRole('img', { name: /respondendo/ })).toBeNull();
   });
 
   it('busca estados pela chave connectionId|chatId, não por linha', () => {
@@ -74,27 +73,30 @@ describe('UnifiedConversationList IA', () => {
     expect(screen.queryByText(/IA/)).toBeNull();
   });
 
-  it('filtra não lidas e grupos pelos dados reais das conversas', () => {
+  it('esconde grupos por default e mostra badge de não lidas', () => {
     const lida = chat({ displayName: 'Sem pendências', unreadCount: 0 });
     const naoLida = chat({ chatId: '5511888888888@s.whatsapp.net', displayName: 'Cliente novo', unreadCount: 2 });
     const grupo = chat({ chatId: '120363@g.us', displayName: 'Grupo comercial', isGroup: true, unreadCount: 3 });
     renderList([lida, naoLida, grupo]);
 
-    fireEvent.click(screen.getByRole('tab', { name: /Não lidas/ }));
-    expect(screen.queryByText('Sem pendências')).toBeNull();
+    // Grupos não têm filtro/interação hoje: saem do DOM (lista 1:1).
+    expect(screen.queryByText('Grupo comercial')).toBeNull();
+    expect(screen.getByText('Sem pendências')).toBeTruthy();
     expect(screen.getByText('Cliente novo')).toBeTruthy();
-    expect(screen.getByText('Grupo comercial')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Grupos' }));
-    expect(screen.queryByText('Cliente novo')).toBeNull();
-    expect(screen.getByText('Grupo comercial')).toBeTruthy();
+    const linha = screen.getByRole('button', { name: /Cliente novo/ });
+    expect(linha.getAttribute('aria-label')).toContain('2 não lidas');
   });
 
-  it('filtra favoritas depois de favoritar uma conversa', () => {
+  it('marca conversa como favorita ao clicar no botão de favorito', () => {
     renderList([chat(), chat({ chatId: '5511888888888@s.whatsapp.net', displayName: 'Outro cliente' })]);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Favoritar conversa' })[0]!);
-    fireEvent.click(screen.getByRole('tab', { name: 'Favoritas' }));
-    expect(screen.getByText('Cliente Teste')).toBeTruthy();
-    expect(screen.queryByText('Outro cliente')).toBeNull();
+    const btn = screen.getAllByRole('button', { name: 'Favoritar conversa' })[0]!;
+    expect(btn.getAttribute('aria-pressed')).toBe('false');
+
+    fireEvent.click(btn);
+
+    const desfavoritar = screen.getAllByRole('button', { name: 'Desfavoritar conversa' })[0]!;
+    expect(desfavoritar.getAttribute('aria-pressed')).toBe('true');
+    expect(JSON.parse(window.localStorage.getItem('avantcrm-inbox-favorites') ?? '[]')).toContain('conn-1|5511999999999@s.whatsapp.net');
   });
 });

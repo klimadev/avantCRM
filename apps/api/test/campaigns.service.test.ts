@@ -217,6 +217,10 @@ describe('CampaignsService', () => {
         createdAt: new Date().toISOString(),
       }).run();
 
+      // Simula duplicatas legadas: o índice parcial I1 proíbe 2 linhas ativas na
+      // mesma instance; este teste valida o caminho de dedup/rebaixamento mesmo
+      // com duplicata histórica (mesmo raciocínio do try/catch em database.ts:612-617).
+      db.$client.exec('DROP INDEX IF EXISTS channel_connections_instance_active_unique');
       insert('compartilhada');
       insert('compartilhada');
 
@@ -814,6 +818,94 @@ João,joao@test.com`;
       expect(recipients.items[0]!.status).toBe('failed');
       expect(recipients.items[0]!.lastError).toMatch(/incerto/);
       expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('Worker - UNREACHABLE + SkipLandlines + blockedUntil', () => {
+    it('skips recipients whose target is UNREACHEABLE_TARGET without blocking the campaign', async () => {
+      const result = await service.createFromContacts(actor(owner), {
+        connectionId, name: 'Unreachable', sourceType: 'contacts',
+        contactIds: [contactRows[0]!.id, contactRows[1]!.id], dailyLimit: 10, messageVariants: ['Test'],
+        timezone: 'America/Sao_Paulo', sendMode: 'template' as const, reviewMode: 'required' as const,
+      });
+      let call = 0;
+      const fetchMock = vi.fn<typeof fetch>().mockImplementation(async () => {
+        call += 1;
+        if (call === 1) {
+          return new Response(JSON.stringify({ code: 'UNREACHEABLE_TARGET', message: 'number not reachable' }), { status: 422 });
+        }
+        return new Response(JSON.stringify({ message: { id: 'provider-id' } }), { status: 201 });
+      });
+      vi.stubGlobal('fetch', fetchMock);
+
+      await new CampaignsWorker(db, service).runOnce();
+      const recipients = await service.getRecipients(actor(owner), result.campaign.id, { page: 1, pageSize: 50 });
+      const skipped = recipients.items.find((r) => r.status === 'skipped');
+      expect(skipped).toBeDefined();
+      expect(skipped!.lastError).toMatch(/UNREACHEABLE_TARGET/);
+      expect(recipients.items.find((r) => r.status === 'sent')).toBeDefined();
+      const campaign = await service.getCampaign(actor(owner), result.campaign.id);
+      expect(campaign.blockedUntil).toBeNull();
+      expect(campaign.status).toBe('finished');
+      expect(campaign.stats.skipped).toBe(1);
+      expect(campaign.stats.sent).toBe(1);
+    });
+
+    it('skips 3-prefixed numbers when skipLandlines is enabled, keeps them otherwise', async () => {
+      const id1 = newId('contact');
+      const id2 = newId('contact');
+      const companyId = contactRows[0]!.companyPjId;
+      db.insert(contacts).values({ id: id1, tenantId: owner.tenantId, companyPjId: companyId, ownerId: owner.id, name: 'Mobile', roleTitle: 'Role', email: 'm@test.com', phone: '11999999999', type: 'Lead' }).run();
+      db.insert(contacts).values({ id: id2, tenantId: owner.tenantId, companyPjId: companyId, ownerId: owner.id, name: 'Landline', roleTitle: 'Role', email: 'l@test.com', phone: '1132345678', type: 'Lead' }).run();
+
+      const skippedResult = await service.createFromContacts(actor(owner), {
+        connectionId, name: 'SkipLandlines', sourceType: 'contacts',
+        contactIds: [id1, id2], dailyLimit: 10, messageVariants: ['Test'], timezone: 'America/Sao_Paulo',
+        sendMode: 'template' as const, reviewMode: 'required' as const, skipLandlines: true,
+      });
+      expect(skippedResult.importSummary.created).toBe(1);
+      expect(skippedResult.importSummary.invalid).toBe(1);
+      const skippedRecipients = await service.getRecipients(actor(owner), skippedResult.campaign.id, { page: 1, pageSize: 50 });
+      expect(skippedRecipients.items).toHaveLength(1);
+      expect(skippedRecipients.items[0]!.context.nome).toBe('Mobile');
+      expect(skippedResult.campaign.skipLandlines).toBe(true);
+
+      const keptResult = await service.createFromContacts(actor(owner), {
+        connectionId, name: 'KeepLandlines', sourceType: 'contacts',
+        contactIds: [id1, id2], dailyLimit: 10, messageVariants: ['Test'], timezone: 'America/Sao_Paulo',
+        sendMode: 'template' as const, reviewMode: 'required' as const, skipLandlines: false,
+      });
+      const keptRecipients = await service.getRecipients(actor(owner), keptResult.campaign.id, { page: 1, pageSize: 50 });
+      expect(keptRecipients.items).toHaveLength(2);
+      expect(keptResult.campaign.skipLandlines).toBe(false);
+    });
+
+    it('clears blockedUntil when it expires', async () => {
+      const result = await service.createFromContacts(actor(owner), {
+        connectionId, name: 'Blocked Expiry', sourceType: 'contacts',
+        contactIds: [contactRows[0]!.id], dailyLimit: 10, messageVariants: ['Test'],
+        timezone: 'America/Sao_Paulo', sendMode: 'template' as const, reviewMode: 'required' as const,
+      });
+      vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ message: { id: 'pid' } }), { status: 201 })));
+      await new CampaignsWorker(db, service).runOnce();
+      db.update(campaigns).set({ blockedUntil: '2026-01-01T00:00:00Z' }).where(eq(campaigns.id, result.campaign.id)).run();
+      await service.checkAndUpdateCampaignStatus(result.campaign.id);
+      const campaign = await service.getCampaign(actor(owner), result.campaign.id);
+      expect(campaign.blockedUntil).toBeNull();
+      expect(campaign.status).toBe('finished');
+    });
+
+    it('keeps a future blockedUntil while the campaign is not finished', async () => {
+      const result = await service.createFromContacts(actor(owner), {
+        connectionId, name: 'Blocked Future', sourceType: 'contacts',
+        contactIds: [contactRows[0]!.id, contactRows[1]!.id], dailyLimit: 10, messageVariants: ['Test'],
+        timezone: 'America/Sao_Paulo', sendMode: 'template' as const, reviewMode: 'required' as const,
+      });
+      const future = new Date(Date.now() + 3600_000).toISOString();
+      db.update(campaigns).set({ blockedUntil: future }).where(eq(campaigns.id, result.campaign.id)).run();
+      await service.checkAndUpdateCampaignStatus(result.campaign.id);
+      const campaign = await service.getCampaign(actor(owner), result.campaign.id);
+      expect(campaign.blockedUntil).toBe(future);
     });
   });
 

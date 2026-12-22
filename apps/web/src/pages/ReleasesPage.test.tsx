@@ -1,4 +1,5 @@
 import { renderToStaticMarkup } from 'react-dom/server';
+import { render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import type { ReleaseFeedDto } from '@avantcrm/contracts';
@@ -66,13 +67,14 @@ describe('ReleasesPage', () => {
 
 describe('ReleaseAnnouncement', () => {
   it('abre uma minor não lida com no máximo três itens e link para o histórico', () => {
-    const markup = renderToStaticMarkup(
+    render(
       <MemoryRouter>
         <ReleasesContext.Provider value={contextWith(feed)}>
           <ReleaseAnnouncement />
         </ReleasesContext.Provider>
       </MemoryRouter>,
     );
+    const markup = document.body.innerHTML;
 
     /* Migrado p/ <Sheet> (2026-12-13): o role="dialog" continua, agora único
        (Sheet); o pin novo é o data-testid + subtítulo do contrato — o

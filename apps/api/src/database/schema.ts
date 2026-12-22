@@ -393,6 +393,7 @@ export const campaigns = sqliteTable('campaigns', {
   windowStartHour: integer('window_start_hour'),
   windowEndHour: integer('window_end_hour'),
   blockedUntil: text('blocked_until'),
+  skipLandlines: integer('skip_landlines', { mode: 'boolean' }).notNull().default(false),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
 }, (table) => [
@@ -410,7 +411,7 @@ export const campaignRecipients = sqliteTable('campaign_recipients', {
   phone: text('phone').notNull(),
   chatId: text('chat_id').notNull(),
   context: text('context', { mode: 'json' }).notNull().$type<Record<string, string>>(),
-  status: text('status', { enum: ['pending', 'sending', 'sent', 'failed', 'replied', 'awaiting_review', 'rejected'] }).notNull().default('pending'),
+  status: text('status', { enum: ['pending', 'sending', 'sent', 'failed', 'replied', 'awaiting_review', 'rejected', 'skipped'] }).notNull().default('pending'),
   attempts: integer('attempts').notNull().default(0),
   chosenVariant: text('chosen_variant'),
   renderedMessage: text('rendered_message'),

@@ -20,7 +20,7 @@ import { DataTable } from '../components/DataTable';
 import type { DataTableColumn } from '../components/DataTable';
 import '../styles/campaigns.css';
 import type { CampaignStatus, RecipientStatus, CreateStepKey, ConnectionStepState, SourceStepState, MessageStepState, ReviewStepState, CreateCampaignState, CampaignDetailState, CampaignDraft, CsvPreviewRow } from './campaigns/campaignUtils';
-import { STATUS_LABELS, STATUS_COUNT_TITLES, createSteps, STEP_URL_VALUES, STEP_KEY_BY_URL, STEP_NEXT_LABEL, STEP_PREV_LABEL, missingForStep, firstInvalidFieldId, isCreateDirty, isMessageStepValid, FieldErrorRow, buildCreateState, renderInterpolatedPreview, timezoneOptions, DRAFT_STORAGE_KEY, readCampaignDraft, isDraftDirty, canProceed, campaignRow_actions, handleCampaignRowAction, csvPreviewColumns, contactsSelectionColumns, campaignScheduleBadge, reviewScheduleText, pad2, WINDOW_PRESETS } from './campaigns/campaignUtils';
+import { STATUS_LABELS, STATUS_COUNT_TITLES, createSteps, STEP_URL_VALUES, STEP_KEY_BY_URL, STEP_NEXT_LABEL, STEP_PREV_LABEL, missingForStep, firstInvalidFieldId, isCreateDirty, isMessageStepValid, FieldErrorRow, buildCreateState, renderInterpolatedPreview, timezoneOptions, DRAFT_STORAGE_KEY, readCampaignDraft, isDraftDirty, canProceed, campaignRow_actions, handleCampaignRowAction, csvPreviewColumns, contactsSelectionColumns, campaignScheduleBadge, reviewScheduleText, pad2, WINDOW_PRESETS, isCampaignBlocked } from './campaigns/campaignUtils';
 
 import { CampaignDetailSheet } from './campaigns/CampaignDetailSheet';
 
@@ -44,7 +44,7 @@ export function CampaignsPage() {
   const [connectionStep, setConnectionStep] = useState<ConnectionStepState>({ connectionId: null, name: '' });
   const [sourceStep, setSourceStep] = useState<SourceStepState>({ sourceType: 'csv', csvFile: null, csvPreview: null, phoneColumn: null, selectedContactIds: [], contacts: [] });
   const [messageStep, setMessageStep] = useState<MessageStepState>({ messageVariants: [''], sendMode: 'template', reviewMode: 'required', aiBriefing: '' });
-  const [reviewStep, setReviewStep] = useState<ReviewStepState>({ dailyLimit: '10', timezone: 'America/Sao_Paulo', aiAgentId: null, replyAiAgentId: null, startsAt: null, windowStartHour: null, windowEndHour: null });
+  const [reviewStep, setReviewStep] = useState<ReviewStepState>({ dailyLimit: '10', timezone: 'America/Sao_Paulo', aiAgentId: null, replyAiAgentId: null, startsAt: null, windowStartHour: null, windowEndHour: null, skipLandlines: false });
   const [aiAgents, setAiAgents] = useState<AiAgentDto[]>([]);
   useEffect(() => {
     let cancelled = false;
@@ -105,8 +105,8 @@ export function CampaignsPage() {
     if (next.messageVariants !== current.messageVariants || next.sendMode !== current.sendMode || next.reviewMode !== current.reviewMode || next.aiBriefing !== current.aiBriefing) {
       setMessageStep((prev) => (prev.messageVariants === next.messageVariants && prev.sendMode === (next.sendMode ?? 'template') && prev.reviewMode === (next.reviewMode ?? 'required') && prev.aiBriefing === (next.aiBriefing ?? '') ? prev : { messageVariants: next.messageVariants, sendMode: next.sendMode ?? 'template', reviewMode: next.reviewMode ?? 'required', aiBriefing: next.aiBriefing ?? '' }));
     }
-    if (next.dailyLimit !== current.dailyLimit || next.timezone !== current.timezone || next.aiAgentId !== current.aiAgentId || next.replyAiAgentId !== current.replyAiAgentId || next.startsAt !== current.startsAt || next.windowStartHour !== current.windowStartHour || next.windowEndHour !== current.windowEndHour) {
-      setReviewStep((prev) => (prev.dailyLimit === next.dailyLimit && prev.timezone === next.timezone && prev.aiAgentId === (next.aiAgentId ?? null) && prev.replyAiAgentId === (next.replyAiAgentId ?? null) && prev.startsAt === next.startsAt && prev.windowStartHour === next.windowStartHour && prev.windowEndHour === next.windowEndHour ? prev : { dailyLimit: next.dailyLimit, timezone: next.timezone, aiAgentId: next.aiAgentId ?? null, replyAiAgentId: next.replyAiAgentId ?? null, startsAt: next.startsAt, windowStartHour: next.windowStartHour, windowEndHour: next.windowEndHour }));
+    if (next.dailyLimit !== current.dailyLimit || next.timezone !== current.timezone || next.aiAgentId !== current.aiAgentId || next.replyAiAgentId !== current.replyAiAgentId || next.startsAt !== current.startsAt || next.windowStartHour !== current.windowStartHour || next.windowEndHour !== current.windowEndHour || next.skipLandlines !== current.skipLandlines) {
+      setReviewStep((prev) => (prev.dailyLimit === next.dailyLimit && prev.timezone === next.timezone && prev.aiAgentId === (next.aiAgentId ?? null) && prev.replyAiAgentId === (next.replyAiAgentId ?? null) && prev.startsAt === next.startsAt && prev.windowStartHour === next.windowStartHour && prev.windowEndHour === next.windowEndHour && prev.skipLandlines === next.skipLandlines ? prev : { dailyLimit: next.dailyLimit, timezone: next.timezone, aiAgentId: next.aiAgentId ?? null, replyAiAgentId: next.replyAiAgentId ?? null, startsAt: next.startsAt, windowStartHour: next.windowStartHour, windowEndHour: next.windowEndHour, skipLandlines: next.skipLandlines }));
     }
     if (next.error !== current.error) setCreateError(next.error);
     if (next.busy !== current.busy) setCreateBusy(next.busy);
@@ -162,6 +162,7 @@ export function CampaignsPage() {
         aiBriefing: messageStep.aiBriefing ?? '',
         aiAgentId: reviewStep.aiAgentId ?? null,
         replyAiAgentId: reviewStep.replyAiAgentId ?? null,
+        skipLandlines: reviewStep.skipLandlines,
       };
       sessionStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
     } catch { /* sessão indisponível: rascunho é best-effort */ }
@@ -270,7 +271,7 @@ export function CampaignsPage() {
     setConnectionStep({ connectionId: null, name: '' });
     setSourceStep({ sourceType: 'csv', csvFile: null, csvPreview: null, phoneColumn: null, selectedContactIds: [], contacts: [] });
     setMessageStep({ messageVariants: [''], sendMode: 'template', reviewMode: 'required', aiBriefing: '' });
-    setReviewStep({ dailyLimit: '10', timezone: 'America/Sao_Paulo', aiAgentId: null, replyAiAgentId: null, startsAt: null, windowStartHour: null, windowEndHour: null });
+    setReviewStep({ dailyLimit: '10', timezone: 'America/Sao_Paulo', aiAgentId: null, replyAiAgentId: null, startsAt: null, windowStartHour: null, windowEndHour: null, skipLandlines: false });
     setCreateError(null);
     setCreateBusy(false);
     setVariantUndo(null);
@@ -286,7 +287,7 @@ export function CampaignsPage() {
       setConnectionStep({ connectionId: draft.connectionId, name: draft.name });
       setSourceStep({ sourceType: draft.sourceType, csvFile: null, csvPreview: null, phoneColumn: draft.phoneColumn, selectedContactIds: draft.selectedContactIds, contacts: [] });
       setMessageStep({ messageVariants: draft.messageVariants?.length ? draft.messageVariants : [''], sendMode: draft.sendMode ?? 'template', reviewMode: draft.reviewMode ?? 'required', aiBriefing: draft.aiBriefing ?? '' });
-      setReviewStep({ dailyLimit: draft.dailyLimit || '10', timezone: draft.timezone || 'America/Sao_Paulo', aiAgentId: draft.aiAgentId ?? null, replyAiAgentId: draft.replyAiAgentId ?? null, startsAt: draft.startsAt ?? null, windowStartHour: draft.windowStartHour ?? null, windowEndHour: draft.windowEndHour ?? null });
+      setReviewStep({ dailyLimit: draft.dailyLimit || '10', timezone: draft.timezone || 'America/Sao_Paulo', aiAgentId: draft.aiAgentId ?? null, replyAiAgentId: draft.replyAiAgentId ?? null, startsAt: draft.startsAt ?? null, windowStartHour: draft.windowStartHour ?? null, windowEndHour: draft.windowEndHour ?? null, skipLandlines: draft.skipLandlines ?? false });
       setDraftRestored(true);
     } else {
       setCreateStep(urlStep ?? 'connection');
@@ -404,7 +405,7 @@ export function CampaignsPage() {
   }, []);
 
   const submitCampaign = useCallback(async () => {
-    const { connectionId, name, sourceType, dailyLimit, timezone, messageVariants, csvFile, csvPreview, phoneColumn, selectedContactIds, aiAgentId, replyAiAgentId, sendMode, reviewMode, aiBriefing, startsAt, windowStartHour, windowEndHour } = createState;
+    const { connectionId, name, sourceType, dailyLimit, timezone, messageVariants, csvFile, csvPreview, phoneColumn, selectedContactIds, aiAgentId, replyAiAgentId, sendMode, reviewMode, aiBriefing, startsAt, windowStartHour, windowEndHour, skipLandlines } = createState;
     const isAi = sendMode === 'ai';
     const focusFirstInvalid = (step: CreateStepKey) => {
       const probe: CreateCampaignState = { ...createState, step };
@@ -474,6 +475,7 @@ export function CampaignsPage() {
         formData.append('startsAt', startsAt ?? '');
         formData.append('windowStartHour', windowStartHour != null ? String(windowStartHour) : '');
         formData.append('windowEndHour', windowEndHour != null ? String(windowEndHour) : '');
+        formData.append('skipLandlines', skipLandlines ? 'true' : 'false');
         formData.append('messageVariants', JSON.stringify(isAi ? [] : messageVariants));
         formData.append('sendMode', sendMode ?? 'template');
         formData.append('reviewMode', reviewMode ?? 'required');
@@ -484,7 +486,7 @@ export function CampaignsPage() {
       } else {
         result = await apiRequest<CreateCampaignResult>('/api/campaigns', {
           method: 'POST',
-          body: { connectionId, name, sourceType: 'contacts', contactIds: selectedContactIds, dailyLimit: Math.max(1, Math.min(500, parseInt(dailyLimit) || 10)), timezone, startsAt: startsAt ?? undefined, windowStartHour: windowStartHour ?? undefined, windowEndHour: windowEndHour ?? undefined, messageVariants: isAi ? [] : messageVariants, aiAgentId: aiAgentId ?? undefined, replyAiAgentId: replyAiAgentId ?? undefined, sendMode: sendMode ?? 'template', reviewMode: reviewMode ?? 'required', aiBriefing: aiBriefing?.trim() ? aiBriefing.trim() : undefined },
+          body: { connectionId, name, sourceType: 'contacts', contactIds: selectedContactIds, dailyLimit: Math.max(1, Math.min(500, parseInt(dailyLimit) || 10)), timezone, startsAt: startsAt ?? undefined, windowStartHour: windowStartHour ?? undefined, windowEndHour: windowEndHour ?? undefined, skipLandlines, messageVariants: isAi ? [] : messageVariants, aiAgentId: aiAgentId ?? undefined, replyAiAgentId: replyAiAgentId ?? undefined, sendMode: sendMode ?? 'template', reviewMode: reviewMode ?? 'required', aiBriefing: aiBriefing?.trim() ? aiBriefing.trim() : undefined },
         });
       }
       setConfirmDiscardCreate(false);
@@ -548,7 +550,7 @@ export function CampaignsPage() {
         return (
           <div className="campaign-name-cell">
             <strong>{campaign.name}</strong>
-            {campaign.blockedUntil && (
+            {isCampaignBlocked(campaign) && campaign.blockedUntil && (
               <>
                 <span className="blocked-badge" title={`Bloqueada até ${formatDate(campaign.blockedUntil)}`}>
                   <Icon name="warning" size={14} aria-hidden="true" /> Bloqueada
@@ -876,8 +878,8 @@ export function CampaignsPage() {
                 <Icon name="pause" size={14} />Pausar
               </button>
             ) : detailState.campaign.status === 'paused' ? (
-              detailState.campaign.blockedUntil ? (
-                <span className="strength-note" role="status">Falta: aguardar o desbloqueio em {formatDate(detailState.campaign.blockedUntil)}</span>
+              isCampaignBlocked(detailState.campaign) ? (
+                <span className="strength-note" role="status">Falta: aguardar o desbloqueio em {formatDate(detailState.campaign.blockedUntil!)}</span>
               ) : (
                 <button type="button" className="button button-primary" onClick={() => { void handleResume(detailState.campaign!.id); }} disabled={detailState.loading}>
                   <Icon name="play" size={14} aria-hidden="true" />Retomar
@@ -970,7 +972,7 @@ function CreateCampaignSheet({
   const [dragOver, setDragOver] = useState(false);
   const [clearConfirm, setClearConfirm] = useState(false);
   const csvFileInput = useRef<HTMLInputElement>(null);
-  const { step, connectionId, name, sourceType, dailyLimit, timezone, messageVariants, csvFile, csvPreview, phoneColumn, selectedContactIds, contacts, error, busy, aiAgentId, replyAiAgentId, sendMode, reviewMode, aiBriefing, startsAt, windowStartHour, windowEndHour } = createState;
+  const { step, connectionId, name, sourceType, dailyLimit, timezone, messageVariants, csvFile, csvPreview, phoneColumn, selectedContactIds, contacts, error, busy, aiAgentId, replyAiAgentId, sendMode, reviewMode, aiBriefing, startsAt, windowStartHour, windowEndHour, skipLandlines } = createState;
   const isAiMode = sendMode === 'ai';
   const windowPreset = WINDOW_PRESETS.find((p) => p.start === windowStartHour && p.end === windowEndHour);
   const HOURS = Array.from({ length: 24 }, (_, h) => h);
@@ -1424,6 +1426,7 @@ function CreateCampaignSheet({
         <div><dt>Envio</dt><dd>{reviewScheduleText({ startsAt, windowStartHour, windowEndHour, timezone })}</dd></div>
         <div><dt>Modo de mensagem</dt><dd>{isAiMode ? `IA — ${aiAgents.find((a) => a.id === aiAgentId)?.name ?? 'sem agente'}` : 'Variantes escritas'}</dd></div>
         <div><dt>Revisão</dt><dd>{isAiMode ? (reviewMode === 'auto' ? 'Envio automático sem revisão' : 'Você aprova cada mensagem antes do envio') : '—'}</dd></div>
+        <div><dt>Números</dt><dd>{skipLandlines ? 'Pular números de fixo (começam com 3 após DDD)' : 'Todos os números enviados'}</dd></div>
         {isAiMode ? <div><dt>Objetivo</dt><dd>{aiBriefing?.trim() || '—'}</dd></div> : <div><dt>Variantes</dt><dd><span className="tabular-nums">{formatNumber(filledVariants)}</span> de <span className="tabular-nums">{formatNumber(messageVariants.length)}</span> preenchidas (máximo de <span className="tabular-nums">5</span>)</dd></div>}
         <div><dt>Agente de IA (respostas automáticas)</dt><dd>{replyAiAgentId ? aiAgents.find((a) => a.id === replyAiAgentId)?.name : 'Nenhum — respostas manuais'}</dd></div>
       </dl>
@@ -1492,6 +1495,12 @@ function CreateCampaignSheet({
             <span className="field-hint">Janela de {pad2(windowStartHour ?? 0)}h às {pad2(windowEndHour ?? 0)}h (início inclusivo, fim exclusivo)</span>
           </div>
         )}
+      </div>
+      <div className="field">
+        <label className={`radio-option${skipLandlines ? ' radio-option--selected' : ''}`} htmlFor="campaign-skip-landlines">
+          <input id="campaign-skip-landlines" type="checkbox" checked={skipLandlines} onChange={(e) => setCreateState((s) => ({ ...s, skipLandlines: e.target.checked }))} disabled={busy} />
+          <span className="radio-content"><div><strong>Pular números que não são celulares</strong><span>Pula números cujo 1º dígito após DDI+DDD for 3 (maioria é fixo, sem WhatsApp). Toggle — 3 não garante ausência de WhatsApp, só aumenta a chance.</span></div></span>
+        </label>
       </div>
       <div className="field">
         <label className="field-label" htmlFor="campaign-ai-agent-resposta">Agente de IA (respostas automáticas)</label>

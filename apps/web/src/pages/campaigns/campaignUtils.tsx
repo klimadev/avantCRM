@@ -36,7 +36,15 @@ export const RECIPIENT_STATUS_LABELS: Record<RecipientStatus, string> = {
   replied: 'Respondeu',
   awaiting_review: 'Aguardando revisão',
   rejected: 'Rejeitado',
+  skipped: 'Ignorado',
 };
+
+/** Campanha só aparece como bloqueada quando o desbloqueio ainda está no futuro e ela não foi finalizada. */
+export function isCampaignBlocked(campaign: Pick<CampaignDto, 'blockedUntil' | 'status'>, now: number = Date.now()): boolean {
+  if (!campaign.blockedUntil || campaign.status === 'finished') return false;
+  const until = new Date(campaign.blockedUntil).getTime();
+  return !Number.isNaN(until) && until > now;
+}
 
 export const createSteps = [
   { key: 'connection', label: 'Conexão' },
@@ -283,6 +291,8 @@ export interface ReviewStepState {
   startsAt: string | null;
   windowStartHour: number | null;
   windowEndHour: number | null;
+  /** Pular números cujo 1º dígito após DDI+DDD for 3 (maioria é fixo, sem WhatsApp). */
+  skipLandlines: boolean;
 }
 
 export function buildCreateState(
@@ -304,6 +314,7 @@ export function buildCreateState(
     startsAt: review.startsAt,
     windowStartHour: review.windowStartHour,
     windowEndHour: review.windowEndHour,
+    skipLandlines: review.skipLandlines,
     messageVariants: message.messageVariants,
     sendMode: message.sendMode ?? 'template',
     reviewMode: message.reviewMode ?? 'required',
@@ -334,6 +345,7 @@ export interface CreateCampaignState {
   startsAt: string | null;
   windowStartHour: number | null;
   windowEndHour: number | null;
+  skipLandlines: boolean;
   csvFile: File | null;
   csvPreview: { headers: string[]; rows: Record<string, string>[] } | null;
   phoneColumn: string | null;
@@ -498,6 +510,7 @@ export interface CampaignDraft {
   startsAt?: string | null;
   windowStartHour?: number | null;
   windowEndHour?: number | null;
+  skipLandlines?: boolean;
 }
 export function readCampaignDraft(): CampaignDraft | null {
   try {
@@ -510,7 +523,7 @@ export function readCampaignDraft(): CampaignDraft | null {
 }
 export function isDraftDirty(draft: CampaignDraft | null): boolean {
   if (!draft) return false;
-  return Boolean(draft.name.trim() || draft.connectionId || draft.phoneColumn || (draft.csvFileName ?? '') || draft.selectedContactIds.length > 0 || draft.messageVariants.some((v) => v.trim()) || draft.messageVariants.length !== 1);
+  return Boolean(draft.name.trim() || draft.connectionId || draft.phoneColumn || (draft.csvFileName ?? '') || draft.selectedContactIds.length > 0 || draft.messageVariants.some((v) => v.trim()) || draft.messageVariants.length !== 1 || draft.skipLandlines === true);
 }
 
 export function isMessageStepValid(state: CreateCampaignState): boolean {

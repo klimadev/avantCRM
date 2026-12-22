@@ -763,7 +763,7 @@ export function toContractingParty(contact: ContactDto): ContractingPartyDto {
 
 export const campaignStatuses = ['running', 'paused', 'finished'] as const;
 export const campaignSourceTypes = ['csv', 'contacts'] as const;
-export const recipientStatuses = ['pending', 'sending', 'sent', 'failed', 'replied', 'awaiting_review', 'rejected'] as const;
+export const recipientStatuses = ['pending', 'sending', 'sent', 'failed', 'replied', 'awaiting_review', 'rejected', 'skipped'] as const;
 export const campaignSendModes = ['template', 'ai'] as const;
 export const campaignReviewModes = ['required', 'auto'] as const;
 export const recipientReviewStatuses = ['none', 'awaiting', 'approved', 'rejected'] as const;
@@ -840,6 +840,7 @@ export interface CampaignStatsDto {
   replied: number;
   awaitingReview?: number;
   rejected?: number;
+  skipped: number;
 }
 
 export interface CampaignTodayDto {
@@ -873,6 +874,8 @@ export interface CampaignDto {
   windowStartHour: number | null;
   windowEndHour: number | null;
   blockedUntil: string | null;
+  /** Pular números cujo primeiro dígito após DDI+DDD for 3 (maioria é fixo, sem WhatsApp). */
+  skipLandlines: boolean;
   createdAt: string;
   updatedAt: string;
   ownerId: string;
@@ -962,6 +965,12 @@ export type GenerateRecipientMessageInput = z.infer<typeof generateRecipientMess
 export type GeneratePendingMessagesInput = z.infer<typeof generatePendingMessagesSchema>;
 const campaignTimezoneSchema = z.string().trim().min(1).max(80).default('America/Sao_Paulo');
 
+/** Booleano enviado como boolean (JSON) ou string (multipart/FormData). */
+const skipLandlinesInputSchema = z.preprocess(
+  (v) => (v === 'true' || v === '1' ? true : v === 'false' || v === '0' ? false : v),
+  z.boolean().optional(),
+);
+
 function parseMultipartJson(value: unknown): unknown {
   if (typeof value !== 'string') return value;
   try {
@@ -987,6 +996,7 @@ export const createCampaignFromContactsSchema = z.object({
   startsAt: campaignStartsAtInputSchema,
   windowStartHour: campaignHourInputSchema,
   windowEndHour: campaignHourInputSchema,
+  skipLandlines: skipLandlinesInputSchema,
 }).superRefine((data, ctx) => {
   validateCampaignSchedule(data, ctx);
   if (data.sendMode === 'ai') {
@@ -1013,6 +1023,7 @@ export const createCampaignFromCsvSchema = z.object({
   startsAt: campaignStartsAtInputSchema,
   windowStartHour: campaignHourInputSchema,
   windowEndHour: campaignHourInputSchema,
+  skipLandlines: skipLandlinesInputSchema,
 }).superRefine((data, ctx) => {
   validateCampaignSchedule(data, ctx);
   if (data.sendMode === 'ai') {

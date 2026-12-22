@@ -314,6 +314,7 @@ CREATE TABLE IF NOT EXISTS campaigns (
   window_start_hour INTEGER,
   window_end_hour INTEGER,
   blocked_until TEXT,
+  skip_landlines INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
@@ -329,7 +330,7 @@ CREATE TABLE IF NOT EXISTS campaign_recipients (
   phone TEXT NOT NULL,
   chat_id TEXT NOT NULL,
   context TEXT NOT NULL,
-  status TEXT NOT NULL CHECK(status IN ('pending', 'sending', 'sent', 'failed', 'replied', 'awaiting_review', 'rejected')) DEFAULT 'pending',
+  status TEXT NOT NULL CHECK(status IN ('pending', 'sending', 'sent', 'failed', 'replied', 'awaiting_review', 'rejected', 'skipped')) DEFAULT 'pending',
   attempts INTEGER NOT NULL DEFAULT 0,
   chosen_variant TEXT,
   rendered_message TEXT,
@@ -511,6 +512,7 @@ const columnMigrations = [
   ['campaigns', 'window_start_hour', "ALTER TABLE campaigns ADD COLUMN window_start_hour INTEGER"],
   ['campaigns', 'window_end_hour', "ALTER TABLE campaigns ADD COLUMN window_end_hour INTEGER"],
   ['campaign_recipients', 'replied_at', "ALTER TABLE campaign_recipients ADD COLUMN replied_at TEXT"],
+  ['campaigns', 'skip_landlines', "ALTER TABLE campaigns ADD COLUMN skip_landlines INTEGER NOT NULL DEFAULT 0"],
   ['campaign_recipients', 'review_status', "ALTER TABLE campaign_recipients ADD COLUMN review_status TEXT NOT NULL DEFAULT 'none'"],
   ['campaign_recipients', 'ai_message', "ALTER TABLE campaign_recipients ADD COLUMN ai_message TEXT"],
   ['campaign_recipients', 'reviewed_at', "ALTER TABLE campaign_recipients ADD COLUMN reviewed_at TEXT"],
@@ -669,7 +671,7 @@ export function migrateDatabase(db: AppDatabase): void {
     }
     // campaign_recipients: aceitar novos status no CHECK quando o DDL antigo não os tem.
     const recipientsSql = (db.$client.prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'campaign_recipients'`).get() as { sql?: string } | undefined)?.sql ?? '';
-    if (!recipientsSql.includes("'awaiting_review'")) {
+    if (!recipientsSql.includes("'skipped'")) {
       const recipientsCols = ['id', 'campaign_id', 'contact_id', 'phone', 'chat_id', 'context', 'status', 'attempts', 'chosen_variant', 'rendered_message', 'review_status', 'ai_message', 'reviewed_at', 'replied_at', 'provider_message_id', 'sent_at', 'last_error'];
       relaxNotNull(db, 'campaign_recipients', `CREATE TABLE campaign_recipients_new (
         id TEXT PRIMARY KEY,
@@ -678,7 +680,7 @@ export function migrateDatabase(db: AppDatabase): void {
         phone TEXT NOT NULL,
         chat_id TEXT NOT NULL,
         context TEXT NOT NULL,
-        status TEXT NOT NULL CHECK(status IN ('pending', 'sending', 'sent', 'failed', 'replied', 'awaiting_review', 'rejected')) DEFAULT 'pending',
+        status TEXT NOT NULL CHECK(status IN ('pending', 'sending', 'sent', 'failed', 'replied', 'awaiting_review', 'rejected', 'skipped')) DEFAULT 'pending',
         attempts INTEGER NOT NULL DEFAULT 0,
         chosen_variant TEXT,
         rendered_message TEXT,

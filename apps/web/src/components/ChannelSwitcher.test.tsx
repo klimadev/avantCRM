@@ -20,7 +20,7 @@ describe('ChannelSwitcher', () => {
   it('selects omnichannel or a channel and persists the choice', () => {
     const onChange = vi.fn();
     render(<ChannelSwitcher connections={connections} activeConnectionId={null} user={user('ALL')} onChange={onChange} />);
-    expect(screen.getByText('(11) 99999-9999')).toBeTruthy();
+    expect(screen.getByText(/\(11\) 99999-9999/)).toBeTruthy();
 
     fireEvent.click(screen.getByTestId('channel-chip-all'));
     expect(onChange).toHaveBeenLastCalledWith(null);
