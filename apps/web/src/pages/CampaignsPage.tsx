@@ -293,90 +293,16 @@ export function CampaignsPage() {
     }
   }, [generatingPending, notify, refreshDetailCampaign]);
 
-  const campaignRowActions = useMemo(
-    () => campaignRow_actions(canManage, openDetail, handlePause, handleResume),
-    [canManage, openDetail, handlePause, handleResume],
-  );
-  const campaignColumns = useMemo((): DataTableColumn<CampaignDto>[] => [
-    {
-      key: 'name',
-      header: 'Campanha',
-      sticky: true,
-      sortable: true,
-      render: (_, campaign) => {
-        const scheduleBadge = campaignScheduleBadge(campaign);
-        return (
-          <div className="campaign-name-cell">
-            <strong>{campaign.name}</strong>
-            {isCampaignBlocked(campaign) && campaign.blockedUntil && (
-              <>
-                <span className="blocked-badge" title={`Bloqueada até ${formatDate(campaign.blockedUntil)}`}>
-                  <Icon name="warning" size={14} aria-hidden="true" /> Bloqueada
-                </span>
-                <span className="blocked-until">até {formatDate(campaign.blockedUntil)}</span>
-              </>
-            )}
-            {scheduleBadge && (
-              <span className={`status-badge ${scheduleBadge.key}`} title={scheduleBadge.key === 'agendada' ? 'Envio ainda não iniciado' : 'Fora da janela comercial de envio'}>
-                <Icon name="clock" size={11} aria-hidden="true" />{scheduleBadge.label}
-              </span>
-            )}
-          </div>
-        );
-      },
-    },
-    {
-      key: 'status',
-      header: 'Status',
-      align: 'center',
-      render: (_, campaign) => (
-        <span className={`status-badge ${campaign.status}`}>{STATUS_LABELS[campaign.status]}</span>
-      ),
-    },
-    {
-      key: 'connection',
-      header: 'Conexão',
-      render: (_, campaign) => connections?.find((c) => c.id === campaign.connectionId)?.name ?? '—',
-    },
-    {
-      key: 'sourceType',
-      header: 'Origem',
-      align: 'center',
-      render: (_, campaign) => (campaign.sourceType === 'csv' ? 'CSV' : 'Contatos'),
-    },
-    {
-      key: 'dailyLimit',
-      header: 'Limite/dia',
-      align: 'numeric',
-      render: (_, campaign) => <span className="tabular-nums">{formatNumber(campaign.dailyLimit)}</span>,
-    },
-    {
-      key: 'todaySent',
-      header: 'Hoje',
-      align: 'numeric',
-      render: (_, campaign) => (
-        <span className="tabular-nums" style={{ color: campaign.today.sent >= campaign.dailyLimit ? 'var(--danger)' : 'inherit', fontWeight: campaign.today.sent >= campaign.dailyLimit ? 700 : 400 }}>
-          {formatNumber(campaign.today.sent)} / {formatNumber(campaign.dailyLimit)}
-        </span>
-      ),
-    },
-    {
-      key: 'createdAt',
-      header: 'Criada',
-      sortable: true,
-      render: (_, campaign) => formatDate(campaign.createdAt),
-    },
-  ], [connections]);
-  const sortedCampaigns = useMemo(() => {
-    if (!campaigns || !sortColumn || !sortDirection) return campaigns ?? [];
-    if (sortColumn !== 'name' && sortColumn !== 'createdAt') return campaigns;
-    return [...campaigns].sort((a, b) => {
-      const comparison = sortColumn === 'name'
-        ? a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' })
-        : a.createdAt.localeCompare(b.createdAt, 'pt-BR', { numeric: true });
-      return sortDirection === 'asc' ? comparison : -comparison;
-    });
-  }, [campaigns, sortColumn, sortDirection]);
+  const applyRecipientUpdate = useCallback((updated: CampaignRecipientDto) => {
+    if (recFilter !== 'all' && updated.status !== recFilter) {
+      setRecipients((prev) => prev.filter((r) => r.id !== updated.id));
+      setRecMeta((prev) => ({ ...prev, total: Math.max(0, prev.total - 1) }));
+    } else {
+      setRecipients((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
+    }
+  }, [recFilter]);
+
+  const recipientName = (r: CampaignRecipientDto) => r.context?.nome ?? r.context?.name ?? r.phone;
 
   const handleGenerateRecipient = useCallback(async (recipientId: string) => {
     if (!selectedId) return;
@@ -764,104 +690,20 @@ export function CampaignsPage() {
                 {remaining === 0 ? 'Limite diário atingido' : `${fmtNum(remaining)} restante${remaining === 1 ? '' : 's'}`}
               </small>
             </div>
-          ) : (
-            <DataTable<CampaignDto>
-              columns={campaignColumns}
-              rows={sortedCampaigns}
-              getRowId={(c) => c.id}
-              caption="Todas as campanhas"
-              ariaLabel="Todas as campanhas"
-              variant="operational"
-              density="comfortable"
-              stickyHeader
-              stickyFirstColumn
-              showColumnVisibility
-              rowActions={campaignRowActions}
-              onRowAction={(actionKey, campaign) => handleCampaignRowAction(actionKey, campaign, canManage, openDetail, handlePause, handleResume)}
-              rowActionLabel="Ações"
-              {...(sortColumn !== null ? { sortColumn } : {})}
-              sortDirection={sortDirection}
-              onSort={handleSort}
-            />
-          )}
+          </div>
         </section>
 
-      {createOpen && (
-        <Sheet
-          open={createOpen}
-          onClose={handleCreateClose}
-          title="Nova campanha"
-          testId="create-campaign-drawer"
-          width="lg"
-          key="create-campaign-sheet"
-          initialFocusRef={firstFieldRef}
-          footer={
-            <>
-              {confirmDiscardCreate && (
-                <div className="unsaved-confirm" role="alertdialog" aria-label="Descartar alterações?">
-                  <p>Descartar alterações? O que você digitou será perdido.</p>
-                  <div className="unsaved-confirm-actions">
-                    <button type="button" className="button button-secondary" onClick={() => setConfirmDiscardCreate(false)}>
-                      Continuar editando
-                    </button>
-                    <button type="button" className="button button-primary" onClick={discardCreateAndClose}>
-                      Descartar alterações
-                    </button>
-                  </div>
-                </div>
-              )}
-              {!canProceed(createState.step, createState) && missingForStep(createState).length > 0 && (
-                <ul className="wizard-missing" aria-live="polite">
-                  {missingForStep(createState).map((line) => (
-                    <li key={line}>
-                      <Icon name="warning" size={14} aria-hidden="true" />
-                      <span>{line}{createState.step === 'source' && createState.sourceType === 'contacts' ? ` (${formatNumber(createState.selectedContactIds.length)} selecionados)` : ''}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {createState.step !== 'connection' && (
-                <button type="button" className="button button-secondary" onClick={prevStep} disabled={createState.busy}>
-                  <Icon name="chevron-down" size={14} className="chevron-left" aria-hidden="true" />{STEP_PREV_LABEL[createState.step] ?? 'Voltar'}
-                </button>
-              )}
-              {createState.step !== 'review' ? (
-                <button type="button" className="button button-primary" onClick={nextStep} disabled={createState.busy || !canProceed(createState.step, createState)}>
-                  {STEP_NEXT_LABEL[createState.step]}<Icon name="chevron-down" size={14} className="chevron-right" aria-hidden="true" />
-                </button>
-              ) : (
-                <button type="button" className="button button-primary" onClick={() => { void submitCampaign(); }} disabled={createState.busy} aria-busy={createState.busy}>
-                  {createState.busy ? <><span className="button-spinner" aria-hidden="true" />Criando…</> : <><Icon name="play" size={14} aria-hidden="true" />{createState.sendMode === 'ai' ? 'Criar e gerar mensagens' : 'Criar e iniciar envios'}</>}
-                </button>
-              )}
-            </>
-          }
-        >
-          <CreateCampaignSheet
-            connections={connections ?? []}
-            createState={createState}
-            setCreateState={setCreateState}
-            handleCsvFileChange={handleCsvFileChange}
-            loadContactsForSelection={loadContactsForSelection}
-            canManage={canManage}
-            onConnectionCreated={handleConnectionCreated}
-            onNavigateStep={(nextStep) => goCreateStep(nextStep)}
-            stepDir={createStepDir}
-            draftRestored={draftRestored}
-            onDismissDraftRestored={() => setDraftRestored(false)}
-            variantUndo={variantUndo}
-            onRemoveVariant={(idx, current) => removeVariantWithUndo(idx, current)}
-            onRestoreVariant={restoreVariantUndo}
-            firstFieldRef={firstFieldRef}
-            aiAgents={aiAgents}
-            goCreateStep={goCreateStep}
-            submitCampaign={submitCampaign}
-          />
-        </Sheet>
-      )}
-    </div>
-  );
-}
+        {blocked && (
+          <div className="banner is-danger" role="alert">
+            <div className="banner-text">
+              <Icon name="warning" size={14} aria-hidden="true" />
+              <span>
+                <strong>Campanha temporariamente bloqueada pelo canal.</strong> A retomada estará disponível após{' '}
+                <span className="tabular">{fmtDateTime(campaign.blockedUntil)}</span>.
+              </span>
+            </div>
+          </div>
+        )}
 
         {campaign.sendMode === 'ai' && st.awaiting_review > 0 && campaign.status !== 'finished' && (
           <div className="banner" role="status">
