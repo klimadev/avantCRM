@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { AiModule } from './ai/ai.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { BaseModule } from './base/base.module.js';
 import { AuditInterceptor } from './common/audit.interceptor.js';
@@ -26,6 +27,7 @@ import { OnboardingModule } from './onboarding/onboarding.module.js';
     ConfigModule.forRoot({ isGlobal: true }),
     DatabaseModule,
     CommonModule,
+    AiModule,
     AuthModule,
     CrmModule,
     DashboardModule,
