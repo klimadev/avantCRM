@@ -1,10 +1,11 @@
 import { BadGatewayException, BadRequestException, ConflictException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { parse } from 'csv-parse/sync';
-import { and, count, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { DATABASE, type AppDatabase } from '../database/database.js';
 import { aiAgents, channelConnections, campaignDailyUsage, campaignRecipients, campaigns, companies, contacts } from '../database/schema.js';
 import { scopeCondition } from './data-scope.js';
 import type {
+  ApproveAllRecipientsResult,
   CampaignDto,
   CampaignRecipientDto,
   CampaignRecipientsQuery,
@@ -1070,6 +1071,11 @@ export class CampaignsService {
     return this.getCampaign(actor, id);
   }
 
+  async remove(actor: UserDto, id: string): Promise<void> {
+    this.scopedCampaign(actor, id);
+    this.db.delete(campaigns).where(eq(campaigns.id, id)).run();
+  }
+
   async resumeCampaign(actor: UserDto, id: string): Promise<CampaignDto> {
     const row = this.db
       .select()
@@ -1217,6 +1223,34 @@ export class CampaignsService {
     }
     await this.checkAndUpdateCampaignStatus(campaignId);
     return toRecipientDto(this.scopedRecipient(campaignId, recipientId));
+  }
+
+  /** Aprova em lote todas as mensagens aguardando revisão — apenas enfileira, não envia. */
+  async approveAllRecipients(actor: UserDto, campaignId: string): Promise<ApproveAllRecipientsResult> {
+    const campaign = this.scopedCampaign(actor, campaignId);
+    if (campaign.status === 'finished') throw new ConflictException({ statusCode: 409, message: 'Campanha finalizada não pode ser revisada.' });
+    const now = new Date().toISOString();
+    const approved = this.db.transaction((tx) => {
+      const rows = tx.update(campaignRecipients)
+        .set({ status: 'pending', reviewStatus: 'approved', reviewedAt: now, lastError: null })
+        .where(and(
+          eq(campaignRecipients.campaignId, campaignId),
+          or(
+            eq(campaignRecipients.status, 'awaiting_review'),
+            eq(campaignRecipients.reviewStatus, 'awaiting'),
+          ),
+        ))
+        .returning({ id: campaignRecipients.id })
+        .all();
+      if (campaign.status === 'awaiting_review') {
+        tx.update(campaigns)
+          .set({ status: 'running', updatedAt: now })
+          .where(eq(campaigns.id, campaignId))
+          .run();
+      }
+      return rows.length;
+    });
+    return { approved };
   }
 
   async getRecipients(actor: UserDto, campaignId: string, query: CampaignRecipientsQuery): Promise<RecipientPage> {

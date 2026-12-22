@@ -63,10 +63,6 @@ export function ComposerSandboxPage() {
         <Link to="/" className="button button-quiet" onClick={() => navigate('/')}>
           <Icon name="chevron-left" size={16} aria-hidden="true" /> Voltar
         </Link>
-        <h1>Composer — sandbox</h1>
-        <p className="sandbox-subtitle">
-          Componente isolado do <em>InboxComposer</em>. Use os botões abaixo para alternar variantes.
-        </p>
         <div className="sandbox-variants" role="radiogroup" aria-label="Variantes do composer">
           {variantButtons}
         </div>

@@ -9,7 +9,7 @@ import { formatCurrency, formatNumber, formatPercent } from '../../lib/format';
 
 const dayFormatter = new Intl.DateTimeFormat('pt-BR');
 const monthFormatter = new Intl.DateTimeFormat('pt-BR', { month: 'short', year: 'numeric' });
-const donutColors = ['#fa541c', '#ffd0bf', '#16181b', '#6b7280', '#0f8a4f'];
+const donutColors = ['var(--orange-500)', 'var(--warning-dot)', 'var(--ink-950)', 'var(--ink-500)', 'var(--success-dot)'];
 
 export function FinanceTab() {
   const [data, setData] = useState<PlatformFinanceDto | null>(null);
@@ -161,7 +161,7 @@ function ReceiptsChart({ history }: { history: PlatformFinanceDto['mrrHistory'] 
     <svg className="platform-mrr-chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-labelledby={`${patternId}-title ${patternId}-description`}>
       <title id={`${patternId}-title`}>Recebimentos mensais</title>
       <desc id={`${patternId}-description`}>{history.map((item) => `${chartMonth(item.month)}: ${formatCurrency(item.valueCents)} recebidos de ${item.tenants} empresas pagantes`).join('; ')}</desc>
-      <defs><pattern id={patternId} width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="7" height="7" fill="#fff0eb" /><line x1="0" y1="0" x2="0" y2="7" stroke="#fa541c" strokeWidth="2" /></pattern></defs>
+      <defs><pattern id={patternId} width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="7" height="7" fill="var(--orange-50)" /><line x1="0" y1="0" x2="0" y2="7" stroke="var(--orange-500)" strokeWidth="2" /></pattern></defs>
       {ticks.map((tick) => {
         const y = margin.top + plotHeight * (1 - tick);
         return <g key={tick}><line className="platform-chart-grid" x1={margin.left} x2={width - margin.right} y1={y} y2={y} /><text className="platform-chart-axis" x={margin.left - 9} y={y + 3} textAnchor="end">{formatCurrency(maxValue * tick)}</text></g>;
@@ -183,7 +183,7 @@ function PlanComposition({ finance }: { finance: PlatformFinanceDto }) {
     <div className="platform-composition">
       <div className="platform-donut-wrap">
         <svg className="platform-donut" viewBox="0 0 110 110" role="img" aria-label="Participação percentual de cada plano no MRR de empresas em dia">
-          <circle cx="55" cy="55" r={radius} fill="none" stroke="#f2f4f7" strokeWidth="13" />
+          <circle cx="55" cy="55" r={radius} fill="none" stroke="var(--bg-subtle)" strokeWidth="13" />
           {finance.composition.map((item, index) => {
             const length = Math.max(0, Math.min(100, item.percentage)) / 100 * circumference;
             const dashOffset = -finance.composition.slice(0, index).reduce((total, previous) => total + Math.max(0, Math.min(100, previous.percentage)) / 100 * circumference, 0);

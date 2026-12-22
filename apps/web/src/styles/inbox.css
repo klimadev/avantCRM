@@ -1,28 +1,27 @@
-/* Inbox (WhatsApp via Baileygate) — restyling conforme design-spec-inbox-pulsedesk.md
-   Tokens do spec: fundo #0F0F11, superfícies #131315, acento #F97316 (primary container),
-   texto sobre acento #FFB690, fontes Red Hat Text / Instrument Sans / Red Hat Mono,
-   raios 8/12/16. CSS puro, classes BEM existentes mantidas; sem novas dependências. */
+/* Inbox (WhatsApp via Baileygate) — light design system (warm light palette).
+   Tokens derivados de vars globais: canvas/surface/border/ink/orange/semântica/WA.
+   CSS puro, classes BEM existentes mantidas; sem novas dependências. */
 
-/* ===== Tokens do spec (seção 2 do design-spec) ===== */
+/* ===== Tokens do inbox (mapeados ao design system light) ===== */
 :root {
-  --ds-bg: #0F0F11;
-  --ds-surface: #131315;
-  --ds-surface-lowest: #0E0E10;
-  --ds-surface-low: #1B1B1D;
-  --ds-surface-container: #201F21;
-  --ds-surface-high: #2A2A2C;
-  --ds-surface-highest: #353437;
-  --ds-outline: #929093;
-  --ds-outline-variant: #303032;
-  --ds-on-surface: #E5E1E4;
-  --ds-on-surface-variant: #C8C6C8;
-  --ds-primary: #FFB690;
-  --ds-primary-container: #F97316;
-  --ds-on-primary-container: #341100;
-  --ds-secondary: #4EDEA3;
-  --ds-secondary-container: #00A572;
-  --ds-tertiary: #93CCFF;
-  --ds-error: #FF6B5C;
+  --ds-bg: #FDFCFB;
+  --ds-surface: #FFFFFF;
+  --ds-surface-lowest: #FAF9F7;
+  --ds-surface-low: #F2EFEA;
+  --ds-surface-container: #F2EFEA;
+  --ds-surface-high: #ECE7E0;
+  --ds-surface-highest: #ECE7E0;
+  --ds-outline: #D7CEC2;
+  --ds-outline-variant: #EAE3DA;
+  --ds-on-surface: #111315;
+  --ds-on-surface-variant: #4B5563;
+  --ds-primary: #B83309;
+  --ds-primary-container: #FA541C;
+  --ds-on-primary-container: #111315;
+  --ds-secondary: #0F8A4F;
+  --ds-secondary-container: #E6F7EE;
+  --ds-tertiary: #1E40AF;
+  --ds-error: #B3261E;
 
   --ds-radius-8: 8px;
   --ds-radius-12: 12px;
@@ -40,13 +39,13 @@
   --ds-motion-enter: 200ms cubic-bezier(0.2, 0, 0, 1);
   --ds-motion-exit: 150ms cubic-bezier(0.3, 0, 1, 1);
 
-  --ds-font-heading: "Red Hat Text", system-ui, -apple-system, sans-serif;
-  --ds-font-body: "Instrument Sans", system-ui, -apple-system, sans-serif;
-  --ds-font-mono: "Red Hat Mono", ui-monospace, monospace;
+  --ds-font-heading: var(--font-sans);
+  --ds-font-body: var(--font-sans);
+  --ds-font-mono: var(--font-mono);
 }
 
 /* Mapear tokens históricos do styles.css para o spec (efeito apenas nesta view). */
-:root {
+.inbox-page {
   --bg-canvas: var(--ds-bg);
   --bg-sidebar: var(--ds-surface);
   --bg-subtle: var(--ds-surface-low);
@@ -58,25 +57,23 @@
   --ink-900: var(--ds-on-surface);
   --ink-700: var(--ds-on-surface-variant);
   --ink-600: var(--ds-on-surface-variant);
-  --ink-500: #8a8b90;
   --orange-500: var(--ds-primary-container);
-  --orange-600: var(--ds-primary-container);
-  --orange-700: var(--ds-primary-container);
-  --orange-100: rgba(249, 115, 22, 0.14);
-  --orange-50: rgba(249, 115, 22, 0.08);
+  --orange-600: #DC410E;
+  --orange-700: #B83309;
+  --orange-100: #FFEEE4;
+  --orange-50: #FFF7F1;
   --night-accent: var(--ds-primary-container);
   --night-ink-on-accent: var(--ds-on-primary-container);
-  --bubble-incoming-bg: var(--ds-surface-container);
+  --bubble-incoming-bg: #EFEAE2;
   --bubble-incoming-text: var(--ds-on-surface);
-  --bubble-out-bg: var(--ds-surface-highest);
+  --bubble-out-bg: #E1F5D6;
   --bubble-out-text: var(--ds-on-surface);
   --bubble-out-meta: var(--ds-on-surface-variant);
   --bubble-meta: var(--ds-on-surface-variant);
-  --bubble-read: #53bdeb;
-  --focus-ring: 0 0 0 3px rgba(249, 115, 22, 0.25);
+  --bubble-read: #1E40AF;
+  --focus-ring: 0 0 0 3px rgba(250, 84, 28, 0.22);
   --focus-outline: 3px solid var(--ds-primary-container);
   --shadow-rest: none;
-  color-scheme: dark;
 }
 
 /* ===== Página e layout de 3 colunas (desktop) ===== */
@@ -240,8 +237,8 @@ html, body, #root { height: 100%; margin: 0; }
   transform: translateY(-50%);
   width: 16px;
   height: 16px;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%23929093' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='4'/%3E%3Cpath d='M21 21l-4.3-4.3'/%3E%3C/svg%3E") center / contain no-repeat;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%23929093' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='4'/%3E%3Cpath d='M21 21l-4.3-4.3'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%236B7280' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='4'/%3E%3Cpath d='M21 21l-4.3-4.3'/%3E%3C/svg%3E") center / contain no-repeat;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%236B7280' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='4'/%3E%3Cpath d='M21 21l-4.3-4.3'/%3E%3C/svg%3E") center / contain no-repeat;
   pointer-events: none;
 }
 
@@ -472,7 +469,7 @@ html, body, #root { height: 100%; margin: 0; }
   display: block;
 }
 .inbox-chat-ai-dot-only.is-processing { background: var(--ds-primary-container); animation: inbox-ai-pulse 1.1s ease-out infinite; }
-.inbox-chat-ai-dot-only.is-handoff { background: var(--warning, #d97706); }
+.inbox-chat-ai-dot-only.is-handoff { background: var(--warning-dot, #C26707); }
 @keyframes inbox-ai-pulse {
   0% { transform: scale(1); opacity: 1; }
   50% { transform: scale(1.35); opacity: .7; }
@@ -631,8 +628,8 @@ html, body, #root { height: 100%; margin: 0; }
   min-height: 30px;
   padding: 0 10px;
   border-radius: var(--ds-radius-full);
-  background: var(--ds-secondary-container);
-  color: #ffffff;
+  background: var(--success-bg, #E6F7EE);
+  color: var(--success-fg, #05603A);
   font-size: 12px;
   font-weight: 700;
   outline: none;
@@ -655,7 +652,7 @@ html, body, #root { height: 100%; margin: 0; }
   box-shadow: 0 0 0 2px var(--ds-surface);
 }
 .inbox-thread-ai-state.ai-processing::before { background: var(--ds-primary-container); }
-.inbox-thread-ai-state.is-handoff::before { background: var(--warning, #d97706); }
+.inbox-thread-ai-state.is-handoff::before { background: var(--warning-dot, #C26707); }
 
 .inbox-messages {
   flex: 1;
@@ -733,13 +730,13 @@ html, body, #root { height: 100%; margin: 0; }
 .inbox-bubble.outgoing {
   background: var(--bubble-out-bg);
   color: var(--bubble-out-text);
-  border: 1px solid var(--ds-outline-variant);
+  border: 1px solid var(--wa-out-border, #C9E7BA);
   border-bottom-right-radius: 6px;
 }
 .inbox-bubble.ai {
   background: var(--ds-surface-high);
   color: var(--ds-on-surface);
-  border: 1px solid rgba(249, 115, 22, 0.5);
+  border: 1px solid rgba(250, 84, 28, 0.45);
   border-bottom-right-radius: 6px;
 }
 
@@ -892,7 +889,7 @@ html, body, #root { height: 100%; margin: 0; }
   border: 1px solid var(--ds-outline-variant);
   border-radius: var(--ds-radius-12);
 }
-.inbox-video { position: relative; background: #0a0a0c; border-radius: var(--ds-radius-12); overflow: hidden; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.inbox-video { position: relative; background: var(--ds-surface-low); border-radius: var(--ds-radius-12); overflow: hidden; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .inbox-video video { width: 100%; max-width: 520px; max-height: 340px; border-radius: var(--ds-radius-12); display: block; }
 .inbox-media-zoom {
   position: absolute;
@@ -901,8 +898,8 @@ html, body, #root { height: 100%; margin: 0; }
   width: 44px;
   height: 44px;
   border-radius: var(--ds-radius-full);
-  background: rgba(255, 255, 255, 0.15);
-  color: #fff;
+  background: rgba(17, 19, 21, 0.72);
+  color: #FFFFFF;
   display: inline-grid;
   place-items: center;
   border: 0;
@@ -946,9 +943,9 @@ html, body, #root { height: 100%; margin: 0; }
   gap: 8px 12px;
   margin: 0 0 10px;
   padding: 10px 12px;
-  border: 1px solid rgba(255, 122, 107, 0.35);
+  border: 1px solid var(--danger-border, #F5C2BF);
   border-radius: var(--ds-radius-12);
-  background: rgba(255, 122, 107, 0.12);
+  background: var(--danger-bg, #FBE7E6);
   color: var(--ds-on-surface);
   font-size: 12.5px;
 }
@@ -1330,7 +1327,7 @@ html, body, #root { height: 100%; margin: 0; }
   outline: none;
   transition: background var(--ds-motion-state), transform var(--ds-motion-state);
 }
-.inbox-send:hover:not(:disabled) { background: #e86a1a; }
+.inbox-send:hover:not(:disabled) { background: var(--orange-600, #DC410E); }
 .inbox-send:active:not(:disabled) { transform: scale(0.97); }
 .inbox-send:disabled { opacity: 1; background: var(--ds-surface-container); color: var(--ink-700); border: 1px solid var(--ds-outline-variant); cursor: not-allowed; }
 
@@ -1359,9 +1356,9 @@ html, body, #root { height: 100%; margin: 0; }
   gap: 8px;
   padding: 6px 10px;
   border-radius: var(--ds-radius-8);
-  background: rgba(255, 138, 61, 0.14);
-  border: 1px solid rgba(255, 138, 61, 0.4);
-  color: var(--ink-900);
+  background: var(--warning-bg, #FEF3E2);
+  border: 1px solid var(--warning-border, #F8D9A8);
+  color: var(--warning-fg, #8A4503);
   font-size: 11px;
   outline: none;
 }
@@ -1372,14 +1369,14 @@ html, body, #root { height: 100%; margin: 0; }
   gap: 8px;
   padding: 10px 14px;
   color: var(--ink-700);
-  background: rgba(255, 122, 107, 0.12);
-  border: 1px solid rgba(255, 122, 107, 0.35);
+  background: var(--danger-bg, #FBE7E6);
+  border: 1px solid var(--danger-border, #F5C2BF);
   border-radius: var(--ds-radius-12);
   font-size: 12px;
   line-height: 1.45;
   outline: none;
 }
-.inbox-error-banner strong { color: var(--danger); font-size: 12px; font-weight: 800; }
+.inbox-error-banner strong { color: var(--danger-fg, #B3261E); font-size: 12px; font-weight: 800; }
 .inbox-error-banner .button-quiet { margin-left: auto; white-space: nowrap; }
 
 .inbox-banner-slot { min-height: 0; flex: 0 0 auto; }
@@ -1445,8 +1442,8 @@ html, body, #root { height: 100%; margin: 0; }
   flex: 0 0 auto;
 }
 .inbox-sync-banner strong { color: var(--ds-on-surface); font-weight: 800; }
-.inbox-sync-banner-done { background: var(--ds-secondary-container); color: #ffffff; border-bottom-color: var(--ds-secondary); }
-.inbox-sync-banner-done strong { color: #ffffff; }
+.inbox-sync-banner-done { background: var(--ds-secondary-container); color: var(--success-fg, #05603A); border-bottom-color: var(--ds-secondary); }
+.inbox-sync-banner-done strong { color: var(--success-fg, #05603A); }
 .inbox-sync-banner-hint { display: block; color: var(--ds-on-surface-variant); font-size: 11px; margin-top: 1px; }
 .inbox-sync-progress {
   display: block;
@@ -1460,7 +1457,7 @@ html, body, #root { height: 100%; margin: 0; }
 .inbox-sync-progress-fill {
   display: block;
   height: 100%;
-  background: var(--ds-secondary-container);
+  background: var(--ds-secondary);
   border-radius: 999px;
   transition: transform 400ms ease-out;
   transform-origin: left center;
@@ -1507,7 +1504,7 @@ html, body, #root { height: 100%; margin: 0; }
   border: 1px solid var(--ds-outline-variant);
   border-radius: 14px;
   background: var(--ds-surface-lowest);
-  box-shadow: 0 12px 32px rgb(0 0 0 / 0.28);
+  box-shadow: 0 8px 24px -6px rgba(17, 19, 21, 0.14), 0 2px 6px rgba(17, 19, 21, 0.06);
   transform-origin: bottom right;
   animation: copilot-menu-in 180ms cubic-bezier(0.23, 1, 0.32, 1) both;
 }
@@ -1578,8 +1575,8 @@ html, body, #root { height: 100%; margin: 0; }
   padding: 8px 10px;
   border-radius: 10px;
   font-size: 12.5px;
-  color: var(--error, #dc2626);
-  background: color-mix(in srgb, var(--error, #dc2626) 10%, transparent);
+  color: var(--danger-fg, #B3261E);
+  background: var(--danger-bg, #FBE7E6);
 }
 
 /* Copilot: barra de presença da IA (morph do composer) e marca na bolha. */

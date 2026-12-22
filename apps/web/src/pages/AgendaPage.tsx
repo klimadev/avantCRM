@@ -73,7 +73,6 @@ export function AgendaPage() {
     return map;
   }, [tasks]);
 
-  const openCount = (tasks ?? []).filter((t) => !t.done).length;
   const overdueCount = (tasks ?? []).filter((t) => !t.done && t.scheduledDate < today).length;
   const followUpsByDay = useMemo(() => {
     const map = new Map<string, typeof aiFollowUps>();
@@ -85,7 +84,6 @@ export function AgendaPage() {
     }
     return map;
   }, [aiFollowUps]);
-  const pendingFollowUps = aiFollowUps.filter((f) => f.status === 'pending').length;
 
   async function handleCancelFollowUp(followUp: Extract<AgendaItemDto, { kind: 'follow_up' }>) {
     if (!window.confirm('Cancelar este follow-up agendado?')) return;
@@ -108,10 +106,6 @@ export function AgendaPage() {
   return (
     <div className="agenda-page">
       <header className="pagehead agenda-head">
-        <div>
-          <h1>Agenda <span className="hcount tabular-nums">· {title}</span></h1>
-          <p className="sub">{tasks === null ? 'Carregando o mês…' : `${tasks.length} tarefa${tasks.length === 1 ? '' : 's'} no mês · ${openCount} aberta${openCount === 1 ? '' : 's'}${overdueCount ? ` · ${overdueCount} atrasada${overdueCount === 1 ? '' : 's'}` : ''}${pendingFollowUps ? ` · ${pendingFollowUps} follow-up${pendingFollowUps === 1 ? '' : 's'} da IA` : ''}. Clique num dia para ver as atividades.`}</p>
-        </div>
         <div className="agenda-nav">
           <button type="button" className="mc-nav" aria-label="Mês anterior" onClick={() => stepMonth(-1)}><Icon name="chevron-left" size={16} /></button>
           <button type="button" className="mc-nav" aria-label="Próximo mês" onClick={() => stepMonth(1)}><Icon name="chevron-right" size={16} /></button>

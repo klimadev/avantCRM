@@ -514,7 +514,6 @@ export function InboxPage() {
 
   return (
     <section className={`inbox-page${isMobile && selectedChat ? ' sidebar-hidden' : ''}`} aria-label="Caixa de entrada">
-      <h1 className="sr-only">Caixa de entrada</h1>
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
         {liveAnnouncement}
       </div>

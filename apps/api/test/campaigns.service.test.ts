@@ -631,6 +631,28 @@ João,joao@test.com`;
       await expect(service.resumeCampaign(actor(owner), campaignId)).rejects.toThrow(ConflictException);
     });
 
+    it('deletes campaign and recipients for a scoped actor and 404s for another team', async () => {
+      const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+      db.insert(campaignDailyUsage).values({ campaignId, day: today, attempts: 1, sent: 1 }).run();
+      const otherTeamActor: UserDto = {
+        ...owner,
+        id: 'm-bruno',
+        teamId: 'team-exp',
+        role: { ...owner.role, dataScope: 'TEAM', level: 2 },
+      };
+
+      await expect(service.remove(actor(otherTeamActor), campaignId)).rejects.toThrow(NotFoundException);
+      expect(db.select().from(campaigns).where(eq(campaigns.id, campaignId)).get()).toBeDefined();
+      expect(db.select().from(campaignRecipients).where(eq(campaignRecipients.campaignId, campaignId)).all()).toHaveLength(1);
+
+      await service.remove(actor(owner), campaignId);
+
+      expect(db.select().from(campaigns).where(eq(campaigns.id, campaignId)).get()).toBeUndefined();
+      expect(db.select().from(campaignRecipients).where(eq(campaignRecipients.campaignId, campaignId)).all()).toHaveLength(0);
+      expect(db.select().from(campaignDailyUsage).where(eq(campaignDailyUsage.campaignId, campaignId)).all()).toHaveLength(0);
+      await expect(service.remove(actor(owner), campaignId)).rejects.toThrow(NotFoundException);
+    });
+
   });
 
   describe('Recipients', () => {
@@ -662,6 +684,48 @@ João,joao@test.com`;
       const pending = await service.getRecipients(actor(owner), campaignId, { status: 'pending', page: 1, pageSize: 50 });
       expect(pending.items.every(r => r.status === 'pending')).toBe(true);
       expect(pending.total).toBe(4);
+    });
+
+    it('approve-all only approves awaiting_review recipients of the campaign and resumes awaiting_review campaign', async () => {
+      const all = (await service.getRecipients(actor(owner), campaignId, { page: 1, pageSize: 50 })).items;
+      const [r1, r2, r3, r4] = all as [(typeof all)[number], (typeof all)[number], (typeof all)[number], (typeof all)[number]];
+      db.update(campaignRecipients)
+        .set({ status: 'awaiting_review', reviewStatus: 'awaiting', renderedMessage: 'Msgs revisadas', aiMessage: 'Msgs revisadas', lastError: 'erro antigo' })
+        .where(eq(campaignRecipients.id, r1.id)).run();
+      db.update(campaignRecipients)
+        .set({ status: 'pending', reviewStatus: 'awaiting', renderedMessage: 'Msgs revisadas 2', aiMessage: 'Msgs revisadas 2' })
+        .where(eq(campaignRecipients.id, r2.id)).run();
+      db.update(campaignRecipients)
+        .set({ status: 'sent', reviewStatus: 'approved', renderedMessage: 'Já enviada', aiMessage: 'Já enviada' })
+        .where(eq(campaignRecipients.id, r3.id)).run();
+      db.update(campaignRecipients)
+        .set({ status: 'rejected', reviewStatus: 'rejected', renderedMessage: 'Rejeitada', aiMessage: 'Rejeitada' })
+        .where(eq(campaignRecipients.id, r4.id)).run();
+      db.update(campaigns).set({ status: 'awaiting_review' }).where(eq(campaigns.id, campaignId)).run();
+
+      const other = await service.createFromContacts(actor(owner), {
+        connectionId, name: 'Outra Campanha', sourceType: 'contacts',
+        contactIds: [contactRows[0]!.id], dailyLimit: 10, messageVariants: ['Outra'],
+        timezone: 'America/Sao_Paulo', sendMode: 'template' as const, reviewMode: 'required' as const,
+      });
+      const otherRecipient = db.select().from(campaignRecipients).where(eq(campaignRecipients.campaignId, other.campaign.id)).get()!;
+      db.update(campaignRecipients)
+        .set({ status: 'awaiting_review', reviewStatus: 'awaiting' })
+        .where(eq(campaignRecipients.id, otherRecipient.id)).run();
+
+      const result = await service.approveAllRecipients(actor(owner), campaignId);
+
+      expect(result).toEqual({ approved: 2 });
+      const updated = db.select().from(campaignRecipients).where(eq(campaignRecipients.id, r1.id)).get()!;
+      expect(updated).toMatchObject({ status: 'pending', reviewStatus: 'approved', renderedMessage: 'Msgs revisadas', aiMessage: 'Msgs revisadas', lastError: null });
+      expect(updated.reviewedAt).toBeTruthy();
+      const updatedR2 = db.select().from(campaignRecipients).where(eq(campaignRecipients.id, r2.id)).get()!;
+      expect(updatedR2).toMatchObject({ status: 'pending', reviewStatus: 'approved', renderedMessage: 'Msgs revisadas 2', aiMessage: 'Msgs revisadas 2' });
+      expect(updatedR2.reviewedAt).toBeTruthy();
+      expect(db.select().from(campaignRecipients).where(eq(campaignRecipients.id, r3.id)).get()!).toMatchObject({ status: 'sent', reviewStatus: 'approved' });
+      expect(db.select().from(campaignRecipients).where(eq(campaignRecipients.id, r4.id)).get()!).toMatchObject({ status: 'rejected', reviewStatus: 'rejected' });
+      expect(db.select().from(campaigns).where(eq(campaigns.id, campaignId)).get()!.status).toBe('running');
+      expect(db.select().from(campaignRecipients).where(eq(campaignRecipients.id, otherRecipient.id)).get()!.status).toBe('awaiting_review');
     });
   });
 

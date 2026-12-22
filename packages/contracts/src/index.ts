@@ -920,6 +920,10 @@ export interface CreateCampaignResult {
   };
 }
 
+export interface ApproveAllRecipientsResult {
+  approved: number;
+}
+
 export const channelConnectionBaseSchema = z.object({
   name: z.string().trim().min(1).max(120),
   instance: z.string().trim().min(1).max(80).regex(/^[a-zA-Z0-9_-]+$/, 'Instância deve conter apenas letras, números, _ e -'),

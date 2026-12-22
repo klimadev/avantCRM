@@ -46,8 +46,8 @@ export function StageDistribution({ stages, onReload }: StageDistributionProps) 
             <title>{accessibleLabel}</title>
             <rect className="finance-stage-hit-area" x="0" y={y} width={width} height={rowHeight} fill="transparent" />
             <text className="finance-stage-name" x="0" y={y + 25}>{label}</text>
-            <rect x={barX} y={y + 13} width={barWidth} height="14" rx="7" fill="#F0F2F5" />
-            <rect className="finance-stage-bar" x={barX} y={y + 13} width={valueWidth} height="14" rx="7" fill="#FF6A2B" />
+            <rect x={barX} y={y + 13} width={barWidth} height="14" rx="7" fill="var(--bg-subtle)" />
+            <rect className="finance-stage-bar" x={barX} y={y + 13} width={valueWidth} height="14" rx="7" fill="var(--orange-500)" />
             <text className="finance-stage-value" x="490" y={y + 25}>{formatCurrency(stage.valueCents)}</text>
             <text className="finance-stage-meta" x={width} y={y + 25} textAnchor="end">{dealsLabel} · {formatPercent(percentage)}</text>
           </g>

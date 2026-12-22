@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
   campaignRecipientsQuerySchema,
@@ -9,6 +9,7 @@ import {
   generateRecipientMessageSchema,
   reviewRecipientSchema,
   updateCampaignSchema,
+  type ApproveAllRecipientsResult,
   type CampaignDto,
   type CampaignRecipientsQuery,
   type ChannelConnectionDto,
@@ -101,6 +102,13 @@ export class CampaignsController {
     return this.campaigns.updateCampaign(actor, id, input);
   }
 
+  @Delete(':id')
+  @RequirePermission('campaigns.manage')
+  @HttpCode(204)
+  async remove(@CurrentUser() actor: UserDto, @Param('id') id: string): Promise<void> {
+    await this.campaigns.remove(actor, id);
+  }
+
   @Post(':id/pause')
   @RequirePermission('campaigns.manage')
   pause(@CurrentUser() actor: UserDto, @Param('id') id: string): Promise<CampaignDto> {
@@ -132,6 +140,15 @@ export class CampaignsController {
     @Body(new ZodValidationPipe(generatePendingMessagesSchema)) input: GeneratePendingMessagesInput,
   ): Promise<{ generated: number; failed: number }> {
     return this.campaigns.generatePendingMessages(actor, id, input.aiAgentId, input.limit ?? 50);
+  }
+
+  @Post(':id/approve-all')
+  @RequirePermission('campaigns.manage')
+  approveAll(
+    @CurrentUser() actor: UserDto,
+    @Param('id') id: string,
+  ): Promise<ApproveAllRecipientsResult> {
+    return this.campaigns.approveAllRecipients(actor, id);
   }
 
   @Patch(':id/recipients/:recipientId/review')

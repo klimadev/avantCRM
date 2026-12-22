@@ -324,19 +324,9 @@ export function ContactsPage() {
   if (loading && !contacts) return <LoadingSkeleton variant="table" />;
   if (error && !contacts) return <ErrorState message={error} onRetry={reload} />;
 
-  const headTitle = section === 'empresas' ? 'Empresas' : section === 'produtos' ? 'Produtos' : 'Contatos';
-  const headCount = section === 'empresas' ? companies.length : section === 'produtos' ? (products?.length ?? 0) : (contacts?.length ?? 0);
-  const headSub = section === 'empresas' ? 'PJ e PF cadastradas, com quem está vinculado a cada uma.'
-    : section === 'produtos' ? 'Catálogo comercial usado nos negócios.'
-    : 'Quem precisa de retorno, quem está quente e o que vem a seguir.';
-
   return (
     <div className="contacts-page">
       <header className="pagehead">
-        <div>
-          <h1>{headTitle} <span className="hcount tabular-nums">· {headCount}</span></h1>
-          <p className="sub">{headSub}</p>
-        </div>
         {canCreate && section === 'pessoas' && <button type="button" className="btn btn-primary" onClick={() => setCreateOpen(true)}><Icon name="plus" size={16} />Novo contato</button>}
         {canCreate && section === 'empresas' && <button type="button" className="btn btn-primary" onClick={() => setCompanyOpen(true)}><Icon name="plus" size={16} />Nova empresa</button>}
         {canCreate && section === 'produtos' && <button type="button" className="btn btn-primary" onClick={() => setProductEditor({ product: null })}><Icon name="plus" size={16} />Novo produto</button>}

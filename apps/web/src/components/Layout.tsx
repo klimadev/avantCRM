@@ -5,6 +5,7 @@ import { apiRequest, errorMessage } from '../lib/api';
 import { Icon } from './Icon';
 import { CommandPalette } from './shell/CommandPalette';
 import { NotificationsBell } from './shell/NotificationsBell';
+import { PageHeaderContext, type PageHeaderOverride } from './shell/page-header-context';
 import { Rail } from './shell/Rail';
 import { ReleaseAnnouncement } from './shell/ReleaseAnnouncement';
 import { TaskDock } from './shell/TaskDock';
@@ -15,6 +16,7 @@ import '../styles/shell.css';
 const pageTitles: Record<string, string> = {
   '/dashboard': 'Dashboard',
   '/funnel': 'Negócios',
+  '/agenda': 'Agenda',
   '/tasks': 'Minhas Tarefas',
   '/finance': 'Meu Financeiro',
   '/team': 'Minha Equipe',
@@ -24,6 +26,23 @@ const pageTitles: Record<string, string> = {
   '/inbox': 'Caixa de entrada',
   '/novidades': 'Novidades',
   '/platform': 'Console SaaS',
+  '/sandbox/composer': 'Composer (sandbox)',
+};
+
+const pageSubtitles: Record<string, string> = {
+  '/dashboard': 'Visão geral da operação comercial',
+  '/funnel': 'Negócios e etapas do funil comercial',
+  '/agenda': 'Tarefas e follow-ups do mês',
+  '/tasks': 'Tarefas e atividades do dia',
+  '/finance': 'Recebíveis e comissões',
+  '/team': 'Membros, cargos e permissões da sua equipe',
+  '/contacts': 'Contatos, empresas e produtos',
+  '/campanhas': 'Disparos em massa e revisão de mensagens no WhatsApp',
+  '/conexoes': 'Canais de WhatsApp conectados',
+  '/inbox': 'Conversas e atendimento pelo WhatsApp',
+  '/novidades': 'Atualizações e novidades do produto',
+  '/platform': 'Administração de tenants e planos',
+  '/sandbox/composer': 'Componente isolado do InboxComposer',
 };
 
 const scopeTooltips: Record<string, string> = {
@@ -32,10 +51,9 @@ const scopeTooltips: Record<string, string> = {
   OWN: 'Escopo de acesso: Seus registros',
 };
 
-/** Shell fiel à imagem: rail flutuante + workspace SEM utility bar.
- *  Pagehead de cada tela é o título; busca global (Ctrl+K) vive na rail.
- *  Dock/sino/escopo/conta saíram do topo: continuam montados fora de vista
- *  para não perder função (timer, notificações, logout) sem furar a imagem. */
+/** Shell claro: rail lateral retrátil + topbar com título/subtítulo e escopo.
+ *  Busca global (Ctrl+K) vive na rail; página pode sobrescrever título,
+ *  subtítulo e ação primária via usePageHeader. */
 export function AppLayout() {
   const { user, logout, retry } = useAuth();
   const { feed: releaseFeed, loading: releasesLoading } = useReleases();
@@ -47,6 +65,10 @@ export function AppLayout() {
   const [logoutError, setLogoutError] = useState<string | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
   const [leavingImpersonation, setLeavingImpersonation] = useState(false);
+  const [headerState, setHeaderState] = useState<{ path: string; value: PageHeaderOverride | null }>({
+    path: location.pathname,
+    value: null,
+  });
   const [railCollapsed, setRailCollapsed] = useState<boolean>(() => {
     try { return localStorage.getItem('avant-rail-collapsed') === '1'; } catch { return false; }
   });
@@ -58,6 +80,15 @@ export function AppLayout() {
     });
   }, []);
   const closeCommand = useCallback(() => setCommandOpen(false), []);
+  const setHeaderOverride = useCallback((value: PageHeaderOverride | null) => {
+    setHeaderState({ path: location.pathname, value });
+  }, [location.pathname]);
+
+  useEffect(() => {
+    setHeaderState((current) => (
+      current.path === location.pathname ? current : { path: location.pathname, value: null }
+    ));
+  }, [location.pathname]);
 
   useEffect(() => {
     function handleShortcut(event: KeyboardEvent) {
@@ -73,7 +104,10 @@ export function AppLayout() {
 
   if (!user) return null;
 
-  const pageTitle = pageTitles[location.pathname] ?? 'Dashboard';
+  const headerOverride = headerState.path === location.pathname ? headerState.value : null;
+  const pageTitle = headerOverride?.title ?? pageTitles[location.pathname] ?? 'Dashboard';
+  const pageSubtitle = headerOverride?.subtitle ?? pageSubtitles[location.pathname] ?? '';
+  const pageAction = headerOverride?.action;
   const canTasks = user.role.permissions.includes('tarefas.self') || user.role.permissions.includes('tarefas.manage');
 
   async function handleLogout() {
@@ -105,8 +139,7 @@ export function AppLayout() {
   return (
     <div className="app-canvas" data-releases-ready={!releasesLoading}>
       <div className={`app-frame${menuOpen ? ' has-menu-open' : ''}`}>
-        <h1 className="sr-only">{pageTitle}</h1>
-        {menuOpen && <button className="nav-scrim" aria-label="Fechar navegação" type="button" onClick={() => setMenuOpen(false)} />}
+        {menuOpen && <button type="button" className="rail-scrim" aria-label="Fechar navegação" onClick={() => setMenuOpen(false)} />}
         <Rail
           user={user}
           collapsed={railCollapsed}
@@ -118,15 +151,39 @@ export function AppLayout() {
           unreadReleases={releaseFeed?.unreadCount ?? 0}
         />
         <div className="workspace">
-          {/* Utilidades fora da imagem (timer/sino/escopo/conta): montadas
-              mas ocultas — a fidelidade manda; a função continua viva. */}
+          <header className="topbar">
+            <div className="topbar-left">
+              <button
+                type="button"
+                className="mobile-menu-btn"
+                aria-label="Abrir navegação"
+                aria-expanded={menuOpen}
+                onClick={() => setMenuOpen(true)}
+              >
+                <Icon name="menu" size={18} />
+              </button>
+              <div className="topbar-title-group">
+                <h1 className="topbar-title">{pageTitle}</h1>
+                {pageSubtitle && <span className="topbar-sub">{pageSubtitle}</span>}
+              </div>
+            </div>
+            <div className="topbar-right">
+              <span
+                className="scope-pill"
+                title={scopeTooltips[user.role.dataScope]}
+                aria-label={scopeTooltips[user.role.dataScope]}
+                data-testid="scope-pill"
+              >
+                {formatDataScope(user.role.dataScope)}
+              </span>
+              {pageAction}
+            </div>
+          </header>
+          {/* Utilidades fora do protótipo (timer/sino/conta): montadas
+              mas fora da vista — a função continua viva. */}
           <div className="shell-utilities-hidden" aria-hidden="true">
-            <button className="icon-button mobile-menu" type="button" aria-label="Abrir navegação" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)} tabIndex={-1}>
-              <Icon name="menu" size={18} />
-            </button>
             {canTasks && <TaskDock />}
             <NotificationsBell />
-            <span className="scope-pill" title={scopeTooltips[user.role.dataScope]} aria-label={scopeTooltips[user.role.dataScope]} data-testid="scope-pill">{formatDataScope(user.role.dataScope)}</span>
             <span data-testid="account-menu-anchor">
               <button className="shell-user-trigger" type="button" aria-expanded={userOpen} onClick={() => setUserOpen((open) => !open)}>
                 <span className="avatar avatar-small" style={{ backgroundColor: user.color }}>{user.initials}</span>
@@ -158,7 +215,9 @@ export function AppLayout() {
               </button>
             </section>
           )}
-          <main className="page-content" id="main-content"><Outlet /></main>
+          <PageHeaderContext.Provider value={setHeaderOverride}>
+            <main className="page-content" id="main-content"><Outlet /></main>
+          </PageHeaderContext.Provider>
         </div>
       </div>
       {commandOpen && <CommandPalette onClose={closeCommand} />}

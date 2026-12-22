@@ -196,9 +196,9 @@ function iconPath(name: IconName) {
 export function BrandMark({ size = 34 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 36 36" role="img" aria-label="avantCRM">
-      <rect width="36" height="36" rx="10" fill="#121214" stroke="rgba(255,255,255,.14)" />
-      <path d="M9 23.5 14.2 11h3.2l2.5 6 3.3-6h3.5l-5.8 14h-3.4l-2-5-2.5 5Z" fill="#EDEDEF" />
-      <path d="M25.5 23.5h2" stroke="#FF6A2B" strokeWidth="2.5" strokeLinecap="round" />
+      <rect width="36" height="36" rx="10" fill="var(--ink-950)" stroke="var(--border-strong)" />
+      <path d="M9 23.5 14.2 11h3.2l2.5 6 3.3-6h3.5l-5.8 14h-3.4l-2-5-2.5 5Z" fill="#FFFFFF" />
+      <path d="M25.5 23.5h2" stroke="var(--orange-500)" strokeWidth="2.5" strokeLinecap="round" />
     </svg>
   );
 }
@@ -208,8 +208,8 @@ export function BrandMark({ size = 34 }: { size?: number }) {
 export function DotLogo({ size = 26 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 26 26" role="img" aria-label="avantCRM">
-      <rect width="26" height="26" rx="8" fill="#FF6A2B" />
-      <text x="13" y="18" textAnchor="middle" fontSize="13" fontWeight="800" fill="#1A0E00" fontFamily="inherit">a</text>
+      <rect width="26" height="26" rx="8" fill="var(--orange-500)" />
+      <text x="13" y="18" textAnchor="middle" fontSize="13" fontWeight="800" fill="var(--ink-950)" fontFamily="inherit">a</text>
     </svg>
   );
 }

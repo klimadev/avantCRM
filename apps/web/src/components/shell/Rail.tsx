@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import type { ContactDto, FunnelDto, UserDto } from '@avantcrm/contracts';
 import { apiRequest } from '../../lib/api';
 import { useReleases } from '../../releases/releases-context';
-import { DotLogo, Icon, type IconName } from '../Icon';
+import { Icon, type IconName } from '../Icon';
 
 interface RailItem {
   id: string;
@@ -46,7 +46,7 @@ const ITEMS: RailItem[] = [
   { id: 'agenda', label: 'Agenda', group: 'rotina', icon: 'calendar', to: '/agenda', testId: 'agenda-link', show: (u) => u.role.permissions.includes('tarefas.self') || u.role.permissions.includes('tarefas.manage') },
   { id: 'atividades', label: 'Atividades', group: 'rotina', icon: 'task', to: '/tasks', testId: 'tasks-link', show: (u) => u.role.permissions.includes('tarefas.self') || u.role.permissions.includes('tarefas.manage') },
   { id: 'financeiro', label: 'Meu Financeiro', group: 'rotina', icon: 'analytics', to: '/finance', testId: 'finance-link', show: (u) => u.role.permissions.includes('financeiro.view') },
-  { id: 'equipe', label: 'Equipe', group: 'sistema', icon: 'users', to: '/team', testId: 'team-link', show: (u) => u.role.permissions.includes('equipe.view') || u.role.permissions.includes('tenant.roles') },
+  { id: 'equipe', label: 'Equipe & IA', group: 'sistema', icon: 'users', to: '/team', testId: 'team-link', show: (u) => u.role.permissions.includes('equipe.view') || u.role.permissions.includes('tenant.roles') },
   { id: 'conexoes', label: 'Conexões', group: 'sistema', icon: 'chat', to: '/conexoes', testId: 'conexoes-link' },
   { id: 'caixa', label: 'Caixa de entrada', group: 'sistema', icon: 'mail', to: '/inbox', testId: 'inbox-link', count: (c) => (c.inboxUnread ? (c.inboxUnread > 99 ? '99+' : String(c.inboxUnread)) : undefined) },
   { id: 'novidades', label: 'Novidades', group: 'sistema', icon: 'spark', to: '/novidades', testId: 'releases-link', count: (c) => (c.unread ? String(c.unread) : undefined) },
@@ -54,10 +54,10 @@ const ITEMS: RailItem[] = [
 ];
 
 const GROUPS: { key: RailItem['group']; label: string }[] = [
-  { key: 'principal', label: 'PRINCIPAL' },
-  { key: 'rotina', label: 'ROTINA' },
-  { key: 'sistema', label: 'SISTEMA' },
-  { key: 'superadmin', label: 'SUPER ADMIN' },
+  { key: 'principal', label: 'Principal' },
+  { key: 'rotina', label: 'Rotina' },
+  { key: 'sistema', label: 'Sistema' },
+  { key: 'superadmin', label: 'Super Admin' },
 ];
 
 interface RailProps {
@@ -71,15 +71,12 @@ interface RailProps {
   unreadReleases: number;
 }
 
-/** Rail fiel ao protótipo Noite (imagem): logo laranja, grupos
- *  PRINCIPAL/ROTINA/SISTEMA, ativo tint+barra, sublabel "Sem retorno · N"
- *  em Contatos, perfil no rodapé, Recolher funcional e FAB laranja com
- *  menu de criação. Colapsada: flyout hover-peek (ícones imóveis, nunca
- *  muda a largura) + tooltip — timers do protótipo (250/140/400ms). */
+/** Rail do protótipo claro: 232px (64px recolhida), marca com ponto laranja,
+ *  grupos Principal/Rotina/Sistema, ativo em cartão branco com trilho laranja,
+ *  usuário + logout + recolher no rodapé. Recolhida: flyout + tooltip. */
 export function Rail({ user, collapsed, onToggle, onOpenMenu, onOpenCommand, onLogout, loggingOut, unreadReleases }: RailProps) {
   const { feed: releaseFeed, loading: releasesLoading } = useReleases();
   const location = useLocation();
-  const navigate = useNavigate();
   const asideRef = useRef<HTMLElement | null>(null);
   const rowRefs = useRef(new Map<string, HTMLElement>());
   const flyTimer = useRef(0);
@@ -90,7 +87,6 @@ export function Rail({ user, collapsed, onToggle, onOpenMenu, onOpenCommand, onL
   const [flyTop, setFlyTop] = useState(64);
   const [flyHl, setFlyHl] = useState<string | null>(null);
   const [tip, setTip] = useState<{ label: string; count: string | undefined; top: number } | null>(null);
-  const [createOpen, setCreateOpen] = useState(false);
   const [counts, setCounts] = useState<RailCounts>({ deals: undefined, stale: undefined, unread: unreadReleases, inboxUnread: undefined });
   /** Counts reais: negócios abertos = soma de openDeals dos funis;
    *  sem retorno = contatos com toque ≥7d. Falha de rede = sem count
@@ -156,7 +152,7 @@ export function Rail({ user, collapsed, onToggle, onOpenMenu, onOpenCommand, onL
     if (flyOpen) return;
     const aside = asideRef.current;
     const el = rowRefs.current.get(item.id);
-    if (!aside || !el || typeof window.matchMedia !== 'function' || window.matchMedia('(max-width: 899px)').matches) return;
+    if (!aside || !el || typeof window.matchMedia !== 'function' || window.matchMedia('(max-width: 768px)').matches) return;
     const nr = aside.getBoundingClientRect();
     const ar = el.getBoundingClientRect();
     setTip({ label: item.label, count: item.count?.(counts), top: ar.top - nr.top + ar.height / 2 - 14 });
@@ -178,25 +174,17 @@ export function Rail({ user, collapsed, onToggle, onOpenMenu, onOpenCommand, onL
     if (flyOpen) scheduleFlyClose();
   };
 
-  const createActions: { label: string; icon: IconName; run: () => void }[] = [
-    { label: 'Novo contato', icon: 'user', run: () => { void navigate('/contacts?create=contact'); } },
-    { label: 'Nova empresa', icon: 'building', run: () => { void navigate('/contacts?secao=empresas&create=company'); } },
-    { label: 'Novo negócio', icon: 'briefcase', run: () => { void navigate('/funnel?create=true'); } },
-    { label: 'Nova tarefa', icon: 'task', run: () => { void navigate('/tasks?create=true'); } },
-  ];
-
   const rowContent = (item: RailItem) => {
     const count = item.count?.(counts);
     const sub = item.sub?.(counts);
     return (
       <>
-        <span className="nav-item-bar" aria-hidden="true" />
-        <span className="nav-item-ic"><Icon name={item.icon} size={20} /></span>
+        <span className="nav-item-ic"><Icon name={item.icon} size={17} /></span>
         <span className="nav-texts">
           <span className="nav-label">{item.label}</span>
           {sub && <span className="nav-sub">{sub}</span>}
         </span>
-        {count && <span className="nav-count num" data-count-for={item.id}>{count}</span>}
+        {count && <span className="nav-count" data-count-for={item.id}>{count}</span>}
       </>
     );
   };
@@ -205,76 +193,61 @@ export function Rail({ user, collapsed, onToggle, onOpenMenu, onOpenCommand, onL
     <aside ref={asideRef} className="rail" data-collapsed={collapsed} aria-label="Navegação principal"
       onMouseLeave={() => { window.clearTimeout(tipTimer.current); hideTip(); if (flyOpen) scheduleFlyClose(); }}>
       <div className="rail-brand">
-        <DotLogo size={26} />
-        <span className="rail-brand-text">avant<b>CRM</b></span>
+        <span className="brand-dot" aria-hidden="true" />
+        <span className="rail-brand-text">avant<strong>CRM</strong></span>
       </div>
       <div className="rail-version" data-testid="rail-version" title="Versão em Closed Beta">
         <span className="rail-version-dot" aria-hidden="true" />
         {releasesLoading ? 'Closed Beta' : releaseFeed ? `v${releaseFeed.currentVersion} · Closed Beta` : 'Closed Beta'}
       </div>
-      <button type="button" className="shell-search-button rail-search" data-testid="command-button" aria-label="Buscar" aria-keyshortcuts="Control+k Meta+k" onClick={onOpenCommand}>
-        <Icon name="search" size={16} /><span className="rail-search-label">Buscar…</span><kbd aria-hidden="true">Ctrl+K</kbd>
+      <button type="button" className="rail-search" data-testid="command-button" aria-label="Buscar" aria-keyshortcuts="Control+k Meta+k" onClick={onOpenCommand}>
+        <Icon name="search" size={15} /><span className="rail-search-text">Buscar…</span><kbd aria-hidden="true">Ctrl+K</kbd>
       </button>
       <div className="rail-scroll">
-        {GROUPS.map((group) => (
-          <div className="rail-group" key={group.key}>
-            <div className="group-label">{group.label}</div>
-            {visible.filter((i) => i.group === group.key).map((item) => {
-              const setRef = (el: HTMLElement | null) => { if (el) rowRefs.current.set(item.id, el); else rowRefs.current.delete(item.id); };
-              const handlers = {
-                onMouseEnter: () => onEnter(item),
-                onMouseLeave: onLeave,
-                onFocus: () => { if (collapsed) showTipFor(item); },
-                onBlur: hideTip,
-              };
-              return (
-                <NavLink key={item.id} ref={setRef} to={item.to!} {...handlers} data-testid={item.testId}
-                  aria-label={collapsed ? item.label : undefined}
-                  onClick={() => { onOpenMenu(); setFlyOpen(false); setCreateOpen(false); }}
-                  className={`nav-item${isActive(item) ? ' is-active' : ''}`}>
-                  {rowContent(item)}
-                </NavLink>
-              );
-            })}
-          </div>
-        ))}
+        {GROUPS.map((group) => {
+          const groupItems = visible.filter((i) => i.group === group.key);
+          if (!groupItems.length) return null;
+          return (
+            <div className="rail-group" key={group.key}>
+              <div className="rail-group-label">{group.label}</div>
+              {groupItems.map((item) => {
+                const setRef = (el: HTMLElement | null) => { if (el) rowRefs.current.set(item.id, el); else rowRefs.current.delete(item.id); };
+                const handlers = {
+                  onMouseEnter: () => onEnter(item),
+                  onMouseLeave: onLeave,
+                  onFocus: () => { if (collapsed) showTipFor(item); },
+                  onBlur: hideTip,
+                };
+                return (
+                  <NavLink key={item.id} ref={setRef} to={item.to!} {...handlers} data-testid={item.testId}
+                    aria-label={collapsed ? item.label : undefined}
+                    onClick={() => { onOpenMenu(); setFlyOpen(false); }}
+                    className={`nav-item${isActive(item) ? ' is-active' : ''}`}>
+                    {rowContent(item)}
+                  </NavLink>
+                );
+              })}
+            </div>
+          );
+        })}
       </div>
       <div className="rail-foot">
-        <div className="rail-profile">
+        <div className="rail-user">
           <span className="avatar" style={{ backgroundColor: user.color }} aria-hidden="true">{user.initials}</span>
-          <span className="profile-meta">
-            <span className="pn">{user.name}</span>
-            <span className="pr">{user.role.name}</span>
+          <span className="rail-user-meta">
+            <strong>{user.name}</strong>
+            <span>{user.role.name}</span>
           </span>
           <button type="button" className="rail-logout" data-testid="logout-button" onClick={() => { void onLogout(); }} disabled={loggingOut}
             aria-label={loggingOut ? 'Saindo…' : 'Sair da conta'} title="Sair da conta">
             <Icon name="logout" size={16} />
           </button>
         </div>
-        <div className="rail-footrow">
-          <button type="button" className="rail-toggle" onClick={() => { onToggle(); clearTimers(); setFlyOpen(false); hideTip(); }}
-            aria-expanded={!collapsed} aria-label={collapsed ? 'Expandir navegação' : 'Recolher navegação'}>
-            <Icon name="chevron-left" size={16} /><span className="toggle-label">{collapsed ? 'Expandir' : 'Recolher'}</span>
-          </button>
-          <button type="button" className="rail-fab" aria-label="Criar novo" title="Criar novo" aria-haspopup="menu" aria-expanded={createOpen}
-            onClick={() => setCreateOpen((v) => !v)}>
-            <Icon name="plus" size={22} />
-          </button>
-        </div>
+        <button type="button" className="rail-collapse-btn" onClick={() => { onToggle(); clearTimers(); setFlyOpen(false); hideTip(); }}
+          aria-expanded={!collapsed} aria-label={collapsed ? 'Expandir navegação' : 'Recolher navegação'}>
+          <Icon name="chevron-left" size={15} /><span className="rail-collapse-text">{collapsed ? 'Expandir' : 'Recolher'}</span>
+        </button>
       </div>
-
-      {createOpen && (
-        <>
-          <button type="button" className="rail-create-scrim" aria-label="Fechar menu de criação" onClick={() => setCreateOpen(false)} />
-          <div className="rail-create-menu" role="menu" aria-label="Criar novo">
-            {createActions.map((a) => (
-              <button key={a.label} type="button" role="menuitem" className="rail-create-item" onClick={() => { setCreateOpen(false); a.run(); }}>
-                <span className="rail-create-ic"><Icon name={a.icon} size={16} /></span>{a.label}
-              </button>
-            ))}
-          </div>
-        </>
-      )}
 
       {collapsed && flyOpen && (
         <div className="rail-flyout is-open" role="menu" aria-label="Menu expandido" style={{ top: flyTop }} data-testid="rail-flyout"
@@ -298,9 +271,9 @@ export function Rail({ user, collapsed, onToggle, onOpenMenu, onOpenCommand, onL
                     <NavLink to={item.to!} className={`fly-item${active ? ' is-active' : ''}${flyHl === item.id ? ' hl' : ''}`}
                       onMouseEnter={() => setFlyHl(item.id)} onClick={() => { onOpenMenu(); setFlyOpen(false); }}>
                       <span className="fly-bar" aria-hidden="true" />
-                      <span className="fly-ic"><Icon name={item.icon} size={18} /></span>
+                      <span className="fly-ic"><Icon name={item.icon} size={17} /></span>
                       <span className="fly-texts"><span className="fly-label">{item.label}</span>{sub && <span className="fly-sub">{sub}</span>}</span>
-                      {count && <span className="nav-count num">{count}</span>}
+                      {count && <span className="nav-count">{count}</span>}
                     </NavLink>
                   </span>
                 );
@@ -312,7 +285,7 @@ export function Rail({ user, collapsed, onToggle, onOpenMenu, onOpenCommand, onL
       )}
       {collapsed && tip && !flyOpen && (
         <div className="rail-tooltip is-show" role="tooltip" style={{ top: tip.top }}>
-          {tip.label}{tip.count && <span className="tt-count num">· {tip.count}</span>}
+          {tip.label}{tip.count && <span className="tt-count">· {tip.count}</span>}
         </div>
       )}
     </aside>

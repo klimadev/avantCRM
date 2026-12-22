@@ -300,11 +300,6 @@ export function ConexoesPage() {
   return (
     <section className="conexoes-page" aria-label="Conexões WhatsApp">
       <div className="page-toolbar">
-        <div>
-          {/* Intenção: nomear a tela; o subtítulo-topbar ("Gerencie suas conexões…")
-              já diz a função — repetir aqui era ruído (cortado na limpeza 12/12). */}
-          <h2 className="conexoes-title">Conexões WhatsApp</h2>
-        </div>
         <button
           type="button"
           id="nova-conexao-button"

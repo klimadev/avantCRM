@@ -15,15 +15,15 @@ export function ScoreGauge({ score, maxScore }: { score: number; maxScore: numbe
       <svg className="gauge" viewBox="0 0 200 116" role="img" aria-labelledby={`${titleId} ${descriptionId}`}>
         <title id={titleId}>Score comercial</title>
         <desc id={descriptionId}>{score} de {maxScore} pontos, equivalente a {Math.round(percentage)} por cento.</desc>
-        <path d="M 24 100 A 76 76 0 0 1 176 100" pathLength="100" fill="none" stroke="#F0F2F5" strokeWidth="15" strokeLinecap="round" />
-        <path className="gauge-arc" d="M 24 100 A 76 76 0 0 1 176 100" pathLength="100" fill="none" stroke="var(--night-accent)" strokeWidth="15" strokeLinecap="round" strokeDasharray="100" strokeDashoffset={100 - percentage} />
-        <path d="M 31 100 A 69 69 0 0 1 169 100" pathLength="100" fill="none" stroke="#FFD8CA" strokeWidth="2" strokeDasharray="1 4" />
+        <path d="M 24 100 A 76 76 0 0 1 176 100" pathLength="100" fill="none" stroke="var(--bg-subtle)" strokeWidth="15" strokeLinecap="round" />
+        <path className="gauge-arc" d="M 24 100 A 76 76 0 0 1 176 100" pathLength="100" fill="none" stroke="var(--orange-500)" strokeWidth="15" strokeLinecap="round" strokeDasharray="100" strokeDashoffset={100 - percentage} />
+        <path d="M 31 100 A 69 69 0 0 1 169 100" pathLength="100" fill="none" stroke="var(--orange-200)" strokeWidth="2" strokeDasharray="1 4" />
         <g className="gauge-ticks" aria-hidden="true">
           {Array.from({ length: 25 }, (_, index) => {
             const angle = Math.PI + (index / 24) * Math.PI;
             const inner = 87;
             const outer = 92;
-            return <line key={index} x1={100 + Math.cos(angle) * inner} y1={100 + Math.sin(angle) * inner} x2={100 + Math.cos(angle) * outer} y2={100 + Math.sin(angle) * outer} stroke="#C9CFD8" strokeWidth="1.4" />;
+            return <line key={index} x1={100 + Math.cos(angle) * inner} y1={100 + Math.sin(angle) * inner} x2={100 + Math.cos(angle) * outer} y2={100 + Math.sin(angle) * outer} stroke="var(--border-strong)" strokeWidth="1.4" />;
           })}
         </g>
       </svg>
@@ -65,10 +65,10 @@ export function MonthlyChart({ monthly }: { monthly: DashboardDto['monthly'] }) 
       <div className="monthly-chart-scroll" ref={scrollRef}>
         <svg className="monthly-chart" viewBox={`0 0 ${width} ${height}`} role="group" aria-labelledby={titleId}>
         <title id={titleId}>Receita e conversão mensais. Selecione uma barra para ver os valores.</title>
-        <defs><pattern id={patternId} width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#F1F3F6" /><line x1="0" y1="0" x2="0" y2="8" stroke="#D2D9E3" strokeWidth="2" /></pattern></defs>
+        <defs><pattern id={patternId} width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="var(--bg-subtle)" /><line x1="0" y1="0" x2="0" y2="8" stroke="var(--border-strong)" strokeWidth="2" /></pattern></defs>
         {ticks.map((tick) => {
           const y = chartBottom - tick * chartHeight;
-          return <g key={tick}><line x1={left} x2={width - right} y1={y} y2={y} stroke="#EEF0F3" strokeDasharray={tick === 0 ? undefined : '3 5'} /><text x={left - 9} y={y + 4} textAnchor="end" className="axis-value">{formatCompactCurrency(maxRevenue * tick)}</text></g>;
+          return <g key={tick}><line x1={left} x2={width - right} y1={y} y2={y} stroke="var(--border)" strokeDasharray={tick === 0 ? undefined : '3 5'} /><text x={left - 9} y={y + 4} textAnchor="end" className="axis-value">{formatCompactCurrency(maxRevenue * tick)}</text></g>;
         })}
         {monthly.map((item, index) => {
           const barHeight = item.revenueCents === 0 ? 2 : Math.max(5, (item.revenueCents / maxRevenue) * chartHeight);
@@ -93,8 +93,8 @@ export function MonthlyChart({ monthly }: { monthly: DashboardDto['monthly'] }) 
             >
               <title>{item.month}: {formatCurrency(item.revenueCents)} · {formatPercent(item.conversionRate)} conversão</title>
               <rect x={left + slot * index} y={chartTop} width={slot} height={chartHeight + 30} fill="transparent" />
-              <rect className="bar-shape" x={x} y={y} width={barWidth} height={barHeight} rx={Math.min(10, barWidth / 2)} fill={active ? 'var(--night-accent)' : `url(#${patternId})`} />
-              {active && <circle cx={x + barWidth / 2} cy={y} r="4" fill="#fff" stroke="var(--night-accent)" strokeWidth="3" />}
+              <rect className="bar-shape" x={x} y={y} width={barWidth} height={barHeight} rx={Math.min(10, barWidth / 2)} fill={active ? 'var(--orange-500)' : `url(#${patternId})`} />
+              {active && <circle cx={x + barWidth / 2} cy={y} r="4" fill="var(--ink-950)" stroke="var(--bg-surface)" strokeWidth="3" />}
               <text className={active ? 'month-label active' : 'month-label'} x={left + slot * index + slot / 2} y="228" textAnchor="middle">{formatMonthLabel(item.month)}</text>
             </g>
           );
@@ -157,7 +157,7 @@ export function ChannelsDonut({ channels, totalDeals }: { channels: DashboardDto
       return { channel, index, offset, length };
     });
   }, [channels]);
-  const colors = ['var(--night-accent)', 'var(--orange-600)', '#b4b5ba', '#53bdeb', '#3ecf8e'];
+  const colors = ['var(--orange-500)', 'var(--warning-dot)', 'var(--ink-500)', 'var(--info-dot)', 'var(--success-dot)'];
 
   if (!channels.length) return <EmptyState title="Sem canais" description="Não há origens registradas para este período." action={<Link to="/funnel" className="button button-primary"><Icon name="funnel" size={15} />Abrir funil</Link>} />;
 
@@ -166,7 +166,7 @@ export function ChannelsDonut({ channels, totalDeals }: { channels: DashboardDto
       <div className="donut-wrap">
         <svg viewBox="0 0 140 140" className="donut" role="img" aria-labelledby={titleId}>
           <title id={titleId}>Distribuição de negócios por canal</title>
-          <circle cx="70" cy="70" r="48" fill="none" stroke="#F2F4F7" strokeWidth="20" />
+          <circle cx="70" cy="70" r="48" fill="none" stroke="var(--bg-subtle)" strokeWidth="20" />
           {gradientFreeSegments.map(({ channel, index, offset, length }) => <circle key={`${channel.name}-${index}`} cx="70" cy="70" r="48" fill="none" stroke={colors[index % colors.length]} strokeWidth="20" pathLength="100" strokeDasharray={`${Math.max(0, length - 0.8)} ${100 - Math.max(0, length - 0.8)}`} strokeDashoffset={-offset} transform="rotate(-90 70 70)" />)}
         </svg>
         <div className="donut-center"><strong>{formatNumber(totalDeals)}</strong><span>negócios</span></div>
