@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { BadRequestException, Inject, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
-import { and, desc, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { newId } from '../common/ids.js';
 import { DATABASE, type AppDatabase } from '../database/database.js';
 import {
@@ -175,7 +175,7 @@ export class BaileygateWebhookService {
       const sentRecipient = tx.select({ id: campaignRecipients.id, campaignId: campaignRecipients.campaignId, status: campaignRecipients.status, sentAt: campaignRecipients.sentAt, repliedAt: campaignRecipients.repliedAt })
         .from(campaignRecipients)
         .innerJoin(campaigns, and(eq(campaignRecipients.campaignId, campaigns.id), eq(campaigns.connectionId, conn.id)))
-        .where(and(eq(campaignRecipients.chatId, data.chatId), eq(campaignRecipients.status, 'sent')))
+        .where(and(eq(campaignRecipients.chatId, data.chatId), inArray(campaignRecipients.status, ['sent', 'sending'])))
         .orderBy(desc(campaignRecipients.sentAt))
         .limit(1)
         .get();

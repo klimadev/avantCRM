@@ -1,7 +1,8 @@
-import { memo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import type {
   AiAgentDto, CampaignDto, CampaignRecipientDto, ContactDto,
 } from '@avantcrm/contracts';
+import { DataTable } from '../../components/DataTable';
 import type { DataTableColumn, DataTableRowAction } from '../../components/DataTable';
 import { Icon } from '../../components/Icon';
 import { formatDate, formatNumber } from '../../lib/format';
@@ -17,12 +18,16 @@ export type CampaignStatus = CampaignDto['status'];
 export type RecipientStatus = CampaignRecipientDto['status'];
 
 export const STATUS_LABELS: Record<CampaignStatus, string> = {
+  generating: 'Gerando mensagens',
+  awaiting_review: 'Aguardando revisão',
   running: 'Em execução',
   paused: 'Pausada',
   finished: 'Finalizada',
 };
 
 export const STATUS_COUNT_TITLES: Record<CampaignStatus, string> = {
+  generating: 'Gerando',
+  awaiting_review: 'Aguardando revisão',
   running: 'Em execução',
   paused: 'Pausadas',
   finished: 'Finalizadas',
@@ -50,6 +55,7 @@ export const createSteps = [
   { key: 'connection', label: 'Conexão' },
   { key: 'source', label: 'Origem' },
   { key: 'message', label: 'Mensagem' },
+  { key: 'config', label: 'Configuração' },
   { key: 'review', label: 'Revisão' },
 ] as const;
 
@@ -59,6 +65,7 @@ export const STEP_URL_VALUES: Record<CreateStepKey, string> = {
   connection: 'conexao',
   source: 'origem',
   message: 'mensagem',
+  config: 'configuracao',
   review: 'revisao',
 };
 
@@ -66,13 +73,15 @@ export const STEP_KEY_BY_URL: Record<string, CreateStepKey> = {
   conexao: 'connection',
   origem: 'source',
   mensagem: 'message',
+  configuracao: 'config',
   revisao: 'review',
 };
 
 export const STEP_NEXT_LABEL: Record<CreateStepKey, string> = {
   connection: 'Continuar para Origem',
   source: 'Continuar para Mensagem',
-  message: 'Continuar para Revisão',
+  message: 'Continuar para Configuração',
+  config: 'Continuar para Revisão',
   review: '',
 };
 
@@ -113,7 +122,7 @@ export function missingForStep(state: CreateCampaignState): string[] {
     return state.selectedContactIds.length === 0 ? ['Falta: selecionar pelo menos 1 contato'] : [];
   }
   if (state.step === 'message') return messageStepMissing(state);
-  if (state.step === 'review') {
+  if (state.step === 'config') {
     const missing: string[] = [];
     const { windowStartHour, windowEndHour } = state;
     if ((windowStartHour == null) !== (windowEndHour == null)) {
@@ -124,6 +133,9 @@ export function missingForStep(state: CreateCampaignState): string[] {
       missing.push('Falta: o fim da janela deve ser depois do início.');
     }
     return missing;
+  }
+  if (state.step === 'review') {
+    return [];
   }
   return [];
 }
@@ -332,7 +344,7 @@ export function buildCreateState(
 }
 
 export interface CreateCampaignState {
-  step: 'connection' | 'source' | 'message' | 'review';
+  step: 'connection' | 'source' | 'message' | 'config' | 'review';
   connectionId: string | null;
   name: string;
   sourceType: 'csv' | 'contacts';
@@ -537,6 +549,7 @@ export function canProceed(step: CreateCampaignState['step'], state: CreateCampa
     return state.selectedContactIds.length > 0;
   }
   if (step === 'message') return isMessageStepValid(state);
+  if (step === 'config') return missingForStep(state).length === 0;
   if (step === 'review') return missingForStep(state).length === 0;
   return true;
 }
@@ -620,4 +633,352 @@ export const contactsSelectionColumns: DataTableColumn<ContactDto>[] = [
     render: (_, contact) => contact.company?.razao ?? '—',
   },
 ];
+
+// RecipientTable - replaces card-based RecipientRow list with DataTable
+export interface RecipientTableProps {
+  recipients: CampaignRecipientDto[];
+  loading: boolean;
+  isAiCampaign: boolean;
+  canReview: boolean;
+  onGenerate?: (recipientId: string) => Promise<void>;
+  onReview?: (recipientId: string, action: 'approve' | 'reject' | 'edit', message?: string) => Promise<void>;
+  aiAgents?: AiAgentDto[];
+  total: number;
+  page: number;
+  pageSize: number;
+  statusFilter: RecipientStatus | 'all';
+  setStatusFilter: (v: RecipientStatus | 'all') => void;
+  onLoadMore: () => Promise<void>;
+}
+
+function renderStatusBadge(status: RecipientStatus) {
+  const labels: Record<RecipientStatus, string> = {
+    pending: 'Pendente',
+    sending: 'Enviando',
+    sent: 'Enviado',
+    failed: 'Falhou',
+    replied: 'Respondeu',
+    awaiting_review: 'Aguardando revisão',
+    rejected: 'Rejeitado',
+    skipped: 'Ignorado',
+  };
+  return (
+    <span className={`status-badge ${status}`}>{labels[status]}</span>
+  );
+}
+
+interface RenderActionsProps {
+  isAiCampaign: boolean;
+  canReview: boolean;
+  onGenerate?: (recipientId: string) => Promise<void>;
+  onReview?: (recipientId: string, action: 'approve' | 'reject' | 'edit', message?: string) => Promise<void>;
+}
+
+function renderActions(recipient: CampaignRecipientDto, props: RenderActionsProps) {
+  const { isAiCampaign, canReview, onGenerate, onReview } = props;
+  if (!isAiCampaign || !canReview) return null;
+  
+  const generatedText = recipient.aiMessage ?? recipient.renderedMessage ?? '';
+  const canAct = recipient.status !== 'sent' && recipient.status !== 'sending' && recipient.status !== 'rejected';
+  
+  if (!canAct) return null;
+  
+  // For awaiting_review status, show approve/reject/edit actions
+  if (recipient.status === 'awaiting_review') {
+    return (
+      <div className="recipient-table-actions" role="group" aria-label={`Ações para ${recipient.chatId}`}>
+        <button
+          type="button"
+          className="button button-quiet"
+          title="Editar mensagem"
+          onClick={() => onReview?.(recipient.id, 'edit', recipient.aiMessage ?? '')}
+        >
+          <Icon name="edit" size={14} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          className="button button-primary"
+          title="Aprovar e enviar"
+          onClick={() => onReview?.(recipient.id, 'approve')}
+        >
+          <Icon name="check" size={14} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          className="button button-quiet recipient-reject"
+          title="Rejeitar"
+          onClick={() => onReview?.(recipient.id, 'reject')}
+        >
+          <Icon name="close" size={14} aria-hidden="true" />
+        </button>
+      </div>
+    );
+  }
+  
+  // For pending/failed status in AI campaigns, show generate action
+  if ((recipient.status === 'pending' || recipient.status === 'failed') && onGenerate) {
+    return (
+      <div className="recipient-table-actions" role="group" aria-label={`Ações para ${recipient.chatId}`}>
+        <button
+          type="button"
+          className="button button-quiet"
+          title={generatedText ? 'Regenerar com IA' : 'Gerar com IA'}
+          onClick={() => onGenerate(recipient.id)}
+        >
+          <Icon name="spark" size={14} aria-hidden="true" />
+        </button>
+      </div>
+    );
+  }
+  
+  return null;
+}
+
+// Expandable error display for WhatsApp errors
+function WhatsAppErrorDisplay({ error }: { error: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const formatted = formatWhatsAppError(error);
+  return (
+    <div className="whatsapp-error-display">
+      <p className="recipient-table-error">{formatted.short}</p>
+      {formatted.technical && formatted.technical !== formatted.short && (
+        <button
+          type="button"
+          className="error-expand-toggle"
+          onClick={() => setExpanded(!expanded)}
+          aria-expanded={expanded}
+          aria-controls={`error-detail-${error.slice(0, 20)}`}
+        >
+          {expanded ? 'Ocultar detalhes' : 'Ver detalhes'}
+        </button>
+      )}
+      {formatted.technical && formatted.technical !== formatted.short && expanded && (
+        <pre className="error-technical-detail" id={`error-detail-${error.slice(0, 20)}`}>
+          {formatted.technical}
+        </pre>
+      )}
+    </div>
+  );
+}
+
+export function RecipientTable({
+  recipients,
+  loading,
+  isAiCampaign,
+  canReview,
+  onGenerate,
+  onReview,
+  total,
+  statusFilter,
+  setStatusFilter,
+}: RecipientTableProps) {
+  const columns = useMemo((): DataTableColumn<CampaignRecipientDto>[] => [
+    {
+      key: 'contact',
+      header: 'Destinatário',
+      sticky: true,
+      sortable: true,
+      render: (_, recipient) => (
+        <div className="recipient-table-contact">
+          {recipient.contactId ? (
+            <a href={`/contacts?contato=${recipient.contactId}`} className="contact-link">
+              <strong>{recipient.context?.nome ?? recipient.context?.name ?? recipient.chatId}</strong>
+            </a>
+          ) : (
+            <strong>{recipient.context?.nome ?? recipient.context?.name ?? recipient.chatId}</strong>
+          )}
+          <span className="recipient-table-phone">{recipient.phone}</span>
+        </div>
+      ),
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      align: 'center',
+      render: (_, recipient) => renderStatusBadge(recipient.status),
+    },
+    {
+      key: 'attempts',
+      header: 'Tentativas',
+      align: 'center',
+      render: (_, recipient) => (
+        <span className="tabular-nums">{formatNumber(recipient.attempts)} {recipient.attempts === 1 ? 'tentativa' : 'tentativas'}</span>
+      ),
+    },
+    {
+      key: 'sentAt',
+      header: 'Enviado em',
+      align: 'center',
+      render: (_, recipient) => recipient.sentAt ? formatDate(recipient.sentAt) : '—',
+    },
+    {
+      key: 'repliedAt',
+      header: 'Respondeu',
+      align: 'center',
+      render: (_, recipient) => recipient.repliedAt ? formatRepliedIn(recipient.sentAt, recipient.repliedAt) : '—',
+    },
+    {
+      key: 'message',
+      header: 'Mensagem',
+      render: (_, recipient) => (
+        <p className="recipient-table-message">
+          {recipient.aiMessage ?? recipient.renderedMessage ?? recipient.chosenVariant ?? (isAiCampaign ? '—' : recipient.chosenVariant ?? '—')}
+        </p>
+      ),
+    },
+    {
+      key: 'error',
+      header: 'Erro',
+      render: (_, recipient) => recipient.lastError ? (
+        <WhatsAppErrorDisplay error={recipient.lastError} />
+      ) : null,
+    },
+    {
+      key: 'actions',
+      header: 'Ações',
+      align: 'center',
+      width: isAiCampaign ? 160 : 80,
+      render: (_, recipient) => renderActions(recipient, {
+        isAiCampaign,
+        canReview,
+        ...(onGenerate ? { onGenerate } : {}),
+        ...(onReview ? { onReview } : {}),
+      }),
+    },
+  ], [isAiCampaign, canReview, onGenerate, onReview]);
+
+  return (
+    <div className="recipients-table-section">
+      <DataTable<CampaignRecipientDto>
+        columns={columns}
+        rows={recipients}
+        getRowId={(r: CampaignRecipientDto) => r.id}
+        caption="Destinatários da campanha"
+        ariaLabel="Destinatários da campanha"
+        variant="operational"
+        density="comfortable"
+        stickyHeader
+        stickyFirstColumn
+        loading={loading}
+      />
+      <div className="recipient-table-footer">
+        <div className="recipient-filters">
+          <label className="field-label" htmlFor="recipient-status-filter">Filtrar por status</label>
+          <label className="select-field compact-select">
+            <span className="sr-only">Filtrar por status</span>
+            <select
+              id="recipient-status-filter"
+              name="statusFilter"
+              autoComplete="off"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as RecipientStatus | 'all')}
+              disabled={loading}
+              aria-busy={loading}
+            >
+              <option value="all">Todos</option>
+              <option value="pending">Pendente</option>
+              <option value="awaiting_review">Aguardando revisão</option>
+              <option value="sending">Enviando</option>
+              <option value="sent">Enviado</option>
+              <option value="failed">Falhou</option>
+              <option value="skipped">Ignorado</option>
+              <option value="rejected">Rejeitado</option>
+            </select>
+            <Icon name="chevron-down" size={14} />
+          </label>
+        </div>
+        <p className="name-counter">Exibindo <span className="tabular-nums">{formatNumber(recipients?.length ?? 0)}</span> de <span className="tabular-nums">{formatNumber(total)}</span></p>
+      </div>
+    </div>
+  );
+}
+
+// Human-readable WhatsApp error formatter
+export interface FormattedError {
+  short: string;
+  technical: string;
+}
+
+export function formatWhatsAppError(rawError: string): FormattedError {
+  const error = rawError?.trim() ?? '';
+  
+  // UNREACHABLE_TARGET - terminal failure, no retry
+  if (/UNREACHABLE_TARGET/i.test(error)) {
+    return {
+      short: 'Número não existe no WhatsApp',
+      technical: error,
+    };
+  }
+  
+  // Rate limiting / 429
+  if (/429|rate.?limit|too.?many.?requests/i.test(error)) {
+    return {
+      short: 'Limite de envios atingido. Tentando novamente automaticamente.',
+      technical: error,
+    };
+  }
+  
+  // Connection / network errors
+  if (/ECONNREFUSED|ENOTFOUND|ETIMEDOUT|timeout|network|connection.?refused/i.test(error)) {
+    return {
+      short: 'Falha de conexão com o WhatsApp. Tentando novamente.',
+      technical: error,
+    };
+  }
+  
+  // Authentication / auth errors
+  if (/401|403|unauthorized|forbidden|invalid.?token|auth/i.test(error)) {
+    return {
+      short: 'Erro de autenticação. Verifique a conexão do canal.',
+      technical: error,
+    };
+  }
+  
+  // Quota / limit errors
+  if (/quota|limit.?exceeded|daily.?limit|mensagens.?por.?dia/i.test(error)) {
+    return {
+      short: 'Limite diário de mensagens atingido.',
+      technical: error,
+    };
+  }
+  
+  // Media / format errors
+  if (/media|format|unsupported|invalid.?message/i.test(error)) {
+    return {
+      short: 'Formato de mensagem não suportado.',
+      technical: error,
+    };
+  }
+  
+  // Blocked / spam
+  if (/blocked|spam|policy|violation|banned/i.test(error)) {
+    return {
+      short: 'Número bloqueado ou violação de política do WhatsApp.',
+      technical: error,
+    };
+  }
+  
+  // Generic 422 errors
+  if (/422|unprocessable/i.test(error)) {
+    return {
+      short: 'Erro ao processar a mensagem.',
+      technical: error,
+    };
+  }
+  
+  // Generic 5xx errors
+  if (/500|502|503|504|server.?error/i.test(error)) {
+    return {
+      short: 'Erro temporário do WhatsApp. Tentando novamente.',
+      technical: error,
+    };
+  }
+  
+  // Fallback - return shortened error
+  const short = error.length > 80 ? error.slice(0, 77) + '…' : error;
+  return {
+    short: short || 'Erro desconhecido',
+    technical: error !== short ? error : '',
+  };
+}
 

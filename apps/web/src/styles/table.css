@@ -164,6 +164,10 @@
   background: var(--bg-subtle);
 }
 
+.datatable-body-row[tabindex="0"] {
+  cursor: pointer;
+}
+
 .datatable-body-row:focus-visible {
   outline: 3px solid rgba(255, 106, 43, 0.35);
   outline-offset: -3px;
@@ -400,6 +404,27 @@
 
 .datatable-col-vis-trigger {
   position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  min-height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--ink-600);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 140ms var(--ease-out-expo), color 140ms var(--ease-out-expo), background 140ms var(--ease-out-expo);
+}
+.datatable-col-vis-trigger:hover {
+  border-color: var(--border-strong);
+  color: var(--ink-900);
+  background: var(--bg-hover, var(--bg-surface));
+}
+.datatable-col-vis-trigger-label {
+  white-space: nowrap;
 }
 
 .datatable-col-vis-panel {

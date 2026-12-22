@@ -5,7 +5,7 @@ import type {
 import { Icon } from '../../components/Icon';
 import { EmptyState } from '../../components/Ui';
 import { formatDate, formatDateTime, formatNumber } from '../../lib/format';
-import { RecipientRow, STATUS_LABELS, type RecipientStatus, campaignScheduleBadge, isCampaignBlocked } from './campaignUtils';
+import { RecipientTable, STATUS_LABELS, type RecipientStatus, campaignScheduleBadge, isCampaignBlocked } from './campaignUtils';
 
 /**
  * Detalhe da campanha (extraído de CampaignsPage na rodada 17): stats,
@@ -28,7 +28,6 @@ export interface CampaignDetailSheetProps {
   editing: { name?: string; dailyLimit?: string; messageVariants?: string[]; aiAgentId?: string | null; replyAiAgentId?: string | null; sendMode?: 'template' | 'ai'; reviewMode?: 'required' | 'auto'; aiBriefing?: string | null } | null;
   setEditing: (v: { name?: string; dailyLimit?: string; messageVariants?: string[]; aiAgentId?: string | null; replyAiAgentId?: string | null; sendMode?: 'template' | 'ai'; reviewMode?: 'required' | 'auto'; aiBriefing?: string | null } | null) => void;
   onGenerateRecipient?: (recipientId: string) => Promise<void>;
-  onGeneratePending?: () => Promise<void>;
   onReviewRecipient?: (recipientId: string, action: 'approve' | 'reject' | 'edit', message: string | undefined) => Promise<void>;
   aiAgents?: AiAgentDto[];
   onDismissError: () => void;
@@ -60,10 +59,8 @@ export function CampaignDetailSheet({
   canManage,
   aiAgents = [],
   onGenerateRecipient,
-  onGeneratePending,
   onReviewRecipient,
 }: CampaignDetailSheetProps) {
-  const [generatingAll, setGeneratingAll] = useState(false);
   const [confirmDiscardEdit, setConfirmDiscardEdit] = useState(false);
   const [editVariantUndo, setEditVariantUndo] = useState<{ text: string; index: number; label: string } | null>(null);
   const editVariantUndoTimer = useRef<number | undefined>(undefined);
@@ -274,12 +271,20 @@ export function CampaignDetailSheet({
         </div>
       )}
 
-      {isAiCampaign && canManage && onGeneratePending && (
+      {isAiCampaign && campaign.status !== 'finished' && (
         <div className="ai-review-banner" role="status">
-          <p>{campaign.reviewMode === 'auto' ? 'Envio automático: a IA gera uma mensagem por destinatário e envia no limite diário.' : 'Revisão obrigatória: gere as mensagens e aprove uma a uma — nada é enviado sem aprovação.'}</p>
-          <button type="button" className="button button-primary" disabled={loading || generatingAll} aria-busy={generatingAll} onClick={() => { setGeneratingAll(true); void onGeneratePending().finally(() => setGeneratingAll(false)); }}>
-            <Icon name="spark" size={14} aria-hidden="true" />{generatingAll ? 'Gerando…' : 'Gerar mensagens pendentes'}
-          </button>
+          {campaign.status === 'generating' && (
+            <p><Icon name="spark" size={14} aria-hidden="true" /> Gerando mensagens com IA… Aguarde.</p>
+          )}
+          {campaign.status === 'awaiting_review' && (
+            <p>Revisão obrigatória: as mensagens foram geradas. Aprove uma a uma — nada é enviado sem aprovação.</p>
+          )}
+          {campaign.reviewMode === 'auto' && campaign.status === 'running' && (
+            <p>Envio automático: a IA gera uma mensagem por destinatário e envia no limite diário.</p>
+          )}
+          {campaign.reviewMode === 'required' && campaign.status === 'running' && (
+            <p>Revisão obrigatória: as mensagens geradas aguardam aprovação antes do envio.</p>
+          )}
         </div>
       )}
       <div className="recipients-section">
@@ -307,7 +312,21 @@ export function CampaignDetailSheet({
           <EmptyState title="Nenhum destinatário" description="Esta campanha ainda não possui destinatários processados." action={null} />
         )}
         {(recipients?.length ?? 0) > 0 && (
-          <div className="recipient-list" aria-busy={loading}>{recipients.map((r) => <RecipientRow key={r.id} recipient={r} isAiCampaign={isAiCampaign} canReview={canManage} onGenerate={onGenerateRecipient} onReview={onReviewRecipient} />)}</div>
+          <RecipientTable
+            recipients={recipients}
+            loading={loading}
+            isAiCampaign={isAiCampaign}
+            canReview={canManage && campaign.status !== 'finished'}
+            {...(onGenerateRecipient ? { onGenerate: onGenerateRecipient } : {})}
+            {...(onReviewRecipient ? { onReview: onReviewRecipient } : {})}
+            aiAgents={aiAgents}
+            total={total}
+            page={page}
+            pageSize={pageSize}
+            statusFilter={statusFilter}
+            setStatusFilter={setStatusFilter}
+            onLoadMore={onLoadMore}
+          />
         )}
         {page * pageSize < total && campaign.status !== 'finished' && (
           <button className="button button-secondary load-more" type="button" onClick={() => { void onLoadMore(); }} disabled={loading} aria-busy={loading}>

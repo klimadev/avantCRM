@@ -378,7 +378,7 @@ export const campaigns = sqliteTable('campaigns', {
   ownerId: text('owner_id').notNull().references(() => users.id),
   connectionId: text('connection_id').notNull().references(() => channelConnections.id),
   name: text('name').notNull(),
-  status: text('status', { enum: ['running', 'paused', 'finished'] }).notNull().default('running'),
+  status: text('status', { enum: ['generating', 'awaiting_review', 'running', 'paused', 'finished'] }).notNull().default('generating'),
   sourceType: text('source_type', { enum: ['csv', 'contacts'] }).notNull(),
   dailyLimit: integer('daily_limit').notNull().default(10),
   timezone: text('timezone').notNull().default('America/Sao_Paulo'),

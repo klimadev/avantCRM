@@ -761,7 +761,7 @@ export function toContractingParty(contact: ContactDto): ContractingPartyDto {
   return { contact, displayName: contact.name, document, kind: 'PF' };
 }
 
-export const campaignStatuses = ['running', 'paused', 'finished'] as const;
+export const campaignStatuses = ['generating', 'awaiting_review', 'running', 'paused', 'finished'] as const;
 export const campaignSourceTypes = ['csv', 'contacts'] as const;
 export const recipientStatuses = ['pending', 'sending', 'sent', 'failed', 'replied', 'awaiting_review', 'rejected', 'skipped'] as const;
 export const campaignSendModes = ['template', 'ai'] as const;

@@ -300,7 +300,7 @@ CREATE TABLE IF NOT EXISTS campaigns (
   owner_id TEXT NOT NULL REFERENCES users(id),
   connection_id TEXT NOT NULL REFERENCES channel_connections(id),
   name TEXT NOT NULL,
-  status TEXT NOT NULL CHECK(status IN ('running', 'paused', 'finished')) DEFAULT 'running',
+  status TEXT NOT NULL CHECK(status IN ('generating', 'awaiting_review', 'running', 'paused', 'finished')) DEFAULT 'generating',
   source_type TEXT NOT NULL CHECK(source_type IN ('csv', 'contacts')),
   daily_limit INTEGER NOT NULL DEFAULT 10,
   timezone TEXT NOT NULL DEFAULT 'America/Sao_Paulo',

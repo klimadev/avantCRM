@@ -822,7 +822,7 @@ João,joao@test.com`;
   });
 
   describe('Worker - UNREACHABLE + SkipLandlines + blockedUntil', () => {
-    it('skips recipients whose target is UNREACHEABLE_TARGET without blocking the campaign', async () => {
+    it('skips recipients whose target is UNREACHABLE_TARGET without blocking the campaign', async () => {
       const result = await service.createFromContacts(actor(owner), {
         connectionId, name: 'Unreachable', sourceType: 'contacts',
         contactIds: [contactRows[0]!.id, contactRows[1]!.id], dailyLimit: 10, messageVariants: ['Test'],
@@ -832,7 +832,7 @@ João,joao@test.com`;
       const fetchMock = vi.fn<typeof fetch>().mockImplementation(async () => {
         call += 1;
         if (call === 1) {
-          return new Response(JSON.stringify({ code: 'UNREACHEABLE_TARGET', message: 'number not reachable' }), { status: 422 });
+          return new Response(JSON.stringify({ code: 'UNREACHABLE_TARGET', message: 'number not reachable' }), { status: 422 });
         }
         return new Response(JSON.stringify({ message: { id: 'provider-id' } }), { status: 201 });
       });
@@ -842,7 +842,7 @@ João,joao@test.com`;
       const recipients = await service.getRecipients(actor(owner), result.campaign.id, { page: 1, pageSize: 50 });
       const skipped = recipients.items.find((r) => r.status === 'skipped');
       expect(skipped).toBeDefined();
-      expect(skipped!.lastError).toMatch(/UNREACHEABLE_TARGET/);
+      expect(skipped!.lastError).toMatch(/UNREACHABLE_TARGET/);
       expect(recipients.items.find((r) => r.status === 'sent')).toBeDefined();
       const campaign = await service.getCampaign(actor(owner), result.campaign.id);
       expect(campaign.blockedUntil).toBeNull();

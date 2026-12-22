@@ -43,6 +43,9 @@ export class CampaignsWorker implements OnModuleInit, OnModuleDestroy {
     if (this.running) return;
     this.running = true;
     try {
+      // Handle generating campaigns first (AI message generation)
+      await this.processGeneratingCampaigns();
+      // Then handle sending for running campaigns
       const runnable = await this.campaignsService.getRunnableCampaigns();
       for (const campaign of runnable) {
         try {
@@ -63,9 +66,9 @@ export class CampaignsWorker implements OnModuleInit, OnModuleDestroy {
     const baseUrl = campaign.connection.baseUrl.replace(/\/$/, '');
     const isAi = campaign.sendMode === 'ai';
     if (!isAi && campaign.messageVariants.length === 0) throw new Error('Campanha sem variantes de mensagem');
-    // Modo IA auto: gera o texto de cada destinatário antes de reservar/enviar.
-    // Revisão obrigatória nunca chega aqui sem approve (trava também em reservePendingForSending).
-    if (isAi && campaign.reviewMode === 'auto') {
+    // Modo IA (auto e revisão obrigatória): gera o texto de cada destinatário antes de reservar/enviar.
+    // Revisão obrigatória nunca chega a reservar sem approve (trava também em reservePendingForSending).
+    if (isAi) {
       try { await this.campaignsService.generatePendingForWorker(campaign.id, campaign.dailyLimit); }
       catch (error) { this.logger.warn(`Geração IA da campanha ${campaign.id} falhou: ${error instanceof Error ? error.message : String(error)}`); }
     }
@@ -105,8 +108,8 @@ export class CampaignsWorker implements OnModuleInit, OnModuleDestroy {
 
         if (!response.ok) {
           const errorText = await response.text().catch(() => 'Unknown error');
-          if (response.status === 422 && /UNREACHEABLE_TARGET/i.test(errorText)) {
-            await this.campaignsService.markSkipped(recipient.id, 'Número não existe no WhatsApp (UNREACHEABLE_TARGET)');
+          if (response.status === 422 && /UNREACHABLE_TARGET/i.test(errorText)) {
+            await this.campaignsService.markSkipped(recipient.id, 'Número não existe no WhatsApp (UNREACHABLE_TARGET)');
             continue;
           }
           await this.campaignsService.markFailed(recipient.id, `HTTP ${response.status}: ${errorText}`);
@@ -139,6 +142,30 @@ export class CampaignsWorker implements OnModuleInit, OnModuleDestroy {
     }
 
     await this.campaignsService.checkAndUpdateCampaignStatus(campaign.id);
+  }
+
+  private async processGeneratingCampaigns(): Promise<void> {
+    const generatingCampaigns = await this.campaignsService.getGeneratingCampaigns();
+    for (const campaign of generatingCampaigns) {
+      try {
+        // Generate messages for all pending recipients
+        await this.campaignsService.generatePendingForWorker(campaign.id, campaign.dailyLimit);
+        
+        // After generation, transition status based on review mode
+        const reviewMode = campaign.reviewMode;
+        const nextStatus = (reviewMode === 'auto' ? 'running' : 'awaiting_review') as 'running' | 'awaiting_review';
+        
+        await this.db.update(campaigns)
+          .set({ status: nextStatus, updatedAt: new Date().toISOString() })
+          .where(eq(campaigns.id, campaign.id))
+          .run();
+        
+        this.logger.log(`Campaign ${campaign.id} transitioned from generating to ${nextStatus}`);
+      } catch (error) {
+        this.logger.error(`Generating campaign ${campaign.id} failed`, error);
+        // Mark campaign as failed/running? Keep as generating for retry
+      }
+    }
   }
 
   private renderMessage(template: string, context: Record<string, string>): string {

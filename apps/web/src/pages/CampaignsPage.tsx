@@ -128,11 +128,13 @@ export function CampaignsPage() {
   const updateDetail = useCallback((patch: Partial<CampaignDetailState> | ((prev: CampaignDetailState) => Partial<CampaignDetailState>)) => {
     setDetailState((prev) => ({ ...prev, ...(typeof patch === 'function' ? patch(prev) : patch) }));
   }, []);
+  const setEditing = (v: CampaignDetailState['editing']) => updateDetail({ editing: v });
   const [sortColumn, setSortColumn] = useState<string | null>(null);
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc' | null>(null);
   const [confirmDiscardCreate, setConfirmDiscardCreate] = useState(false);
-  const [detailSuccess, setDetailSuccess] = useState<string | null>(null);
+  const [detailSuccess, setDetailSuccess] = useState<{ id: string; message: string } | null>(null);
   const [detailSaveError, setDetailSaveError] = useState<string | null>(null);
+  const detailSaveErrorScoped = detailSaveError ? { id: detailId, message: detailSaveError } : null;
   const detailReturnRef = useRef<{ scrollY: number; rowId: string | null } | null>(null);
   const createHistoryPushedRef = useRef(false);
 
@@ -184,15 +186,19 @@ export function CampaignsPage() {
     setConnections((prev) => (prev ? [connection, ...prev.filter((c) => c.id !== connection.id)] : [connection]));
   }, []);
 
+  const loadDetailReqId = useRef(0);
   const loadDetail = useCallback(async (id: string) => {
+    const reqId = ++loadDetailReqId.current;
     updateDetail({ loading: true, error: null, campaign: null, recipients: [], page: 1, total: 0 });
     try {
       const [campaign, recipientsPage] = await Promise.all([
         apiRequest<CampaignDto>(`/api/campaigns/${id}`),
         apiRequest<RecipientPage>(`/api/campaigns/${id}/recipients?page=1&pageSize=20`),
       ]);
+      if (loadDetailReqId.current !== reqId) return; // outra carga na frente — descarta este resultado
       updateDetail({ campaign, recipients: recipientsPage.items, total: recipientsPage.total, loading: false });
     } catch (e) {
+      if (loadDetailReqId.current !== reqId) return;
       updateDetail({ error: errorMessage(e), loading: false });
     }
   }, [updateDetail]);
@@ -227,9 +233,13 @@ export function CampaignsPage() {
     const id = searchParams.get('detail');
     if (id) {
       setDetailId(id);
+      setDetailSuccess(null);
+      setDetailSaveError(null);
       void loadDetail(id);
     } else {
       setDetailId(null);
+      setDetailSuccess(null);
+      setDetailSaveError(null);
       setDetailState({ campaign: null, recipients: [], loading: true, error: null, page: 1, pageSize: 20, total: 0, statusFilter: 'all', editing: null });
     }
   }, [searchParams, loadDetail]);
@@ -368,27 +378,21 @@ export function CampaignsPage() {
       return;
     }
     setCreateState((s) => ({ ...s, csvFile: file, csvPreview: null, phoneColumn: null, error: null }));
-  }, []);
-
-  const handleCsvPreview = useCallback(async () => {
-    const { csvFile } = createState;
-    if (!csvFile) {
-      setCreateState((s) => ({ ...s, error: 'Envie um arquivo CSV ou arraste-o para a área acima' }));
-      return;
-    }
-    setCreateState((s) => ({ ...s, busy: true, error: null }));
-    try {
+    // Auto-parse on valid file drop
+    if (file) {
+      setCreateState((s) => ({ ...s, busy: true }));
       const formData = new FormData();
-      formData.append('file', csvFile);
-      const preview = await apiRequest<{ headers: string[]; rows: Record<string, string>[] }>(
+      formData.append('file', file);
+      apiRequest<{ headers: string[]; rows: Record<string, string>[] }>(
         '/api/campaigns/csv-preview',
         { method: 'POST', body: formData }
-      );
-      setCreateState((s) => ({ ...s, csvPreview: preview, busy: false }));
-    } catch (e) {
-      setCreateState((s) => ({ ...s, error: errorMessage(e), busy: false }));
+      ).then((preview) => {
+        setCreateState((s) => ({ ...s, csvPreview: preview, busy: false }));
+      }).catch((e) => {
+        setCreateState((s) => ({ ...s, error: errorMessage(e), busy: false }));
+      });
     }
-  }, [createState]);
+  }, []);
 
   const loadContactsForSelection = useCallback(async () => {
     setCreateState((s) => ({ ...s, busy: true, error: null }));
@@ -421,8 +425,18 @@ export function CampaignsPage() {
       return;
     }
     if (isAi) {
-      if (!aiAgentId || !aiBriefing?.trim()) {
-        setCreateState((s) => ({ ...s, step: 'message', error: !aiAgentId ? 'Escolha o agente de IA' : 'Descreva o objetivo da mensagem' }));
+      const selectedAgent = aiAgents.find((a) => a.id === aiAgentId);
+      const agentHasInstructions = selectedAgent?.instructions?.trim();
+      if (!aiAgentId) {
+        setCreateState((s) => ({ ...s, step: 'message', error: 'Escolha o agente de IA' }));
+        const next = new URLSearchParams(searchParams);
+        next.set('step', STEP_URL_VALUES.message);
+        setSearchParams(next, { replace: true });
+        focusFirstInvalid('message');
+        return;
+      }
+      if (!agentHasInstructions && !aiBriefing?.trim()) {
+        setCreateState((s) => ({ ...s, step: 'message', error: 'Descreva o objetivo da mensagem ou escolha um agente com instruções pré-definidas' }));
         const next = new URLSearchParams(searchParams);
         next.set('step', STEP_URL_VALUES.message);
         setSearchParams(next, { replace: true });
@@ -511,7 +525,7 @@ export function CampaignsPage() {
       reload();
       if (detailId === id) {
         await loadDetail(id);
-        setDetailSuccess('Campanha pausada.');
+        setDetailSuccess({ id, message: 'Campanha pausada.' });
       }
     } catch (e) {
       const msg = errorMessage(e);
@@ -526,7 +540,7 @@ export function CampaignsPage() {
       reload();
       if (detailId === id) {
         await loadDetail(id);
-        setDetailSuccess('Campanha retomada.');
+        setDetailSuccess({ id, message: 'Campanha retomada.' });
       }
     } catch (e) {
       const msg = errorMessage(e);
@@ -534,6 +548,20 @@ export function CampaignsPage() {
       setPageError(msg);
     }
   }, [reload, detailId, loadDetail, updateDetail]);
+
+  const handleSyncReplies = useCallback(async (id: string) => {
+    try {
+      const result = await apiRequest<{ synced: number; updated: number }>(`/api/campaigns/${id}/sync-replies`, { method: 'POST' });
+      if (detailId === id) {
+        await loadDetail(id);
+        setDetailSuccess({ id, message: result.updated > 0 ? `${result.updated} resposta(s) sincronizada(s).` : 'Nenhuma resposta nova encontrada.' });
+      }
+    } catch (e) {
+      const msg = errorMessage(e);
+      if (detailId === id) updateDetail({ error: msg });
+      setPageError(msg);
+    }
+  }, [detailId, loadDetail, updateDetail]);
 
   const campaignRowActions = useMemo(
     () => campaignRow_actions(canManage, openDetail, handlePause, handleResume),
@@ -620,46 +648,15 @@ export function CampaignsPage() {
     });
   }, [campaigns, sortColumn, sortDirection]);
 
-  const handleUpdateCampaign = useCallback(async (id: string, patch: { name?: string; dailyLimit?: string; messageVariants?: string[]; aiAgentId?: string | null; replyAiAgentId?: string | null; sendMode?: 'template' | 'ai'; reviewMode?: 'required' | 'auto'; aiBriefing?: string | null; startsAt?: string | null; windowStartHour?: number | null; windowEndHour?: number | null }) => {
-    setDetailSaveError(null);
-    try {
-      await apiRequest<CampaignDto>(`/api/campaigns/${id}`, {
-        method: 'PATCH',
-        body: { ...patch, dailyLimit: patch.dailyLimit == null ? undefined : Math.max(1, Math.min(500, parseInt(patch.dailyLimit) || 10)) },
-      });
-      updateDetail({ editing: null });
-      reload();
-      if (detailId === id) await loadDetail(id);
-      const savedName = patch.name?.trim() || detailStateRef.current.campaign?.name || '';
-      const savedLimit = patch.dailyLimit != null ? Math.max(1, Math.min(500, parseInt(patch.dailyLimit) || 10)) : null;
-      setDetailSuccess(savedLimit != null ? `Alterações salvas em ${savedName} — limite de ${formatNumber(savedLimit)} envios/dia.` : `Alterações salvas em ${savedName}.`);
-    } catch (e) {
-      const msg = errorMessage(e);
-      setDetailSaveError(msg);
-      updateDetail({ error: msg });
-    }
-  }, [reload, detailId, loadDetail, updateDetail]);
-
   const handleGenerateRecipient = useCallback(async (recipientId: string) => {
     const campaign = detailStateRef.current.campaign;
     if (!campaign) return;
     try {
       const updated = await apiRequest<CampaignRecipientDto>(`/api/campaigns/${campaign.id}/recipients/${recipientId}/generate`, { method: 'POST', body: {} });
       updateDetail({ recipients: detailStateRef.current.recipients.map((r) => r.id === recipientId ? updated : r) });
-      setDetailSuccess('Mensagem gerada com IA.');
+      setDetailSuccess({ id: campaign.id, message: 'Mensagem gerada com IA.' });
     } catch (e) { setDetailSaveError(errorMessage(e)); updateDetail({ error: errorMessage(e) }); }
   }, [updateDetail]);
-
-  const handleGeneratePending = useCallback(async () => {
-    const campaign = detailStateRef.current.campaign;
-    if (!campaign) return;
-    try {
-      const result = await apiRequest<{ generated: number; failed: number }>(`/api/campaigns/${campaign.id}/generate-pending`, { method: 'POST', body: { limit: 50 } });
-      setDetailSuccess(result.failed > 0 ? `${formatNumber(result.generated)} geradas, ${formatNumber(result.failed)} falharam.` : `${formatNumber(result.generated)} mensagens geradas.`);
-      await loadDetail(campaign.id);
-      reload();
-    } catch (e) { setDetailSaveError(errorMessage(e)); updateDetail({ error: errorMessage(e) }); }
-  }, [updateDetail, loadDetail, reload]);
 
   const handleReviewRecipient = useCallback(async (recipientId: string, action: 'approve' | 'reject' | 'edit', message?: string) => {
     const campaign = detailStateRef.current.campaign;
@@ -667,7 +664,7 @@ export function CampaignsPage() {
     try {
       const updated = await apiRequest<CampaignRecipientDto>(`/api/campaigns/${campaign.id}/recipients/${recipientId}/review`, { method: 'PATCH', body: { action, ...(message ? { message } : {}) } });
       updateDetail({ recipients: detailStateRef.current.recipients.map((r) => r.id === recipientId ? updated : r) });
-      setDetailSuccess(action === 'reject' ? 'Mensagem rejeitada.' : 'Mensagem aprovada para envio.');
+      setDetailSuccess({ id: campaign.id, message: action === 'reject' ? 'Mensagem rejeitada.' : 'Mensagem aprovada para envio.' });
     } catch (e) { setDetailSaveError(errorMessage(e)); updateDetail({ error: errorMessage(e) }); }
   }, [updateDetail]);
 
@@ -682,14 +679,14 @@ export function CampaignsPage() {
       const nextPage = await apiRequest<RecipientPage>(`/api/campaigns/${campaign.id}/recipients?${params}`);
       const merged = [...detailState.recipients, ...nextPage.items];
       updateDetail({ recipients: merged, page: nextPageNumber, total: nextPage.total, loading: false });
-      setDetailSuccess(`${formatNumber(merged.length)} de ${formatNumber(nextPage.total)} destinatários carregados.`);
+      setDetailSuccess({ id: campaign.id, message: `${formatNumber(merged.length)} de ${formatNumber(nextPage.total)} destinatários carregados.` });
     } catch (e) {
       updateDetail({ error: errorMessage(e), loading: false });
     }
   }, [detailState, updateDetail]);
 
   const statusCounts = useMemo(() => {
-    const counts: Record<CampaignStatus, number> = { running: 0, paused: 0, finished: 0 };
+    const counts: Record<CampaignStatus, number> = { generating: 0, awaiting_review: 0, running: 0, paused: 0, finished: 0 };
     campaigns?.forEach((c) => counts[c.status]++);
     return counts;
   }, [campaigns]);
@@ -703,80 +700,185 @@ export function CampaignsPage() {
   return (
     <div className="campaigns-page">
       <section className="campaigns-summary" aria-label="Resumo de campanhas">
-        <div>
-          <div>
-            <strong>{formatNumber(animatedTotal)}</strong>
-            <span>{(campaigns?.length ?? 0) === 1 ? '1 campanha' : 'campanhas'}</span>
+        <div className="campaigns-summary-main">
+          <div className="campaigns-summary-count">
+            <span className="summary-icon" aria-hidden="true"><Icon name="send" size={18} /></span>
+            <div>
+              <strong>{formatNumber(animatedTotal)}</strong>
+              <span>{(campaigns?.length ?? 0) === 1 ? '1 campanha' : 'campanhas'}</span>
+            </div>
           </div>
         </div>
         <div className="campaign-status-counts">
           {(['running', 'paused', 'finished'] as CampaignStatus[]).map((status) => (
             <span key={status} className={`status-count ${status}`} title={STATUS_COUNT_TITLES[status]}>
               <span className="status-count-dot" aria-hidden="true" />
-              <span className="status-count-label">{STATUS_COUNT_TITLES[status]}: <span className="tabular-nums">{formatNumber(statusCounts[status])}</span></span>
+              <span className="status-count-label">{STATUS_COUNT_TITLES[status]}</span>
+              <span className="status-count-value tabular-nums">{formatNumber(statusCounts[status])}</span>
             </span>
           ))}
         </div>
       </section>
-      <section className="panel campaigns-panel">
-        <div className="panel-header">
-          <div>
-            {/* Intenção: nomear o painel/lista; a função ("disparos em massa") já está
-                no subtítulo da topbar — repetir era ruído (cortado, limpeza 12/12). */}
-            <h2>Campanhas</h2>
+
+      {detailId && detailState.campaign ? (
+        // Full-width detail view (replaces list when detail is open)
+        <section className="panel campaigns-panel campaigns-detail-view">
+          <div className="detail-view-header">
+            <button
+              type="button"
+              className="button button-quiet"
+              onClick={closeDetail}
+              aria-label="Voltar à lista de campanhas"
+            >
+              <Icon name="chevron-down" size={16} className="chevron-left" aria-hidden="true" />Voltar
+            </button>
+            <h2>{detailState.campaign.name}</h2>
+            {detailState.campaign && canManage && !detailState.editing && (
+              <div className="detail-view-actions">
+                <>
+                  <button
+                    type="button"
+                    className="button button-quiet"
+                    onClick={() => { void handleSyncReplies(detailState.campaign!.id); }}
+                    disabled={detailState.loading}
+                    aria-busy={detailState.loading}
+                  >
+                    <Icon name="refresh" size={14} aria-hidden="true" />Verificar respostas
+                  </button>
+                  {detailState.campaign.status === 'running' && (
+                    <button
+                      type="button"
+                      className="button button-primary"
+                      onClick={() => { void handlePause(detailState.campaign!.id); }}
+                      disabled={detailState.loading}
+                    >
+                      <Icon name="pause" size={14} />Pausar
+                    </button>
+                  )}
+                  {detailState.campaign.status === 'paused' && !isCampaignBlocked(detailState.campaign) && (
+                    <button
+                      type="button"
+                      className="button button-primary"
+                      onClick={() => { void handleResume(detailState.campaign!.id); }}
+                      disabled={detailState.loading}
+                    >
+                      <Icon name="play" size={14} aria-hidden="true" />Retomar
+                    </button>
+                  )}
+                  {detailState.campaign.status === 'paused' && isCampaignBlocked(detailState.campaign) && (
+                    <span className="strength-note" role="status">Falta: aguardar o desbloqueio em {formatDate(detailState.campaign.blockedUntil!)}</span>
+                  )}
+                  {(detailState.campaign.status === 'generating' || detailState.campaign.status === 'awaiting_review' || detailState.campaign.status === 'finished') && (
+                    <button
+                      type="button"
+                      className="button button-quiet"
+                      onClick={() => setEditing({ name: detailState.campaign!.name, dailyLimit: String(detailState.campaign!.dailyLimit ?? 10), messageVariants: detailState.campaign!.messageVariants, aiAgentId: detailState.campaign!.aiAgentId ?? null, replyAiAgentId: detailState.campaign!.replyAiAgentId ?? null, sendMode: detailState.campaign!.sendMode ?? 'template', reviewMode: detailState.campaign!.reviewMode ?? 'required', aiBriefing: detailState.campaign!.aiBriefing ?? null })}
+                      disabled={detailState.loading}
+                    >
+                      <Icon name="edit" size={14} aria-hidden="true" />Editar
+                    </button>
+                  )}
+                </>
+              </div>
+            )}
           </div>
-          {!!campaigns?.length && (
-            <div>
-              <button className="button button-primary" type="button" onClick={handleCreateOpen} disabled={createOpen || !canManage} aria-disabled={!canManage || undefined}>
-                <Icon name="plus" size={14} />Nova campanha
-              </button>
-              {!canManage && <p className="permission-note">Sem permissão para criar campanhas — é necessário ter permissão para gerenciar campanhas.</p>}
+          {pageError && (
+            <div className="inline-error" role="alert">
+              <span>{pageError} Tente novamente ou verifique a conexão.</span>
+              <span className="inline-error-actions">
+                <button type="button" className="button button-primary" onClick={() => { setPageError(null); reload(); }}>
+                  Tentar novamente
+                </button>
+                <button type="button" onClick={() => setPageError(null)}>
+                  Dispensar
+                </button>
+              </span>
             </div>
           )}
-        </div>
-        {pageError && (
-          <div className="inline-error" role="alert">
-            <span>{pageError} Tente novamente ou verifique a conexão.</span>
-            <span className="inline-error-actions">
-              <button type="button" className="button button-primary" onClick={() => { setPageError(null); reload(); }}>
-                Tentar novamente
-              </button>
-              <button type="button" onClick={() => setPageError(null)}>
-                Dispensar
-              </button>
-            </span>
-          </div>
-        )}
-        {!campaigns?.length ? (
-          <div className="campaigns-empty-state">
-            <EmptyState
-              title="Nenhuma campanha ainda"
-              description={canManage ? 'Crie sua primeira campanha para disparar mensagens via Baileygate.' : 'Você não tem permissão para criar campanhas. É necessário ter permissão para gerenciar campanhas.'}
-              action={canManage ? <button className="button button-primary" type="button" onClick={handleCreateOpen}><Icon name="plus" size={15} />Criar campanha</button> : <button className="button button-secondary" type="button" disabled aria-disabled="true"><Icon name="plus" size={15} />Criar campanha</button>}
-
-            />
-          </div>
-        ) : (
-          <DataTable<CampaignDto>
-            columns={campaignColumns}
-            rows={sortedCampaigns}
-            getRowId={(c) => c.id}
-            caption="Todas as campanhas"
-            ariaLabel="Todas as campanhas"
-            variant="operational"
-            density="comfortable"
-            stickyHeader
-            stickyFirstColumn
-            showColumnVisibility
-            rowActions={campaignRowActions}
-            onRowAction={(actionKey, campaign) => handleCampaignRowAction(actionKey, campaign, canManage, openDetail, handlePause, handleResume)}
-            rowActionLabel="Ações"
-            {...(sortColumn !== null ? { sortColumn } : {})}
-            sortDirection={sortDirection}
-            onSort={handleSort}
+          <CampaignDetailSheet
+            campaign={detailState.campaign}
+            recipients={detailState.recipients}
+            loading={detailState.loading}
+            error={detailState.error}
+            total={detailState.total}
+            page={detailState.page}
+            pageSize={detailState.pageSize}
+            statusFilter={detailState.statusFilter}
+            setStatusFilter={(v: RecipientStatus | 'all') => updateDetail({ statusFilter: v, page: 1, recipients: [] })}
+            onLoadMore={handleLoadMoreRecipients}
+            editing={detailState.editing}
+            setEditing={(v) => updateDetail({ editing: v })}
+            onDismissError={() => { updateDetail({ error: null }); setDetailSaveError(null); }}
+            saveError={detailSaveErrorScoped?.id === detailId ? detailSaveErrorScoped.message : null}
+            successMessage={detailSuccess?.id === detailId ? detailSuccess.message : null}
+            onDismissSuccess={() => setDetailSuccess(null)}
+            connections={connections ?? []}
+            canManage={canManage}
+            aiAgents={aiAgents}
+            onGenerateRecipient={handleGenerateRecipient}
+            onReviewRecipient={handleReviewRecipient}
           />
-        )}
-      </section>
+        </section>
+      ) : (
+        // List view
+        <section className="panel campaigns-panel">
+          <div className="panel-header">
+            <div>
+              <h2>Campanhas</h2>
+            </div>
+            {!!campaigns?.length && (
+              <div>
+                <button className="button button-primary" type="button" onClick={handleCreateOpen} disabled={createOpen || !canManage} aria-disabled={!canManage || undefined}>
+                  <Icon name="plus" size={14} />Nova campanha
+                </button>
+                {!canManage && <p className="permission-note">Sem permissão para criar campanhas — é necessário ter permissão para gerenciar campanhas.</p>}
+              </div>
+            )}
+          </div>
+          {pageError && (
+            <div className="inline-error" role="alert">
+              <span>{pageError} Tente novamente ou verifique a conexão.</span>
+              <span className="inline-error-actions">
+                <button type="button" className="button button-primary" onClick={() => { setPageError(null); reload(); }}>
+                  Tentar novamente
+                </button>
+                <button type="button" onClick={() => setPageError(null)}>
+                  Dispensar
+                </button>
+              </span>
+            </div>
+          )}
+          {!campaigns?.length ? (
+            <div className="campaigns-empty-state">
+              <EmptyState
+                title="Nenhuma campanha ainda"
+                description={canManage ? 'Crie sua primeira campanha para disparar mensagens via Baileygate.' : 'Você não tem permissão para criar campanhas. É necessário ter permissão para gerenciar campanhas.'}
+                action={canManage ? <button className="button button-primary" type="button" onClick={handleCreateOpen}><Icon name="plus" size={15} />Criar campanha</button> : <button className="button button-secondary" type="button" disabled aria-disabled="true"><Icon name="plus" size={15} />Criar campanha</button>}
+
+              />
+            </div>
+          ) : (
+            <DataTable<CampaignDto>
+              columns={campaignColumns}
+              rows={sortedCampaigns}
+              getRowId={(c) => c.id}
+              caption="Todas as campanhas"
+              ariaLabel="Todas as campanhas"
+              variant="operational"
+              density="comfortable"
+              stickyHeader
+              stickyFirstColumn
+              showColumnVisibility
+              rowActions={campaignRowActions}
+              onRowAction={(actionKey, campaign) => handleCampaignRowAction(actionKey, campaign, canManage, openDetail, handlePause, handleResume)}
+              rowActionLabel="Ações"
+              {...(sortColumn !== null ? { sortColumn } : {})}
+              sortDirection={sortDirection}
+              onSort={handleSort}
+            />
+          )}
+        </section>
+      )}
 
       {createOpen && (
         <Sheet
@@ -823,7 +925,7 @@ export function CampaignsPage() {
                 </button>
               ) : (
                 <button type="button" className="button button-primary" onClick={() => { void submitCampaign(); }} disabled={createState.busy} aria-busy={createState.busy}>
-                  {createState.busy ? <><span className="button-spinner" aria-hidden="true" />Criando…</> : <><Icon name="play" size={14} aria-hidden="true" />Criar campanha e iniciar envios</>}
+                  {createState.busy ? <><span className="button-spinner" aria-hidden="true" />Criando…</> : <><Icon name="play" size={14} aria-hidden="true" />{createState.sendMode === 'ai' ? 'Criar e gerar mensagens' : 'Criar e iniciar envios'}</>}
                 </button>
               )}
             </>
@@ -834,7 +936,6 @@ export function CampaignsPage() {
             createState={createState}
             setCreateState={setCreateState}
             handleCsvFileChange={handleCsvFileChange}
-            handleCsvPreview={handleCsvPreview}
             loadContactsForSelection={loadContactsForSelection}
             canManage={canManage}
             onConnectionCreated={handleConnectionCreated}
@@ -847,70 +948,8 @@ export function CampaignsPage() {
             onRestoreVariant={restoreVariantUndo}
             firstFieldRef={firstFieldRef}
             aiAgents={aiAgents}
-          />
-        </Sheet>
-      )}
-
-      {detailId && (
-        <Sheet
-          open={true}
-          onClose={closeDetail}
-          title={detailState.campaign?.name ?? ''}
-          testId="campaign-detail-drawer"
-          width="lg"
-          key={`campaign-detail-sheet-${detailId}`}
-          footer={detailState.campaign && canManage ? (
-            detailState.editing ? (
-              <button
-                type="button"
-                className="button button-primary"
-                onClick={() => {
-                  if (!detailState.editing || !detailState.campaign) return;
-                  void handleUpdateCampaign(detailState.campaign.id, detailState.editing);
-                }}
-                disabled={detailState.loading}
-                aria-busy={detailState.loading}
-              >
-                {detailState.loading ? <><span className="button-spinner" aria-hidden="true" />Salvando…</> : <><Icon name="check" size={14} aria-hidden="true" />Salvar alterações</>}
-              </button>
-            ) : detailState.campaign.status === 'running' ? (
-              <button type="button" className="button button-primary" onClick={() => { void handlePause(detailState.campaign!.id); }} disabled={detailState.loading}>
-                <Icon name="pause" size={14} />Pausar
-              </button>
-            ) : detailState.campaign.status === 'paused' ? (
-              isCampaignBlocked(detailState.campaign) ? (
-                <span className="strength-note" role="status">Falta: aguardar o desbloqueio em {formatDate(detailState.campaign.blockedUntil!)}</span>
-              ) : (
-                <button type="button" className="button button-primary" onClick={() => { void handleResume(detailState.campaign!.id); }} disabled={detailState.loading}>
-                  <Icon name="play" size={14} aria-hidden="true" />Retomar
-                </button>
-              )
-            ) : null
-          ) : null}
-        >
-          <CampaignDetailSheet
-            campaign={detailState.campaign}
-            recipients={detailState.recipients}
-            loading={detailState.loading}
-            error={detailState.error}
-            total={detailState.total}
-            page={detailState.page}
-            pageSize={detailState.pageSize}
-            statusFilter={detailState.statusFilter}
-            setStatusFilter={(v: RecipientStatus | 'all') => updateDetail({ statusFilter: v, page: 1, recipients: [] })}
-            onLoadMore={handleLoadMoreRecipients}
-            editing={detailState.editing}
-            setEditing={(v) => updateDetail({ editing: v })}
-            onDismissError={() => { updateDetail({ error: null }); setDetailSaveError(null); }}
-            saveError={detailSaveError}
-            successMessage={detailSuccess}
-            onDismissSuccess={() => setDetailSuccess(null)}
-            connections={connections ?? []}
-            canManage={canManage}
-            aiAgents={aiAgents}
-            onGenerateRecipient={handleGenerateRecipient}
-            onGeneratePending={handleGeneratePending}
-            onReviewRecipient={handleReviewRecipient}
+            goCreateStep={goCreateStep}
+            submitCampaign={submitCampaign}
           />
         </Sheet>
       )}
@@ -923,7 +962,6 @@ interface CreateCampaignSheetProps {
   createState: CreateCampaignState;
   setCreateState: React.Dispatch<React.SetStateAction<CreateCampaignState>>;
   handleCsvFileChange: (file: File | null) => void;
-  handleCsvPreview: () => Promise<void>;
   loadContactsForSelection: () => Promise<void>;
   canManage: boolean;
   onConnectionCreated: (connection: ChannelConnectionDto) => void;
@@ -936,6 +974,8 @@ interface CreateCampaignSheetProps {
   onRestoreVariant: () => void;
   firstFieldRef: React.RefObject<HTMLElement | null>;
   aiAgents: AiAgentDto[];
+  goCreateStep: (step: CreateStepKey) => void;
+  submitCampaign: () => Promise<void>;
 }
 
 function isStepValidForNavigation(stepKey: CreateStepKey, state: CreateCampaignState): boolean {
@@ -953,7 +993,6 @@ function CreateCampaignSheet({
   createState,
   setCreateState,
   handleCsvFileChange,
-  handleCsvPreview,
   loadContactsForSelection,
   canManage,
   onConnectionCreated,
@@ -966,6 +1005,8 @@ function CreateCampaignSheet({
   onRestoreVariant,
   firstFieldRef,
   aiAgents,
+  goCreateStep,
+  submitCampaign,
 }: CreateCampaignSheetProps) {
   const [novaConexaoOpen, setNovaConexaoOpen] = useState(false);
   const [contactsTried, setContactsTried] = useState(false);
@@ -1189,14 +1230,10 @@ function CreateCampaignSheet({
                 </select>
                 <Icon name="chevron-down" size={14} aria-hidden="true" />
               </label>
-              {!csvPreview && <p className="field-hint">Falta: visualizar a amostra</p>}
+              {!csvPreview && !busy && <p className="field-hint">Processando arquivo…</p>}
+              {csvFile && !csvPreview && busy && <p className="field-hint"><span className="button-spinner" aria-hidden="true" style={{marginRight:6}}/>Analisando CSV…</p>}
               {hasSourceError && csvPreview && !phoneColumn && <FieldErrorRow id="phone-column-error" message="Escolha a coluna de telefone no CSV" />}
             </div>
-          )}
-          {csvFile && !csvPreview && (
-            <button className="button button-secondary" type="button" onClick={() => { void handleCsvPreview(); }} disabled={busy} aria-busy={busy}>
-              {busy ? <><span className="button-spinner" aria-hidden="true" />Visualizando…</> : <><Icon name="eye" size={14} aria-hidden="true" />Visualizar amostra</>}
-            </button>
           )}
           {csvPreview && (
             <div className="csv-preview">
@@ -1300,6 +1337,69 @@ function CreateCampaignSheet({
     </div>
   );
 
+  // AI Variable Chips - clickable chips to insert {{variable}} into briefing
+  function AIVariableChips({
+    sourceType,
+    csvHeaders,
+    contacts,
+    onInsertVariable,
+    disabled,
+  }: {
+    sourceType: 'csv' | 'contacts';
+    csvHeaders: string[];
+    contacts: ContactDto[];
+    onInsertVariable: (variable: string) => void;
+    disabled: boolean;
+  }) {
+    const [showAll, setShowAll] = useState(false);
+    
+    // Determine available variables
+    const variables = useMemo(() => {
+      if (sourceType === 'csv') {
+        return csvHeaders;
+      }
+      // Contact fields available
+      return ['nome', 'telefone', 'email', 'cargo', 'empresa', 'documento', 'origem', 'tags'];
+    }, [sourceType, csvHeaders, contacts]);
+    
+    // Filter to show only first 6 by default
+    const displayVariables = showAll ? variables : variables.slice(0, 6);
+    const hasMore = variables.length > 6;
+    
+    if (variables.length === 0) return null;
+    
+    return (
+      <div className="ai-variable-chips">
+        <span className="ai-chips-label">Variáveis disponíveis:</span>
+        <div className="ai-chips-list">
+          {displayVariables.map((variable) => (
+            <button
+              key={variable}
+              type="button"
+              className="ai-chip"
+              onClick={() => onInsertVariable(variable)}
+              disabled={disabled}
+              aria-label={`Inserir {{${variable}}}`}
+            >
+              {'{{' + variable + '}}'}
+            </button>
+          ))}
+          {hasMore && (
+            <button
+              type="button"
+              className="ai-chip ai-chip-more"
+              onClick={() => setShowAll(!showAll)}
+              disabled={disabled}
+              aria-label={showAll ? 'Mostrar menos variáveis' : 'Mostrar mais variáveis'}
+            >
+              {showAll ? 'Mostrar menos' : `+${variables.length - 6} mais`}
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   const renderMessageStep = () => (
     <div className="drawer-section step-content">
       <div className="section-heading"><div><h3>Mensagem</h3><p>{isAiMode ? 'A IA escreve uma mensagem diferente para cada destinatário, usando todas as colunas do CSV ou todos os dados do contato.' : 'Escreva as variantes ou deixe a IA escrever por destinatário.'}</p></div></div>
@@ -1319,34 +1419,49 @@ function CreateCampaignSheet({
       </fieldset>
       {isAiMode ? (
         <div className="ai-config">
-          <div className="field">
-            <label className="field-label" htmlFor="campaign-ai-agent-message">Agente de IA que escreve a mensagem</label>
-            <select id="campaign-ai-agent-message" className="text-input campaign-ai-select" value={aiAgentId ?? ''} onChange={(e) => setCreateState((s) => ({ ...s, aiAgentId: e.target.value || null, error: null }))} disabled={busy}>
-              <option value="">Escolha o agente…</option>
-              {aiAgents.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-            </select>
-            <span className="field-hint">Só usado quando o modo é IA. Pode ser diferente do agente que responde aos leads.</span>
-            {aiAgents.length === 0 && <span className="field-hint" role="note">Nenhum agente disponível — crie um em Equipe › Agentes de IA.</span>}
-          </div>
-          <div className="field">
-            <label className="field-label" htmlFor="campaign-ai-briefing">Objetivo da mensagem</label>
-            <textarea id="campaign-ai-briefing" name="aiBriefing" autoComplete="off" spellCheck={false} className="text-input" value={aiBriefing ?? ''} onChange={(e) => setCreateState((s) => ({ ...s, aiBriefing: e.target.value, error: null }))} rows={3} placeholder="Ex.: apresentar a proposta, mencionar a empresa/cargo da linha e convidar para uma conversa de 15 min." disabled={busy} />
-            <span className="field-hint">{formatNumber((aiBriefing ?? '').length)}/2000 — a IA combina isto com todo o contexto do destinatário.</span>
-          </div>
-          <fieldset className="ai-mode-fieldset">
-            <legend className="field-label">Antes de enviar</legend>
-            <div className="radio-group" role="radiogroup" aria-label="Revisão das mensagens geradas">
-              <label className={`radio-option${(reviewMode ?? 'required') === 'required' ? ' radio-option--selected' : ''}`}>
-                <input type="radio" name="reviewMode" value="required" checked={(reviewMode ?? 'required') === 'required'} onChange={() => setCreateState((s) => ({ ...s, reviewMode: 'required', error: null }))} disabled={busy} />
-                <span className="radio-content"><div><strong>Revisar cada mensagem (recomendado)</strong><span>Nada é enviado sem você aprovar — pode editar, rejeitar ou regenerar por destinatário.</span></div></span>
-              </label>
-              <label className={`radio-option${reviewMode === 'auto' ? ' radio-option--selected' : ''}`}>
-                <input type="radio" name="reviewMode" value="auto" checked={reviewMode === 'auto'} onChange={() => setCreateState((s) => ({ ...s, reviewMode: 'auto', error: null }))} disabled={busy} />
-                <span className="radio-content"><div><strong>Enviar automaticamente</strong><span>A IA gera e envia no limite diário da campanha, sem revisão.</span></div></span>
-              </label>
-            </div>
-          </fieldset>
-          <p className="strength-note">Contexto usado por destinatário: {sourceType === 'csv' ? 'todas as colunas da linha do CSV' : 'todos os dados do contato (nome, cargo, empresa, documentos e origem)'}.</p>
+          {(() => {
+            const selectedAgent = aiAgents.find((a) => a.id === aiAgentId);
+            const agentHasInstructions = selectedAgent?.instructions?.trim();
+            return (
+              <div>
+                <div className="field">
+                  <label className="field-label" htmlFor="campaign-ai-agent-message">Agente de IA que escreve a mensagem</label>
+                  <select id="campaign-ai-agent-message" className="text-input campaign-ai-select" value={aiAgentId ?? ''} onChange={(e) => setCreateState((s) => ({ ...s, aiAgentId: e.target.value || null, error: null }))} disabled={busy}>
+                    <option value="">Escolha o agente…</option>
+                    {aiAgents.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                  </select>
+                  <span className="field-hint">Só usado quando o modo é IA. Pode ser diferente do agente que responde aos leads.</span>
+                  {aiAgents.length === 0 && <span className="field-hint" role="note">Nenhum agente disponível — crie um em Equipe › Agentes de IA.</span>}
+                </div>
+                <div className="field">
+                  <label className="field-label" htmlFor="campaign-ai-briefing">Objetivo da mensagem</label>
+                  <textarea id="campaign-ai-briefing" name="aiBriefing" autoComplete="off" spellCheck={false} className="text-input" value={aiBriefing ?? ''} onChange={(e) => setCreateState((s) => ({ ...s, aiBriefing: e.target.value, error: null }))} rows={3} placeholder="Ex.: apresentar a proposta, mencionar a empresa/cargo da linha e convidar para uma conversa de 15 min." disabled={busy} />
+                  <span className="field-hint">{formatNumber((aiBriefing ?? '').length)}/2000 — a IA combina isto com todo o contexto do destinatário. {agentHasInstructions && <span className="text-success">Opcional — o agente já tem instruções.</span>}</span>
+                </div>
+                <AIVariableChips 
+                  sourceType={sourceType}
+                  csvHeaders={csvPreview?.headers ?? []}
+                  contacts={contacts}
+                  onInsertVariable={(variable) => setCreateState((s) => ({ ...s, aiBriefing: (s.aiBriefing ?? '') + ' {{' + variable + '}}', error: null }))}
+                  disabled={busy}
+                />
+                <fieldset className="ai-mode-fieldset">
+                  <legend className="field-label">Antes de enviar</legend>
+                  <div className="radio-group" role="radiogroup" aria-label="Revisão das mensagens geradas">
+                    <label className={`radio-option${(reviewMode ?? 'required') === 'required' ? ' radio-option--selected' : ''}`}>
+                      <input type="radio" name="reviewMode" value="required" checked={(reviewMode ?? 'required') === 'required'} onChange={() => setCreateState((s) => ({ ...s, reviewMode: 'required', error: null }))} disabled={busy} />
+                      <span className="radio-content"><div><strong>Revisar cada mensagem (recomendado)</strong><span>Nada é enviado sem você aprovar — pode editar, rejeitar ou regenerar por destinatário.</span></div></span>
+                    </label>
+                    <label className={`radio-option${reviewMode === 'auto' ? ' radio-option--selected' : ''}`}>
+                      <input type="radio" name="reviewMode" value="auto" checked={reviewMode === 'auto'} onChange={() => setCreateState((s) => ({ ...s, reviewMode: 'auto', error: null }))} disabled={busy} />
+                      <span className="radio-content"><div><strong>Enviar automaticamente</strong><span>A IA gera e envia no limite diário da campanha, sem revisão.</span></div></span>
+                    </label>
+                  </div>
+                </fieldset>
+                <p className="strength-note">Contexto usado por destinatário: {sourceType === 'csv' ? 'todas as colunas da linha do CSV' : 'todos os dados do contato (nome, cargo, empresa, documentos e origem)'}.</p>
+              </div>
+            );
+          })()}
         </div>
       ) : (
       <>
@@ -1409,13 +1524,12 @@ function CreateCampaignSheet({
     </div>
   );
 
-  const renderReviewStep = () => {
-    const recipientCount = sourceType === 'csv' ? (csvPreview?.rows.length ?? 0) : selectedContactIds.length;
+  const renderConfigStep = () => {
     const filledVariants = messageVariants.filter((v) => v.trim()).length;
     const limitValue = Math.max(1, Math.min(500, parseInt(dailyLimit) || 10));
     return (
     <div className="drawer-section step-content">
-      <div className="section-heading"><div><h3>Revisão</h3></div></div>
+      <div className="section-heading"><div><h3>Configuração</h3></div></div>
       {error && <div className="inline-error" id="campaign-error-summary" role="alert">{error}</div>}
       <dl className="review-summary">
         <div><dt>Nome</dt><dd>{name || '—'}</dd></div>
@@ -1512,13 +1626,59 @@ function CreateCampaignSheet({
         {replyAiAgentId && aiAgents.find((a) => a.id === replyAiAgentId && !a.hasKnowledge) && (
           <span className="field-hint" role="note">Sem base de conhecimento — recomendado enviar em Equipe › Agentes de IA antes de iniciar.</span>
         )}
-      </div>
+        </div>
+    </div>
+    );
+  };
+
+  const renderReviewStep = () => {
+    const { sourceType, csvPreview, selectedContactIds, messageVariants, dailyLimit, aiAgentId, reviewMode, skipLandlines, timezone, name, startsAt, windowStartHour, windowEndHour, aiBriefing, replyAiAgentId } = createState;
+    const recipientCount = sourceType === 'csv' ? (csvPreview?.rows.length ?? 0) : selectedContactIds.length;
+    const filledVariants = messageVariants.filter((v: string) => v.trim()).length;
+    const limitValue = Math.max(1, Math.min(500, parseInt(dailyLimit) || 10));
+    const ctaLabel = isAiMode ? 'Criar e gerar mensagens' : 'Criar e iniciar envios';
+    
+    return (
+    <div className="drawer-section step-content">
+      <div className="section-heading"><div><h3>Revisão</h3></div></div>
+      {error && <div className="inline-error" id="campaign-error-summary" role="alert">{error}</div>}
+      <dl className="review-summary">
+        <div><dt>Nome</dt><dd>{name || '—'}</dd></div>
+        <div><dt>Conexão</dt><dd>{connection?.name ? `${connection.name}` : '—'}</dd></div>
+        <div><dt>Origem</dt><dd>{sourceType === 'csv' ? `CSV — amostra de ${formatNumber(csvPreview?.rows.length ?? 0)} linhas, envio para o total do arquivo` : `Contatos (${formatNumber(selectedContactIds.length)} selecionados)`}</dd></div>
+        <div><dt>Limite diário</dt><dd><span className="tabular-nums">{formatNumber(limitValue)}</span> envios/dia</dd></div>
+        <div><dt>Fuso horário</dt><dd>{timezone}</dd></div>
+        <div><dt>Envio</dt><dd>{reviewScheduleText({ startsAt, windowStartHour, windowEndHour, timezone })}</dd></div>
+        <div><dt>Modo de mensagem</dt><dd>{isAiMode ? `IA — ${aiAgents.find((a) => a.id === aiAgentId)?.name ?? 'sem agente'}` : 'Variantes escritas'}</dd></div>
+        <div><dt>Revisão</dt><dd>{isAiMode ? (reviewMode === 'auto' ? 'Envio automático sem revisão' : 'Você aprova cada mensagem antes do envio') : '—'}</dd></div>
+        <div><dt>Números</dt><dd>{skipLandlines ? 'Pular números de fixo (começam com 3 após DDD)' : 'Todos os números enviados'}</dd></div>
+        {isAiMode ? <div><dt>Objetivo</dt><dd>{aiBriefing?.trim() || '—'}</dd></div> : <div><dt>Variantes</dt><dd><span className="tabular-nums">{formatNumber(filledVariants)}</span> de <span className="tabular-nums">{formatNumber(messageVariants.length)}</span> preenchidas (máximo de <span className="tabular-nums">5</span>)</dd></div>}
+        <div><dt>Agente de IA (respostas automáticas)</dt><dd>{replyAiAgentId ? aiAgents.find((a) => a.id === replyAiAgentId)?.name : 'Nenhum — respostas manuais'}</dd></div>
+      </dl>
       <p className="review-consequence">
         {isAiMode && reviewMode !== 'auto'
-          ? <>A campanha é criada em pausa de revisão: gere as mensagens e aprove uma a uma — <strong>nada é enviado sem aprovação</strong> (limite de {formatNumber(limitValue)} envios/dia para a conexão <strong>{connection?.name ?? '—'}</strong>).</>
+          ? <>A campanha é criada em pausa de revisão: gere as mensagens e aprove uma a uma — <strong>nada é enviado sem aprovação</strong> (limite de {formatNumber(limitValue)} envios/dia para a conexão <strong>{connection?.name ?? '—'}</strong>)..</>
           : <>Ao iniciar, a campanha envia até <span className="tabular-nums">{formatNumber(Math.min(limitValue, recipientCount))}</span> mensagens hoje para a conexão <strong>{connection?.name ?? '—'}</strong>
         {sourceType === 'csv' ? <> — amostra de <span className="tabular-nums">{formatNumber(csvPreview?.rows.length ?? 0)}</span> linhas; o envio usa o total do arquivo.</> : <> para <span className="tabular-nums">{formatNumber(recipientCount)}</span> destinatários selecionados.</>}</>}
       </p>
+      <div className="step-actions">
+        <button type="button" className="button button-quiet" onClick={() => goCreateStep('config')}>
+          <Icon name="chevron-left" size={14} aria-hidden="true" />Voltar
+        </button>
+        <button type="button" className="button button-primary" onClick={submitCampaign} disabled={busy || !canProceed('review', createState)}>
+          {busy ? (
+            <>
+              <span className="spinner" aria-hidden="true"></span>
+              {isAiMode ? 'Gerando mensagens…' : 'Iniciando envios…'}
+            </>
+          ) : (
+            <>
+              <Icon name={isAiMode ? 'spark' : 'send'} size={14} aria-hidden="true" />
+              {ctaLabel}
+            </>
+          )}
+        </button>
+      </div>
     </div>
     );
   };
@@ -1538,6 +1698,7 @@ function CreateCampaignSheet({
         {step === 'connection' && renderConnectionStep()}
         {step === 'source' && renderSourceStep()}
         {step === 'message' && renderMessageStep()}
+        {step === 'config' && renderConfigStep()}
         {step === 'review' && renderReviewStep()}
       </div>
       <NovaConexaoSheet

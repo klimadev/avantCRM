@@ -661,7 +661,16 @@ export class CampaignsService {
     this.validateAiAgent(actor, input.replyAiAgentId);
     if (input.sendMode === 'ai') {
       if (!input.aiAgentId) throw new BadRequestException({ statusCode: 400, message: 'Escolha o agente de IA para o modo IA.' });
-      if (!input.aiBriefing?.trim()) throw new BadRequestException({ statusCode: 400, message: 'Descreva o objetivo da mensagem para o modo IA.' });
+      // Check if agent has instructions; if so, briefing is optional
+      const agent = this.db
+        .select({ instructions: aiAgents.instructions })
+        .from(aiAgents)
+        .where(eq(aiAgents.id, input.aiAgentId!))
+        .get();
+      const agentHasInstructions = agent?.instructions?.trim();
+      if (!agentHasInstructions && !input.aiBriefing?.trim()) {
+        throw new BadRequestException({ statusCode: 400, message: 'Descreva o objetivo da mensagem ou escolha um agente com instruções pré-definidas.' });
+      }
     }
 
     const contactRows = this.db
@@ -770,6 +779,8 @@ export class CampaignsService {
 
     const now = new Date().toISOString();
     this.db.transaction((tx) => {
+      // Determine initial status: AI campaigns start as 'generating', template campaigns as 'running'
+      const initialStatus = input.sendMode === 'ai' ? 'generating' : 'running';
       tx.insert(campaigns).values({
         id: campaignId,
         tenantId: actor.tenantId,
@@ -777,7 +788,7 @@ export class CampaignsService {
         ownerId: actor.id,
         connectionId: input.connectionId,
         name: input.name,
-        status: 'running',
+        status: initialStatus,
         sourceType: 'contacts',
         dailyLimit: input.dailyLimit ?? 10,
         timezone: input.timezone ?? 'America/Sao_Paulo',
@@ -810,7 +821,16 @@ export class CampaignsService {
     const reviewMode = input.reviewMode === 'auto' ? 'auto' : 'required';
     if (sendMode === 'ai') {
       if (!input.aiAgentId) throw new BadRequestException({ statusCode: 400, message: 'Escolha o agente de IA para o modo IA.' });
-      if (!input.aiBriefing?.trim()) throw new BadRequestException({ statusCode: 400, message: 'Descreva o objetivo da mensagem para o modo IA.' });
+      // Check if agent has instructions; if so, briefing is optional
+      const agent = this.db
+        .select({ instructions: aiAgents.instructions })
+        .from(aiAgents)
+        .where(eq(aiAgents.id, input.aiAgentId!))
+        .get();
+      const agentHasInstructions = agent?.instructions?.trim();
+      if (!agentHasInstructions && !input.aiBriefing?.trim()) {
+        throw new BadRequestException({ statusCode: 400, message: 'Descreva o objetivo da mensagem ou escolha um agente com instruções pré-definidas.' });
+      }
     }
     const messageVariants: unknown = input.messageVariants;
     if (!Array.isArray(messageVariants) || !messageVariants.every((variant): variant is string => typeof variant === 'string')) {
@@ -862,6 +882,8 @@ export class CampaignsService {
     const windowStartHour =
       typeof input.windowStartHour === 'number' ? input.windowStartHour : null;
     const windowEndHour = typeof input.windowEndHour === 'number' ? input.windowEndHour : null;
+    // Determine initial status: AI campaigns start as 'generating', template campaigns as 'running'
+    const initialStatus = sendMode === 'ai' ? 'generating' : 'running';
     const campaignRow: typeof campaigns.$inferInsert = {
       id: campaignId,
       tenantId: actor.tenantId,
@@ -869,7 +891,7 @@ export class CampaignsService {
       ownerId: actor.id,
       connectionId: input.connectionId,
       name: input.name,
-      status: 'running',
+      status: initialStatus,
       sourceType: 'csv',
       dailyLimit,
       timezone: input.timezone ?? 'America/Sao_Paulo',
@@ -1094,6 +1116,7 @@ export class CampaignsService {
   /** Gera (ou regenera) a mensagem IA de UM destinatário com todo o contexto dele. Não envia. */
   async generateRecipientMessage(actor: UserDto, campaignId: string, recipientId: string, overrideAgentId?: string): Promise<CampaignRecipientDto> {
     const campaign = this.scopedCampaign(actor, campaignId);
+    if (campaign.status === 'finished') throw new ConflictException({ statusCode: 409, message: 'Campanha finalizada não pode gerar mensagens.' });
     if (campaign.sendMode !== 'ai') throw new BadRequestException({ statusCode: 400, message: 'Esta campanha não usa o modo IA.' });
     const recipient = this.scopedRecipient(campaignId, recipientId);
     if (recipient.status === 'sent' || recipient.status === 'sending') throw new ConflictException({ statusCode: 409, message: 'Destinatário já enviado/enviando — não é possível gerar de novo.' });
@@ -1158,6 +1181,7 @@ export class CampaignsService {
   /** Gera em lote os destinatários ainda não gerados (fila de revisão) ou pendentes sem mensagem (auto). */
   async generatePendingMessages(actor: UserDto, campaignId: string, overrideAgentId: string | undefined, limit: number): Promise<{ generated: number; failed: number }> {
     const campaign = this.scopedCampaign(actor, campaignId);
+    if (campaign.status === 'finished') throw new ConflictException({ statusCode: 409, message: 'Campanha finalizada não pode gerar mensagens.' });
     if (campaign.sendMode !== 'ai') throw new BadRequestException({ statusCode: 400, message: 'Esta campanha não usa o modo IA.' });
     const statuses = campaign.reviewMode === 'required' ? ['pending', 'awaiting_review'] as const : ['pending'] as const;
     const rows = this.db.select().from(campaignRecipients)
@@ -1175,7 +1199,8 @@ export class CampaignsService {
 
   /** Aprova / edita / rejeita UMA mensagem gerada. */
   async reviewRecipient(actor: UserDto, campaignId: string, recipientId: string, input: { action: 'approve' | 'reject' | 'edit'; message?: string | undefined }): Promise<CampaignRecipientDto> {
-    this.scopedCampaign(actor, campaignId);
+    const campaign = this.scopedCampaign(actor, campaignId);
+    if (campaign.status === 'finished') throw new ConflictException({ statusCode: 409, message: 'Campanha finalizada não pode ser revisada.' });
     const recipient = this.scopedRecipient(campaignId, recipientId);
     if (recipient.status === 'sent' || recipient.status === 'sending') throw new ConflictException({ statusCode: 409, message: 'Destinatário já enviado/enviando.' });
     const now = new Date().toISOString();
@@ -1229,6 +1254,18 @@ export class CampaignsService {
   }
 
   // Worker methods
+  async getGeneratingCampaigns(): Promise<Array<typeof campaigns.$inferSelect>> {
+    const now = new Date().toISOString();
+    return this.db
+      .select()
+      .from(campaigns)
+      .where(and(
+        eq(campaigns.status, 'generating'),
+        sql`${campaigns.blockedUntil} IS NULL OR ${campaigns.blockedUntil} <= ${now}`
+      ))
+      .all();
+  }
+
   async getRunnableCampaigns(): Promise<Array<typeof campaigns.$inferSelect & { connection: typeof channelConnections.$inferSelect }>> {
     const now = new Date().toISOString();
     const rows = this.db
@@ -1394,5 +1431,108 @@ export class CampaignsService {
       .where(eq(campaignRecipients.status, 'sending'))
       .run();
     return result.changes;
+  }
+
+  async syncReplies(actor: UserDto, campaignId: string): Promise<{ synced: number; updated: number }> {
+    await this.getCampaign(actor, campaignId); // Validates ownership
+    
+    let updated = 0;
+    
+    // Get all recipients that were sent/sending but might have replies
+    const recipients = this.db
+      .select({
+        id: campaignRecipients.id,
+        chatId: campaignRecipients.chatId,
+        status: campaignRecipients.status,
+        sentAt: campaignRecipients.sentAt,
+        repliedAt: campaignRecipients.repliedAt,
+      })
+      .from(campaignRecipients)
+      .where(and(
+        eq(campaignRecipients.campaignId, campaignId),
+        inArray(campaignRecipients.status, ['sent', 'sending', 'pending'])
+      ))
+      .all();
+
+    for (const recipient of recipients) {
+      // Skip if already has repliedAt
+      if (recipient.repliedAt) continue;
+      
+      // Check if there's an incoming message for this chatId from the connection
+      const campaign = this.db.select({
+        connectionId: campaigns.connectionId,
+      }).from(campaigns).where(eq(campaigns.id, campaignId)).get();
+      
+      if (!campaign) continue;
+      
+      const connection = this.db.select({
+        id: channelConnections.id,
+        apiKeyEncrypted: channelConnections.apiKeyEncrypted,
+        baseUrl: channelConnections.baseUrl,
+        instance: channelConnections.instance,
+      }).from(channelConnections).where(eq(channelConnections.id, campaign.connectionId)).get();
+      
+      if (!connection || !connection.apiKeyEncrypted) continue;
+      
+      try {
+        const apiKey = decryptApiKey(connection.apiKeyEncrypted);
+        const baseUrl = connection.baseUrl.replace(/\/$/, '');
+        
+        // Fetch recent messages from the chat
+        const response = await fetch(
+          `${baseUrl}/v1/instances/${connection.instance}/chats/${encodeURIComponent(recipient.chatId)}/messages?limit=50`,
+          {
+            headers: { 'x-api-key': apiKey },
+            signal: AbortSignal.timeout(10000),
+          }
+        );
+        
+        if (!response.ok) continue;
+        
+        const data = await response.json().catch(() => null) as { messages?: unknown[] } | null;
+        if (!data || !data.messages || !Array.isArray(data.messages)) continue;
+        
+        // Look for incoming messages (not fromMe) after the sentAt
+        const sentTime = recipient.sentAt ? new Date(recipient.sentAt).getTime() : 0;
+        const messages = data.messages as unknown[];
+        const incomingMessages: { fromMe: boolean; timestamp: number }[] = [];
+        for (const msg of messages) {
+          if (typeof msg === 'object' && msg !== null) {
+            const obj = msg as Record<string, unknown>;
+            if (
+              'fromMe' in obj && typeof obj.fromMe === 'boolean' &&
+              'timestamp' in obj && typeof obj.timestamp === 'number' &&
+              !obj.fromMe &&
+              obj.timestamp * 1000 > sentTime
+            ) {
+              incomingMessages.push({ fromMe: obj.fromMe, timestamp: obj.timestamp });
+            }
+          }
+        }
+        
+        if (incomingMessages.length > 0) {
+          // Mark as replied with the earliest incoming message time
+          let earliestIncoming = incomingMessages[0]!;
+          for (const msg of incomingMessages) {
+            if (msg.timestamp < earliestIncoming.timestamp) {
+              earliestIncoming = msg;
+            }
+          }
+          const repliedAt = new Date(earliestIncoming.timestamp * 1000).toISOString();
+          
+          this.db.update(campaignRecipients)
+            .set({ status: 'replied', repliedAt })
+            .where(eq(campaignRecipients.id, recipient.id))
+            .run();
+          
+          updated++;
+        }
+      } catch (error) {
+        // Silently continue for individual recipients
+        this.logger?.debug?.(`Sync replies failed for recipient ${recipient.id}: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
+    
+    return { synced: recipients.length, updated };
   }
 }

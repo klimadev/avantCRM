@@ -154,4 +154,13 @@ export class CampaignsController {
   ): Promise<RecipientPage> {
     return this.campaigns.getRecipients(actor, id, query);
   }
+
+  @Post(':id/sync-replies')
+  @RequirePermission('campaigns.manage')
+  async syncReplies(
+    @CurrentUser() actor: UserDto,
+    @Param('id') id: string,
+  ): Promise<{ synced: number; updated: number }> {
+    return this.campaigns.syncReplies(actor, id);
+  }
 }

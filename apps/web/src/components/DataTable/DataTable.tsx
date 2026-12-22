@@ -396,7 +396,7 @@ export function DataTable<T>({
     <div className="datatable-column-visibility" role="group" aria-label="Visibilidade das colunas">
       <button
         type="button"
-        className="datatable-col-vis-trigger icon-button"
+        className="datatable-col-vis-trigger"
         aria-label="Gerenciar colunas visíveis"
         aria-expanded={columnVisibilityOpen}
         aria-controls={`${tableId}-column-visibility`}
@@ -405,7 +405,8 @@ export function DataTable<T>({
           if (event.key === 'Escape') setColumnVisibilityOpen(false);
         }}
       >
-        <Icon name="grid" size={16} />
+        <Icon name="grid" size={15} />
+        <span className="datatable-col-vis-trigger-label">Colunas</span>
       </button>
       <div
         id={`${tableId}-column-visibility`}
