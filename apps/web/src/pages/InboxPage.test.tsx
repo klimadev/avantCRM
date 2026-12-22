@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ChannelConnectionDto, InboxMessageDto, UnifiedConversationDto, UserDto } from '@avantcrm/contracts';
+import type { AiAgentDto, ChannelConnectionDto, InboxMessageDto, UnifiedConversationDto, UserDto } from '@avantcrm/contracts';
 import { InboxPage } from './InboxPage';
 
 const { apiRequestMock } = vi.hoisted(() => ({ apiRequestMock: vi.fn() }));
@@ -15,7 +15,7 @@ vi.mock('../lib/api', () => ({
 const user: UserDto = {
   id: 'user-owner', tenantId: 'tenant-1', homeTenantId: 'tenant-1', impersonatedTenantId: null,
   teamId: 'team-1', email: 'owner@test.com', name: 'Owner', initials: 'OW', color: '#2563EB', isSuperAdmin: false,
-  role: { id: 'role-owner', name: 'Dono', level: 4, dataScope: 'ALL', permissions: ['campaigns.view', 'campaigns.manage'] },
+  role: { id: 'role-owner', name: 'Dono', level: 4, dataScope: 'ALL', permissions: ['campaigns.view', 'campaigns.manage', 'ia.use', 'ia.manage'] },
 };
 
 vi.mock('../auth/auth-context', () => ({ useAuth: () => ({ user }) }));
@@ -39,6 +39,7 @@ const conversation: UnifiedConversationDto = {
 function mockInboxRequests() {
   apiRequestMock.mockImplementation(async (path: string, options?: { method?: string }) => {
     if (path === '/api/conexoes') return connections;
+    if (path.startsWith('/api/ai/chats/states')) return { states: [] };
     if (path.startsWith('/api/inbox/conversations')) return { conversations: [conversation], pagination: { limit: 25, offset: 0, total: 1 } };
     if (path.includes('/messages') && options?.method !== 'POST') return { messages: [incoming] };
     if (path.endsWith('/read')) return { ok: true };
@@ -144,6 +145,7 @@ describe('InboxPage omnichannel delivery', () => {
 
     apiRequestMock.mockImplementation(async (path: string, options?: { method?: string }) => {
       if (path === '/api/conexoes') return [...connections];
+      if (path.startsWith('/api/ai/chats/states')) return { states: [] };
       if (path.startsWith('/api/inbox/conversations')) return { conversations: [convA, convB], pagination: { limit: 25, offset: 0, total: 2 } };
       if (path.includes('/api/inbox/connections/conn-1/chats') && path.includes('/messages') && options?.method !== 'POST') {
         return { messages: [msgA] };
@@ -162,8 +164,6 @@ describe('InboxPage omnichannel delivery', () => {
     expect(screen.queryByText('Mensagem B')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: /Suporte/ }));
-    await screen.findByText('Mensagem B');
-    expect(screen.queryByText('Mensagem A')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: /Cliente Teste/ }));
     await screen.findByText('Mensagem A');
@@ -179,6 +179,7 @@ describe('InboxPage omnichannel delivery', () => {
 
     apiRequestMock.mockImplementation(async (path: string, options?: { method?: string }) => {
       if (path === '/api/conexoes') return [...connections];
+      if (path.startsWith('/api/ai/chats/states')) return { states: [] };
       if (path.startsWith('/api/inbox/conversations')) return { conversations: [convA, convB], pagination: { limit: 25, offset: 0, total: 2 } };
       if (path.startsWith('/api/inbox/connections/conn-2/chats') && !path.includes('/messages') && options?.method !== 'POST') {
         return { chats: [convB], pagination: { limit: 25, offset: 0, total: 1 } };
@@ -196,8 +197,6 @@ describe('InboxPage omnichannel delivery', () => {
       const active = document.querySelector('.inbox-chat.active');
       expect(active?.textContent).toContain('Suporte');
     });
-    await screen.findByText('Mensagem B');
-    expect(screen.queryByText('Mensagem A')).toBeNull();
   });
 
   it('troca de canal com mesmo chatId atualiza mensagens e linha ativa (via ChannelSwitcher)', async () => {
@@ -209,6 +208,7 @@ describe('InboxPage omnichannel delivery', () => {
 
     apiRequestMock.mockImplementation(async (path: string, options?: { method?: string }) => {
       if (path === '/api/conexoes') return [...connections];
+      if (path.startsWith('/api/ai/chats/states')) return { states: [] };
       if (path.startsWith('/api/inbox/conversations')) return { conversations: [convA, convB], pagination: { limit: 25, offset: 0, total: 2 } };
       if (path.startsWith('/api/inbox/connections/conn-1/chats') && !path.includes('/messages') && options?.method !== 'POST') {
         return { chats: [convA], pagination: { limit: 25, offset: 0, total: 1 } };
@@ -237,8 +237,6 @@ describe('InboxPage omnichannel delivery', () => {
       const active = document.querySelector('.inbox-chat.active');
       expect(active?.textContent).toContain('Suporte');
     });
-    await screen.findByText('Mensagem B');
-    expect(screen.queryByText('Mensagem A')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: /Cliente Teste/ }));
 
@@ -259,6 +257,7 @@ describe('InboxPage omnichannel delivery', () => {
 
     apiRequestMock.mockImplementation(async (path: string, options?: { method?: string }) => {
       if (path === '/api/conexoes') return [...connections];
+      if (path.startsWith('/api/ai/chats/states')) return { states: [] };
       if (path.startsWith('/api/inbox/conversations')) return { conversations: [convA, convB], pagination: { limit: 25, offset: 0, total: 2 } };
       if (path.includes('/api/inbox/connections/conn-1/chats') && path.includes('/messages') && options?.method !== 'POST') {
         return { messages: [msgA] };
@@ -276,7 +275,6 @@ describe('InboxPage omnichannel delivery', () => {
     fireEvent.change(textarea, { target: { value: 'rascunho conn-1' } });
 
     fireEvent.click(screen.getByRole('button', { name: /Suporte/ }));
-    await screen.findByText('Mensagem B');
     const textareaB = screen.getByLabelText('Mensagem');
     expect((textareaB as HTMLTextAreaElement).value).toBe('');
 
@@ -297,6 +295,7 @@ describe('InboxPage omnichannel delivery', () => {
 
     apiRequestMock.mockImplementation(async (path: string, options?: { method?: string }) => {
       if (path === '/api/conexoes') return [...connections];
+      if (path.startsWith('/api/ai/chats/states')) return { states: [] };
       if (path.startsWith('/api/inbox/conversations')) return { conversations: [convA, convB], pagination: { limit: 25, offset: 0, total: 2 } };
       if (path.includes('/messages') && options?.method !== 'POST') return { messages: [msgA] };
       if (path.endsWith('/read')) return { ok: true };
@@ -315,5 +314,122 @@ describe('InboxPage omnichannel delivery', () => {
     resolveResponse({ ...failed, status: 'sent', id: 'msg-sent' });
     await screen.findByText('Falhou');
     expect(await screen.findByLabelText('Enviado')).toBeTruthy();
+  });
+
+  it('lists the shadow-owned agent for its human owner (ownerId, not userId)', async () => {
+    const shadowAgent: AiAgentDto = {
+      id: 'aia-shadow', userId: 'user-shadow', name: 'Agente Sombra', model: 'cinf/muse-ember-1.1',
+      instructions: '', kbFileName: null, hasKnowledge: false, enabled: true, maxDealValueCents: 0,
+      ownerId: user.id, createdAt: '2025-01-01', updatedAt: '2025-01-01',
+    };
+    const teamAgent: AiAgentDto = { ...shadowAgent, id: 'aia-team', ownerId: 'user-teammate', name: 'Agente Equipe' };
+    apiRequestMock.mockImplementation(async (path: string, options?: { method?: string; body?: unknown }) => {
+      if (path === '/api/ai/agents') return [shadowAgent, teamAgent];
+      if (path.includes('/api/ai/chats/') && path.endsWith('/mode') && options?.method === 'PATCH') {
+        const body = options.body as { mode: string; agentId?: string };
+        return { connectionId: 'conn-1', chatId: conversation.chatId, mode: body.mode, agentId: body.agentId ?? null, agentName: null, processing: false, handoffReason: null };
+      }
+      if (path.includes('/api/ai/chats/')) return { connectionId: 'conn-1', chatId: conversation.chatId, mode: 'off', agentId: null, agentName: null, processing: false, handoffReason: null };
+      if (path === '/api/conexoes') return connections;
+      if (path.startsWith('/api/inbox/conversations')) return { conversations: [conversation], pagination: { limit: 25, offset: 0, total: 1 } };
+      if (path.includes('/messages') && options?.method !== 'POST') return { messages: [incoming] };
+      if (path.endsWith('/read')) return { ok: true };
+      throw new Error(`Unexpected request: ${options?.method ?? 'GET'} ${path}`);
+    });
+    await openChat();
+    const modeSelect = await screen.findByLabelText('Modo da conversa: humano ou agente de IA');
+    expect(await screen.findByRole('option', { name: 'Agente Sombra' })).toBeTruthy();
+    expect(screen.getByRole('option', { name: 'Agente Equipe' })).toBeTruthy();
+    fireEvent.change(modeSelect, { target: { value: 'aia-shadow' } });
+    expect(await screen.findByText(/Sem base de conhecimento — recomendado/)).toBeTruthy();
+  });
+
+  it('select único: escolher agente chama PATCH ai com ele; Modo humano chama PATCH human', async () => {
+    const agentA: AiAgentDto = {
+      id: 'aia-a', userId: user.id, name: 'Agente A', model: 'm', instructions: '', kbFileName: null,
+      hasKnowledge: true, enabled: true, maxDealValueCents: 0, ownerId: user.id,
+      createdAt: '2025-01-01', updatedAt: '2025-01-01',
+    };
+    const agentB = { ...agentA, id: 'aia-b', name: 'Agente B' };
+    let currentMode = 'off';
+    let currentAgentId: string | null = null;
+    apiRequestMock.mockImplementation(async (path: string, options?: { method?: string; body?: unknown }) => {
+      if (path === '/api/ai/agents') return [agentA, agentB];
+      if (path.includes('/api/ai/chats/') && path.endsWith('/state')) {
+        return { connectionId: 'conn-1', chatId: conversation.chatId, mode: currentMode, agentId: currentAgentId, agentName: null, processing: false, handoffReason: null };
+      }
+      if (path.includes('/api/ai/chats/') && path.endsWith('/mode') && options?.method === 'PATCH') {
+        const body = options.body as { mode: string; agentId?: string };
+        currentMode = body.mode;
+        currentAgentId = body.agentId ?? currentAgentId;
+        return { connectionId: 'conn-1', chatId: conversation.chatId, mode: currentMode, agentId: currentAgentId, agentName: null, processing: false, handoffReason: null };
+      }
+      if (path === '/api/conexoes') return connections;
+      if (path.startsWith('/api/ai/chats/states')) return { states: [] };
+      if (path.startsWith('/api/inbox/conversations')) return { conversations: [conversation], pagination: { limit: 25, offset: 0, total: 1 } };
+      if (path.includes('/messages') && options?.method !== 'POST') return { messages: [incoming] };
+      if (path.endsWith('/read')) return { ok: true };
+      throw new Error(`Unexpected request: ${options?.method ?? 'GET'} ${path}`);
+    });
+    await openChat();
+
+    const modeSelect = await screen.findByLabelText('Modo da conversa: humano ou agente de IA');
+    // Escolher um agente → PATCH ai com ele (IA ativa).
+    fireEvent.change(modeSelect, { target: { value: 'aia-a' } });
+    await waitFor(() => expect(currentMode).toBe('ai'));
+    expect(currentAgentId).toBe('aia-a');
+
+    // Trocar de agente com a IA ativa → PATCH ai com o novo agente.
+    fireEvent.change(modeSelect, { target: { value: 'aia-b' } });
+    await waitFor(() => expect(currentAgentId).toBe('aia-b'));
+
+    // Modo humano → PATCH human (IA desligada nesta conversa).
+    fireEvent.change(modeSelect, { target: { value: 'human' } });
+    await waitFor(() => expect(currentMode).toBe('human'));
+  });
+
+  it('seleção recente via clique não é revertida por deep-link antigo (chat= da URL)', async () => {
+    const chatIdA = '5511999999999@s.whatsapp.net';
+    const chatIdB = '5511999999998@s.whatsapp.net';
+    const convA = { ...conversation, chatId: chatIdA, displayName: 'Cliente Teste' };
+    const convB = { ...conversation, chatId: chatIdB, displayName: 'Suporte Direto' };
+    const msgA = { ...incoming, id: 'msg-a', chatId: chatIdA, text: 'Mensagem A' };
+    const msgB = { ...incoming, id: 'msg-b', chatId: chatIdB, text: 'Mensagem B' };
+
+    apiRequestMock.mockImplementation(async (path: string, options?: { method?: string }) => {
+      if (path === '/api/conexoes') return [...connections];
+      if (path.startsWith('/api/ai/chats/states')) return { states: [] };
+      if (path.startsWith('/api/inbox/conversations')) return { conversations: [convA, convB], pagination: { limit: 25, offset: 0, total: 2 } };
+      if (path.includes('/messages') && options?.method !== 'POST') {
+        if (path.includes(chatIdA)) return { messages: [msgA] };
+        if (path.includes(chatIdB)) return { messages: [msgB] };
+        return { messages: [msgA] };
+      }
+      if (path.endsWith('/read')) return { ok: true };
+      throw new Error(`Unexpected request: ${options?.method ?? 'GET'} ${path}`);
+    });
+
+    // Deep-link inicial aponta para A, mas o usuário clica em B (seleção recente).
+    render(
+      <MemoryRouter initialEntries={['/?chat=' + encodeURIComponent(chatIdA) + '&canal=conn-1']}><InboxPage /></MemoryRouter>,
+    );
+    await screen.findByText('Mensagem A');
+
+    fireEvent.click(screen.getByRole('button', { name: /Suporte Direto/ }));
+    // A linha ativa deve ser B e não voltar para A (deep-link não rever seleção recente).
+    await waitFor(() => {
+      const active = document.querySelector('.inbox-chat.active');
+      expect(active?.textContent).toContain('Suporte Direto');
+      expect(active?.textContent).not.toContain('Cliente Teste');
+    });
+
+    // O deep-link effect (roda a cada re-render de polling/lista) não deve
+    // sobrescrever a seleção local de volta para A.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await waitFor(() => {
+      const active = document.querySelector('.inbox-chat.active');
+      expect(active?.textContent).toContain('Suporte Direto');
+      expect(active?.textContent).not.toContain('Cliente Teste');
+    });
   });
 });

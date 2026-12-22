@@ -80,7 +80,7 @@ export function ChannelSwitcher({
   return (
     <div
       ref={rootRef}
-      className="inbox-channel-switcher flex items-center gap-2 overflow-x-auto scroll-snap-x snap-mandatory snap-always pb-2 px-2"
+      className="inbox-channel-switcher"
       role="tablist"
       aria-label="Canais de conversa"
       onKeyDown={handleKeyDown}
@@ -94,7 +94,7 @@ export function ChannelSwitcher({
           aria-controls="inbox-tabpanel"
           tabIndex={activeConnectionId === null ? 0 : -1}
           onClick={() => handleChipClick(null)}
-          className={`inbox-chip inbox-chip-all snap-always transition-colors duration-150 ${activeConnectionId === null ? 'is-active' : ''}`}
+          className={`inbox-chip inbox-chip-all ${activeConnectionId === null ? 'is-active' : ''}`}
           data-testid="channel-chip-all"
           aria-label={
             unreadCount > 0
@@ -121,18 +121,12 @@ export function ChannelSwitcher({
           aria-controls="inbox-tabpanel"
           tabIndex={activeConnectionId === conn.id ? 0 : -1}
           onClick={() => handleChipClick(conn.id)}
-          className={`inbox-chip snap-always transition-colors duration-150 ${activeConnectionId === conn.id ? 'is-active' : ''}`}
+          className={`inbox-chip ${activeConnectionId === conn.id ? 'is-active' : ''}`}
           style={{ '--conn-color': conn.color } as CSSProperties}
           data-testid={`channel-chip-${conn.id}`}
         >
           <span className="inbox-chip-dot" style={{ backgroundColor: conn.color }} aria-hidden="true" />
-          <svg className="w-4 h-4 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.5 0-3-.4-4.2-1.1L3 20l1.2-4.6A8.5 8.5 0 1 1 21 11.5Z" />
-          </svg>
-          <span>{conn.name}</span>
-          {conn.phone && (
-            <span className="inbox-chip-phone hidden sm:inline">{formatPhone(conn.phone)}</span>
-          )}
+          <span className="inbox-chip-label">{conn.name}{conn.phone ? ` · ${formatPhone(conn.phone)}` : ''}</span>
           {(() => {
             const n = getUnreadCount(chats, conn.id);
             return n > 0 ? (

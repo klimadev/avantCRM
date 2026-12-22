@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from 'react';
+import { useState, useEffect, type CSSProperties } from 'react';
 
 function initialsOf(name: string): string {
   const clean = name.trim().replace(/^@/, '');
@@ -33,6 +33,11 @@ interface InboxAvatarProps {
 /** Avatar de conversa: foto do WhatsApp quando existe, iniciais coloridas como fallback. */
 export function InboxAvatar({ name, avatarUrl, style, size = 'md' }: InboxAvatarProps) {
   const [photoError, setPhotoError] = useState(false);
+  // Um erro antigo não pode esconder fotos de URLs diferentes: redefine o
+  // estado de falha sempre que a origem da imagem muda (sem key artificial na página).
+  useEffect(() => {
+    setPhotoError(false);
+  }, [avatarUrl]);
   const showPhoto = Boolean(avatarUrl) && !photoError;
   return (
     <span

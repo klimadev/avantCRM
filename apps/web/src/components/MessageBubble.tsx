@@ -168,7 +168,8 @@ export const MessageBubble = memo(
                 {message.text && message.media.kind !== 'audio' && <p style={{ margin: '8px 0 0' }}>{message.text}</p>}
               </div>
             ) : message.text ? (
-              <p className="inbox-message-text">{message.text}{message.editedAt ? <span className="inbox-edited-mark"> (editada)</span> : null}</p>
+              <p className="inbox-message-text">{message.origin === 'ai' && <span className="bubble-ai-mark" role="img" aria-label="Mensagem da IA" title="Mensagem da IA"><Icon name="spark" size={10} aria-hidden="true" /></span>}
+{message.origin === 'campaign' && <span className="badge-ai campaign bubble-origin-badge">campanha</span>}{message.text}{message.editedAt ? <span className="inbox-edited-mark"> (editada)</span> : null}</p>
             ) : (
               <span className="inbox-media-missing">
                 <Icon name="chat" size={14} />
@@ -226,6 +227,7 @@ export const MessageBubble = memo(
   },
   (prev, next) =>
     prev.message.id === next.message.id &&
+    prev.message.origin === next.message.origin &&
     prev.message.text === next.message.text &&
     prev.message.editedAt === next.message.editedAt &&
     prev.message.status === next.message.status &&

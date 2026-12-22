@@ -1,6 +1,9 @@
+import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from './Icon';
 import { InboxAvatar } from './InboxAvatar';
+import { ContactFromChatForm } from './ai/ContactFromChatForm';
+import { FollowUpList } from './ai/FollowUpList';
 import { formatPhone } from '../lib/format';
 import type { ChannelConnectionDto, UnifiedConversationDto } from '@avantcrm/contracts';
 
@@ -11,6 +14,7 @@ interface InboxContactPanelProps {
   recentMedia?: Array<{ id: string; src: string; kind: string }>;
   onZoomMedia?: (item: { src: string; kind: string }) => void;
   onClose: () => void;
+  onContactCreated?: () => void;
 }
 
 /**
@@ -18,8 +22,23 @@ interface InboxContactPanelProps {
  * telefone real resolvido (inclusive LID mapeado), canal da conexão e mídia
  * recente. No mobile o mesmo conteúdo vira sheet via CSS.
  */
-export function InboxContactPanel({ chat, connection, recentMedia, onZoomMedia, onClose }: InboxContactPanelProps) {
+export function InboxContactPanel({ chat, connection, recentMedia, onZoomMedia, onClose, onContactCreated }: InboxContactPanelProps) {
+  const [showCreateContact, setShowCreateContact] = useState(false);
+  const [contactReloadKey, setContactReloadKey] = useState(0);
+  const [copied, setCopied] = useState(false);
+  const followUpsForChat = useCallback((f: { connectionId: string; chatId: string }) => f.connectionId === chat.connectionId && f.chatId === chat.chatId, [chat.connectionId, chat.chatId]);
+
   const phoneDigits = chat.resolvedPhone ?? chat.chatId.split('@')[0] ?? '';
+  const handleCopyPhone = useCallback(async () => {
+    if (!phoneDigits || copied) return;
+    try {
+      await navigator.clipboard.writeText(phoneDigits);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // Sem API de clipboard: falha silenciosa, nada a quebrar.
+    }
+  }, [phoneDigits, copied]);
   const isLid = chat.chatId.endsWith('@lid');
   const phoneLabel = formatPhone(phoneDigits);
   const channelName = connection?.name ?? chat.instanceName;
@@ -54,6 +73,16 @@ export function InboxContactPanel({ chat, connection, recentMedia, onZoomMedia, 
           <dt>Telefone</dt>
           <dd>
             {phoneLabel}
+            {phoneDigits && (
+              <button
+                type="button"
+                className="inbox-contact-copy"
+                onClick={handleCopyPhone}
+                aria-label={copied ? 'Número copiado para a área de transferência' : 'Copiar número para a área de transferência'}
+              >
+                {copied ? 'Copiado!' : 'Copiar nº'}
+              </button>
+            )}
             {isLid && chat.resolvedPhone ? <span className="inbox-contact-fact-note"> (via identificação do número)</span> : null}
           </dd>
         </div>
@@ -87,8 +116,29 @@ export function InboxContactPanel({ chat, connection, recentMedia, onZoomMedia, 
             <strong>Fora do cadastro</strong>
           </div>
           <p>Este número ainda não tem contato no CRM. As mensagens ficam salvas nesta conversa.</p>
+          {showCreateContact ? (
+            <ContactFromChatForm
+              chat={chat}
+              onSaved={() => { setShowCreateContact(false); setContactReloadKey((v) => v + 1); onContactCreated?.(); }}
+              onCancel={() => setShowCreateContact(false)}
+            />
+          ) : (
+            <button type="button" className="button button-primary button-compact" onClick={() => setShowCreateContact(true)}>
+              <Icon name="plus" size={14} /> Adicionar como contato
+            </button>
+          )}
         </div>
       )}
+
+      <div className="inbox-contact-crm">
+        <FollowUpList
+          match={followUpsForChat}
+          connectionId={chat.connectionId}
+          chatId={chat.chatId}
+          contactId={chat.contact?.id ?? null}
+          reloadKey={contactReloadKey}
+        />
+      </div>
 
       {recentMedia && recentMedia.length > 0 && (
         <div className="inbox-contact-media">

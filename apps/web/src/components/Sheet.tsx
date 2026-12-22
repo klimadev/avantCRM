@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, useId } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useId } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
 
 export type SheetWidth = 'sm' | 'md' | 'lg' | 'full';
@@ -111,7 +112,6 @@ export function Sheet({ open, onClose, title, subtitle, children, footer, testId
       document.body.style.overflow = 'hidden';
       frame = requestAnimationFrame(() => {
         setVisible(true);
-        (initialFocusRef?.current ?? panelRef.current)?.focus();
       });
     } else if (wasOpen.current) {
       wasOpen.current = false;
@@ -135,9 +135,30 @@ export function Sheet({ open, onClose, title, subtitle, children, footer, testId
     };
   }, [open, triggerId, initialFocusRef, initialSnap]);
 
+  const triggerIdRef = useRef(triggerId);
+  triggerIdRef.current = triggerId;
   useEffect(() => () => {
     document.body.style.overflow = '';
+    /* Desmontagem direta (pai tira o Sheet da árvore ao fechar, sem passar
+       por open=false): o timer de retorno ao gatilho nunca roda. Neste ponto
+       panelRef já foi desanexado e o foco já caiu p/ <body> — por isso a
+       condição é `wasOpen` (aberto até o fim), não contains(activeElement). */
+    if (wasOpen.current) {
+      wasOpen.current = false;
+      const trigger = triggerIdRef.current ? document.getElementById(triggerIdRef.current) : null;
+      (trigger ?? previousActiveElement.current)?.focus();
+    }
   }, []);
+
+  /* Foco inicial síncrono na montagem (layout effect, logo após o commit):
+     o rAF anterior falhava e o foco ficava no gatilho atrás do scrim, com o
+     1º Tab escapando para a página. */
+  useLayoutEffect(() => {
+    if (!open || !mounted) return;
+    const panel = panelRef.current;
+    const target = initialFocusRef?.current ?? panel;
+    if (target && panel && !panel.contains(document.activeElement)) target.focus();
+  }, [open, mounted, initialFocusRef]);
 
   useEffect(() => {
     if (!open) return;
@@ -155,7 +176,12 @@ export function Sheet({ open, onClose, title, subtitle, children, footer, testId
       ));
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
-      if (event.shiftKey && (document.activeElement === first || document.activeElement === panel)) {
+      /* Foco fora do painel (ex.: ainda no gatilho atrás do scrim): recaptura
+         em vez de deixar o Tab vazar para a página atrás. */
+      if (!panel.contains(document.activeElement)) {
+        event.preventDefault();
+        ((event.shiftKey ? last : first) ?? panel).focus();
+      } else if (event.shiftKey && (document.activeElement === first || document.activeElement === panel)) {
         event.preventDefault();
         (last ?? panel).focus();
       } else if (!event.shiftKey && document.activeElement === last) {
@@ -259,7 +285,10 @@ export function Sheet({ open, onClose, title, subtitle, children, footer, testId
           : 'translateX(0px)';
   const transitionDuration = visible ? 'var(--sheet-enter)' : 'var(--sheet-exit)';
 
-  return (
+  /* Portal p/ document.body: montado dentro de .team-tabpanel (contain:
+     layout paint) o `fixed` ancorava na aba — deslocado/clipado, footer fora
+     da tela. O portal liberta scrim+painel dessa contenção. */
+  return createPortal(
     <>
       <div
         className="sheet-scrim"
@@ -335,6 +364,7 @@ export function Sheet({ open, onClose, title, subtitle, children, footer, testId
         <div className="sheet-body">{children}</div>
         {footer ? <div className="sheet-footer">{footer}</div> : null}
       </div>
-    </>
+    </>,
+    document.body,
   );
 }

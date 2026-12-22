@@ -24,9 +24,12 @@ export function InboxSyncBanner({ sync, connectionName, listVisible = true }: In
   const [dismissed, setDismissed] = useState(false);
   const syncKey = sync ? `${sync.state}:${sync.progress ?? ''}:${sync.messagesCount ?? ''}` : '';
 
+  // Re-apresenta o banner apenas quando o estado da sincronização muda
+  // (ex: syncing → synced / error). progress e messagesCount mudam a cada
+  // tick do polling e não devem reabrir um banner já dispensado.
   useEffect(() => {
     setDismissed(false);
-  }, [syncKey]);
+  }, [sync?.state]);
 
   const progress =
     sync?.progress !== undefined && sync.progress > 0 ? Math.min(100, Math.round(sync.progress)) : null;

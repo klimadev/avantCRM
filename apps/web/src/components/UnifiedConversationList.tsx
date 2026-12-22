@@ -2,8 +2,9 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProper
 import { Link } from 'react-router-dom';
 import { Icon } from './Icon';
 import { InboxAvatar } from './InboxAvatar';
+import { aiStateLabel } from './ai/AiChatControl';
 import { formatDateTime, formatPhone, formatTime } from '../lib/format';
-import type { ChannelConnectionDto, UnifiedConversationDto } from '@avantcrm/contracts';
+import type { AiChatStateDto, ChannelConnectionDto, UnifiedConversationDto } from '@avantcrm/contracts';
 
 interface EnrichedChatSummaryDto extends UnifiedConversationDto {
   unreadCount?: number;
@@ -58,13 +59,22 @@ interface ChatPreviewProps {
   avatarStyle: CSSProperties;
   isFavorite: boolean;
   onToggleFavorite: (key: string) => void;
+  aiState?: AiChatStateDto | null;
 }
 
 const ChatPreview = memo(
-  function ChatPreview({ chat, connection, showChannelPhone, onSelectChat, isActive, avatarStyle, isFavorite, onToggleFavorite }: ChatPreviewProps) {
+  function ChatPreview({ chat, connection, showChannelPhone, onSelectChat, isActive, avatarStyle, isFavorite, onToggleFavorite, aiState }: ChatPreviewProps) {
     const favKey = `${chat.connectionId ?? ''}|${chat.chatId}`;
     const last = chat.lastMessage;
     let previewText = 'Sem mensagens';
+    const aiNode = aiState && aiState.mode !== 'off' ? (
+      <span
+        className={`inbox-chat-ai-dot-only${aiState.processing ? ' is-processing' : ''}${aiState.mode === 'handoff' ? ' is-handoff' : ''}`}
+        role="img"
+        aria-label={aiStateLabel(aiState)}
+        title={aiStateLabel(aiState)}
+      />
+    ) : null;
     if (last) {
       if (last.revoked) {
         previewText = 'Mensagem removida';
@@ -96,7 +106,11 @@ const ChatPreview = memo(
     }
 
     const chipPhone = connection?.phone ?? chat.instancePhone;
-    const unread = chat.unreadCount && chat.unreadCount > 0 ? chat.unreadCount : 0;
+    // Se a última mensagem é minha (fromMe), a conversa já foi atendida/vista:
+    // não mostra badge de não lido mesmo que o baileys ainda reporte mensagens
+    // do contato como não lidas (awaiting read receipt).
+    const isLastFromMe = Boolean(chat.lastMessage?.fromMe);
+    const unread = isLastFromMe ? 0 : (chat.unreadCount && chat.unreadCount > 0 ? chat.unreadCount : 0);
     const accessibleName = [
       chat.displayName,
       truncatePreview(previewText),
@@ -114,7 +128,8 @@ const ChatPreview = memo(
         aria-label={accessibleName}
       >
         <div className="inbox-chat-avatar">
-          <InboxAvatar name={chat.displayName} avatarUrl={chat.avatarUrl} style={avatarStyle} size="md" />
+          <InboxAvatar name={chat.displayName} avatarUrl={chat.avatarUrl} style={avatarStyle} size="sm" />
+          {aiNode}
           {connection && (
             <span className="inbox-chat-conn-dot" style={{ backgroundColor: connection.color }} aria-hidden="true">
               <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -128,6 +143,7 @@ const ChatPreview = memo(
           <div className="inbox-chat-name">{chat.displayName}</div>
           <div className="inbox-chat-meta">
             {showChannelPhone && <span className="inbox-chat-phone">{formatPhone(chipPhone)}</span>}
+
             <div className={`inbox-chat-preview${chat.lastMessage?.fromMe ? ' outgoing' : ''}`}>{previewText}</div>
           </div>
         </div>
@@ -166,6 +182,7 @@ const ChatPreview = memo(
     if (prev.isActive !== next.isActive || prev.showChannelPhone !== next.showChannelPhone || prev.isFavorite !== next.isFavorite || prev.onToggleFavorite !== next.onToggleFavorite) return false;
     if (prev.onSelectChat !== next.onSelectChat) return false;
     if (prev.avatarStyle !== next.avatarStyle) return false;
+    if (prev.aiState?.mode !== next.aiState?.mode || prev.aiState?.processing !== next.aiState?.processing || prev.aiState?.agentName !== next.aiState?.agentName) return false;
     if (prev.connection?.color !== next.connection?.color || prev.connection?.phone !== next.connection?.phone) return false;
     const a = prev.chat;
     const b = next.chat;
@@ -205,7 +222,11 @@ interface UnifiedConversationListProps {
   onSelectChat: (chat: EnrichedChatSummaryDto) => void;
   onLoadMore: () => void;
   hasMore: boolean;
+  /** Identidade do contêiner (canal) — troca zera a janela virtual e o scroll. */
+  containerId?: string;
   searchQuery: string;
+  /** Estados de IA por conversa (chave connectionId|chatId); só mostra quando não-off. */
+  aiStates?: Map<string, AiChatStateDto> | undefined;
 }
 
 export function UnifiedConversationList({
@@ -217,11 +238,13 @@ export function UnifiedConversationList({
   onSelectChat,
   onLoadMore,
   hasMore,
+  containerId,
   searchQuery,
+  aiStates,
 }: UnifiedConversationListProps) {
   const connectionMap = useMemo(() => new Map(connections.map((c) => [c.id, c])), [connections]);
 
-  const [filter, setFilter] = useState<ChatFilter>('all');
+  const [filter] = useState<ChatFilter>('all');
   const [renderFilter, setRenderFilter] = useState<ChatFilter>('all');
   const [favorites, setFavorites] = useState<Set<string>>(() => loadFavorites());
 
@@ -243,7 +266,7 @@ export function UnifiedConversationList({
     () => chats.filter((chat) => chat.chatId.endsWith('@s.whatsapp.net') || chat.chatId.endsWith('@lid') || chat.chatId.endsWith('@g.us')),
     [chats],
   );
-  const unreadOnly = useMemo(() => baseChats.filter((c) => !c.isGroup && (c.unreadCount ?? 0) > 0), [baseChats]);
+  const unreadOnly = useMemo(() => baseChats.filter((c) => (c.unreadCount ?? 0) > 0), [baseChats]);
   const favoriteChats = useMemo(() => baseChats.filter((c) => favorites.has(favKeyOf(c))), [baseChats, favorites]);
   const groupChats = useMemo(() => baseChats.filter((c) => c.isGroup || c.chatId.endsWith('@g.us')), [baseChats]);
   const individualChats = useMemo(
@@ -260,18 +283,10 @@ export function UnifiedConversationList({
 
   // Troca de filtro: no mesmo clique, esvazia a área rolável e só então
   // publica o novo filtro — sem fresta com lista antiga + empty juntos.
-  const applyFilter = (next: ChatFilter) => {
-    scrollRef.current?.scrollTo({ top: 0 });
-    setScrollTop(0);
-    setRenderFilter(next);
-    setFilter(next);
-  };
-
   useEffect(() => {
     setRenderFilter(filter);
   }, [filter, chats]);
   const hasGroupsHidden = filter !== 'groups' && groupChats.length > 0;
-  const unreadTotal = useMemo(() => unreadOnly.reduce((sum, c) => sum + (c.unreadCount ?? 0), 0), [unreadOnly]);
   const emptyFilterLabel =
     filter === 'unread'
       ? 'Nenhuma conversa não lida'
@@ -312,6 +327,8 @@ export function UnifiedConversationList({
   const scrollRef = useRef<HTMLDivElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
   const [scrollTop, setScrollTop] = useState(0);
+  // Troca de canal: nova janela de scroll (scrollTop/virtualização não vazam).
+  useEffect(() => { setScrollTop(0); if (scrollRef.current) scrollRef.current.scrollTop = 0; }, [containerId]);
   const [viewportHeight, setViewportHeight] = useState(600);
   const virtualized = individualChats.length > VIRTUALIZE_THRESHOLD;
   const startIndex = virtualized ? Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - OVERSCAN) : 0;
@@ -347,6 +364,20 @@ export function UnifiedConversationList({
     isFavorite: favorites.has(favKeyOf(chat)),
     onToggleFavorite: toggleFavorite,
   });
+
+  // Busca ativa sem match na lista carregada (incl. enquanto pagina até o total):
+  // não cai no "Nenhuma conversa por aqui ainda" do canal vazio.
+  const searchActive = Boolean(searchQuery.trim());
+  if (!loading && searchActive && chats.length === 0) {
+    return (
+      <div className="inbox-empty state-panel empty-state" style={{ padding: '24px 12px' }}>
+        <span className="state-icon"><Icon name="chat" size={20} /></span>
+        <strong>{`Nenhum resultado para “${searchQuery}”`}</strong>
+        <p>Todas as conversas deste canal aparecerão aqui.</p>
+        {hasGroupsHidden && <p>Grupos não aparecem aqui.</p>}
+      </div>
+    );
+  }
 
   if (!loading && chats.length === 0) {
     if (connections.length === 0) {
@@ -384,28 +415,6 @@ export function UnifiedConversationList({
   return (
     <div className="inbox-chats-panel" role="tabpanel" id="inbox-tabpanel" aria-labelledby={activeConnectionId === null ? 'inbox-tab-all' : `inbox-tab-${activeConnectionId}`}>
       <h2 className="sr-only">Conversas</h2>
-      <div className="inbox-chat-filters" role="tablist" aria-label="Filtrar conversas">
-        {([
-          ['all', 'Tudo'],
-          ['unread', 'Não lidas'],
-          ['favorites', 'Favoritas'],
-          ['groups', 'Grupos'],
-        ] as Array<[ChatFilter, string]>).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={filter === key}
-            className={`inbox-chat-filter${filter === key ? ' is-active' : ''}`}
-            onClick={() => applyFilter(key)}
-          >
-            {label}
-            {key === 'unread' && unreadTotal > 0 && (
-              <span className="inbox-chat-filter-count">{unreadTotal > 99 ? '99+' : unreadTotal}</span>
-            )}
-          </button>
-        ))}
-      </div>
       <div
         ref={scrollRef}
         className="inbox-chats"
@@ -449,6 +458,7 @@ export function UnifiedConversationList({
                     onSelectChat={onSelectChat}
                     isActive={active}
                     avatarStyle={avatarStyles.get(key) ?? {}}
+                    aiState={aiStates?.get(`${chat.connectionId ?? ''}|${chat.chatId}`) ?? null}
                     {...previewFor(chat)}
                   />
                 );
@@ -470,6 +480,7 @@ export function UnifiedConversationList({
                   onSelectChat={onSelectChat}
                   isActive={active}
                   avatarStyle={avatarStyles.get(key) ?? {}}
+                  aiState={aiStates?.get(`${chat.connectionId ?? ''}|${chat.chatId}`) ?? null}
                   {...previewFor(chat)}
                 />
             );

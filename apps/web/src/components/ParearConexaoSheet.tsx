@@ -4,9 +4,7 @@ import { Sheet } from './Sheet';
 import { Icon } from './Icon';
 import '../styles/conexoes.css';
 import { apiRequest, errorMessage } from '../lib/api';
-import { canAccessDevRoute } from '../lib/dev-routes';
 import { formatPhone } from '../lib/format';
-import { useAuth } from '../auth/auth-context';
 import type {
   ChannelConnectionDto,
   PairingCodeDto,
@@ -95,13 +93,12 @@ interface ParearConexaoSheetProps {
   onConnected?: (connection: ChannelConnectionDto) => void;
   /** De onde veio: 'criar' mostra o stepper 1 Criar -> 2 Parear; 'lista' dispensa o passo 1. */
   origin?: 'criar' | 'lista';
-  /** Destino do botão "Começar a usar"; sem ele, /inbox (dev-route) ou /campanhas. */
+  /** Destino do botão "Começar a usar"; sem ele, /inbox. */
   successPath?: string;
   onBackToCreate?: () => void;
 }
 
 export function ParearConexaoSheet({ open, onClose, connection, onConnected, origin = 'lista', successPath, onBackToCreate }: ParearConexaoSheetProps) {
-  const { user } = useAuth();
   const navigate = useNavigate();
   const [tab, setTab] = useState<Tab>('qr');
   const [phase, setPhase] = useState<Phase>('loading');
@@ -520,7 +517,7 @@ export function ParearConexaoSheet({ open, onClose, connection, onConnected, ori
 
   const handleStartUsing = () => {
     onClose();
-    void navigate(successPath ?? (canAccessDevRoute('/inbox', user?.email) ? '/inbox' : '/campanhas'));
+    void navigate(successPath ?? '/inbox');
   };
 
   if (!connection) return null;

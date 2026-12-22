@@ -7,6 +7,9 @@ import { InboxAvatar } from '../components/InboxAvatar';
 import { InboxSyncBanner } from '../components/InboxSyncBanner';
 import { InboxContactPanel } from '../components/InboxContactPanel';
 import { InboxComposer, type ComposerQuotedReply } from '../components/InboxComposer';
+import { AiChatControl, aiStateLabel } from '../components/ai/AiChatControl';
+import { FollowUpForm } from '../components/ai/FollowUpForm';
+import { fetchEquipeAgents, fetchAiAgents, fetchChatStatesBatch, setChatMode } from '../components/ai/aiApi';
 import { MessageBubble } from '../components/MessageBubble';
 import { Sheet } from '../components/Sheet';
 import { formatPhone } from '../lib/format';
@@ -25,31 +28,35 @@ import {
   mediaUrl, dayLabel, mediaLabel,
 } from './inbox/inboxUtils';
 import '../styles/inbox.css';
-import type { InboxMessageDto, InboxSyncStateDto, UnifiedConversationDto } from '@avantcrm/contracts';
+import type { AiAgentDto, AiChatStateDto, InboxMessageDto, InboxSyncStateDto, UnifiedConversationDto } from '@avantcrm/contracts';
 
 
 export function InboxPage() {
   const { user } = useAuth();
   const canMessage = user?.role.permissions.includes('campaigns.view') ?? false;
+  const canUseAi = user?.role.permissions.includes('ia.use') ?? false;
+  const canManageAi = user?.role.permissions.includes('ia.manage') ?? false;
+  const [aiAgents, setAiAgents] = useState<AiAgentDto[]>([]);
+  useEffect(() => {
+    if (!canUseAi) return;
+    let cancelled = false;
+    const loadAgents = canManageAi
+      ? fetchAiAgents()
+      : fetchEquipeAgents();
+    loadAgents.then((list) => { if (!cancelled && user) setAiAgents(list.filter((a) => canManageAi || a.ownerId === user.id)); }).catch(() => { if (!cancelled) setAiAgents([]); });
+    return () => { cancelled = true; };
+  }, [canUseAi, canManageAi, user?.id, user?.role.permissions]);
+  const [followUpComposerOpen, setFollowUpComposerOpen] = useState(false);
+  const openFollowUpComposer = useCallback(() => setFollowUpComposerOpen(true), []);
   const [searchParams] = useSearchParams();
   const urlBusca = searchParams.get('busca') ?? searchParams.get('q');
 
   const [activeConnectionId, setActiveConnectionId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [listFilter, setListFilter] = useState<'todas' | 'naoLidas' | 'comIA' | 'semCRM'>('todas');
   const [isOnline, setIsOnline] = useState(() => typeof navigator === 'undefined' ? true : navigator.onLine);
 
-  // Rodada 14: Ctrl/Cmd+K foca a busca (heurística 7 da critique).
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault();
-        searchInputRef.current?.focus();
-        searchInputRef.current?.select();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  // Ctrl/Cmd+K é global do shell (AppLayout abre a paleta) — handler único lá.
 
   useEffect(() => {
     const goOnline = () => setIsOnline(true);
@@ -103,17 +110,45 @@ export function InboxPage() {
   const chatIdRef = useRef<string | null>(null);
   const activeConnRef = useRef<string | null>(null);
   const chatKeyRef = useRef<string | null>(null);
-  const searchQueryRef = useRef('');
   const chatsLenRef = useRef(0);
 
   // Rodada 12: conexões + lista extraídos p/ useInboxChatList (antes dos memos
   // de conexão e do deep-link, que leem connections/connectionsLoaded).
   const { connections, chats, setChats, chatsTotal, setChatsTotal, loadingConnections, loadingChats, connectionsLoaded, syncByConnection, fetchConnections, fetchChatsPage, handleSearchChange, handleClearSearch, handleLoadMoreChats   } = useInboxChatList({
     activeConnectionId, searchQuery, setSearchQuery, setPageError,
-    activeConnRef, searchQueryRef, chatsLenRef, searchInputRef,
+    activeConnRef, chatsLenRef, searchInputRef,
   });
 
   const activeConnection = useMemo(() => connections.find((c) => c.id === activeConnectionId) ?? null, [connections, activeConnectionId]);
+
+  const [aiStates, setAiStates] = useState<Map<string, AiChatStateDto>>(new Map());
+  // Busca textual client-side sobre a lista já carregada: o `q` do gate não
+  // casa o displayName resolvido no CRM. Casa nome exibido, nome WhatsApp,
+  // contato CRM e telefone (com/sem acentos, sem depender da página).
+  const searchedChats = useMemo(() => {
+    const term = searchQuery.trim().toLowerCase();
+    if (!term) return chats;
+    const stripAccents = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const needle = stripAccents(term);
+    const digits = term.replace(/\D/g, '');
+    return chats.filter((c) =>
+      [c.displayName, c.whatsappName, c.contact?.name, c.resolvedPhone, c.chatId]
+        .some((field) => field && stripAccents(field).includes(needle))
+      || (digits.length > 0 && (c.resolvedPhone ?? c.chatId).replace(/\D/g, '').includes(digits)));
+  }, [chats, searchQuery]);
+  // Contadores das pílulas descrevem a lista carregada, nunca a busca: uma
+  // busca válida não zera "Todas/Não lidas/Com IA/Sem CRM".
+  const naoLidasCount = chats.filter((c) => (c.unreadCount ?? 0) > 0).length;
+  const comIACount = chats.filter((c) => aiStates.get(`${c.connectionId ?? ''}|${c.chatId}`)?.mode !== 'off').length;
+  const semCRMCount = chats.filter((c) => !c.contact).length;
+  const filteredChats = useMemo(() => {
+    switch (listFilter) {
+      case 'naoLidas': return searchedChats.filter((c) => (c.unreadCount ?? 0) > 0);
+      case 'comIA': return searchedChats.filter((c) => aiStates.get(`${c.connectionId ?? ''}|${c.chatId}`)?.mode !== 'off');
+      case 'semCRM': return searchedChats.filter((c) => !c.contact);
+      default: return searchedChats;
+    }
+  }, [searchedChats, listFilter, aiStates]);
 
   const selectedChatConnection = useMemo(
     () => (selectedChatRef.current ? connections.find((c) => c.id === selectedChatRef.current!.connectionId) ?? null : null),
@@ -133,6 +168,35 @@ export function InboxPage() {
     stickToBottomRef, filesByChatRef, composerEmptyRef, textareaRef,
   });
   const [loadingMessages, setLoadingMessages] = useState(false);
+  // Um lote por conexão presente na página (nunca um request por conversa).
+  // No modo "Todos" os grupos mantêm seus estados; resposta antiga não sobrescreve nova.
+  useEffect(() => {
+    if (!canUseAi) return;
+    let cancelled = false;
+    const groups = new Map<string, string[]>();
+    for (const chat of chats) {
+      if (!chat.connectionId || (activeConnectionId && chat.connectionId !== activeConnectionId)) continue;
+      const ids = groups.get(chat.connectionId) ?? [];
+      ids.push(chat.chatId);
+      groups.set(chat.connectionId, ids);
+    }
+    const timer = window.setTimeout(() => {
+      const requests = [...groups].flatMap(([connectionId, chatIds]) => {
+        const pages: Promise<AiChatStateDto[]>[] = [];
+        for (let offset = 0; offset < chatIds.length; offset += 200) {
+          pages.push(fetchChatStatesBatch(connectionId, chatIds.slice(offset, offset + 200))
+            .then((result) => result.states)
+            .catch(() => []));
+        }
+        return pages;
+      });
+      void Promise.all(requests).then((pages) => {
+        if (cancelled) return;
+        setAiStates(new Map(pages.flat().map((state) => [`${state.connectionId}|${state.chatId}`, state])));
+      });
+    }, 250);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [chats, activeConnectionId, canUseAi]);
 
   // Rodada 11: ações de mensagem (editar/apagar/responder) — antes da seleção
   // porque ela consome setEditingId/setEditText/setConfirmDeleteId.
@@ -155,9 +219,8 @@ export function InboxPage() {
     chatIdRef.current = selectedChat?.chatId ?? null;
     activeConnRef.current = activeConnectionId;
     chatKeyRef.current = selectedChat ? `${selectedChat.connectionId ?? ''}|${selectedChat.chatId}` : null;
-    searchQueryRef.current = searchQuery;
     chatsLenRef.current = chats.length;
-  }, [draft, attachments, quotedReply, activeConnectionId, searchQuery, chats.length, selectedChat]);
+  }, [draft, attachments, quotedReply, activeConnectionId, chats.length, selectedChat]);
 
   // Rodada 10: fetch/merge de mensagens extraído p/ useInboxMessages.
   const { loadingOlder, hasOlder, fetchMessages, handleLoadOlder } = useInboxMessages({
@@ -228,8 +291,7 @@ export function InboxPage() {
     setSelectedChat,
     setSendError,
     setMessages,
-    msgCacheRef,
-    stickToBottomRef,
+    selectChat,
   });
 
   // Rodada 9: troca de ?canal= libera o deep-link p/ resolver o mesmo
@@ -372,6 +434,23 @@ export function InboxPage() {
     return connId ? connections.find((c) => c.id === connId)?.name : undefined;
   }, [bannerSync, selectedChat, activeConnectionId, connections]);
 
+  const selectedAiState = selectedChat ? aiStates.get(`${selectedChat.connectionId ?? ''}|${selectedChat.chatId}`) : undefined;
+  const handleAiStateChange = useCallback((state: AiChatStateDto) => {
+    setAiStates((prev) => new Map(prev).set(`${state.connectionId}|${state.chatId}`, state));
+  }, []);
+
+  const aiMode = selectedAiState?.mode;
+  const aiProcessing = selectedAiState?.processing ?? false;
+  const aiActive = aiMode === 'ai';
+  const handleAiTakeOver = useCallback(() => {
+    if (!selectedChat) return;
+    void setChatMode(selectedChat.connectionId, selectedChat.chatId, 'human')
+      .then((state) => handleAiStateChange(state))
+      .catch(() => undefined);
+  }, [selectedChat, handleAiStateChange]);
+
+  const handleUseSuggestion = handleTextChange;
+
   const recentMedia = useMemo(() => {
     if (!selectedChat) return [];
     return sortedMessages
@@ -467,147 +546,90 @@ export function InboxPage() {
       )}
 
       {!loadingConnections && connections.length > 0 && (
-        <>
-          <div className="inbox-topbar">
-            <div className="inbox-search search-field">
-              <Icon name="search" size={14} />
-                <label htmlFor="inbox-search" className="sr-only">Buscar conversas (Ctrl+K)</label>
-              {/* Intenção: filtrar a lista de conversas. type=search já traz o × nativo
-                  (limpa o texto e dispara onChange) — botão manual duplicava essa função
-                  (cortado, limpeza 12/12); placeholder removido: repetia o label. */}
-              <input
-                id="inbox-search"
-                ref={searchInputRef}
-                type="search"
-                inputMode="search"
-                autoComplete="off"
-                className="text-input"
-                aria-label="Buscar conversas"
-                value={searchQuery}
-                onChange={(event) => {
-                  handleSearchChange(event);
-                  if (event.target.value === '') handleClearSearch();
-                }}
-              />
-            </div>
-
-            <ChannelSwitcher
-              connections={connections}
-              activeConnectionId={activeConnectionId}
-              user={user!}
-              onChange={handleConnectionChange}
-              chats={chats}
-            />
-          </div>
-
-          <aside className="inbox-sidebar" aria-label="Conexões e conversas">
-            <h2 className="sr-only">Conversas</h2>
-            {!loadingConnections && connections.length > 0 && (
-              <>
-                <UnifiedConversationList
-                  chats={chats}
+        <div className="inbox-columns">
+            <aside className="inbox-sidebar" aria-label="Conexões e conversas">
+              <header className="inbox-list-header">
+                <div className="inbox-list-title">
+                  <h2>Conversas</h2>
+                  <span className="inbox-list-count">{chatsTotal}</span>
+                </div>
+                <div className="inbox-search search-field">
+                  <Icon name="search" size={14} />
+                  <label htmlFor="inbox-search" className="sr-only">Buscar conversas (Ctrl+K)</label>
+                  <input
+                    id="inbox-search"
+                    ref={searchInputRef}
+                    type="search"
+                    inputMode="search"
+                    autoComplete="off"
+                    className="text-input"
+                    aria-label="Buscar conversas"
+                    value={searchQuery}
+                    onChange={(event) => {
+                      handleSearchChange(event);
+                      if (event.target.value === '') handleClearSearch();
+                    }}
+                  />
+                </div>
+                <div role="tablist" aria-label="Filtrar conversas" className="inbox-pills">
+                  {([
+                    { key: 'todas', label: 'Todas', count: chatsTotal },
+                    { key: 'naoLidas', label: 'Não lidas', count: naoLidasCount },
+                    { key: 'comIA', label: 'Com IA', count: comIACount },
+                    { key: 'semCRM', label: 'Sem CRM', count: semCRMCount },
+                  ] as const).map((pill) => {
+                    // Cada pilha só existe porque o DTO real sustenta o predicado:
+                    // unreadCount (Não lidas), aiStates em lote (Com IA), contact (Sem CRM).
+                    return (
+                      <button
+                        key={pill.key}
+                        role="tab"
+                        aria-selected={listFilter === pill.key}
+                        type="button"
+                        className="inbox-pill"
+                        onClick={() => setListFilter(pill.key)}
+                      >
+                        {pill.label}
+                        <span className="inbox-pill-count">{pill.count}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <ChannelSwitcher
                   connections={connections}
                   activeConnectionId={activeConnectionId}
-                  loading={loadingChats}
-                  selectedChat={selectedChat}
-                  onSelectChat={selectChat}
-                  onLoadMore={handleLoadMoreChats}
-                  hasMore={chats.length < chatsTotal}
-                  searchQuery={searchQuery}
+                  user={user!}
+                  onChange={handleConnectionChange}
+                  chats={chats}
                 />
-              </>
-            )}
-          </aside>
+              </header>
+              {!loadingConnections && connections.length > 0 && (
+                <>
+                  <UnifiedConversationList
+                    chats={filteredChats}
+                    connections={connections}
+                    activeConnectionId={activeConnectionId}
+                    loading={loadingChats}
+                    selectedChat={selectedChat}
+                    onSelectChat={selectChat}
+                    onLoadMore={handleLoadMoreChats}
+                    hasMore={!searchQuery.trim() && chats.length < chatsTotal}
+                    containerId={activeConnectionId ? `connection-${activeConnectionId}` : 'all'}
+                    searchQuery={searchQuery}
+                    aiStates={aiStates}
+                  />
+                </>
+              )}
+            </aside>
 
-          <div className="inbox-thread">
-            {!selectedChat ? (
-              <div className="state-panel empty-state inbox-thread-empty">
-                <span className="state-icon"><Icon name="chat" size={22} /></span>
-                <h2>Selecione uma conversa</h2>
-                <p>Escolha um contato na lista ao lado para ver o histórico e responder.</p>
-
-                {deepLinkErrorKey && (
-                  <div className="inbox-error-banner" role="alert">
-                    <Icon name="warning" size={14} />
-                    <strong>Conversa não encontrada</strong>
-                    <span>O link apontava para uma conversa que não existe neste canal.</span>
-                    <button className="button-quiet" type="button" onClick={dismissDeepLinkError}>
-                      Dispensar
-                    </button>
-                  </div>
-                )}
-                <p>Toque numa conversa da lista para abrir o histórico aqui. Sem conversa aberta, nada é enviado — você escolhe o canal antes de responder.</p>
-              </div>
-            ) : (
-              <>
-                <header className="inbox-thread-header">
-                  {isMobile && (
-                    <button
-                      className="inbox-back"
-                      type="button"
-                      aria-label="Voltar à lista de conversas"
-                      onClick={handleBack}
-                    >
-                      <Icon name="chevron-left" size={20} aria-hidden="true" />
-                    </button>
-                  )}
-                  <div className="inbox-thread-avatar">
-                    <InboxAvatar
-                      name={selectedChat.displayName}
-                      avatarUrl={selectedChat.avatarUrl}
-                      style={threadRingColor ? ({ '--avatar-ring': threadRingColor } as CSSProperties) : undefined}
-                      size="md"
-                    />
-                  </div>
-                  <div className="inbox-thread-info">
-                    <h2 className="inbox-thread-name">{selectedChat.displayName}</h2>
-                    <div className="inbox-thread-sub">
-                      {selectedChat.contact
-                        ? `Contato do CRM · ${selectedChat.contact.name}`
-                        : selectedChat.resolvedPhone
-                          ? formatPhone(selectedChat.resolvedPhone)
-                          : 'WhatsApp'}
-                    </div>
-                  </div>
-                  <div className="inbox-thread-meta">
-                    <button
-                      type="button"
-                      className="inbox-contact-toggle"
-                      onClick={() => setContactPanelOpen((open) => !open)}
-                      aria-expanded={contactPanelOpen}
-                      aria-label="Ver dados do contato"
-                    >
-                      <Icon name="user" size={14} />
-                      <span className="inbox-contact-toggle-label">Contato</span>
-                    </button>
-                  </div>
-                </header>
-
-                <InboxSyncBanner
-                  sync={bannerSync}
-                  connectionName={bannerSyncConnectionName}
-                  listVisible={!isMobile || !selectedChat}
-                />
-
-                <div className="inbox-banner-slot" aria-hidden={!(sendError || deepLinkErrorKey || !isOnline) || undefined}>
-                  {!isOnline && (
-                    <div className="inbox-error-banner" role="status">
-                      <Icon name="warning" size={14} />
-                      <strong>Sem conexão</strong>
-                      <span>Polling pausado — o envio fica na fila e sai quando a rede voltar.</span>
-                    </div>
-                  )}
-                  {sendError && (
-                    <div className="inbox-error-banner" role="alert">
-                      <Icon name="warning" size={14} />
-                      <strong>Não foi possível enviar</strong>
-                      <span>{sendError}</span>
-                      <button className="button-quiet" type="button" onClick={() => setSendError(null)}>
-                        Dispensar
-                      </button>
-                    </div>
-                  )}
-                  {!sendError && deepLinkErrorKey && (
+            <div className="inbox-thread">
+              {!selectedChat ? (
+                <div className="state-panel empty-state inbox-thread-empty">
+                  <span className="state-icon"><Icon name="chat" size={22} /></span>
+                  <h2>Selecione uma conversa</h2>
+                  <p>Escolha um contato na lista ao lado para ver o histórico e responder.</p>
+  
+                  {deepLinkErrorKey && (
                     <div className="inbox-error-banner" role="alert">
                       <Icon name="warning" size={14} />
                       <strong>Conversa não encontrada</strong>
@@ -617,122 +639,220 @@ export function InboxPage() {
                       </button>
                     </div>
                   )}
+                  <p>Toque numa conversa da lista para abrir o histórico aqui. Sem conversa aberta, nada é enviado — você escolhe o canal antes de responder.</p>
                 </div>
-
-                <div
-                  className="inbox-messages"
-                  ref={messagesContainerRef}
-                  role="log"
-                  aria-label="Mensagens da conversa"
-                  aria-live="polite"
-                  aria-atomic="false"
-                  tabIndex={0}
-                  onScroll={handleMessagesScroll}
-                >
-                  <div ref={topSentinelRef} className="inbox-scroll-sentinel" aria-hidden="true" />
-                  {(hasOlder || hiddenOlderCount > 0) && messages.length > 0 && (
-                    <div className="inbox-older-hint" role="status" aria-live="polite">
-                      {loadingOlder ? 'Carregando mensagens mais antigas…' : 'Suba para carregar mensagens mais antigas'}
+              ) : (
+                <>
+                  <header className="inbox-thread-header">
+                    {isMobile && (
+                      <button
+                        className="inbox-back"
+                        type="button"
+                        aria-label="Voltar à lista de conversas"
+                        onClick={handleBack}
+                      >
+                        <Icon name="chevron-left" size={20} aria-hidden="true" />
+                      </button>
+                    )}
+                    <div className="inbox-thread-avatar">
+                      <InboxAvatar
+                        name={selectedChat.displayName}
+                        avatarUrl={selectedChat.avatarUrl}
+                        style={threadRingColor ? ({ '--avatar-ring': threadRingColor } as CSSProperties) : undefined}
+                        size="md"
+                      />
                     </div>
-                  )}
-                  {confirmDeleteId && (
-                    <div className="inbox-confirm-delete" role="alertdialog" aria-label="Confirmar apagar mensagem" aria-describedby="inbox-confirm-delete-text">
-                      <p id="inbox-confirm-delete-text">Apagar esta mensagem para todos? Ela some da conversa no WhatsApp também.</p>
-                      <div className="inbox-confirm-delete-buttons">
-                        <button type="button" className="button button-secondary button-compact" onClick={() => setConfirmDeleteId(null)}>Cancelar</button>
-                        <button type="button" className="button button-danger button-compact" disabled={deletingId === confirmDeleteId} onClick={() => void handleDeleteMessage(confirmDeleteId)}>
-                          {deletingId === confirmDeleteId ? 'Apagando…' : 'Apagar para todos'}
+                    <div className="inbox-thread-info">
+                      <h2 className="inbox-thread-name">{selectedChat.displayName}</h2>
+                      <div className="inbox-thread-sub">
+                        {selectedChat.contact
+                          ? `Contato do CRM · ${selectedChat.contact.name}`
+                          : selectedChat.resolvedPhone
+                            ? formatPhone(selectedChat.resolvedPhone)
+                            : 'WhatsApp'}
+                      </div>
+                    </div>
+                    <div className="inbox-thread-meta">
+                    {canUseAi && <AiChatControl connectionId={selectedChat.connectionId} chatId={selectedChat.chatId} agents={aiAgents} onStateChange={handleAiStateChange} />}
+                    {canUseAi && selectedAiState && selectedAiState.mode !== 'off' && (
+                      <div
+                        className={`inbox-thread-ai-state${selectedAiState.processing ? ' ai-processing' : ''}${selectedAiState.mode === 'handoff' ? ' is-handoff' : ''}`}
+                        role="status"
+                        aria-live="polite"
+                        aria-label={aiStateLabel(selectedAiState)}
+                        title={aiStateLabel(selectedAiState)}
+                      />
+                    )}
+                      <button
+                        type="button"
+                        className="inbox-contact-toggle"
+                        onClick={() => setContactPanelOpen((open) => !open)}
+                        aria-expanded={contactPanelOpen}
+                        aria-label="Ver dados do contato"
+                      >
+                        <Icon name="user" size={14} />
+                        <span className="inbox-contact-toggle-label">Contato</span>
+                      </button>
+                    </div>
+                  </header>
+  
+                  <InboxSyncBanner
+                    sync={bannerSync}
+                    connectionName={bannerSyncConnectionName}
+                    listVisible={!isMobile || !selectedChat}
+                  />
+  
+                  <div className="inbox-banner-slot" aria-hidden={!(sendError || deepLinkErrorKey || !isOnline) || undefined}>
+                    {!isOnline && (
+                      <div className="inbox-error-banner" role="status">
+                        <Icon name="warning" size={14} />
+                        <strong>Sem conexão</strong>
+                        <span>Polling pausado — o envio fica na fila e sai quando a rede voltar.</span>
+                      </div>
+                    )}
+                    {sendError && (
+                      <div className="inbox-error-banner" role="alert">
+                        <Icon name="warning" size={14} />
+                        <strong>Não foi possível enviar</strong>
+                        <span>{sendError}</span>
+                        <button className="button-quiet" type="button" onClick={() => setSendError(null)}>
+                          Dispensar
                         </button>
                       </div>
-                    </div>
-                  )}
-                  {loadingMessages && messages.length === 0 && (
-                    <div className="state-panel" role="status" style={{ padding: '32px 12px' }}>
-                      <div className="inbox-skeleton-row" aria-hidden="true" />
-                      <div className="inbox-skeleton-row" aria-hidden="true" />
-                      <p>Carregando mensagens…</p>
-                    </div>
-                  )}
-                  {!loadingMessages && messages.length === 0 && (
-                    <div className="state-panel empty-state" style={{ padding: '24px 0', textAlign: 'center', margin: '0 14px' }}>
-                      <span className="state-icon"><Icon name="chat" size={20} /></span>
-                      <strong>Nenhuma mensagem ainda</strong>
-                      <p>Seja o primeiro a enviar uma mensagem nesta conversa.</p>
-                    </div>
-                  )}
-                  {visibleMessages.map((message, messageIndex) => {
-                    const dayLabelText = dayLabels.get(message.id) ?? null;
-                    const showAvatar = !message.fromMe && (!message.sender?.name || message.type === 'system');
-                    return (
-                      <div key={`msg-${message.id}`} className="message-wrapper">
-                        {dayLabelText ? (
-                          <div className="inbox-day">
-                            <div className="inbox-day-line" />
-                            <span className="inbox-day-label">{dayLabelText}</span>
-                            <div className="inbox-day-line" />
-                          </div>
-                        ) : null}
-                        <MessageBubble
-                          message={message}
-                          isOwn={message.fromMe}
-                          bubbleColor={bubbleColor}
-                          connectionId={selectedChat?.connectionId}
-                          showAvatar={showAvatar}
-                          isNew={isNewIds.has(message.id)}
-                          onRetry={handleRetryStable}
-                          retryingId={retryingId}
-                          onZoom={handleZoom}
-                          onEdit={handleStartEdit}
-                          onDelete={setConfirmDeleteId}
-                          onReply={handleReplyTo}
-                          editingId={editingId}
-                          editText={editText}
-                          onEditTextChange={setEditText}
-                          onEditSave={handleSaveEditStable}
-                          onEditCancel={handleCancelEdit}
-                          deleting={deletingId === message.id}
-                          eager={messageIndex >= visibleMessages.length - 5}
-                        />
+                    )}
+                    {!sendError && deepLinkErrorKey && (
+                      <div className="inbox-error-banner" role="alert">
+                        <Icon name="warning" size={14} />
+                        <strong>Conversa não encontrada</strong>
+                        <span>O link apontava para uma conversa que não existe neste canal.</span>
+                        <button className="button-quiet" type="button" onClick={dismissDeepLinkError}>
+                          Dispensar
+                        </button>
                       </div>
-                    );
-                  })}
-                  <div ref={bottomSentinelRef} className="inbox-scroll-sentinel" aria-hidden="true" />
-                  <div ref={messagesEndRef} />
-                </div>
+                    )}
+                  </div>
+  
+                  <div
+                    className="inbox-messages"
+                    ref={messagesContainerRef}
+                    role="log"
+                    aria-label="Mensagens da conversa"
+                    aria-live="polite"
+                    aria-atomic="false"
+                    tabIndex={0}
+                    onScroll={handleMessagesScroll}
+                  >
+                    <div ref={topSentinelRef} className="inbox-scroll-sentinel" aria-hidden="true" />
+                    {(hasOlder || hiddenOlderCount > 0) && messages.length > 0 && (
+                      <div className="inbox-older-hint" role="status" aria-live="polite">
+                        {loadingOlder ? 'Carregando mensagens mais antigas…' : 'Suba para carregar mensagens mais antigas'}
+                      </div>
+                    )}
+                    {confirmDeleteId && (
+                      <div className="inbox-confirm-delete" role="alertdialog" aria-label="Confirmar apagar mensagem" aria-describedby="inbox-confirm-delete-text">
+                        <p id="inbox-confirm-delete-text">Apagar esta mensagem para todos? Ela some da conversa no WhatsApp também.</p>
+                        <div className="inbox-confirm-delete-buttons">
+                          <button type="button" className="button button-secondary button-compact" onClick={() => setConfirmDeleteId(null)}>Cancelar</button>
+                          <button type="button" className="button button-danger button-compact" disabled={deletingId === confirmDeleteId} onClick={() => void handleDeleteMessage(confirmDeleteId)}>
+                            {deletingId === confirmDeleteId ? 'Apagando…' : 'Apagar para todos'}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                    {loadingMessages && messages.length === 0 && (
+                      <div className="state-panel" role="status" style={{ padding: '32px 12px' }}>
+                        <div className="inbox-skeleton-row" aria-hidden="true" />
+                        <div className="inbox-skeleton-row" aria-hidden="true" />
+                        <p>Carregando mensagens…</p>
+                      </div>
+                    )}
+                    {!loadingMessages && messages.length === 0 && (
+                      <div className="state-panel empty-state" style={{ padding: '24px 0', textAlign: 'center', margin: '0 14px' }}>
+                        <span className="state-icon"><Icon name="chat" size={20} /></span>
+                        <strong>Nenhuma mensagem ainda</strong>
+                        <p>Seja o primeiro a enviar uma mensagem nesta conversa.</p>
+                      </div>
+                    )}
+                    {visibleMessages.map((message, messageIndex) => {
+                      const dayLabelText = dayLabels.get(message.id) ?? null;
+                      const showAvatar = !message.fromMe && (!message.sender?.name || message.type === 'system');
+                      return (
+                        <div key={`msg-${message.id}`} className="message-wrapper">
+                          {dayLabelText ? (
+                            <div className="inbox-day">
+                              <div className="inbox-day-line" />
+                              <span className="inbox-day-label">{dayLabelText}</span>
+                              <div className="inbox-day-line" />
+                            </div>
+                          ) : null}
+                          <MessageBubble
+                            message={message}
+                            isOwn={message.fromMe}
+                            bubbleColor={bubbleColor}
+                            connectionId={selectedChat?.connectionId}
+                            showAvatar={showAvatar}
+                            isNew={isNewIds.has(message.id)}
+                            onRetry={handleRetryStable}
+                            retryingId={retryingId}
+                            onZoom={handleZoom}
+                            onEdit={handleStartEdit}
+                            onDelete={setConfirmDeleteId}
+                            onReply={handleReplyTo}
+                            editingId={editingId}
+                            editText={editText}
+                            onEditTextChange={setEditText}
+                            onEditSave={handleSaveEditStable}
+                            onEditCancel={handleCancelEdit}
+                            deleting={deletingId === message.id}
+                            eager={messageIndex >= visibleMessages.length - 5}
+                          />
+                        </div>
+                      );
+                    })}
+                    <div ref={bottomSentinelRef} className="inbox-scroll-sentinel" aria-hidden="true" />
+                    <div ref={messagesEndRef} />
+                  </div>
+  
+                  <InboxComposer
+                    aiPresence={canUseAi && (aiActive || aiMode === 'handoff') && selectedAiState ? { processing: aiProcessing, onTakeOver: handleAiTakeOver } : undefined}
+                    copilot={canUseAi ? { connectionId: selectedChat.connectionId, chatId: selectedChat.chatId, onUseSuggestion: handleUseSuggestion } : undefined}
+                    draft={draft}
+                    attachments={attachments}
+                    quotedReply={quotedReply}
+                    quotedLabel={quotedLabel}
+                    sending={sending}
+                    canSend={canSend}
+                    canMessage={canMessage}
+                    sendDisabledReason={sendDisabledReason}
+                    attachWarning={attachWarning}
+                    onTextChange={handleTextChange}
+                    onKeyDown={handleComposerKeyDown}
+                    onFiles={handleFiles}
+                    onRemoveAttachment={removeAttachment}
+                    onRestoreAttachment={restoreAttachment}
+                    onClearQuotedReply={clearQuotedReply}
+                    onSend={handleSendStable}
+                    onDismissAttachWarning={dismissAttachWarning}
+                    textareaRef={textareaRef}
+                    onScheduleFollowUp={canUseAi ? openFollowUpComposer : undefined}
+                  />
+                </>
+              )}
+            </div>
 
-                <InboxComposer
-                  draft={draft}
-                  attachments={attachments}
-                  quotedReply={quotedReply}
-                  quotedLabel={quotedLabel}
-                  sending={sending}
-                  canSend={canSend}
-                  canMessage={canMessage}
-                  sendDisabledReason={sendDisabledReason}
-                  attachWarning={attachWarning}
-                  onTextChange={handleTextChange}
-                  onKeyDown={handleComposerKeyDown}
-                  onFiles={handleFiles}
-                  onRemoveAttachment={removeAttachment}
-                  onRestoreAttachment={restoreAttachment}
-                  onClearQuotedReply={clearQuotedReply}
-                  onSend={handleSendStable}
-                  onDismissAttachWarning={dismissAttachWarning}
-                  textareaRef={textareaRef}
+            {selectedChat && contactPanelOpen && !isMobile && (
+              <div className="inbox-panel">
+                <InboxContactPanel
+                  chat={selectedChat}
+                  connection={selectedChatConnection}
+                  recentMedia={recentMedia}
+                  onZoomMedia={(item) => handleZoom({ src: item.src, kind: item.kind === 'video' ? 'video' : 'image', caption: selectedChat.displayName }, document.activeElement as HTMLElement)}
+                  onClose={() => setContactPanelOpen(false)}
+                  onContactCreated={() => void fetchChatsPage()}
                 />
-              </>
+              </div>
             )}
-          </div>
-          {selectedChat && contactPanelOpen && !isMobile && (
-            <InboxContactPanel
-              chat={selectedChat}
-              connection={selectedChatConnection}
-              recentMedia={recentMedia}
-              onZoomMedia={(item) => handleZoom({ src: item.src, kind: item.kind === 'video' ? 'video' : 'image', caption: selectedChat.displayName }, document.activeElement as HTMLElement)}
-              onClose={() => setContactPanelOpen(false)}
-            />
-          )}
-        </>
+        </div>
       )}
       {selectedChat && contactPanelOpen && isMobile && (
         <Sheet open onClose={() => setContactPanelOpen(false)} title="Dados do contato">
@@ -740,8 +860,21 @@ export function InboxPage() {
             chat={selectedChat}
             connection={selectedChatConnection}
             recentMedia={recentMedia}
+
             onZoomMedia={(item) => handleZoom({ src: item.src, kind: item.kind === 'video' ? 'video' : 'image', caption: selectedChat.displayName }, document.activeElement as HTMLElement)}
             onClose={() => setContactPanelOpen(false)}
+            onContactCreated={() => void fetchChatsPage()}
+          />
+        </Sheet>
+      )}
+      {selectedChat && followUpComposerOpen && (
+        <Sheet open onClose={() => setFollowUpComposerOpen(false)} title="Agendar follow-up" subtitle={`Para ${selectedChat.displayName}`}>
+          <FollowUpForm
+            connectionId={selectedChat.connectionId}
+            chatId={selectedChat.chatId}
+            contactId={selectedChat.contact?.id ?? undefined}
+            onSaved={() => setFollowUpComposerOpen(false)}
+            onCancel={() => setFollowUpComposerOpen(false)}
           />
         </Sheet>
       )}
