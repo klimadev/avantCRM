@@ -1,5 +1,23 @@
 # @avantcrm/api
 
+## 0.5.0
+
+### Minor Changes
+
+- Agente de IA para campanhas e atendimento
+  
+  - Campanhas podem rodar em modo IA: agente escreve a mensagem de cada destinatário a partir do briefing e do contexto do contato, com fila de revisão (aprovar, editar, rejeitar) antes do envio.
+  - Agendamento de campanhas: data/hora de início e janela comercial diária (horário de envio permitido).
+  - Novo módulo `ai/`: agentes de IA por usuário, estado de conversa (off/ai/human/handoff), copilot de sugestão no inbox, follow-ups agendados e base de conhecimento.
+  - Estatísticas de campanha passaram a incluir respondidos, aguardando revisão e rejeitados.
+  - Usuário-sombra de IA (`kind='ai'`) não consegue fazer login.
+  - Inbox mostra a origem de cada mensagem (humana, IA ou campanha) e permite fixar o agente padrão de cada conexão.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @avantcrm/contracts@0.5.0
+
 ## 0.4.1
 
 ### Patch Changes
