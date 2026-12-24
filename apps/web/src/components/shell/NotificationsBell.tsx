@@ -75,44 +75,44 @@ export function NotificationsBell() {
   }, [markReleaseRead, navigate]);
 
   return (
-    <div className="shell-popover-anchor">
+    <div className="relative">
       <Tooltip label={label}>
-        <button className="icon-button bordered shell-bell" type="button" aria-label={label} aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+        <button className="p-2 rounded-lg border border-border hover:bg-accent/10 text-muted-foreground transition-colors" type="button" aria-label={label} aria-expanded={open} onClick={() => setOpen((value) => !value)}>
           <Icon name="bell" size={17} />
-          {totalUnread > 0 && <span className="shell-notification-count">{totalUnread}</span>}
+          {totalUnread > 0 && <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center px-1.5 text-xs font-medium bg-destructive text-destructive-foreground rounded-full">{totalUnread}</span>}
         </button>
       </Tooltip>
       {open && <>
-        <button className="shell-popover-scrim" type="button" aria-label="Fechar notificações" onClick={() => setOpen(false)} />
-        <section className="shell-popover shell-notifications" aria-label="Notificações">
-          <header><strong>Notificações</strong><button className="icon-button" type="button" aria-label="Atualizar notificações" onClick={load}><Icon name="refresh" size={14} /></button></header>
-          {loading && <p className="shell-popover-message">Carregando…</p>}
-          {error && <p className="shell-popover-message shell-error" role="alert">{error}</p>}
-          {!loading && !error && !notifications.length && !hasReleaseEntries && !releasesLoading && !releasesError && <p className="shell-popover-message">Nenhuma notificação por aqui.</p>}
-          <div className="shell-notification-list">
-            {notifications.map((notification) => <article className={`shell-notification${notification.readAt ? '' : ' is-unread'}`} key={notification.id}>
+        <button className="fixed inset-0 z-40 bg-transparent" type="button" aria-label="Fechar notificações" onClick={() => setOpen(false)} />
+        <section className="absolute right-0 top-full mt-2 w-[min(360px,calc(100vw-24px))] rounded-xl border border-border bg-popover shadow-lg z-50 max-h-96 overflow-y-auto" aria-label="Notificações">
+          <header className="flex items-center justify-between gap-2 px-3 py-[12px] border-b border-border"><strong className="font-semibold text-[11px] text-ink-950">Notificações</strong><button className="p-2 rounded-lg border border-border hover:bg-accent/10 text-muted-foreground transition-colors" type="button" aria-label="Atualizar notificações" onClick={load}><Icon name="refresh" size={14} /></button></header>
+          {loading && <p className="px-4 py-3 text-sm text-muted-foreground text-center">Carregando…</p>}
+          {error && <p className="px-4 py-3 text-sm text-muted-foreground text-center text-destructive" role="alert">{error}</p>}
+          {!loading && !error && !notifications.length && !hasReleaseEntries && !releasesLoading && !releasesError && <p className="px-4 py-3 text-sm text-muted-foreground text-center">Nenhuma notificação por aqui.</p>}
+          <div className="divide-y divide-border">
+            {notifications.map((notification) => <article className={notification.readAt ? 'px-4 py-3 hover:bg-accent/10' : 'px-4 py-3 hover:bg-accent/10 bg-accent/5'} key={notification.id}>
               <div><strong>{notification.title}</strong><time>{formatDate(notification.at)}</time></div>
               <p>{notification.body}</p>
             </article>)}
           </div>
           {releaseFeed || releasesLoading || releasesError ? (
-            <section className="shell-releases" aria-label="Novidades do sistema">
-              <header><strong>Novidades do sistema</strong><Link to="/novidades" className="shell-view-all" onClick={() => setOpen(false)}>Ver todas as novidades</Link></header>
-              {releasesLoading && !releaseFeed && <p className="shell-popover-message">Carregando novidades…</p>}
-              {releasesError && !releaseFeed && <p className="shell-popover-message shell-error" role="alert">{releasesError}</p>}
+            <section className="border-t border-border" aria-label="Novidades do sistema">
+              <header><strong>Novidades do sistema</strong><Link to="/novidades" className="text-sm font-medium text-primary hover:underline" onClick={() => setOpen(false)}>Ver todas as novidades</Link></header>
+              {releasesLoading && !releaseFeed && <p className="px-4 py-3 text-sm text-muted-foreground text-center">Carregando novidades…</p>}
+              {releasesError && !releaseFeed && <p className="px-4 py-3 text-sm text-muted-foreground text-center text-destructive" role="alert">{releasesError}</p>}
               {releaseFeed && <>
                 {shownReleases.map((release) => (
-                  <a key={release.version} className={`shell-release${release.readAt ? '' : ' is-unread'}`} href={`/novidades?release=${encodeURIComponent(release.version)}`} onClick={(event) => handleReleaseClick(event, release.version)}>
-                    <span className="shell-release-icon"><Icon name="spark" size={14} /></span>
+                  <a key={release.version} className={release.readAt ? 'flex items-start gap-3 px-4 py-3 hover:bg-accent/10' : 'flex items-start gap-3 px-4 py-3 hover:bg-accent/10 bg-accent/5'} href={`/novidades?release=${encodeURIComponent(release.version)}`} onClick={(event) => handleReleaseClick(event, release.version)}>
+                    <span className="flex-shrink-0 w-5 h-5 text-primary"><Icon name="spark" size={14} /></span>
                     <div>
-                      <span className="shell-release-kind">Sistema · Nova versão</span>
+                      <span className="text-xs text-muted-foreground">Sistema · Nova versão</span>
                       <strong>Versão {release.version}</strong>
                       <time dateTime={release.releasedAt}>{formatReleaseDate(release.releasedAt)}</time>
                     </div>
                     <p>{release.summary}</p>
                   </a>
                 ))}
-                {hiddenUnread > 0 && <p className="shell-release-remaining">Existem mais versões não lidas em <Link to="/novidades" onClick={() => setOpen(false)}>Novidades</Link>.</p>}
+                {hiddenUnread > 0 && <p className="px-4 py-2 text-xs text-muted-foreground">Existem mais versões não lidas em <Link to="/novidades" onClick={() => setOpen(false)}>Novidades</Link>.</p>}
               </>}
             </section>
           ) : null}

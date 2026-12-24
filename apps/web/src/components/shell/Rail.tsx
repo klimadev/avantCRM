@@ -13,9 +13,7 @@ interface RailItem {
   to?: string;
   testId?: string;
   show?: (user: UserDto) => boolean;
-  /** Count derivado de dado real (nunca mock). */
   count?: (ctx: RailCounts) => string | undefined;
-  /** Sublabel sob o label (só Contatos, como no protótipo). */
   sub?: (ctx: RailCounts) => string | undefined;
 }
 
@@ -28,13 +26,6 @@ interface RailCounts {
 
 const STALE_MS = 7 * 86_400_000;
 
-/** Itens do protótipo mapeados para rotas reais. Itens sem rota real
- *  (Relatórios/Configurações) e avisos DEV fora do protótipo não entram:
- *  a imagem manda. Campanhas/Conexões/Caixa/Novidades vivem no grupo
- *  SISTEMA como itens reais, sem badge. Empresas/Produtos moram DENTRO de
- *  Contatos (?secao=) — sem item duplicado na rail. Agenda (/agenda) é o
- *  calendário mensal real; Atividades (/tasks) é a lista do dia. O grupo
- *  SUPER ADMIN só aparece para isSuperAdmin (Console SaaS na navbar). */
 const ITEMS: RailItem[] = [
   { id: 'dashboard', label: 'Dashboard', group: 'principal', icon: 'home', to: '/dashboard', testId: 'dashboard-link' },
   { id: 'negocios', label: 'Negócios', group: 'principal', icon: 'briefcase', to: '/funnel', testId: 'funnel-link', count: (c) => (c.deals === undefined ? undefined : String(c.deals)) },
@@ -63,6 +54,7 @@ const GROUPS: { key: RailItem['group']; label: string }[] = [
 interface RailProps {
   user: UserDto;
   collapsed: boolean;
+  mobileOpen?: boolean;
   onToggle: () => void;
   onOpenMenu: () => void;
   onOpenCommand: () => void;
@@ -71,10 +63,17 @@ interface RailProps {
   unreadReleases: number;
 }
 
-/** Rail do protótipo claro: 232px (64px recolhida), marca com ponto laranja,
- *  grupos Principal/Rotina/Sistema, ativo em cartão branco com trilho laranja,
- *  usuário + logout + recolher no rodapé. Recolhida: flyout + tooltip. */
-export function Rail({ user, collapsed, onToggle, onOpenMenu, onOpenCommand, onLogout, loggingOut, unreadReleases }: RailProps) {
+export function Rail({
+  user,
+  collapsed,
+  mobileOpen,
+  onToggle,
+  onOpenMenu,
+  onOpenCommand,
+  onLogout,
+  loggingOut,
+  unreadReleases,
+}: RailProps) {
   const { feed: releaseFeed, loading: releasesLoading } = useReleases();
   const location = useLocation();
   const asideRef = useRef<HTMLElement | null>(null);
@@ -88,9 +87,7 @@ export function Rail({ user, collapsed, onToggle, onOpenMenu, onOpenCommand, onL
   const [flyHl, setFlyHl] = useState<string | null>(null);
   const [tip, setTip] = useState<{ label: string; count: string | undefined; top: number } | null>(null);
   const [counts, setCounts] = useState<RailCounts>({ deals: undefined, stale: undefined, unread: unreadReleases, inboxUnread: undefined });
-  /** Counts reais: negócios abertos = soma de openDeals dos funis;
-   *  sem retorno = contatos com toque ≥7d. Falha de rede = sem count
-   *  (undefined), nunca inventa. */
+
   useEffect(() => {
     let alive = true;
     void Promise.allSettled([
@@ -110,6 +107,7 @@ export function Rail({ user, collapsed, onToggle, onOpenMenu, onOpenCommand, onL
     });
     return () => { alive = false; };
   }, []);
+
   useEffect(() => {
     let alive = true;
     const refresh = () => {
@@ -121,7 +119,9 @@ export function Rail({ user, collapsed, onToggle, onOpenMenu, onOpenCommand, onL
     window.addEventListener('focus', refresh);
     return () => { alive = false; window.clearInterval(timer); window.removeEventListener('focus', refresh); };
   }, []);
+
   useEffect(() => { setCounts((prev) => ({ ...prev, unread: unreadReleases })); }, [unreadReleases]);
+
   useEffect(() => () => { window.clearTimeout(flyTimer.current); window.clearTimeout(flyCloseTimer.current); window.clearTimeout(tipTimer.current); }, []);
 
   const visible = useMemo(() => ITEMS.filter((i) => !i.show || i.show(user)), [user]);
@@ -142,8 +142,8 @@ export function Rail({ user, collapsed, onToggle, onOpenMenu, onOpenCommand, onL
     const nr = aside.getBoundingClientRect();
     const ar = el.getBoundingClientRect();
     const maxTop = Math.max(12, nr.height - 430);
-    setFlyTop(Math.min(maxTop, Math.max(12, ar.top - nr.top - 6)));
-    setFlyHl(id);
+    const viewportClamp = Math.max(12, window.innerHeight - 36);
+    setFlyTop(Math.min(viewportClamp, Math.min(maxTop, Math.max(12, ar.top - nr.top - 6))));
     window.clearTimeout(tipTimer.current);
     hideTip();
     setFlyOpen(true);
@@ -179,37 +179,53 @@ export function Rail({ user, collapsed, onToggle, onOpenMenu, onOpenCommand, onL
     const sub = item.sub?.(counts);
     return (
       <>
-        <span className="nav-item-ic"><Icon name={item.icon} size={17} /></span>
-        <span className="nav-texts">
-          <span className="nav-label">{item.label}</span>
-          {sub && <span className="nav-sub">{sub}</span>}
+        <span className="flex-shrink-0 w-5 h-5"><Icon name={item.icon} size={17} /></span>
+        <span className={`flex-1 flex flex-col min-w-0${collapsed ? ' hidden' : ''}`}>
+          <span className="truncate">{item.label}</span>
+          {sub && <span className="text-xs text-muted-foreground truncate">{sub}</span>}
         </span>
-        {count && <span className="nav-count" data-count-for={item.id}>{count}</span>}
+        {count && <span className="flex-shrink-0 px-1.5 py-0.5 text-xs font-medium bg-primary/10 text-primary rounded-full">{count}</span>}
       </>
     );
   };
 
   return (
-    <aside ref={asideRef} className="rail" data-collapsed={collapsed} aria-label="Navegação principal"
-      onMouseLeave={() => { window.clearTimeout(tipTimer.current); hideTip(); if (flyOpen) scheduleFlyClose(); }}>
-      <div className="rail-brand">
-        <span className="brand-dot" aria-hidden="true" />
-        <span className="rail-brand-text">avant<strong>CRM</strong></span>
+    <aside
+      ref={asideRef}
+      className={`fixed inset-y-0 left-0 z-50 h-full border-r border-border bg-card flex flex-col transition-all duration-200 ${
+        collapsed ? 'w-16' : 'w-64'
+      } ${mobileOpen ? 'translate-x-0' : '-translate-x-full'} lg:relative lg:inset-auto lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0 lg:shrink-0`}
+      data-collapsed={collapsed}
+      aria-label="Navegação principal"
+      onMouseLeave={() => { window.clearTimeout(tipTimer.current); hideTip(); if (flyOpen) scheduleFlyClose(); }}
+    >
+      <div className="flex items-center gap-2 px-3 py-4 border-b border-border">
+        <span className="w-2 h-2 rounded-full bg-primary" aria-hidden="true" />
+        <span className={`text-sm font-bold text-foreground${collapsed ? ' hidden' : ''}`}>avant<strong>CRM</strong></span>
       </div>
-      <div className="rail-version" data-testid="rail-version" title="Versão em Closed Beta">
-        <span className="rail-version-dot" aria-hidden="true" />
+      <div className="flex items-center gap-1.5 px-3 py-2 text-xs text-muted-foreground">
+        <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" aria-hidden="true" />
         {releasesLoading ? 'Closed Beta' : releaseFeed ? `v${releaseFeed.currentVersion} · Closed Beta` : 'Closed Beta'}
       </div>
-      <button type="button" className="rail-search" data-testid="command-button" aria-label="Buscar" aria-keyshortcuts="Control+k Meta+k" onClick={onOpenCommand}>
-        <Icon name="search" size={15} /><span className="rail-search-text">Buscar…</span><kbd aria-hidden="true">Ctrl+K</kbd>
+      <button
+        type="button"
+        className="flex items-center justify-between gap-2 px-3 py-2 text-sm bg-muted rounded-lg border border-border placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent shrink-0"
+        data-testid="command-button"
+        aria-label="Buscar"
+        aria-keyshortcuts="Control+k Meta+k"
+        onClick={onOpenCommand}
+      >
+        <Icon name="search" size={15} />
+        <span className={collapsed ? 'hidden' : ''}>Buscar…</span>
+        <kbd aria-hidden="true" className={`hidden lg:inline-flex${collapsed ? ' hidden' : ''}`}>Ctrl+K</kbd>
       </button>
-      <div className="rail-scroll">
+      <div className="flex-1 overflow-y-auto px-2 py-2">
         {GROUPS.map((group) => {
           const groupItems = visible.filter((i) => i.group === group.key);
           if (!groupItems.length) return null;
           return (
-            <div className="rail-group" key={group.key}>
-              <div className="rail-group-label">{group.label}</div>
+            <div className="py-2" key={group.key}>
+              <div className="px-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">{group.label}</div>
               {groupItems.map((item) => {
                 const setRef = (el: HTMLElement | null) => { if (el) rowRefs.current.set(item.id, el); else rowRefs.current.delete(item.id); };
                 const handlers = {
@@ -219,10 +235,18 @@ export function Rail({ user, collapsed, onToggle, onOpenMenu, onOpenCommand, onL
                   onBlur: hideTip,
                 };
                 return (
-                  <NavLink key={item.id} ref={setRef} to={item.to!} {...handlers} data-testid={item.testId}
+                  <NavLink
+                    key={item.id}
+                    ref={setRef}
+                    to={item.to!}
+                    {...handlers}
+                    data-testid={item.testId}
                     aria-label={collapsed ? item.label : undefined}
                     onClick={() => { onOpenMenu(); setFlyOpen(false); }}
-                    className={`nav-item${isActive(item) ? ' is-active' : ''}`}>
+                    className={`flex items-center gap-3 px-3 py-2 text-sm font-medium text-muted-foreground rounded-lg hover:bg-accent/10 hover:text-foreground transition-colors ${
+                      isActive(item) ? 'bg-accent/10 text-accent' : ''
+                    }`}
+                  >
                     {rowContent(item)}
                   </NavLink>
                 );
@@ -231,61 +255,87 @@ export function Rail({ user, collapsed, onToggle, onOpenMenu, onOpenCommand, onL
           );
         })}
       </div>
-      <div className="rail-foot">
-        <div className="rail-user">
-          <span className="avatar" style={{ backgroundColor: user.color }} aria-hidden="true">{user.initials}</span>
-          <span className="rail-user-meta">
-            <strong>{user.name}</strong>
-            <span>{user.role.name}</span>
+      <div className="border-t border-border p-3">
+        <div className="flex items-center gap-3 px-2">
+          <span className="h-8 w-8 rounded-full text-sm font-medium flex items-center justify-center" style={{ backgroundColor: user.color }} aria-hidden="true">{user.initials}</span>
+          <span className={`flex-1 flex flex-col min-w-0${collapsed ? ' hidden' : ''}`}>
+            <strong className="truncate">{user.name}</strong>
+            <span className="text-xs text-muted-foreground truncate">{user.role.name}</span>
           </span>
-          <button type="button" className="rail-logout" data-testid="logout-button" onClick={() => { void onLogout(); }} disabled={loggingOut}
-            aria-label={loggingOut ? 'Saindo…' : 'Sair da conta'} title="Sair da conta">
+          <button
+            type="button"
+            className="shrink-0 size-8 grid place-items-center rounded-md hover:bg-destructive/10 hover:text-destructive transition-colors"
+            data-testid="logout-button"
+            onClick={() => { void onLogout(); }}
+            disabled={loggingOut}
+            aria-label={loggingOut ? 'Saindo…' : 'Sair da conta'}
+            title="Sair da conta"
+          >
             <Icon name="logout" size={16} />
           </button>
         </div>
-        <button type="button" className="rail-collapse-btn" onClick={() => { onToggle(); clearTimers(); setFlyOpen(false); hideTip(); }}
-          aria-expanded={!collapsed} aria-label={collapsed ? 'Expandir navegação' : 'Recolher navegação'}>
-          <Icon name="chevron-left" size={15} /><span className="rail-collapse-text">{collapsed ? 'Expandir' : 'Recolher'}</span>
-        </button>
+          <button
+            type="button"
+            className={`mt-2 w-full px-3 py-2 text-xs font-medium text-muted-foreground rounded-lg hover:bg-accent transition-colors${collapsed ? ' rotate-180' : ''}`}
+            onClick={() => { onToggle(); clearTimers(); setFlyOpen(false); hideTip(); }}
+            aria-expanded={!collapsed}
+            aria-label={collapsed ? 'Expandir navegação' : 'Recolher navegação'}
+          >
+            <Icon name={collapsed ? 'chevron-right' : 'chevron-left'} size={14} />
+            <span className="sr-only">{collapsed ? 'Expandir navegação' : 'Recolher navegação'}</span>
+          </button>
       </div>
 
       {collapsed && flyOpen && (
-        <div className="rail-flyout is-open" role="menu" aria-label="Menu expandido" style={{ top: flyTop }} data-testid="rail-flyout"
+        <div
+          className="fixed left-16 top-0 z-50 w-64 max-h-[calc(100dvh-24px)] overflow-y-auto bg-card border-r border-border shadow-lg"
+          role="menu"
+          aria-label="Menu expandido"
+          style={{ top: flyTop }}
+          data-testid="rail-flyout"
           onMouseEnter={() => { window.clearTimeout(flyCloseTimer.current); hideTip(); }}
-          onMouseLeave={scheduleFlyClose}>
-          <div className="fly-head">avantCRM</div>
+          onMouseLeave={scheduleFlyClose}
+        >
+          <div className="px-3 py-3 font-semibold text-foreground border-b border-border">avantCRM</div>
           {GROUPS.map((group) => {
             const groupItems = visible.filter((i) => i.group === group.key);
             if (!groupItems.length) return null;
             return (
-            <div key={group.key}>
-              <div className="fly-group">{group.label}</div>
-              {groupItems.map((item) => {
-                const count = item.count?.(counts);
-                const sub = item.sub?.(counts);
-                const active = isActive(item);
-                const globalIdx = visible.findIndex((v) => v.id === item.id);
-                const style = { '--d': `${globalIdx * 20}ms` } as React.CSSProperties;
-                return (
-                  <span key={item.id} className="rail-fly-item" style={style}>
-                    <NavLink to={item.to!} className={`fly-item${active ? ' is-active' : ''}${flyHl === item.id ? ' hl' : ''}`}
-                      onMouseEnter={() => setFlyHl(item.id)} onClick={() => { onOpenMenu(); setFlyOpen(false); }}>
-                      <span className="fly-bar" aria-hidden="true" />
-                      <span className="fly-ic"><Icon name={item.icon} size={17} /></span>
-                      <span className="fly-texts"><span className="fly-label">{item.label}</span>{sub && <span className="fly-sub">{sub}</span>}</span>
-                      {count && <span className="nav-count">{count}</span>}
-                    </NavLink>
+              <div key={group.key}>
+                <div className="px-3 py-2 text-xs font-semibold text-muted-foreground uppercase tracking-wider">{group.label}</div>
+                {groupItems.map((item) => {
+                  const count = item.count?.(counts);
+                  const sub = item.sub?.(counts);
+                  const active = isActive(item);
+                  return (
+                  <span key={item.id} className="relative">
+                  <NavLink
+                    to={item.to!}
+                    className={`flex items-center gap-3 px-3 py-2 text-sm font-medium text-muted-foreground rounded-lg hover:bg-accent/10 hover:text-foreground ${
+                      active ? 'bg-accent/10 text-accent' : ''
+                    }${flyHl === item.id ? ' hl' : ''}`}
+                    onMouseEnter={() => setFlyHl(item.id)}
+                    onClick={() => { onOpenMenu(); setFlyOpen(false); }}
+                  >
+                        <span className={`absolute left-0 top-0 h-full w-1 bg-primary rounded-r-lg${active ? '' : ' hidden'}`} aria-hidden="true" />
+                    <span className="flex-shrink-0 w-5 h-5"><Icon name={item.icon} size={17} /></span>
+                    <span className="flex-1 flex flex-col min-w-0">
+                      <span className="truncate">{item.label}</span>
+                      {sub && <span className="text-xs text-muted-foreground truncate">{sub}</span>}
+                    </span>
+                    {count && <span className="flex-shrink-0 px-1.5 py-0.5 text-xs font-medium bg-primary/10 text-primary rounded-full">{count}</span>}
+                  </NavLink>
                   </span>
-                );
-              })}
-            </div>
+                  );
+                })}
+              </div>
             );
           })}
         </div>
       )}
       {collapsed && tip && !flyOpen && (
-        <div className="rail-tooltip is-show" role="tooltip" style={{ top: tip.top }}>
-          {tip.label}{tip.count && <span className="tt-count">· {tip.count}</span>}
+        <div className="fixed left-16 z-50 px-2 py-1 text-xs bg-popover text-popover-foreground rounded shadow-lg border" role="tooltip" style={{ top: tip.top }}>
+          {tip.label}{tip.count && <span className="text-muted-foreground">· {tip.count}</span>}
         </div>
       )}
     </aside>

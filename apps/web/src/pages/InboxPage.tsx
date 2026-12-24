@@ -27,7 +27,6 @@ import {
   SCROLL_NEAR_BOTTOM_PX, CONNECTIONS_KEY,
   mediaUrl, dayLabel, mediaLabel,
 } from './inbox/inboxUtils';
-import '../styles/inbox.css';
 import type { AiAgentDto, AiChatStateDto, InboxMessageDto, InboxSyncStateDto, UnifiedConversationDto } from '@avantcrm/contracts';
 
 
@@ -484,13 +483,13 @@ export function InboxPage() {
      aria-label de ampliação vai no <figure>, nunca um segundo dialog aninhado. */
   const lightboxNode = lightbox ? (
     <Sheet open onClose={closeLightbox} title={lightbox.caption} width="full">
-      <figure className="inbox-lightbox" aria-label={`Ampliar ${lightbox.kind === 'image' ? 'imagem' : 'vídeo'}: ${lightbox.caption}`}>
+      <figure className="flex h-full flex-col items-center justify-center gap-3" aria-label={`Ampliar ${lightbox.kind === 'image' ? 'imagem' : 'vídeo'}: ${lightbox.caption}`}>
         {lightbox.kind === 'image' ? (
-          <img src={lightbox.src} alt={`Imagem enviada por ${lightbox.caption}`} className="inbox-lightbox-media" />
+          <img src={lightbox.src} alt={`Imagem enviada por ${lightbox.caption}`} className="max-h-[78vh] max-w-full rounded-lg object-contain" />
         ) : (
-          <video src={lightbox.src} controls autoPlay className="inbox-lightbox-media" aria-label={`Vídeo: ${lightbox.caption}`} />
+          <video src={lightbox.src} controls autoPlay className="max-h-[78vh] max-w-full rounded-lg" aria-label={`Vídeo: ${lightbox.caption}`} />
         )}
-        <button ref={lightboxCloseRef} type="button" className="button-quiet inbox-lightbox-close" onClick={closeLightbox} aria-label="Fechar">
+        <button ref={lightboxCloseRef} type="button" className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-border bg-card text-sm font-medium text-ink-700 transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40" onClick={closeLightbox} aria-label="Fechar">
           <Icon name="close" size={16} aria-hidden="true" />
           <span>Fechar</span>
         </button>
@@ -500,12 +499,12 @@ export function InboxPage() {
 
   if (!canMessage) {
     return (
-      <section className="inbox-page" aria-label="Caixa de entrada">
+      <section className="inbox-page flex flex-col h-full min-h-0 bg-background text-foreground overflow-hidden" aria-label="Caixa de entrada">
         <h2 className="sr-only">Caixa de entrada</h2>
-        <div className="state-panel empty-state" role="alert">
+        <div className="m-auto flex max-w-sm flex-col items-center gap-2 rounded-xl border border-border bg-subtle p-8 text-center" role="alert">
           <Icon name="warning" size={22} />
-          <h2>Sem acesso ao WhatsApp</h2>
-          <p>Seu perfil não tem permissão para ler ou enviar mensagens.</p>
+          <h2 className="text-base font-semibold text-ink-900">Sem acesso ao WhatsApp</h2>
+          <p className="text-sm text-muted-foreground">Seu perfil não tem permissão para ler ou enviar mensagens.</p>
         </div>
         {lightboxNode}
       </section>
@@ -513,7 +512,8 @@ export function InboxPage() {
   }
 
   return (
-    <section className={`inbox-page${isMobile && selectedChat ? ' sidebar-hidden' : ''}`} aria-label="Caixa de entrada">
+    <section className="inbox-page relative flex h-full min-h-0 flex-col overflow-hidden bg-background text-foreground" aria-label="Caixa de entrada">
+      <h1 className="sr-only">Caixa de entrada</h1>
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
         {liveAnnouncement}
       </div>
@@ -521,11 +521,11 @@ export function InboxPage() {
         {pollSummary}
       </div>
       {pageError && (
-        <div className="inbox-error-banner inbox-page-error" role="alert">
+        <div className="flex flex-wrap items-center gap-2 border-b border-danger-border bg-danger-bg px-4 py-2.5 text-sm text-ink-900" role="alert">
           <Icon name="warning" size={14} />
-          <strong>Não foi possível carregar os dados</strong>
-          <span>{pageError}</span>
-          <button className="button-quiet" type="button" onClick={() => void fetchConnections()}>
+          <strong className="font-semibold">Não foi possível carregar os dados</strong>
+          <span className="text-ink-700">{pageError}</span>
+          <button className="ml-auto h-8 rounded-md px-2.5 text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40" type="button" onClick={() => void fetchConnections()}>
             Tentar novamente
           </button>
         </div>
@@ -535,25 +535,25 @@ export function InboxPage() {
           saída — o link. Sem ícone de alerta: "nada criado ainda" não é erro/aviso;
           o motivo está no texto + botão. Card compacto/centralizado (CSS). */}
       {!loadingConnections && connections.length === 0 && (
-        <div className="inbox-empty">
-          <strong>Nenhuma conexão WhatsApp</strong>
-          <p>Crie uma conexão em Conexões para começar a usar a caixa de entrada.</p>
-          <Link to="/conexoes" className="button button-primary button-compact">
+        <div className="m-auto flex max-w-md flex-col items-start gap-2 rounded-xl border border-border bg-subtle p-8">
+          <strong className="text-sm font-bold text-ink-900">Nenhuma conexão WhatsApp</strong>
+          <p className="text-sm text-muted-foreground">Crie uma conexão em Conexões para começar a usar a caixa de entrada.</p>
+          <Link to="/conexoes" className="mt-1 inline-flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90">
             Criar conexão
           </Link>
         </div>
       )}
 
       {!loadingConnections && connections.length > 0 && (
-        <div className="inbox-columns">
-            <aside className="inbox-sidebar" aria-label="Conexões e conversas">
-              <header className="inbox-list-header">
-                <div className="inbox-list-title">
-                  <h2>Conversas</h2>
-                  <span className="inbox-list-count">{chatsTotal}</span>
+        <div className="flex flex-1 min-h-0 overflow-hidden">
+            <aside className={`flex-none min-w-0 w-[320px] flex-col overflow-hidden border-r border-border bg-card${isMobile ? ' flex' : ' hidden lg:flex'}${isMobile && selectedChat ? ' !hidden' : ''}`} aria-label="Conexões e conversas">
+              <header className="flex flex-none flex-col gap-2.5 border-b border-border bg-card px-3.5 pb-2.5 pt-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-lg font-semibold tracking-tight text-ink-900">Conversas</h2>
+                  <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-bold tabular-nums text-primary-foreground">{chatsTotal}</span>
                 </div>
-                <div className="inbox-search search-field">
-                  <Icon name="search" size={14} />
+                <div className="relative flex-1 min-w-0">
+                  <Icon name="search" size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
                   <label htmlFor="inbox-search" className="sr-only">Buscar conversas (Ctrl+K)</label>
                   <input
                     id="inbox-search"
@@ -561,7 +561,7 @@ export function InboxPage() {
                     type="search"
                     inputMode="search"
                     autoComplete="off"
-                    className="text-input"
+                    className="w-full rounded-lg border border-border bg-input py-2 pl-8 pr-2.5 text-sm text-ink-900 outline-none transition-colors placeholder:text-ink-400 focus:border-primary focus:ring-2 focus:ring-primary/20"
                     aria-label="Buscar conversas"
                     value={searchQuery}
                     onChange={(event) => {
@@ -570,7 +570,7 @@ export function InboxPage() {
                     }}
                   />
                 </div>
-                <div role="tablist" aria-label="Filtrar conversas" className="inbox-pills">
+                <div role="tablist" aria-label="Filtrar conversas" className="flex flex-wrap gap-1.5">
                   {([
                     { key: 'todas', label: 'Todas', count: chatsTotal },
                     { key: 'naoLidas', label: 'Não lidas', count: naoLidasCount },
@@ -585,11 +585,11 @@ export function InboxPage() {
                         role="tab"
                         aria-selected={listFilter === pill.key}
                         type="button"
-                        className="inbox-pill"
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${listFilter === pill.key ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-muted text-muted-foreground hover:border-border-strong hover:text-ink-900'}`}
                         onClick={() => setListFilter(pill.key)}
                       >
                         {pill.label}
-                        <span className="inbox-pill-count">{pill.count}</span>
+                        <span className="text-[11px] font-bold tabular-nums opacity-90">{pill.count}</span>
                       </button>
                     );
                   })}
@@ -621,19 +621,21 @@ export function InboxPage() {
               )}
             </aside>
 
-            <div className="inbox-thread">
+            <div className={`min-w-0 min-h-0 flex-1 flex-col overflow-hidden border-r border-border bg-background${isMobile && !selectedChat ? ' hidden' : ' flex'}`}>
               {!selectedChat ? (
-                <div className="state-panel empty-state inbox-thread-empty">
-                  <span className="state-icon"><Icon name="chat" size={22} /></span>
-                  <h2>Selecione uma conversa</h2>
-                  <p>Escolha um contato na lista ao lado para ver o histórico e responder.</p>
+                <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
+                  <span className="flex h-11 w-11 items-center justify-center rounded-full bg-accent text-accent-foreground"><Icon name="chat" size={22} /></span>
+                  <h2 className="text-base font-bold text-ink-900">Selecione uma conversa</h2>
+                  <p className="max-w-md text-sm text-muted-foreground">Escolha um contato na lista ao lado para ver o histórico e responder.</p>
   
                   {deepLinkErrorKey && (
-                    <div className="inbox-error-banner" role="alert">
-                      <Icon name="warning" size={14} />
-                      <strong>Conversa não encontrada</strong>
-                      <span>O link apontava para uma conversa que não existe neste canal.</span>
-                      <button className="button-quiet" type="button" onClick={dismissDeepLinkError}>
+                    <div className="flex w-full max-w-md items-start gap-2 rounded-lg border border-danger-border bg-danger-bg px-3 py-2 text-left text-sm text-ink-900" role="alert">
+                      <Icon name="warning" size={14} className="mt-0.5 flex-none" />
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <strong className="block font-semibold">Conversa não encontrada</strong>
+                        <span className="block text-ink-700">O link apontava para uma conversa que não existe neste canal.</span>
+                      </div>
+                      <button className="h-7 flex-none rounded-md px-2 text-xs font-semibold text-primary hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40" type="button" onClick={dismissDeepLinkError}>
                         Dispensar
                       </button>
                     </div>
@@ -642,10 +644,10 @@ export function InboxPage() {
                 </div>
               ) : (
                 <>
-                  <header className="inbox-thread-header">
+                  <header className="flex min-w-0 flex-none items-center gap-2.5 border-b border-border bg-card px-4 py-3">
                     {isMobile && (
                       <button
-                        className="inbox-back"
+                        className="inline-flex h-8 w-8 flex-none items-center justify-center rounded-md text-ink-700 transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                         type="button"
                         aria-label="Voltar à lista de conversas"
                         onClick={handleBack}
@@ -653,7 +655,7 @@ export function InboxPage() {
                         <Icon name="chevron-left" size={20} aria-hidden="true" />
                       </button>
                     )}
-                    <div className="inbox-thread-avatar">
+                    <div className="flex-none">
                       <InboxAvatar
                         name={selectedChat.displayName}
                         avatarUrl={selectedChat.avatarUrl}
@@ -661,9 +663,9 @@ export function InboxPage() {
                         size="md"
                       />
                     </div>
-                    <div className="inbox-thread-info">
-                      <h2 className="inbox-thread-name">{selectedChat.displayName}</h2>
-                      <div className="inbox-thread-sub">
+                    <div className="min-w-0 flex-1">
+                      <h2 className="truncate text-sm font-semibold text-ink-900">{selectedChat.displayName}</h2>
+                      <div className="truncate text-xs text-muted-foreground">
                         {selectedChat.contact
                           ? `Contato do CRM · ${selectedChat.contact.name}`
                           : selectedChat.resolvedPhone
@@ -671,11 +673,11 @@ export function InboxPage() {
                             : 'WhatsApp'}
                       </div>
                     </div>
-                    <div className="inbox-thread-meta">
+                    <div className="flex flex-none items-center gap-2">
                     {canUseAi && <AiChatControl connectionId={selectedChat.connectionId} chatId={selectedChat.chatId} agents={aiAgents} onStateChange={handleAiStateChange} />}
                     {canUseAi && selectedAiState && selectedAiState.mode !== 'off' && (
-                      <div
-                        className={`inbox-thread-ai-state${selectedAiState.processing ? ' ai-processing' : ''}${selectedAiState.mode === 'handoff' ? ' is-handoff' : ''}`}
+                      <span
+                        className={`h-2 w-2 flex-none rounded-full ${selectedAiState.mode === 'handoff' ? 'bg-warning' : selectedAiState.processing ? 'bg-primary animate-pulse' : 'bg-success'}`}
                         role="status"
                         aria-live="polite"
                         aria-label={aiStateLabel(selectedAiState)}
@@ -684,13 +686,13 @@ export function InboxPage() {
                     )}
                       <button
                         type="button"
-                        className="inbox-contact-toggle"
+                        className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-card px-2.5 text-xs font-medium text-ink-700 transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                         onClick={() => setContactPanelOpen((open) => !open)}
                         aria-expanded={contactPanelOpen}
                         aria-label="Ver dados do contato"
                       >
                         <Icon name="user" size={14} />
-                        <span className="inbox-contact-toggle-label">Contato</span>
+                        <span className="hidden sm:inline">Contato</span>
                       </button>
                     </div>
                   </header>
@@ -701,30 +703,36 @@ export function InboxPage() {
                     listVisible={!isMobile || !selectedChat}
                   />
   
-                  <div className="inbox-banner-slot" aria-hidden={!(sendError || deepLinkErrorKey || !isOnline) || undefined}>
+                  <div className="empty:hidden space-y-1.5 px-4 pt-2" aria-hidden={!(sendError || deepLinkErrorKey || !isOnline) || undefined}>
                     {!isOnline && (
-                      <div className="inbox-error-banner" role="status">
-                        <Icon name="warning" size={14} />
-                        <strong>Sem conexão</strong>
-                        <span>Polling pausado — o envio fica na fila e sai quando a rede voltar.</span>
+                      <div className="flex items-start gap-2 rounded-lg border border-border bg-warning-bg px-3 py-2 text-sm text-ink-900" role="status">
+                        <Icon name="warning" size={14} className="mt-0.5 flex-none" />
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <strong className="block font-semibold">Sem conexão</strong>
+                          <span className="block text-ink-700">Polling pausado — o envio fica na fila e sai quando a rede voltar.</span>
+                        </div>
                       </div>
                     )}
                     {sendError && (
-                      <div className="inbox-error-banner" role="alert">
-                        <Icon name="warning" size={14} />
-                        <strong>Não foi possível enviar</strong>
-                        <span>{sendError}</span>
-                        <button className="button-quiet" type="button" onClick={() => setSendError(null)}>
+                      <div className="flex items-start gap-2 rounded-lg border border-danger-border bg-danger-bg px-3 py-2 text-sm text-ink-900" role="alert">
+                        <Icon name="warning" size={14} className="mt-0.5 flex-none" />
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <strong className="block font-semibold">Não foi possível enviar</strong>
+                          <span className="block text-ink-700">{sendError}</span>
+                        </div>
+                        <button className="h-7 flex-none rounded-md px-2 text-xs font-semibold text-primary hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40" type="button" onClick={() => setSendError(null)}>
                           Dispensar
                         </button>
                       </div>
                     )}
                     {!sendError && deepLinkErrorKey && (
-                      <div className="inbox-error-banner" role="alert">
-                        <Icon name="warning" size={14} />
-                        <strong>Conversa não encontrada</strong>
-                        <span>O link apontava para uma conversa que não existe neste canal.</span>
-                        <button className="button-quiet" type="button" onClick={dismissDeepLinkError}>
+                      <div className="flex items-start gap-2 rounded-lg border border-danger-border bg-danger-bg px-3 py-2 text-sm text-ink-900" role="alert">
+                        <Icon name="warning" size={14} className="mt-0.5 flex-none" />
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <strong className="block font-semibold">Conversa não encontrada</strong>
+                          <span className="block text-ink-700">O link apontava para uma conversa que não existe neste canal.</span>
+                        </div>
+                        <button className="h-7 flex-none rounded-md px-2 text-xs font-semibold text-primary hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40" type="button" onClick={dismissDeepLinkError}>
                           Dispensar
                         </button>
                       </div>
@@ -732,7 +740,7 @@ export function InboxPage() {
                   </div>
   
                   <div
-                    className="inbox-messages"
+                    className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-3 focus-visible:outline-none"
                     ref={messagesContainerRef}
                     role="log"
                     aria-label="Mensagens da conversa"
@@ -741,47 +749,47 @@ export function InboxPage() {
                     tabIndex={0}
                     onScroll={handleMessagesScroll}
                   >
-                    <div ref={topSentinelRef} className="inbox-scroll-sentinel" aria-hidden="true" />
+                    <div ref={topSentinelRef} className="h-px w-full" aria-hidden="true" />
                     {(hasOlder || hiddenOlderCount > 0) && messages.length > 0 && (
-                      <div className="inbox-older-hint" role="status" aria-live="polite">
+                      <div className="py-1 text-center text-[11px] font-medium text-muted-foreground" role="status" aria-live="polite">
                         {loadingOlder ? 'Carregando mensagens mais antigas…' : 'Suba para carregar mensagens mais antigas'}
                       </div>
                     )}
                     {confirmDeleteId && (
-                      <div className="inbox-confirm-delete" role="alertdialog" aria-label="Confirmar apagar mensagem" aria-describedby="inbox-confirm-delete-text">
-                        <p id="inbox-confirm-delete-text">Apagar esta mensagem para todos? Ela some da conversa no WhatsApp também.</p>
-                        <div className="inbox-confirm-delete-buttons">
-                          <button type="button" className="button button-secondary button-compact" onClick={() => setConfirmDeleteId(null)}>Cancelar</button>
-                          <button type="button" className="button button-danger button-compact" disabled={deletingId === confirmDeleteId} onClick={() => void handleDeleteMessage(confirmDeleteId)}>
+                      <div className="mb-3 rounded-xl border border-danger-border bg-danger-bg p-3" role="alertdialog" aria-label="Confirmar apagar mensagem" aria-describedby="inbox-confirm-delete-text">
+                        <p id="inbox-confirm-delete-text" className="text-sm text-ink-900">Apagar esta mensagem para todos? Ela some da conversa no WhatsApp também.</p>
+                        <div className="mt-2 flex justify-end gap-2">
+                          <button type="button" className="inline-flex h-8 items-center rounded-md border border-border bg-card px-2.5 text-xs font-medium text-ink-700 transition-colors hover:bg-hover" onClick={() => setConfirmDeleteId(null)}>Cancelar</button>
+                          <button type="button" className="inline-flex h-8 items-center rounded-md bg-danger px-2.5 text-xs font-medium text-danger-foreground transition-colors hover:bg-danger/90 disabled:opacity-50" disabled={deletingId === confirmDeleteId} onClick={() => void handleDeleteMessage(confirmDeleteId)}>
                             {deletingId === confirmDeleteId ? 'Apagando…' : 'Apagar para todos'}
                           </button>
                         </div>
                       </div>
                     )}
                     {loadingMessages && messages.length === 0 && (
-                      <div className="state-panel" role="status" style={{ padding: '32px 12px' }}>
-                        <div className="inbox-skeleton-row" aria-hidden="true" />
-                        <div className="inbox-skeleton-row" aria-hidden="true" />
-                        <p>Carregando mensagens…</p>
+                      <div className="flex flex-col py-6" role="status">
+                        <div className="mb-2 h-[90px] animate-pulse rounded-xl bg-muted" aria-hidden="true" />
+                        <div className="mb-2 h-[90px] animate-pulse rounded-xl bg-muted" aria-hidden="true" />
+                        <p className="text-center text-sm text-muted-foreground">Carregando mensagens…</p>
                       </div>
                     )}
                     {!loadingMessages && messages.length === 0 && (
-                      <div className="state-panel empty-state" style={{ padding: '24px 0', textAlign: 'center', margin: '0 14px' }}>
-                        <span className="state-icon"><Icon name="chat" size={20} /></span>
-                        <strong>Nenhuma mensagem ainda</strong>
-                        <p>Seja o primeiro a enviar uma mensagem nesta conversa.</p>
+                      <div className="mx-auto flex flex-col items-center gap-1.5 py-8 text-center">
+                        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-accent text-accent-foreground"><Icon name="chat" size={20} /></span>
+                        <strong className="text-sm font-semibold text-ink-900">Nenhuma mensagem ainda</strong>
+                        <p className="text-sm text-muted-foreground">Seja o primeiro a enviar uma mensagem nesta conversa.</p>
                       </div>
                     )}
                     {visibleMessages.map((message, messageIndex) => {
                       const dayLabelText = dayLabels.get(message.id) ?? null;
                       const showAvatar = !message.fromMe && (!message.sender?.name || message.type === 'system');
                       return (
-                        <div key={`msg-${message.id}`} className="message-wrapper">
+                        <div key={`msg-${message.id}`} className="flex flex-col">
                           {dayLabelText ? (
-                            <div className="inbox-day">
-                              <div className="inbox-day-line" />
-                              <span className="inbox-day-label">{dayLabelText}</span>
-                              <div className="inbox-day-line" />
+                            <div className="my-2 flex items-center gap-2.5">
+                              <div className="h-px flex-1 bg-border" />
+                              <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{dayLabelText}</span>
+                              <div className="h-px flex-1 bg-border" />
                             </div>
                           ) : null}
                           <MessageBubble
@@ -808,7 +816,7 @@ export function InboxPage() {
                         </div>
                       );
                     })}
-                    <div ref={bottomSentinelRef} className="inbox-scroll-sentinel" aria-hidden="true" />
+                    <div ref={bottomSentinelRef} className="h-px w-full" aria-hidden="true" />
                     <div ref={messagesEndRef} />
                   </div>
   
@@ -840,7 +848,7 @@ export function InboxPage() {
             </div>
 
             {selectedChat && contactPanelOpen && !isMobile && (
-              <div className="inbox-panel">
+              <div className="flex-none w-[300px] min-w-0 overflow-y-auto border-l border-border bg-card">
                 <InboxContactPanel
                   chat={selectedChat}
                   connection={selectedChatConnection}

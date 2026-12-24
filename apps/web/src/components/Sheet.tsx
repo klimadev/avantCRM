@@ -32,10 +32,10 @@ interface SheetProps {
    radius 0. Mobile <768px: bottom-sheet 100dvw colado embaixo, altura por
    snap (collapsed/half/full em dvh), ALÇA primeiro no topo (header abaixo). */
 const WIDTH_CLASSES: Record<SheetWidth, string> = {
-  sm: 'sheet-width-sm',
-  md: 'sheet-width-md',
-  lg: 'sheet-width-lg',
-  full: 'sheet-width-full',
+  sm: 'sheet-width-sm w-full md:max-w-[400px]',
+  md: 'sheet-width-md w-full md:max-w-[480px]',
+  lg: 'sheet-width-lg w-full md:max-w-[600px]',
+  full: 'sheet-width-full w-dvw h-dvh max-w-none rounded-none',
 };
 
 const SNAP_HEIGHT: Record<SnapPoint, number> = {
@@ -283,7 +283,7 @@ export function Sheet({ open, onClose, title, subtitle, children, footer, testId
         : isMobile
           ? 'translateY(0px)'
           : 'translateX(0px)';
-  const transitionDuration = visible ? 'var(--sheet-enter)' : 'var(--sheet-exit)';
+  const transitionDuration = visible ? '200ms' : '150ms';
 
   /* Portal p/ document.body: montado dentro de .team-tabpanel (contain:
      layout paint) o `fixed` ancorava na aba — deslocado/clipado, footer fora
@@ -291,14 +291,14 @@ export function Sheet({ open, onClose, title, subtitle, children, footer, testId
   return createPortal(
     <>
       <div
-        className="sheet-scrim"
+        className="fixed inset-0 z-40 bg-foreground/40 backdrop-blur-[2px]"
         aria-hidden="true"
         onClick={(event) => {
           if (event.target === event.currentTarget && !dismissDisabledRef.current) onClose();
         }}
         style={{
           opacity: visible ? 1 : 0,
-          transition: reducedMotion ? 'none' : 'opacity var(--sheet-enter) var(--ease-out-expo)',
+          transition: reducedMotion ? 'none' : 'opacity 200ms cubic-bezier(0.19, 1, 0.22, 1)',
         }}
       />
       {/* Intenção do painel: superfície clara única do app (--bg-surface + --ink-*).
@@ -312,7 +312,7 @@ export function Sheet({ open, onClose, title, subtitle, children, footer, testId
         role="dialog"
         aria-modal="true"
         aria-labelledby={`sheet-title-${sheetTitleId}`}
-        className={`sheet-panel ${WIDTH_CLASSES[width]} ${isMobile ? 'sheet-panel-mobile' : 'sheet-panel-desktop'}`}
+        className={`${WIDTH_CLASSES[width]} ${isMobile ? 'sheet-panel-mobile fixed inset-x-0 bottom-0 rounded-t-2xl z-50 bg-background flex flex-col' : 'sheet-panel-desktop fixed inset-y-0 right-0 h-dvh rounded-l-2xl bg-background flex flex-col shadow-lg'}`}
         data-snap={snap}
         data-testid={testId}
         style={{
@@ -321,7 +321,7 @@ export function Sheet({ open, onClose, title, subtitle, children, footer, testId
              conteúdo). Mobile: altura do snap em dvh (full = 100dvh sempre). */
           height: isMobile ? (width === 'full' ? '100dvh' : `${SNAP_HEIGHT[snap]}dvh`) : undefined,
           transform,
-          transition: reducedMotion || dragging ? 'none' : `transform ${transitionDuration} var(--ease-out-expo), opacity ${transitionDuration} var(--ease-out-expo)`,
+          transition: reducedMotion || dragging ? 'none' : `transform ${transitionDuration} cubic-bezier(0.19, 1, 0.22, 1), opacity ${transitionDuration} cubic-bezier(0.19, 1, 0.22, 1)`,
           opacity: visible ? 1 : 0,
         }}
       >
@@ -331,10 +331,10 @@ export function Sheet({ open, onClose, title, subtitle, children, footer, testId
             decorativa p/ foco (aria-hidden, sem tabIndex); o drag/snap fica
             nela e o X ≥44px vive no header abaixo. */}
         {isMobile && width !== 'full' && (
-          <div
-            className="sheet-handle"
-            data-testid="sheet-handle"
-            aria-hidden="true"
+        <div
+          className="absolute top-0 inset-x-0 z-10 flex items-center justify-center h-6 cursor-grab touch-none"
+          data-testid="sheet-handle"
+          aria-hidden="true"
             onTouchStart={handleDragStart}
             onTouchMove={handleDragMove}
             onTouchEnd={handleDragEnd}
@@ -343,17 +343,17 @@ export function Sheet({ open, onClose, title, subtitle, children, footer, testId
             onMouseUp={handleDragEnd}
             onMouseLeave={handleDragEnd}
           >
-            <span className="sheet-handle-bar" />
+            <span className="h-1.5 w-12 rounded-full bg-border-strong" />
           </div>
         )}
-        <div className="sheet-header">
-          <div className="sheet-header-copy">
-            <h2 id={`sheet-title-${sheetTitleId}`} className="sheet-title">{title}</h2>
-            {subtitle && <p className="sheet-subtitle">{subtitle}</p>}
+        <div className="flex items-start justify-between gap-4 px-5 pt-4 pb-3 border-b border-border">
+          <div className="min-w-0">
+            <h2 id={`sheet-title-${sheetTitleId}`} className="text-lg font-bold text-foreground leading-6">{title}</h2>
+            {subtitle && <p className="text-xs text-muted-foreground mt-0.5">{subtitle}</p>}
           </div>
           <button
             type="button"
-            className="icon-button sheet-close"
+            className="shrink-0 size-10 rounded-md inline-flex items-center justify-center text-muted-foreground hover:bg-hover hover:text-foreground transition-colors disabled:opacity-50"
             onClick={requestClose}
             disabled={dismissDisabled}
             aria-label="Fechar"
@@ -361,8 +361,8 @@ export function Sheet({ open, onClose, title, subtitle, children, footer, testId
             <Icon name="close" size={20} />
           </button>
         </div>
-        <div className="sheet-body">{children}</div>
-        {footer ? <div className="sheet-footer">{footer}</div> : null}
+        <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4">{children}</div>
+        {footer ? <div className="shrink-0 border-t border-border px-5 py-4 bg-background" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>{footer}</div> : null}
       </div>
     </>,
     document.body,

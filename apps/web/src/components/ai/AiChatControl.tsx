@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { AiAgentDto, AiChatStateDto } from '@avantcrm/contracts';
 import { Icon } from '../Icon';
+import { Button } from '@/components/ui/button';
 import { errorMessage } from '../../lib/api';
 import { fetchChatState, setChatMode } from './aiApi';
 
@@ -109,18 +110,18 @@ export function AiChatControl({
   }
 
   return (
-    <div className="ai-chat-control">
+    <div className="relative flex flex-col items-stretch gap-1 min-w-0">
       {error && !state ? (
         <>
-          <p className="followup-error" role="alert">{error}</p>
-          <button type="button" className="button button-secondary button-compact" disabled={busy} onClick={() => void load()}>
+          <p className="text-destructive text-xs font-medium" role="alert">{error}</p>
+          <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void load()}>
             Tentar novamente
-          </button>
+          </Button>
         </>
       ) : (
         <>
           <select
-            className="text-input ai-mode-select"
+            className="text-input w-[min(220px,42vw)] min-w-0 text-[12.5px]"
             aria-label="Modo da conversa: humano ou agente de IA"
             title={handoff && state?.handoffReason ? `IA pediu humano: ${state.handoffReason}` : 'Humano ou agente de IA nesta conversa'}
             value={value}
@@ -131,20 +132,20 @@ export function AiChatControl({
             {enabledAgents.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select>
           {enabledAgents.length === 0 && state && (
-            <span className="ai-chat-noagent">Sem agente habilitado — <Link to="/team">criar em Equipe</Link></span>
+            <span className="text-xs text-ink-500 whitespace-nowrap">Sem agente habilitado — <Link to="/team">criar em Equipe</Link></span>
           )}
         </>
       )}
-      {error && state && <p className="followup-error" role="alert">{error}</p>}
+      {error && state && <p className="text-destructive text-xs font-medium" role="alert">{error}</p>}
       {currentAgent && !currentAgent.hasKnowledge && (
-        <p className="field-hint ai-chat-hint" role="note">Sem base de conhecimento — recomendado enviar em Equipe › Agentes de IA. A IA funciona sem ela.</p>
+        <p className="text-xs text-muted-foreground" role="note">Sem base de conhecimento — recomendado enviar em Equipe › Agentes de IA. A IA funciona sem ela.</p>
       )}
       {handoff && state?.handoffReason && (
-        <div className="ai-handoff-banner ai-chat-handoff" role="status">
+        <div className="absolute top-[calc(100%+8px)] left-0 right-0 z-30 flex items-center gap-2 flex-wrap p-2 px-3 rounded-lg border border-orange-500/40 bg-orange-500/14 text-[12.5px]" role="status">
           <Icon name="spark" size={14} />
           <span>IA pediu humano: {state.handoffReason}</span>
-          <span className="spacer" />
-          <button type="button" className="button button-primary button-compact" disabled={busy} onClick={() => { setPendingValue(HUMAN_VALUE); void apply('human'); }}>Assumir</button>
+          <span className="flex-1" />
+          <Button type="button" size="sm" disabled={busy} onClick={() => { setPendingValue(HUMAN_VALUE); void apply('human'); }}>Assumir</Button>
         </div>
       )}
     </div>

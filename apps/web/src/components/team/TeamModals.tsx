@@ -5,6 +5,7 @@ import { useAuth } from '../../auth/auth-context';
 import { errorMessage } from '../../lib/api';
 import { Icon } from '../Icon';
 import { Sheet } from '../Sheet';
+import { Button } from '@/components/ui/button';
 import { formatDataScope } from '../../lib/format';
 
 /* Contrato de Sheets: formulários curtos em Sheet md com rodapé fixo fora do
@@ -35,15 +36,30 @@ export function CreateTeamModal({ members, onClose, onSubmit }: { members: Membe
 
   const formId = useId();
   return <Sheet open onClose={onClose} title="Nova equipe" subtitle="Organize os membros e defina um responsável pela equipe." width="md" dismissDisabled={submitting} footer={<>
-    <button type="button" className="button button-secondary" onClick={onClose} disabled={submitting}>Cancelar</button>
-    <button type="submit" form={formId} className="button button-primary" disabled={submitting || name.trim().length < 2}>{submitting ? <><span className="button-spinner" aria-hidden="true" />Criando…</> : <><Icon name="plus" size={15} aria-hidden="true" />Criar equipe</>}</button>
-  </>}><form id={formId} className="team-modal-form" onSubmit={(event) => { void handleSubmit(event); }}>
-    {error && <div className="form-error" role="alert"><Icon name="warning" size={16} />{error}</div>}
-    <label className="field"><span>Nome da equipe</span><input className="text-input" required minLength={2} maxLength={80} value={name} onChange={(event) => setName(event.target.value)} disabled={submitting} placeholder="Ex.: Vendas Enterprise" /></label>
-    <label className="field"><span>Descrição</span><textarea className="text-input team-textarea" maxLength={200} rows={3} value={desc} onChange={(event) => setDesc(event.target.value)} disabled={submitting} placeholder="Atuação e responsabilidades da equipe" /></label>
-    <div className="team-form-row">
-      <label className="field"><span>Cor de identificação</span><span className="team-color-input"><input type="color" value={color} onChange={(event) => setColor(event.target.value)} disabled={submitting} /><code>{color.toUpperCase()}</code></span></label>
-      <label className="field"><span>Gerente</span><select className="text-input" value={managerId} onChange={(event) => setManagerId(event.target.value)} disabled={submitting}><option value="">Sem gerente</option>{members.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}</select></label>
+    <Button variant="outline" type="button" onClick={onClose} disabled={submitting}>Cancelar</Button>
+    <Button type="submit" form={formId} disabled={submitting || name.trim().length < 2}>{submitting ? <><span className="animate-spin h-4 w-4 border-2 border-current rounded-full border-b-transparent" aria-hidden="true" />Criando…</> : <><Icon name="plus" size={15} aria-hidden="true" />Criar equipe</>}</Button>
+  </>}><form id={formId} className="space-y-4" onSubmit={(event) => { void handleSubmit(event); }}>
+    {error && <div className="text-xs text-destructive mb-2 border border-destructive/20 bg-destructive/5 px-2 py-1 rounded-md" role="alert"><Icon name="warning" size={16} />{error}</div>}
+    <div className="flex items-center gap-2">
+      <label className="text-xs font-medium text-ink-900">Nome da equipe</label>
+      <input className="text-input border border-border rounded-lg px-3 py-2 text-sm w-full bg-background" required minLength={2} maxLength={80} value={name} onChange={(event) => setName(event.target.value)} disabled={submitting} placeholder="Ex.: Vendas Enterprise" />
+    </div>
+    <div className="flex items-center gap-2">
+      <label className="text-xs font-medium text-ink-900">Descrição</label>
+      <textarea className="text-input border border-border rounded-lg px-3 py-2 text-sm w-full bg-background" maxLength={200} rows={3} value={desc} onChange={(event) => setDesc(event.target.value)} disabled={submitting} placeholder="Atuação e responsabilidades da equipe" />
+    </div>
+    <div className="grid grid-cols-2 gap-4">
+      <div className="flex items-center gap-2">
+        <label className="text-xs font-medium text-ink-900">Cor de identificação</label>
+        <div className="relative flex items-center gap-2">
+          <input type="color" value={color} onChange={(event) => setColor(event.target.value)} disabled={submitting} />
+          <span className="text-xs font-mono text-muted-foreground">{color.toUpperCase()}</span>
+        </div>
+      </div>
+      <div className="flex items-center gap-2">
+        <label className="text-xs font-medium text-ink-900">Gerente</label>
+        <select className="text-input border border-border rounded-lg px-3 py-2 text-sm bg-background" value={managerId} onChange={(event) => setManagerId(event.target.value)} disabled={submitting}><option value="">Sem gerente</option>{members.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}</select>
+      </div>
     </div>
   </form></Sheet>;
 }
@@ -80,20 +96,35 @@ export function EditMemberDrawer({ member, roles, teams, canManageRoles, canMana
 
   const formId = useId();
   return <Sheet open onClose={onClose} title={member.name} subtitle="Editar membro" width="md" dismissDisabled={submitting} footer={<>
-    <button type="button" className="button button-secondary" onClick={onClose} disabled={submitting}>Cancelar</button>
-    <button type="submit" form={formId} className="button button-primary" disabled={submitting || !roleId || !teamId}>{submitting ? <><span className="button-spinner" aria-hidden="true" />Salvando…</> : <><Icon name="check" size={15} aria-hidden="true" />Salvar alterações</>}</button>
-  </>}><form id={formId} className="team-modal-form team-member-form" onSubmit={(event) => { void handleSubmit(event); }}>
-    <div className="team-edit-member-summary"><span className="avatar" style={{ backgroundColor: member.color }}>{member.initials}</span><div><strong>{member.name}</strong><span>{member.email}</span></div></div>
-    {error && <div className="form-error" role="alert"><Icon name="warning" size={16} />{error}</div>}
-    <label className="field"><span>Equipe</span><select className="text-input" required value={teamId} onChange={(event) => setTeamId(event.target.value)} disabled={submitting || !teams.length}>{teams.map((team) => <option value={team.id} key={team.id}>{team.name}</option>)}</select></label>
-    <label className="field"><span>Cargo</span><select className="text-input" required value={roleId} onChange={(event) => setRoleId(event.target.value)} disabled={submitting || !canManageRoles || !delegableRoles.length}>{delegableRoles.map((role) => <option value={role.id} key={role.id}>{role.name} · {formatDataScope(role.dataScope)}</option>)}</select></label>
+    <Button variant="outline" type="button" onClick={onClose} disabled={submitting}>Cancelar</Button>
+    <Button type="submit" form={formId} disabled={submitting || !roleId || !teamId}>{submitting ? <><span className="animate-spin h-4 w-4 border-2 border-current rounded-full border-b-transparent" aria-hidden="true" />Salvando…</> : <><Icon name="check" size={15} aria-hidden="true" />Salvar alterações</>}</Button>
+  </>}><form id={formId} className="space-y-4" onSubmit={(event) => { void handleSubmit(event); }}>
+    <div className="flex items-center gap-3">
+      <span className="h-8 w-8 rounded-full flex items-center justify-center text-xs font-bold text-ink-950" style={{ backgroundColor: member.color }}>{member.initials}</span>
+      <div>
+        <strong className="text-ink-900">{member.name}</strong>
+        <span className="text-xs text-muted-foreground">{member.email}</span>
+      </div>
+    </div>
+    {error && <div className="text-xs text-destructive mb-2 border border-destructive/20 bg-destructive/5 px-2 py-1 rounded-md" role="alert"><Icon name="warning" size={16} />{error}</div>}
+    <div className="flex items-center gap-2">
+      <label className="text-xs font-medium text-ink-900">Equipe</label>
+      <select className="text-input border border-border rounded-lg px-3 py-2 text-sm bg-background" required value={teamId} onChange={(event) => setTeamId(event.target.value)} disabled={submitting || !teams.length}>{teams.map((team) => <option value={team.id} key={team.id}>{team.name}</option>)}</select>
+    </div>
+    <div className="flex items-center gap-2">
+      <label className="text-xs font-medium text-ink-900">Cargo</label>
+      <select className="text-input border border-border rounded-lg px-3 py-2 text-sm bg-background" required value={roleId} onChange={(event) => setRoleId(event.target.value)} disabled={submitting || !canManageRoles || !delegableRoles.length}>{delegableRoles.map((role) => <option value={role.id} key={role.id}>{role.name} · {formatDataScope(role.dataScope)}</option>)}</select>
+    </div>
     {canManageSuperAdmin && (
       <>
-        <label className="field"><span>Superadmin da plataforma</span><input type="checkbox" checked={isSuperAdmin} onChange={(event) => setIsSuperAdmin(event.target.checked)} disabled={submitting} /></label>
-        <p className="field-hint">Concede ou revoga o status de superadmin da plataforma. Não é possível deixar a plataforma sem nenhum superadmin.</p>
+        <div className="flex items-center gap-2">
+          <label className="text-xs font-medium text-ink-900">Superadmin da plataforma</label>
+          <input type="checkbox" checked={isSuperAdmin} onChange={(event) => setIsSuperAdmin(event.target.checked)} disabled={submitting} />
+        </div>
+        <p className="text-xs text-muted-foreground">Concede ou revoga o status de superadmin da plataforma. Não é possível deixar a plataforma sem nenhum superadmin.</p>
       </>
     )}
-    <p className="field-hint">O cargo altera o nível e o escopo de dados do membro. A equipe define sua lotação e sua hierarquia.</p>
+    <p className="text-xs text-muted-foreground">O cargo altera o nível e o escopo de dados do membro. A equipe define sua lotação e sua hierarquia.</p>
   </form></Sheet>;
 }
 
@@ -135,22 +166,40 @@ export function InviteMemberModal({ roles, teams, onClose, onSubmit }: { roles: 
 
   const formId = useId();
   return <Sheet open onClose={onClose} title={createdInvite ? 'Convite criado' : 'Convidar membro'} subtitle={createdInvite ? undefined : 'O convite gera um link individual para entrada na equipe.'} width="md" dismissDisabled={submitting} footer={createdInvite ? <>
-    <button type="button" className="button button-secondary" onClick={() => { void copyCreatedLink(); }}><Icon name={copied ? 'check' : 'copy'} size={15} aria-hidden="true" />{copied ? 'Link copiado' : 'Copiar link'}</button>
-    <button type="button" className="button button-primary" onClick={onClose}>Concluir</button>
+    <Button variant="outline" type="button" onClick={() => { void copyCreatedLink(); }}><Icon name={copied ? 'check' : 'copy'} size={15} aria-hidden="true" />{copied ? 'Link copiado' : 'Copiar link'}</Button>
+    <Button type="button" onClick={onClose}>Concluir</Button>
   </> : <>
-    <button type="button" className="button button-secondary" onClick={onClose} disabled={submitting}>Cancelar</button>
-    <button type="submit" form={formId} className="button button-primary" disabled={submitting || !roleId || !teamId}>{submitting ? <><span className="button-spinner" aria-hidden="true" />Criando…</> : <><Icon name="mail" size={15} aria-hidden="true" />Gerar convite</>}</button>
+    <Button variant="outline" type="button" onClick={onClose} disabled={submitting}>Cancelar</Button>
+    <Button type="submit" form={formId} disabled={submitting || !roleId || !teamId}>{submitting ? <><span className="animate-spin h-4 w-4 border-2 border-current rounded-full border-b-transparent" aria-hidden="true" />Criando…</> : <><Icon name="mail" size={15} aria-hidden="true" />Gerar convite</>}</Button>
   </>}>
-    {createdInvite ? <div className="team-modal-form">
-      <div className="team-invite-success"><span><Icon name="check" size={20} /></span><div><strong>Convite criado para {createdInvite.email}</strong><p>Compartilhe o link abaixo para concluir o cadastro.</p></div></div>
-      {error && <div className="form-error" role="alert"><Icon name="warning" size={16} />{error}</div>}
-      <label className="field"><span>Link de acesso</span><input className="text-input team-invite-link" readOnly value={`${window.location.origin}${import.meta.env.BASE_URL}entrar/${createdInvite.token}`} onFocus={(event) => event.currentTarget.select()} /></label>
-    </div> : <form id={formId} className="team-modal-form" onSubmit={(event) => { void handleSubmit(event); }}>
-      {error && <div className="form-error" role="alert"><Icon name="warning" size={16} />{error}</div>}
-      <label className="field"><span>E-mail do colaborador</span><input className="text-input" type="email" required maxLength={254} autoComplete="off" value={email} onChange={(event) => setEmail(event.target.value)} disabled={submitting} placeholder="nome@empresa.com.br" /></label>
-      <label className="field"><span>Cargo</span><select className="text-input" required value={roleId} onChange={(event) => setRoleId(event.target.value)} disabled={submitting || !delegableRoles.length}>{delegableRoles.map((role) => <option value={role.id} key={role.id}>{role.name} · {formatDataScope(role.dataScope)}</option>)}</select></label>
-      <label className="field"><span>Equipe</span><select className="text-input" required value={teamId} onChange={(event) => setTeamId(event.target.value)} disabled={submitting || !teams.length}>{teams.map((team) => <option value={team.id} key={team.id}>{team.name}</option>)}</select></label>
-      {(!delegableRoles.length || !teams.length) && <p className="field-hint">Cadastre ao menos uma equipe e um cargo antes de criar um convite.</p>}
+    {createdInvite ? <div className="space-y-3">
+      <div className="flex items-center gap-3">
+        <span className="h-8 w-8 rounded bg-success-bg text-success-foreground flex items-center justify-center"><Icon name="check" size={20} /></span>
+        <div>
+          <strong className="text-ink-900">Convite criado para {createdInvite.email}</strong>
+          <p className="text-xs text-muted-foreground">Compartilhe o link abaixo para concluir o cadastro.</p>
+        </div>
+      </div>
+      {error && <div className="text-xs text-destructive mb-2 border border-destructive/20 bg-destructive/5 px-2 py-1 rounded-md" role="alert"><Icon name="warning" size={16} />{error}</div>}
+      <div className="flex items-center gap-2">
+        <label className="text-xs font-medium text-ink-900">Link de acesso</label>
+        <input className="text-input border border-border rounded-lg px-3 py-2 text-sm w-full bg-background" readOnly value={`${window.location.origin}${import.meta.env.BASE_URL}entrar/${createdInvite.token}`} onFocus={(event) => event.currentTarget.select()} />
+      </div>
+    </div> : <form id={formId} className="space-y-3" onSubmit={(event) => { void handleSubmit(event); }}>
+      {error && <div className="text-xs text-destructive mb-2 border border-destructive/20 bg-destructive/5 px-2 py-1 rounded-md" role="alert"><Icon name="warning" size={16} />{error}</div>}
+      <div className="flex items-center gap-2">
+        <label className="text-xs font-medium text-ink-900">E-mail do colaborador</label>
+        <input className="text-input border border-border rounded-lg px-3 py-2 text-sm w-full bg-background" type="email" required maxLength={254} autoComplete="off" value={email} onChange={(event) => setEmail(event.target.value)} disabled={submitting} placeholder="nome@empresa.com.br" />
+      </div>
+      <div className="flex items-center gap-2">
+        <label className="text-xs font-medium text-ink-900">Cargo</label>
+        <select className="text-input border border-border rounded-lg px-3 py-2 text-sm bg-background" required value={roleId} onChange={(event) => setRoleId(event.target.value)} disabled={submitting || !delegableRoles.length}>{delegableRoles.map((role) => <option value={role.id} key={role.id}>{role.name} · {formatDataScope(role.dataScope)}</option>)}</select>
+      </div>
+      <div className="flex items-center gap-2">
+        <label className="text-xs font-medium text-ink-900">Equipe</label>
+        <select className="text-input border border-border rounded-lg px-3 py-2 text-sm bg-background" required value={teamId} onChange={(event) => setTeamId(event.target.value)} disabled={submitting || !teams.length}>{teams.map((team) => <option value={team.id} key={team.id}>{team.name}</option>)}</select>
+      </div>
+      {(!delegableRoles.length || !teams.length) && <p className="text-xs text-muted-foreground">Cadastre ao menos uma equipe e um cargo antes de criar um convite.</p>}
     </form>}
   </Sheet>;
 }

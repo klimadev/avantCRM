@@ -1,3 +1,4 @@
+"use client";
 import { useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { useAuth } from '../auth/auth-context';
@@ -8,7 +9,9 @@ import { AuditTab } from '../components/platform/AuditTab';
 import { FinanceTab } from '../components/platform/FinanceTab';
 import { InvitesTab } from '../components/platform/InvitesTab';
 import { TenantsTab } from '../components/platform/TenantsTab';
-import '../styles/platform.css';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardTitle, CardDescription } from '@/components/ui/card';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 
 const tabs = [
   { id: 'finance', label: 'Financeiro SaaS', icon: 'analytics' },
@@ -31,7 +34,7 @@ export function PlatformConsolePage() {
     setActionError(null);
     try {
       await apiRequest('/api/platform/impersonate', { method: 'POST', body: { tenantId } });
-      retry();
+      void retry();
     } catch (reason) {
       setActionError(errorMessage(reason));
     } finally {
@@ -43,8 +46,8 @@ export function PlatformConsolePage() {
     setLeavingImpersonation(true);
     setActionError(null);
     try {
-      await apiRequest('/api/platform/impersonate', { method: 'DELETE' });
-      retry();
+      await apiRequest('/api/platform/impersonate/stop', { method: 'POST' });
+      void retry();
     } catch (reason) {
       setActionError(errorMessage(reason));
     } finally {
@@ -69,58 +72,82 @@ export function PlatformConsolePage() {
   if (!user) return null;
   if (!user.isSuperAdmin) {
     return (
-      <section className="platform-restricted" role="alert">
-        <span className="state-icon"><Icon name="lock" size={23} /></span>
-        <h2>Acesso restrito ao super admin</h2>
-        <p>O console SaaS reúne dados financeiros e administrativos de todas as empresas clientes. Sua conta não tem permissão para acessá-lo.</p>
-      </section>
+      <Card className="min-h-[320px] flex items-center justify-center p-8">
+        <CardContent className="flex flex-col items-center gap-4 text-center max-w-md">
+          <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-muted">
+            <Icon name="lock" size={23} className="text-muted-foreground" />
+          </div>
+          <div>
+            <CardTitle className="text-lg">Acesso restrito ao super admin</CardTitle>
+            <CardDescription className="text-base">
+              O console SaaS reúne dados financeiros e administrativos de todas as empresas clientes. Sua conta não tem permissão para acessá-lo.
+            </CardDescription>
+          </div>
+        </CardContent>
+      </Card>
     );
   }
 
   return (
-    <div className="platform-console">
+    <div className="space-y-4">
       {user.impersonatedTenantId && (
-        <section className="impersonation-banner" aria-label="Impersonação ativa">
-          <span className="impersonation-icon"><Icon name="eye" size={18} /></span>
-          <div><strong>Impersonação ativa</strong><p>Você está acessando o workspace de uma empresa cliente. As ações ficam registradas na auditoria.</p></div>
-          <button className="button button-secondary button-compact" type="button" onClick={() => { void stopImpersonation(); }} disabled={leavingImpersonation}>
-            {leavingImpersonation ? <span className="button-spinner dark" /> : <Icon name="logout" size={14} />}
-            {leavingImpersonation ? 'Saindo…' : 'Sair da impersonação'}
-          </button>
-        </section>
+        <Card className="bg-orange-50 border-orange-200">
+          <CardContent className="flex items-center gap-3 p-3">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-orange-600">
+              <Icon name="eye" size={18} />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="font-medium text-sm text-orange-700">Impersonação ativa</p>
+              <p className="text-xs text-orange-600">Você está acessando o workspace de uma empresa cliente. As ações ficam registradas na auditoria.</p>
+            </div>
+            <Button variant="secondary" size="sm" onClick={() => { void stopImpersonation(); }} disabled={leavingImpersonation}>
+              {leavingImpersonation ? <span className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" /> : <Icon name="logout" size={14} className="mr-1" />}
+              {leavingImpersonation ? 'Saindo…' : 'Sair da impersonação'}
+            </Button>
+          </CardContent>
+        </Card>
       )}
-      {actionError && <div className="inline-error" role="alert"><span>{actionError}</span><button type="button" onClick={() => setActionError(null)}>Dispensar</button></div>}
 
-      <nav className="platform-tabs" aria-label="Seções do console SaaS" role="tablist">
-        {tabs.map((tab, index) => (
-          <button
-            key={tab.id}
-            id={`platform-tab-${tab.id}`}
-            className={activeTab === tab.id ? 'is-active' : ''}
-            type="button"
-            role="tab"
-            aria-selected={activeTab === tab.id}
-            aria-controls={`platform-panel-${tab.id}`}
-            tabIndex={activeTab === tab.id ? 0 : -1}
-            onClick={() => setActiveTab(tab.id)}
-            onKeyDown={(event) => handleTabKeyDown(event, index)}
-          >
-            <Icon name={tab.icon} size={16} /><span>{tab.label}</span>
-          </button>
-        ))}
-      </nav>
+      {actionError && (
+        <Card className="bg-red-50 border-red-200">
+          <CardContent className="flex items-center justify-between p-3">
+            <span className="text-sm text-red-700">{actionError}</span>
+            <Button variant="ghost" size="sm" onClick={() => setActionError(null)}>
+              Dispensar
+            </Button>
+          </CardContent>
+        </Card>
+      )}
 
-      <section
-        id={`platform-panel-${activeTab}`}
-        className="platform-tab-panel"
-        role="tabpanel"
-        aria-labelledby={`platform-tab-${activeTab}`}
-      >
-        {activeTab === 'finance' && <FinanceTab />}
-        {activeTab === 'tenants' && <TenantsTab onImpersonate={startImpersonation} impersonationTarget={impersonationTarget} activeTenantId={user.impersonatedTenantId} onOpenInvites={() => setActiveTab('invites')} />}
-        {activeTab === 'invites' && <InvitesTab />}
-        {activeTab === 'audit' && <AuditTab />}
-      </section>
+      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as ConsoleTab)} className="w-full">
+        <TabsList className="grid w-full grid-cols-4 bg-muted p-1 rounded-lg" role="tablist" aria-label="Seções do console SaaS">
+          {tabs.map((tab, index) => (
+            <TabsTrigger
+              key={tab.id}
+              id={`platform-tab-${tab.id}`}
+              value={tab.id}
+              className="flex items-center justify-center gap-2 min-h-[34px] px-3 text-xs font-medium data-[state=active]:bg-background data-[state=active]:shadow-sm"
+              onKeyDown={(event) => handleTabKeyDown(event as KeyboardEvent<HTMLButtonElement>, index)}
+            >
+              <Icon name={tab.icon} size={16} />
+              <span>{tab.label}</span>
+            </TabsTrigger>
+          ))}
+        </TabsList>
+
+        <TabsContent value="finance" className="mt-4" id="platform-panel-finance" role="tabpanel" aria-labelledby="platform-tab-finance">
+          <FinanceTab />
+        </TabsContent>
+        <TabsContent value="tenants" className="mt-4" id="platform-panel-tenants" role="tabpanel" aria-labelledby="platform-tab-tenants">
+          <TenantsTab onImpersonate={startImpersonation} impersonationTarget={impersonationTarget} activeTenantId={user.impersonatedTenantId} onOpenInvites={() => setActiveTab('invites')} />
+        </TabsContent>
+        <TabsContent value="invites" className="mt-4" id="platform-panel-invites" role="tabpanel" aria-labelledby="platform-tab-invites">
+          <InvitesTab />
+        </TabsContent>
+        <TabsContent value="audit" className="mt-4" id="platform-panel-audit" role="tabpanel" aria-labelledby="platform-tab-audit">
+          <AuditTab />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

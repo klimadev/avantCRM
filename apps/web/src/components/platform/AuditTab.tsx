@@ -5,6 +5,7 @@ import { EmptyState, ErrorState, LoadingSkeleton } from '../Ui';
 import { DataTable, type DataTableColumn } from '../DataTable';
 import { apiRequest, errorMessage } from '../../lib/api';
 import { formatDate, formatNumber } from '../../lib/format';
+import { Button } from '@/components/ui/button';
 
 const pageSize = 12;
 
@@ -47,19 +48,25 @@ export function AuditTab() {
   const totalPages = Math.max(1, Math.ceil((audit?.total ?? 0) / (audit?.pageSize ?? pageSize)));
 
   const auditColumns: DataTableColumn<AuditLogDto>[] = [
-    { key: 'at', header: 'Data', align: 'center', render: (_, log) => <span className="platform-audit-date">{formatDate(log.at)}</span> },
-    { key: 'actorName', header: 'Ator', render: (_, log) => <span className="platform-primary-cell">{log.actorName}</span> },
-    { key: 'action', header: 'Ação', render: (_, log) => <code className="platform-action-code">{log.action}</code> },
+    { key: 'at', header: 'Data', align: 'center', render: (_, log) => <span className="text-xs text-muted-foreground">{formatDate(log.at)}</span> },
+    { key: 'actorName', header: 'Ator', render: (_, log) => <span className="font-medium text-ink-900">{log.actorName}</span> },
+    { key: 'action', header: 'Ação', render: (_, log) => <code className="text-xs font-mono text-muted-foreground">{log.action}</code> },
     { key: 'detail', header: 'Detalhe', render: (_, log) => log.detail },
     { key: 'tenantName', header: 'Empresa', render: (_, log) => log.tenantName ?? 'Plataforma' },
   ];
 
   return (
-    <div className="platform-stack">
-      <section className="platform-card platform-table-card" aria-labelledby="platform-audit-title">
-        <header className="platform-card-header"><div><h2 id="platform-audit-title">Auditoria global imutável</h2><p>Eventos administrativos registrados em todos os workspaces</p></div><button className="button button-secondary button-compact" type="button" onClick={reload} disabled={loading}><Icon name="refresh" size={14} />{loading ? 'Atualizando…' : 'Atualizar'}</button></header>
-        {error && <div className="inline-error" role="alert">{error}</div>}
-        {!audit || audit.items.length === 0 ? <EmptyState title="Nenhum evento de auditoria" description="As ações administrativas da plataforma aparecerão aqui." action={<button className="button button-secondary" type="button" onClick={reload}>Recarregar</button>} /> : (
+    <div className="space-y-4">
+      <section className="border border-border rounded-xl bg-card p-4" aria-labelledby="platform-audit-title">
+        <header className="flex items-center justify-between mb-3 pb-2 border-b border-border">
+          <div>
+            <h2 id="platform-audit-title" className="text-lg font-semibold text-ink-950">Auditoria global imutável</h2>
+            <p className="text-sm text-muted-foreground">Eventos administrativos registrados em todos os workspaces</p>
+          </div>
+          <Button variant="outline" size="sm" type="button" onClick={reload} disabled={loading}><Icon name="refresh" size={14} />{loading ? 'Atualizando…' : 'Atualizar'}</Button>
+        </header>
+        {error && <div className="text-xs text-destructive mb-2 border border-destructive/20 bg-destructive/5 px-2 py-1 rounded-md" role="alert">{error}</div>}
+        {!audit || audit.items.length === 0 ? <EmptyState title="Nenhum evento de auditoria" description="As ações administrativas da plataforma aparecerão aqui." action={<Button variant="outline" type="button" onClick={reload}>Recarregar</Button>} /> : (
           <>
             <DataTable<AuditLogDto>
               columns={auditColumns}
@@ -75,7 +82,13 @@ export function AuditTab() {
               totalPages={totalPages}
               totalRows={audit.total}
             />
-            <footer className="platform-pagination"><span>{formatNumber(audit.total)} eventos · Página {currentPage} de {totalPages}</span><div><button className="button button-secondary button-compact" type="button" onClick={() => goToPage(currentPage - 1)} disabled={loading || currentPage === 1}>Anterior</button><button className="button button-secondary button-compact" type="button" onClick={() => goToPage(currentPage + 1)} disabled={loading || currentPage === totalPages}>Próxima</button></div></footer>
+            <footer className="flex items-center justify-between mt-4 pt-4 border-t border-border">
+              <span className="text-sm text-muted-foreground">{formatNumber(audit.total)} eventos · Página {currentPage} de {totalPages}</span>
+              <div className="flex items-center gap-2">
+                <Button variant="outline" size="sm" type="button" onClick={() => goToPage(currentPage - 1)} disabled={loading || currentPage === 1}>Anterior</Button>
+                <Button variant="outline" size="sm" type="button" onClick={() => goToPage(currentPage + 1)} disabled={loading || currentPage === totalPages}>Próxima</Button>
+              </div>
+            </footer>
           </>
         )}
       </section>

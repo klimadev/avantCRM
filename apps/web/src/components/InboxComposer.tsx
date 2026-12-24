@@ -1,4 +1,6 @@
 import { memo, useEffect, useRef, useState, type RefObject } from 'react';
+import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
 import type { AiCopilotAction, AiCopilotResultDto } from '@avantcrm/contracts';
 import { Icon } from './Icon';
 import { formatFileSize } from '../lib/format';
@@ -201,134 +203,136 @@ export const InboxComposer = memo(function InboxComposer({
   const showAiPresence = Boolean(aiPresence) && draft.trim() === '' && attachments.length === 0 && !quotedReply;
 
   return (
-    <div className="inbox-composer">
-      <div className="inbox-composer-wrap">
+    <div className="border border-border rounded-lg p-3 bg-card">
+      <div className="flex flex-col gap-3">
         {copilotResult?.key === chatKey && (() => {
           const data = copilotResult.data;
           const isAnalysis = data.action === 'analyze';
           return (
-            <div className="copilot-result-card" role="status">
-              <div className="copilot-result-head">
+            <div className="border border-border rounded-lg p-3 bg-muted/50" role="status">
+              <div className="flex items-center justify-between gap-2 mb-2">
                 <Icon name="spark" size={14} aria-hidden="true" />
                 <strong>{isAnalysis ? 'Análise da conversa' : 'Sugestão da IA'}</strong>
-                <button type="button" className="button-quiet" aria-label="Descartar" onClick={() => setCopilotResult(null)}>
+                <Button type="button" variant="ghost" aria-label="Descartar" onClick={() => setCopilotResult(null)}>
                   <Icon name="close" size={14} />
-                </button>
+                </Button>
               </div>
-              <p className="copilot-text">{data.text}</p>
+              <p className="text-sm text-ink-900">{data.text}</p>
               {isAnalysis && (data.intent || data.sentiment || data.nextStep) && (
-                <div className="copilot-analysis">
-                  {data.intent && <span className="copilot-chip">{data.intent}</span>}
-                  {data.sentiment && <span className="copilot-chip">{data.sentiment}</span>}
-                  {data.nextStep && <p className="copilot-next">Próximo passo: {data.nextStep}</p>}
+                <div className="flex items-center gap-2 mt-2 text-xs text-muted-foreground">
+                  {data.intent && <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-border text-xs">{data.intent}</span>}
+                  {data.sentiment && <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-border text-xs">{data.sentiment}</span>}
+                  {data.nextStep && <p className="text-xs text-muted-foreground">Próximo passo: {data.nextStep}</p>}
                 </div>
               )}
               {!isAnalysis && (
-                <div className="copilot-result-actions">
-                  <button type="button" className="button button-primary button-compact" onClick={() => { copilot?.onUseSuggestion(data.text); setCopilotResult(null); }}>
+                <div className="flex items-center gap-2 mt-3">
+                  <Button type="button" size="sm" onClick={() => { copilot?.onUseSuggestion(data.text); setCopilotResult(null); }}>
                     Usar no rascunho
-                  </button>
-                  <button type="button" className="button button-secondary button-compact" onClick={() => setCopilotResult(null)}>
+                  </Button>
+                  <Button type="button" variant="outline" size="sm" onClick={() => setCopilotResult(null)}>
                     Descartar
-                  </button>
+                  </Button>
                 </div>
               )}
             </div>
           );
         })()}
         {copilotError && (
-          <p className="copilot-error" role="alert">
+          <p className="text-destructive text-xs font-medium flex items-center gap-2" role="alert">
             {copilotError}
-            <button type="button" className="button-quiet" onClick={() => setCopilotError(null)}>Fechar</button>
+            <Button type="button" variant="ghost" onClick={() => setCopilotError(null)}>Fechar</Button>
           </p>
         )}
         {showAiPresence && aiPresence ? (
-          <div className={`inbox-ai-presence${aiPresence.processing ? ' is-processing' : ''}`} role="status" aria-live="polite">
-            <span className="inbox-ai-presence-icon" aria-hidden="true"><Icon name="spark" size={16} /></span>
-            <span className="inbox-ai-presence-text">
+          <div className={`flex items-center gap-2 px-3 py-2 bg-muted rounded-lg text-xs${aiPresence.processing ? ' opacity-75' : ''}`} role="status" aria-live="polite">
+            <span className="h-4 w-4" aria-hidden="true"><Icon name="spark" size={16} /></span>
+            <span className="text-xs font-medium text-ink-900">
               {aiPresence.processing ? 'IA respondendo' : 'IA aguardando nova mensagem'}
               {aiPresence.processing && (
-                <span className="inbox-ai-typing" aria-hidden="true"><i /><i /><i /></span>
+                <span className="flex gap-1" aria-hidden="true"><i /><i /><i /></span>
               )}
             </span>
-            <button type="button" className="button button-secondary button-compact" onClick={aiPresence.onTakeOver}>
+            <Button type="button" variant="outline" size="sm" onClick={aiPresence.onTakeOver}>
               Assumir conversa
-            </button>
+            </Button>
           </div>
         ) : (
           <>
         {attachWarning && (
-          <p className="inbox-attach-warning" role="alert">
+          <p className="text-destructive text-xs font-medium flex items-center gap-2" role="alert">
             {attachWarning}
-            <button type="button" className="button-quiet" onClick={onDismissAttachWarning} aria-label="Dispensar aviso de anexo">
+            <Button type="button" variant="ghost" onClick={onDismissAttachWarning} aria-label="Dispensar aviso de anexo">
               Dispensar
-            </button>
+            </Button>
           </p>
         )}
-        <div className="inbox-composer-slot" aria-hidden={!quotedReply || undefined}>
+        <div className="mt-2" aria-hidden={!quotedReply || undefined}>
           {quotedReply && (
-            <div className="inbox-quoted-bar">
+            <div className="border-l-2 border-primary pl-3 py-1 bg-primary/5 rounded-lg">
               <strong>{quotedReply.senderName ?? 'Mensagem'}</strong>
               <span>{quotedReply.text ?? quotedLabel}</span>
-              <button
-                className="button-quiet inbox-remove-citation"
+              <Button
+                variant="ghost"
+                className="text-muted-foreground hover:text-destructive transition-colors"
                 type="button"
                 onClick={onClearQuotedReply}
                 aria-label="Remover citação"
               >
                 <Icon name="close" size={14} />
-              </button>
+              </Button>
             </div>
           )}
         </div>
         {attachments.length > 0 && (
-          <ul className="inbox-attach-list" aria-label="Anexos">
+          <ul className="flex flex-col gap-1 mt-2" aria-label="Anexos">
             {attachments.map((file, idx) => {
               const isMedia = file.type.startsWith('image/') || file.type.startsWith('video/');
               const src = previewUrls.get(file);
               const isVideo = file.type.startsWith('video/');
               return (
-                <li key={`${file.name}-${idx}`} className="inbox-attach-preview">
+                <li key={`${file.name}-${idx}`} className="flex items-center gap-2 px-3 py-2 border border-border rounded-lg bg-muted/50">
                   {isMedia && src && (
                     <>
                       {isVideo ? (
                         <video
                           src={src}
-                          className="inbox-attach-thumb"
+                          className="h-12 w-12 object-cover rounded-lg"
                           muted
                           playsInline
                           draggable="false"
                         />
                       ) : (
-                        <img src={src} alt={file.name} className="inbox-attach-thumb" draggable="false" />
+                        <img src={src} alt={file.name} className="h-12 w-12 object-cover rounded-lg" draggable="false" />
                       )}
                     </>
                   )}
                   <span>{file.name}</span>
-                  <span className="inbox-attach-size">{formatFileSize(file.size)}</span>
-                  <button
+                  <span className="text-xs text-muted-foreground">{formatFileSize(file.size)}</span>
+                  <Button
                     type="button"
-                    className="button-quiet inbox-remove-attachment"
+                    variant="ghost"
+                    className="ml-auto text-muted-foreground hover:text-destructive transition-colors"
                     onClick={() => handleRemove(idx)}
                     disabled={sending}
                     aria-label={`Remover anexo ${file.name}`}
                   >
                     <Icon name="close" size={14} />
-                  </button>
+                  </Button>
                 </li>
               );
             })}
           </ul>
         )}
         {undo && (
-          <div className="inbox-attach-toast" role="status">
+          <div className="flex items-center gap-2 px-3 py-2 bg-muted rounded-lg text-xs" role="status">
             <span>Anexo removido: {undo.file.name}</span>
-            <button type="button" className="button-quiet inbox-undo" onClick={handleUndo} aria-label={`Desfazer remoção de ${undo.file.name}`}>
+            <Button type="button" variant="ghost" className="text-muted-foreground hover:text-primary transition-colors" onClick={handleUndo} aria-label={`Desfazer remoção de ${undo.file.name}`}>
               Desfazer
-            </button>
+            </Button>
           </div>
         )}
-        <div className="inbox-composer-row">
+        <div className="flex items-end gap-2">
 
           <input
             ref={attachInputRef}
@@ -338,46 +342,46 @@ export const InboxComposer = memo(function InboxComposer({
             onChange={handleFileChange}
             aria-label="Anexar arquivo"
           />
-          <div className={`inbox-textarea-wrap${copilotBusy ? ' is-copilot-busy' : ''}`}>
+          <div className={`relative${copilotBusy ? ' opacity-50 pointer-events-none' : ''}`}>
             <button
               type="button"
-              className="inbox-attach"
+              className="inline-flex items-center justify-center h-8 w-8 rounded-full border border-border text-muted-foreground hover:bg-muted hover:text-primary transition-colors"
               onClick={() => attachInputRef.current?.click()}
               aria-label="Anexar arquivo"
             >
               <Icon name="paperclip" size={22} aria-hidden="true" />
             </button>
             <label htmlFor="inbox-textarea" className="sr-only">Mensagem</label>
-            <textarea
+            <Textarea
               id="inbox-textarea"
               ref={textareaRef}
               name="message"
               lang="pt-BR"
               spellCheck={true}
               autoComplete="off"
-              className="inbox-textarea"
+              className="max-h-[130px] resize-none"
               disabled={copilotBusy !== null}
               aria-busy={copilotBusy !== null}
               readOnly={copilotBusy !== null}
-            placeholder={copilotBusy ? COPILOT_BUSY_LABEL[copilotBusy] : 'Mensagem…'}
-            value={draft}
-            onChange={(event) => {
-              onTextChange(event.target.value);
-              const el = event.currentTarget;
-              el.style.height = 'auto';
-              el.style.height = `${Math.min(el.scrollHeight, 130)}px`;
-            }}
-            onKeyDown={onKeyDown}
-            onPaste={handlePaste}
-            enterKeyHint="send"
-            rows={1}
-              aria-describedby={sendDisabledReason ? 'inbox-send-reason' : undefined}
+              placeholder={copilotBusy ? COPILOT_BUSY_LABEL[copilotBusy] : 'Mensagem…'}
+              value={draft}
+              onChange={(event) => {
+                onTextChange(event.target.value);
+                const el = event.currentTarget;
+                el.style.height = 'auto';
+                el.style.height = `${Math.min(el.scrollHeight, 130)}px`;
+              }}
+              onKeyDown={onKeyDown}
+              onPaste={handlePaste}
+              enterKeyHint="send"
+              rows={1}
+              aria-describedby={sendDisabledReason ? 'composer-send-reason' : undefined}
               aria-label="Mensagem"
             />
             {copilot && copilotBusy && (
               <button
                 type="button"
-                className="inbox-attach inbox-copilot-cancel"
+                className="inline-flex items-center justify-center h-8 w-8 rounded-full border border-border text-destructive hover:bg-destructive/10 hover:text-destructive transition-colors"
                 onClick={cancelCopilot}
                 aria-label="Cancelar geração da IA"
                 title="Cancelar"
@@ -386,10 +390,10 @@ export const InboxComposer = memo(function InboxComposer({
               </button>
             )}
             {!copilotBusy && copilot && (
-              <div className="copilot-anchor">
+              <div className="absolute bottom-2 right-2">
                 <button
                   type="button"
-                  className="inbox-attach inbox-copilot-spark"
+                  className="inline-flex items-center justify-center h-8 w-8 rounded-full border border-border text-destructive hover:bg-destructive/10 hover:text-destructive transition-colors"
                   onClick={() => setCopilotMenuOpen((open) => !open)}
                   aria-label="Copilot IA"
                   aria-haspopup="menu"
@@ -399,7 +403,7 @@ export const InboxComposer = memo(function InboxComposer({
                   <Icon name="spark" size={18} aria-hidden="true" />
                 </button>
                 {copilotMenuOpen && (
-                  <div className="copilot-menu" role="menu" aria-label="Ações do Copilot IA">
+                  <div className="absolute bottom-10 right-2 w-48 bg-popover border border-border rounded-md shadow-lg p-1 z-50" role="menu" aria-label="Ações do Copilot IA">
                     {COPILOT_ACTIONS.map((item) => {
                       const disabled = item.needsDraft && draft.trim() === '';
                       return (
@@ -407,13 +411,13 @@ export const InboxComposer = memo(function InboxComposer({
                           key={item.action}
                           type="button"
                           role="menuitem"
-                          className="copilot-menu-item"
+                          className={`flex w-full items-center gap-2 px-3 py-2 text-sm text-left hover:bg-accent transition-colors${disabled ? ' opacity-50 cursor-not-allowed' : ''}`}
                           disabled={disabled}
                           title={disabled ? 'Digite um texto para melhorar' : item.hint}
                           onClick={() => void runCopilotAction(item.action)}
                         >
-                          <span className="copilot-menu-label">{item.label}</span>
-                          <span className="copilot-menu-hint">{disabled ? 'Digite um texto primeiro' : item.hint}</span>
+                          <span className="font-medium text-ink-900">{item.label}</span>
+                          <span className="text-xs text-muted-foreground">{disabled ? 'Digite um texto primeiro' : item.hint}</span>
                         </button>
                       );
                     })}
@@ -425,7 +429,7 @@ export const InboxComposer = memo(function InboxComposer({
           {onScheduleFollowUp && (
             <button
               type="button"
-              className="inbox-attach"
+              className="inline-flex items-center justify-center h-8 w-8 rounded-full border border-border text-muted-foreground hover:bg-muted hover:text-primary transition-colors"
               onClick={onScheduleFollowUp}
               aria-label="Agendar follow-up"
               title="Agendar follow-up"
@@ -433,22 +437,22 @@ export const InboxComposer = memo(function InboxComposer({
               <Icon name="timer" size={20} aria-hidden="true" />
             </button>
           )}
-          <button
-            className="button button-primary inbox-send"
+          <Button
+            className="inline-flex items-center justify-center px-4 py-2 rounded-md border border-transparent bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
             type="button"
             onClick={onSend}
             disabled={!canSend || copilotBusy !== null}
             aria-label="Enviar mensagem"
-            aria-describedby={sendDisabledReason ? 'inbox-send-reason' : undefined}
+            aria-describedby={sendDisabledReason ? ' composer-send-reason ' : undefined}
           >
             <Icon name="arrow-right" size={18} aria-hidden="true" />
-          </button>
+          </Button>
           {sendDisabledReason && (
-            <span id="inbox-send-reason" className="sr-only">{sendDisabledReason}</span>
+            <span id="composer-send-reason" className="sr-only">{sendDisabledReason}</span>
           )}
         </div>
         {charCountWarn && (
-          <div className="inbox-char-count warn" role="status" aria-label={charLabel}>
+          <div className="text-xs text-muted-foreground" role="status" aria-label={charLabel}>
             {charLabel}
           </div>
         )}

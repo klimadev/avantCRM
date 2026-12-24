@@ -1,18 +1,22 @@
+"use client";
 import { useRef, useState, useEffect } from 'react';
 import { Sheet } from './Sheet';
-import '../styles/conexoes.css';
 import { formatPhone } from '../lib/format';
 import { apiRequest, errorMessage } from '../lib/api';
 import type { ChannelConnectionDto } from '@avantcrm/contracts';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { cn } from '@/lib/utils';
 
 const DEFAULT_COLOR = '#2563EB';
 const COLOR_PRESETS = [
-  { value: DEFAULT_COLOR, label: 'Azul', token: '--conn-preset-azul' },
-  { value: '#EF4444', label: 'Vermelho', token: '--conn-preset-vermelho' },
-  { value: '#10B981', label: 'Verde', token: '--conn-preset-verde' },
-  { value: '#3B82F6', label: 'Azul Claro', token: '--conn-preset-azul-claro' },
-  { value: '#8B5CF6', label: 'Roxo', token: '--conn-preset-roxo' },
-  { value: '#F59E0B', label: 'Âmbar', token: '--conn-preset-ambar' },
+  { value: DEFAULT_COLOR, label: 'Azul' },
+  { value: '#EF4444', label: 'Vermelho' },
+  { value: '#10B981', label: 'Verde' },
+  { value: '#3B82F6', label: 'Azul Claro' },
+  { value: '#8B5CF6', label: 'Roxo' },
+  { value: '#F59E0B', label: 'Âmbar' },
 ] as const;
 
 interface EditarConexaoSheetProps {
@@ -22,6 +26,7 @@ interface EditarConexaoSheetProps {
   onSuccess: (connection: ChannelConnectionDto) => void;
   triggerId?: string;
 }
+
 export function EditarConexaoSheet({ open, onClose, connection, onSuccess, triggerId }: EditarConexaoSheetProps) {
   const formRef = useRef<HTMLFormElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
@@ -48,52 +53,49 @@ export function EditarConexaoSheet({ open, onClose, connection, onSuccess, trigg
   }, [connection]);
 
   const validate = () => {
-    const nextErrors: typeof errors = {};
-    if (!name.trim()) nextErrors.name = 'Informe um nome para a conexão.';
-    else if (name.length > 120) nextErrors.name = 'Informe um nome com até 120 caracteres.';
-    if (!instance.trim()) nextErrors.instance = 'Informe uma instância para a conexão.';
-    else if (instance.length > 80) nextErrors.instance = 'Informe uma instância com até 80 caracteres.';
-    else if (!/^[a-zA-Z0-9_-]+$/.test(instance)) nextErrors.instance = 'Use apenas letras, números, _ ou -.';
-    setErrors(nextErrors);
-    return Object.keys(nextErrors).length === 0;
+    const newErrors: { name?: string; instance?: string } = {};
+    if (!name.trim()) newErrors.name = 'Informe o nome da conexão.';
+    if (!instance.trim()) newErrors.instance = 'Informe a instância.';
+    else if (!/^[a-zA-Z0-9_-]+$/.test(instance)) newErrors.instance = 'A instância só pode conter letras, números, _ ou -.';
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
   };
 
   const hasChanges = () => {
     if (!connection) return false;
-    return name.trim() !== connection.name || instance.trim() !== connection.instance || color !== connection.color;
+    return name !== connection.name || instance !== connection.instance || color !== (connection.color || DEFAULT_COLOR);
   };
 
   const discardObjectName = name.trim() || connection?.name || connection?.instance || 'conexão';
 
-  // CONEX-119/120/168: hasChanges() também bloqueia o fechamento sujo (X, overlay,
-  // Esc ou Cancelar) com confirmação inline no rodapé, sem fechar o Sheet.
   const handleCloseRequest = () => {
-    if (busy) return;
-    if (hasChanges()) {
+    if (hasChanges() && !busy && !confirmDiscard) {
       setConfirmDiscard(true);
       return;
     }
-    setConfirmDiscard(false);
+    if (confirmDiscard) {
+      setConfirmDiscard(false);
+    }
     onClose();
   };
 
   const handleDiscard = () => {
+    if (connection) {
+      setName(connection.name);
+      setInstance(connection.instance);
+      setColor(connection.color || DEFAULT_COLOR);
+    }
     setConfirmDiscard(false);
     onClose();
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validate()) {
-      const firstInvalid = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
-      firstInvalid?.focus();
-      return;
-    }
-    if (!hasChanges()) return;
+    if (!connection || !validate() || !hasChanges()) return;
     setBusy(true);
     setSubmitError(null);
     try {
-      const response = await apiRequest<ChannelConnectionDto>(`/api/conexoes/${connection!.id}`, {
+      const response = await apiRequest<ChannelConnectionDto>(`/api/conexoes/${connection.id}`, {
         method: 'PATCH',
         body: { name: name.trim(), instance: instance.trim(), color },
       });
@@ -130,9 +132,6 @@ export function EditarConexaoSheet({ open, onClose, connection, onSuccess, trigg
 
   if (!connection) return null;
 
-  /* Intenção (Sheet Editar conexão): ajustar nome/instância, cor de identificação na
-     lista e o número sincronizado — os únicos campos editáveis da conexão. Sem mudanças,
-     rodapé fica inerte ("Salvar alterações" desabilitado diz isso). */
   return (
     <Sheet
       open={open}
@@ -144,51 +143,46 @@ export function EditarConexaoSheet({ open, onClose, connection, onSuccess, trigg
       initialFocusRef={nameRef}
       footer={
         confirmDiscard ? (
-          <div className="conexoes-discard-confirm" role="alertdialog" aria-label="Descartar alterações?">
-            <p>
+          <div className="flex items-center gap-2 p-3 rounded-lg border border-destructive/20 bg-destructive/5" role="alertdialog" aria-label="Descartar alterações?">
+            <p className="text-sm">
               Descartar alterações em <strong>{discardObjectName}</strong>?
             </p>
-            <div className="conexoes-discard-actions">
-              <button type="button" className="button button-secondary" onClick={() => setConfirmDiscard(false)}>
+            <div className="flex items-center gap-2 ml-auto">
+              <Button variant="secondary" size="sm" onClick={() => setConfirmDiscard(false)}>
                 Continuar editando
-              </button>
-              <button type="button" className="button button-primary" onClick={handleDiscard}>
+              </Button>
+              <Button variant="destructive" size="sm" onClick={handleDiscard}>
                 Descartar
-              </button>
+              </Button>
             </div>
           </div>
         ) : (
           <>
-            <button type="button" className="button button-secondary" onClick={handleCloseRequest} disabled={busy}>
+            <Button variant="secondary" size="sm" onClick={handleCloseRequest} disabled={busy}>
               Cancelar
-            </button>
-            <button type="button" className="button button-primary" onClick={() => formRef.current?.requestSubmit()} disabled={busy || !hasChanges()}>
-              {busy && <span className="button-spinner" aria-hidden="true" />}
+            </Button>
+            <Button type="submit" form={formRef?.current?.id} disabled={busy || !hasChanges()}>
+              {busy && <span className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />}
               {busy ? 'Salvando…' : 'Salvar alterações'}
-            </button>
+            </Button>
           </>
         )
       }
     >
-      <form ref={formRef} onSubmit={handleSubmit} className="space-y-5">
-        <div className="drawer-section">
-          <div className="section-heading">
-            <div>
-              <h3>Identificação</h3>
-              <p>Nome e instância da conexão WhatsApp.</p>
-            </div>
+      <form ref={formRef} id="editar-conexao-form" onSubmit={handleSubmit} className="space-y-6">
+        <div className="space-y-6 border-t pt-6">
+          <div>
+            <h3 className="text-sm font-semibold">Identificação</h3>
+            <p className="text-xs text-muted-foreground">Nome e instância da conexão WhatsApp.</p>
           </div>
-          <div className="field">
-            <label htmlFor="conexao-edit-name" className="field-label">
-              Nome da conexão
-            </label>
-            <input
+          <div className="space-y-2">
+            <Label htmlFor="conexao-edit-name" className="text-sm font-medium">Nome da conexão</Label>
+            <Input
               ref={nameRef}
               id="conexao-edit-name"
               name="name"
               autoComplete="off"
               spellCheck={false}
-              className="text-input"
               type="text"
               value={name}
               onChange={(e) => {
@@ -207,19 +201,16 @@ export function EditarConexaoSheet({ open, onClose, connection, onSuccess, trigg
               aria-invalid={errors.name ? 'true' : 'false'}
               aria-describedby={errors.name ? 'conexao-edit-name-error' : undefined}
             />
-            {errors.name && <p id="conexao-edit-name-error" className="field-error">{errors.name}</p>}
+            {errors.name && <p id="conexao-edit-name-error" className="text-sm text-destructive" role="alert">{errors.name}</p>}
           </div>
-          <div className="field">
-            <label htmlFor="conexao-edit-instance" className="field-label">
-              Instância
-            </label>
-            <input
+          <div className="space-y-2">
+            <Label htmlFor="conexao-edit-instance" className="text-sm font-medium">Instância</Label>
+            <Input
               id="conexao-edit-instance"
               name="instance"
               autoComplete="off"
               inputMode="text"
               spellCheck={false}
-              className="text-input font-data tabular-nums"
               type="text"
               value={instance}
               onChange={(e) => {
@@ -237,17 +228,17 @@ export function EditarConexaoSheet({ open, onClose, connection, onSuccess, trigg
               aria-required="true"
               aria-invalid={errors.instance ? 'true' : 'false'}
               aria-describedby={errors.instance ? 'conexao-edit-instance-error conexao-edit-instance-hint' : 'conexao-edit-instance-hint'}
+              className="font-mono tabular-nums"
             />
-            {errors.instance && <p id="conexao-edit-instance-error" className="field-error">{errors.instance}</p>}
-            <p id="conexao-edit-instance-hint" className="field-hint">Use apenas letras, números, _ ou -.</p>
+            {errors.instance && <p id="conexao-edit-instance-error" className="text-sm text-destructive" role="alert">{errors.instance}</p>}
+            <p id="conexao-edit-instance-hint" className="text-xs text-muted-foreground">Use apenas letras, números, _ ou -.</p>
           </div>
         </div>
-        <div className="drawer-section">
-          <div className="section-heading">
-            <div>
-              <h3>Cor da conexão</h3>
-              <p>Escolha uma cor para identificar a conexão na lista.</p>
-            </div>
+
+        <div className="space-y-4 border-t pt-6">
+          <div>
+            <h3 className="text-sm font-semibold">Cor da conexão</h3>
+            <p className="text-xs text-muted-foreground">Escolha uma cor para identificar a conexão na lista.</p>
           </div>
           <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Cor da conexão">
             {COLOR_PRESETS.map((preset) => {
@@ -255,8 +246,12 @@ export function EditarConexaoSheet({ open, onClose, connection, onSuccess, trigg
               return (
                 <label
                   key={preset.label}
-                  className={`conexoes-color-option flex items-center gap-2 px-3 py-2 rounded-lg border-2 cursor-pointer transition-colors ${selected ? '' : 'border-[var(--border)] hover:border-[var(--border-strong)]'}`}
-                  style={selected ? { borderColor: `var(${preset.token})`, backgroundColor: `color-mix(in srgb, var(${preset.token}) 10%, transparent)` } : undefined}
+                  className={cn(
+                    'flex items-center gap-2 px-3 py-2 rounded-lg border-2 cursor-pointer transition-colors',
+                    selected
+                      ? 'border-primary bg-primary/5'
+                      : 'border-border hover:border-border-strong'
+                  )}
                 >
                   <input
                     type="radio"
@@ -267,52 +262,58 @@ export function EditarConexaoSheet({ open, onClose, connection, onSuccess, trigg
                     className="sr-only"
                     aria-label={preset.label}
                   />
-                  <span className="conexoes-color-swatch w-4 h-4 rounded-full" style={{ backgroundColor: `var(${preset.token})` }} aria-hidden="true" />
-                  <span className="text-sm font-medium" style={{ color: 'var(--ink-700)' }}>{preset.label}</span>
+                  <span className="w-4 h-4 rounded-full" style={{ backgroundColor: preset.value }} aria-hidden="true" />
+                  <span className="text-sm font-medium text-foreground">{preset.label}</span>
                 </label>
               );
             })}
           </div>
         </div>
-        <div className="drawer-section">
-          <div className="section-heading">
-            <div>
-              <h3>Sincronização</h3>
-              <p>O número é obtido automaticamente via Baileygate.</p>
-            </div>
+
+        <div className="space-y-4 border-t pt-6">
+          <div>
+            <h3 className="text-sm font-semibold">Sincronização</h3>
+            <p className="text-xs text-muted-foreground">O número é obtido automaticamente via Baileygate.</p>
           </div>
-          <div className="field">
-            <label htmlFor="conexao-edit-phone" className="field-label">
-              Telefone do WhatsApp
-            </label>
+          <div className="space-y-2">
+            <Label htmlFor="conexao-edit-phone" className="text-sm font-medium">Telefone do WhatsApp</Label>
             <div className="flex flex-col sm:flex-row sm:items-center gap-3">
               <span
                 id="conexao-edit-phone"
-                className="conexoes-phone font-data tabular-nums flex-1 min-w-0"
+                className="font-mono tabular-nums flex-1 min-w-0"
                 role="textbox"
                 aria-readonly="true"
               >
                 {connection.phone ? formatPhone(connection.phone) : 'Número ainda não sincronizado'}
               </span>
-              <button
-                type="button"
-                className="button button-secondary button-compact whitespace-nowrap"
+              <Button
+                variant="secondary"
+                size="sm"
                 onClick={handleSyncPhone}
                 disabled={busy || syncingPhone}
+                className="whitespace-nowrap"
               >
-                {syncingPhone && <span className="button-spinner" aria-hidden="true" />}
+                {syncingPhone && <span className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />}
                 {syncingPhone ? 'Sincronizando…' : 'Sincronizar número do WhatsApp'}
-              </button>
+              </Button>
             </div>
           </div>
           {syncResult && (
-            <div className={`conexoes-banner ${syncResult.success ? 'conexoes-banner-success' : 'conexoes-banner-warning'}`} role="alert">
-              {syncResult.message}
+            <div
+              className={cn(
+                'flex items-start gap-2 p-3 rounded-lg',
+                syncResult.success
+                  ? 'border-green-200 bg-green-50 text-green-800'
+                  : 'border-destructive/20 bg-destructive/5 text-destructive'
+              )}
+              role="alert"
+            >
+              <p className="text-sm">{syncResult.message}</p>
             </div>
           )}
           {submitError && (
-            <div className="conexoes-banner conexoes-banner-warning" role="alert">
-              {submitError}
+            <div className="flex items-start gap-2 p-3 rounded-lg border border-destructive/20 bg-destructive/5" role="alert">
+              <p className="text-sm text-destructive">{submitError}</p>
             </div>
           )}
         </div>

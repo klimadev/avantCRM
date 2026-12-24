@@ -5,6 +5,10 @@ import { Icon } from '../../components/Icon';
 import { Sheet } from '../../components/Sheet';
 import { FieldError, validateForm } from '../../components/FieldErrors';
 import { apiRequest, errorMessage, fieldErrorsOf } from '../../lib/api';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 /**
  * Novo contato (extraído de ContactsPage na rodada 15): três modos
@@ -51,49 +55,86 @@ export function ContactCreateSheet({ companies, onClose, onSaved }: { companies:
   return (
     <Sheet open title="Novo contato" subtitle="Escolha o modo — o documento muda junto." width="md" dismissDisabled={submitting} onClose={onClose}
       footer={<>
-        <button type="button" className="button button-secondary" onClick={onClose} disabled={submitting}>Cancelar</button>
-        <button type="submit" form="contacts-create-form" className="button button-primary" disabled={submitDisabled}>{submitting ? 'Criando…' : 'Salvar contato'}</button>
+        <Button type="button" variant="outline" onClick={onClose} disabled={submitting}>Cancelar</Button>
+        <Button type="submit" form="contacts-create-form" disabled={submitDisabled}>{submitting ? 'Criando…' : 'Salvar contato'}</Button>
       </>}>
-      <form id="contacts-create-form" className="contacts-createform" onSubmit={(e) => { void handleSubmit(e); }}>
-        <div className="contacts-form-err" role="alert" aria-live="polite">{error && <><Icon name="warning" size={15} /><span>{error}</span></>}</div>
-        <div className="contacts-mode-row" role="radiogroup" aria-label="Tipo de contato">
+      <form id="contacts-create-form" className="space-y-3" onSubmit={(e) => { void handleSubmit(e); }}>
+        <div className="flex items-start gap-2 text-destructive text-xs font-medium border border-destructive/20 bg-destructive/5 px-2 py-1 rounded-md" role="alert" aria-live="polite">{error && <><Icon name="warning" size={15} /><span>{error}</span></>}</div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2" role="radiogroup" aria-label="Tipo de contato">
           {([
             ['PF', 'PF sem empresa', 'CPF, sem vínculo.'],
             ['PF_EMPRESA', 'PF vinculada', 'CPF e empresa existente.'],
             ['PJ_EMPRESA', 'PJ com CNPJ', 'Empresa é o próprio contato.'],
           ] as [Kind, string, string][]).map(([value, title, desc]) => (
-            <button key={value} type="button" role="radio" aria-checked={kind === value} className="contacts-mode-card"
+            <button key={value} type="button" role="radio" aria-checked={kind === value} className={`flex flex-col items-start gap-1 px-3 py-2 rounded-lg border border-border text-sm transition-all ${kind === value ? 'bg-primary text-primary-foreground border-primary' : 'text-muted-foreground hover:bg-muted hover:text-primary'}`}
               onClick={() => { setKind(value); setCompanyPjId(''); setDocument(''); }}>
-              <span className="contacts-mode-t">{title}</span>
-              <span className="contacts-mode-d">{desc}</span>
+              <span className="font-medium">{title}</span>
+              <span className="text-xs">{desc}</span>
             </button>
           ))}
         </div>
-        <label className="field"><span>Nome</span><input className="text-input" required value={name} onChange={(e) => setName(e.target.value)} disabled={submitting} placeholder="Nome completo" aria-invalid={!!fieldErrors.name} /><FieldError errors={fieldErrors} field="name" /></label>
-        <label className="field"><span>Cargo</span><input className="text-input" required value={roleTitle} onChange={(e) => setRoleTitle(e.target.value)} disabled={submitting} placeholder="Cargo / função" aria-invalid={!!fieldErrors.roleTitle} /><FieldError errors={fieldErrors} field="roleTitle" /></label>
-        <label className="field"><span>E-mail</span><input className="text-input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} disabled={submitting} placeholder="nome@empresa.com.br" aria-invalid={!!fieldErrors.email} /><FieldError errors={fieldErrors} field="email" /></label>
-        <label className="field"><span>Telefone / WhatsApp</span><input className="text-input tabular-nums" required type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} disabled={submitting} placeholder="(11) 90000-0000" aria-invalid={!!fieldErrors.phone} /><FieldError errors={fieldErrors} field="phone" /></label>
-        <label className="field"><span>{documentType}{companyRequired ? '' : ' (opcional)'}</span>
-          <input className="text-input tabular-nums" required={companyRequired} inputMode="numeric" maxLength={18} value={document} onChange={(e) => setDocument(e.target.value)} disabled={submitting} placeholder={documentType === 'CNPJ' ? '00.000.000/0001-00' : '000.000.000-00'} aria-invalid={!!(fieldErrors.document || fieldErrors['document.value'])} /><FieldError errors={fieldErrors} field={fieldErrors['document.value'] ? 'document.value' : 'document'} /></label>
-        <label className="field"><span>Tipo</span>
-          <select className="text-input" value={type} onChange={(e) => setType(e.target.value as ContactDto['type'])} disabled={submitting}>
-            <option value="Lead">Lead</option><option value="Cliente">Cliente</option>
-          </select></label>
-        <label className="field"><span>Origem</span>
-          <select className="text-input" value={origin} onChange={(e) => setOrigin(e.target.value)} disabled={submitting}>
-            {contactOrigins.map((o) => <option key={o} value={o}>{o}</option>)}
-          </select></label>
-        {companyRequired && (
-          <label className="field"><span>Empresa</span>
-            <select className="text-input" required value={companyPjId} onChange={(e) => setCompanyPjId(e.target.value)} disabled={submitting || !eligibleCompanies.length}>
-              <option value="">Selecione uma empresa</option>
-              {eligibleCompanies.map((c) => <option key={c.id} value={c.id}>{c.razao}</option>)}
-            </select>
-            {!eligibleCompanies.length && <span className="field-hint">Cadastre uma empresa antes na seção Empresas.</span>}
-          </label>
-        )}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="flex flex-col gap-1">
+            <Label className="text-xs font-medium text-ink-900">Nome</Label>
+            <Input required value={name} onChange={(e) => setName(e.target.value)} disabled={submitting} placeholder="Nome completo" aria-invalid={!!fieldErrors.name} />
+            <FieldError errors={fieldErrors} field="name" />
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label className="text-xs font-medium text-ink-900">Cargo</Label>
+            <Input required value={roleTitle} onChange={(e) => setRoleTitle(e.target.value)} disabled={submitting} placeholder="Cargo / função" aria-invalid={!!fieldErrors.roleTitle} />
+            <FieldError errors={fieldErrors} field="roleTitle" />
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label className="text-xs font-medium text-ink-900">E-mail</Label>
+            <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} disabled={submitting} placeholder="nome@empresa.com.br" aria-invalid={!!fieldErrors.email} />
+            <FieldError errors={fieldErrors} field="email" />
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label className="text-xs font-medium text-ink-900">Telefone / WhatsApp</Label>
+            <Input required type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} disabled={submitting} placeholder="(11) 90000-0000" aria-invalid={!!fieldErrors.phone} className="tabular-nums" />
+            <FieldError errors={fieldErrors} field="phone" />
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label className="text-xs font-medium text-ink-900">{documentType}{companyRequired ? '' : ' (opcional)'}</Label>
+            <Input required={companyRequired} inputMode="numeric" maxLength={18} value={document} onChange={(e) => setDocument(e.target.value)} disabled={submitting} placeholder={documentType === 'CNPJ' ? '00.000.000/0001-00' : '000.000.000-00'} aria-invalid={!!(fieldErrors.document || fieldErrors['document.value'])} className="tabular-nums" />
+            <FieldError errors={fieldErrors} field={fieldErrors['document.value'] ? 'document.value' : 'document'} />
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label className="text-xs font-medium text-ink-900">Tipo</Label>
+            <Select value={type} onValueChange={(v) => setType(v as ContactDto['type'])} disabled={submitting}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="Lead">Lead</SelectItem>
+                <SelectItem value="Cliente">Cliente</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label className="text-xs font-medium text-ink-900">Origem</Label>
+            <Select value={origin} onValueChange={(v) => setOrigin(v)} disabled={submitting}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {contactOrigins.map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          {companyRequired && (
+            <div className="flex flex-col gap-1">
+              <Label className="text-xs font-medium text-ink-900">Empresa</Label>
+              <select className="border border-border rounded-lg px-3 py-2 bg-background" required value={companyPjId} onChange={(e) => setCompanyPjId(e.target.value)} disabled={submitting || !eligibleCompanies.length}>
+                <option value="">Selecione uma empresa</option>
+                {eligibleCompanies.map((c) => <option key={c.id} value={c.id}>{c.razao}</option>)}
+              </select>
+              {!eligibleCompanies.length && <span className="text-xs text-muted-foreground">Cadastre uma empresa antes na seção Empresas.</span>}
+            </div>
+          )}
+        </div>
         {kind === 'PJ_EMPRESA' && (
-          <p className="contacts-consequence">Modo PJ: a empresa terá a <strong>mesma razão social e o mesmo CNPJ</strong> informados.</p>
+          <p className="text-xs text-muted-foreground">Modo PJ: a empresa terá a <strong>mesma razão social e o mesmo CNPJ</strong> informados.</p>
         )}
       </form>
     </Sheet>

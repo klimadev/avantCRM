@@ -18,6 +18,14 @@ import {
   renderInterpolatedPreview,
   timezoneLabel,
 } from './campaignUtils';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Badge } from '@/components/ui/badge';
+import { Checkbox } from '@/components/ui/checkbox';
+import { cn } from '../../lib/utils';
 
 type WizardStepKey = 'connection' | 'source' | 'message' | 'config' | 'review';
 type SourceType = 'csv' | 'contacts';
@@ -190,7 +198,6 @@ export function CampaignWizardSheet({
     }));
   }, []);
 
-  // Si conexões/agentes chegarem depois do wizard abrir (carga assíncrona), completa a seleção inicial.
   useEffect(() => {
     setState((prev) => {
       const needsConn = !prev.connectionId && connections.length > 0;
@@ -247,7 +254,6 @@ export function CampaignWizardSheet({
     if (next) goToStep(next.key);
   };
 
-  /* ---------- CSV (upload real → /api/campaigns/csv-preview) ---------- */
   const handleCsvFile = async (file: File) => {
     if (!/\.csv$/i.test(file.name) && file.type !== 'text/csv') {
       patch({ error: 'Envie um arquivo com extensão .csv.' });
@@ -290,7 +296,6 @@ export function CampaignWizardSheet({
     }
   };
 
-  /* ---------- Contatos (GET /api/contacts) ---------- */
   const loadContacts = useCallback(async () => {
     setState((prev) => ({ ...prev, contactsLoading: true, contactsError: null, error: null }));
     try {
@@ -326,7 +331,6 @@ export function CampaignWizardSheet({
     });
   };
 
-  /* ---------- Variantes / preview ---------- */
   const vars = useMemo(() => {
     if (state.sourceType === 'csv' && state.csvHeaders.length > 0) {
       return state.csvHeaders.filter((h) => h !== state.phoneColumn);
@@ -393,7 +397,6 @@ export function CampaignWizardSheet({
     });
   };
 
-  /* ---------- Submit ---------- */
   const handleSubmit = async () => {
     if (state.busy) return;
     for (const step of STEPS) {
@@ -471,15 +474,13 @@ export function CampaignWizardSheet({
     }
   };
 
-  /* ---------- Step bodies ---------- */
   const connectionStep = (
     <>
-      <div className="field">
-        <label className="field-label" htmlFor="wz-name">Nome da campanha</label>
-        <input
+      <div className="space-y-1.5">
+        <Label htmlFor="wz-name" className="text-sm font-medium text-muted-foreground">Nome da campanha</Label>
+        <Input
           id="wz-name"
           ref={nameInputRef}
-          className="input"
           maxLength={120}
           placeholder="Ex.: Prospecção Q1 — Indústrias Sul"
           value={state.name}
@@ -487,38 +488,56 @@ export function CampaignWizardSheet({
           onChange={(e) => patch({ name: e.target.value })}
         />
         {state.name.length >= 90
-          ? <span className="field-hint tabular">{state.name.length}/120 caracteres</span>
-          : <span className="field-hint">Use um nome descritivo para facilitar a análise depois.</span>}
+          ? <p className="text-sm text-muted-foreground tabular-nums">{state.name.length}/120 caracteres</p>
+          : <p className="text-sm text-muted-foreground">Use um nome descritivo para facilitar a análise depois.</p>}
       </div>
 
-      <div className="field">
-        <span className="field-label">Conexão de WhatsApp</span>
+      <div className="space-y-1.5">
+        <span className="text-sm font-medium text-muted-foreground">Conexão de WhatsApp</span>
         {connections.length === 0 ? (
-          <div className="empty-box campaign-sheet-empty">
-            <h3>Nenhuma conexão cadastrada</h3>
-            <p>Conecte um WhatsApp em Conexões para criar campanhas de disparo.</p>
-            <Link to="/conexoes" className="btn btn-secondary btn-sm">Ir para Conexões</Link>
+          <div className="flex flex-col items-center justify-center gap-4 p-8 text-center border border-dashed rounded-lg bg-muted/30">
+            <h3 className="font-medium">Nenhuma conexão cadastrada</h3>
+            <p className="text-sm text-muted-foreground">Conecte um WhatsApp em Conexões para criar campanhas de disparo.</p>
+            <Link to="/conexoes">
+              <Button variant="outline" size="sm">Ir para Conexões</Button>
+            </Link>
           </div>
         ) : (
-          <div className="choice-grid" role="radiogroup" aria-label="Conexão de WhatsApp">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" aria-label="Conexão de WhatsApp">
             {connections.map((c) => (
-              <label key={c.id} className={`choice-card${state.connectionId === c.id ? ' is-selected' : ''}`}>
+              <label
+                key={c.id}
+                className={cn(
+                  'relative flex cursor-pointer items-center gap-3 rounded-lg border p-3 transition-colors',
+                  state.connectionId === c.id
+                    ? 'border-primary bg-primary/5 ring-2 ring-primary ring-offset-2'
+                    : 'border-border hover:bg-muted/50'
+                )}
+              >
                 <input
                   type="radio"
                   name="wzConn"
                   value={c.id}
                   checked={state.connectionId === c.id}
                   onChange={() => patch({ connectionId: c.id })}
+                  className="sr-only"
                 />
-                <div className="choice-body">
-                  <strong>
-                    <span className="conn-swatch" style={{ background: c.color || '#6B7280' }} aria-hidden="true" />
-                    {c.name}
-                    <span className={`badge ${c.status === 'connected' ? 'is-running' : 'is-finished'}`} style={{ marginLeft: 'auto' }}>
+                <div className="flex flex-col gap-1 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className="w-3 h-3 rounded-full"
+                      style={{ background: c.color || '#6B7280' }}
+                      aria-hidden="true"
+                    />
+                    <strong>{c.name}</strong>
+                    <Badge
+                      variant={c.status === 'connected' ? 'default' : 'secondary'}
+                      className="ml-auto"
+                    >
                       {c.status === 'connected' ? 'Conectado' : 'Desconectado'}
-                    </span>
-                  </strong>
-                  <span className="mono">
+                    </Badge>
+                  </div>
+                  <span className="text-sm text-muted-foreground font-mono">
                     {c.instance}{c.phone ? ` · ${fmtPhone(c.phone)}` : ' · sem número sincronizado'}
                   </span>
                 </div>
@@ -532,21 +551,36 @@ export function CampaignWizardSheet({
 
   const sourceStep = (
     <>
-      <div className="choice-grid cols-2">
-        <label className={`choice-card${state.sourceType === 'csv' ? ' is-selected' : ''}`}>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <label
+          className={cn(
+            'relative flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors',
+            state.sourceType === 'csv'
+              ? 'border-primary bg-primary/5 ring-2 ring-primary ring-offset-2'
+              : 'border-border hover:bg-muted/50'
+          )}
+        >
           <input
             type="radio"
             name="wzSource"
             value="csv"
             checked={state.sourceType === 'csv'}
             onChange={() => patch({ sourceType: 'csv' })}
+            className="sr-only"
           />
-          <div className="choice-body">
+          <div className="flex flex-col gap-1">
             <strong>Arquivo CSV</strong>
-            <span>Importe telefone + colunas como variáveis.</span>
+            <span className="text-sm text-muted-foreground">Importe telefone + colunas como variáveis.</span>
           </div>
         </label>
-        <label className={`choice-card${state.sourceType === 'contacts' ? ' is-selected' : ''}`}>
+        <label
+          className={cn(
+            'relative flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors',
+            state.sourceType === 'contacts'
+              ? 'border-primary bg-primary/5 ring-2 ring-primary ring-offset-2'
+              : 'border-border hover:bg-muted/50'
+          )}
+        >
           <input
             type="radio"
             name="wzSource"
@@ -556,10 +590,11 @@ export function CampaignWizardSheet({
               patch({ sourceType: 'contacts' });
               if (state.contacts === null) void loadContacts();
             }}
+            className="sr-only"
           />
-          <div className="choice-body">
+          <div className="flex flex-col gap-1">
             <strong>Contatos do CRM</strong>
-            <span>Selecione pessoas já cadastradas no seu escopo.</span>
+            <span className="text-sm text-muted-foreground">Selecione pessoas já cadastradas no seu escopo.</span>
           </div>
         </label>
       </div>
@@ -569,7 +604,10 @@ export function CampaignWizardSheet({
           {!state.csvFile ? (
             <>
               <div
-                className={`dropzone${dragOver ? ' is-dragover' : ''}`}
+                className={cn(
+                  'relative flex flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed p-8 text-center transition-colors',
+                  dragOver ? 'border-primary bg-primary/5' : 'border-border hover:border-primary/50'
+                )}
                 tabIndex={0}
                 role="button"
                 aria-label="Enviar arquivo CSV"
@@ -589,11 +627,18 @@ export function CampaignWizardSheet({
                   if (f) void handleCsvFile(f);
                 }}
               >
-                {state.csvBusy
-                  ? <span className="spinner" aria-hidden="true" />
-                  : <Icon name="download" size={20} aria-hidden="true" style={{ transform: 'rotate(180deg)' }} />}
-                <strong>{state.csvBusy ? 'Analisando CSV…' : 'Arraste seu arquivo CSV aqui'}</strong>
-                <p>ou clique para escolher (.csv com vírgula ou ponto e vírgula, máx. 5 MB)</p>
+                {state.csvBusy ? (
+                  <>
+                    <span className="animate-spin h-6 w-6 border-2 border-primary border-t-transparent rounded-full" aria-hidden="true" />
+                    <strong>Analisando CSV…</strong>
+                  </>
+                ) : (
+                  <>
+                    <Icon name="download" size={20} aria-hidden="true" className="rotate-180" />
+                    <strong>Arraste seu arquivo CSV aqui</strong>
+                    <p className="text-sm text-muted-foreground">ou clique para escolher (.csv com vírgula ou ponto e vírgula, máx. 5 MB)</p>
+                  </>
+                )}
                 <label className="sr-only" htmlFor="wz-csv-input">Arquivo CSV</label>
                 <input
                   id="wz-csv-input"
@@ -612,27 +657,29 @@ export function CampaignWizardSheet({
             </>
           ) : (
             <>
-              <div className="csv-loaded">
-                <span>
+              <div className="flex items-center justify-between gap-4 p-4 bg-muted/50 rounded-lg">
+                <div className="flex items-center gap-2">
                   <strong>{state.csvFile.name}</strong>
-                  {' · '}
-                  <span className="tabular">{fmtNum(state.csvRows.length)} linha{state.csvRows.length === 1 ? '' : 's'} na amostra</span>
-                </span>
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
+                  <span className="text-muted-foreground">·</span>
+                  <span className="text-sm text-muted-foreground tabular-nums">
+                    {fmtNum(state.csvRows.length)} linha{state.csvRows.length === 1 ? '' : 's'} na amostra
+                  </span>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
                   onClick={() => patch({ csvFile: null, csvHeaders: [], csvRows: [], phoneColumn: '' })}
                 >
                   Trocar arquivo
-                </button>
+                </Button>
               </div>
-              <div className="field">
-                <label className="field-label" htmlFor="wz-phone-column">Coluna de telefone</label>
+              <div className="space-y-1.5">
+                <Label htmlFor="wz-phone-column" className="text-sm font-medium text-muted-foreground">Coluna de telefone</Label>
                 <select
                   id="wz-phone-column"
-                  className="select"
                   value={state.phoneColumn}
                   onChange={(e) => patch({ phoneColumn: e.target.value })}
+                  className="flex h-9 w-[120px] items-center rounded-md border border-input bg-background px-3 py-1 text-sm ring-offset-background file:border-0 file:px-0 file:font-medium file:bg-transparent file:text-sm file:fg:text-muted-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <option value="">Escolha a coluna…</option>
                   {state.csvHeaders.map((h) => (
@@ -640,22 +687,22 @@ export function CampaignWizardSheet({
                   ))}
                 </select>
               </div>
-              <div className="field">
-                <span className="field-label">Amostra (até 5 linhas)</span>
-                <div className="mini-table-wrap">
-                  <table className="mini-table">
+              <div className="space-y-1.5">
+                <span className="text-sm font-medium text-muted-foreground">Amostra (até 5 linhas)</span>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
                     <thead>
-                      <tr>
+                      <tr className="border-b">
                         {state.csvHeaders.map((h) => (
-                          <th key={h}>{h}{h === state.phoneColumn ? ' (tel)' : ''}</th>
+                          <th key={h} className="text-left p-2 font-medium">{h}{h === state.phoneColumn ? ' (tel)' : ''}</th>
                         ))}
                       </tr>
                     </thead>
                     <tbody>
                       {state.csvRows.slice(0, 5).map((row, i) => (
-                        <tr key={i}>
+                        <tr key={i} className="border-b last:border-0">
                           {state.csvHeaders.map((h) => (
-                            <td key={h}>{row[h] || '—'}</td>
+                            <td key={h} className="p-2 text-muted-foreground">{row[h] || '—'}</td>
                           ))}
                         </tr>
                       ))}
@@ -669,66 +716,69 @@ export function CampaignWizardSheet({
       ) : (
         <>
           {state.contactsLoading && (
-            <div className="campaigns-inline-status" role="status">
-              <span className="spinner" aria-hidden="true" /> Carregando contatos…
+            <div className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
+              <span className="animate-spin h-4 w-4 border-2 border-primary border-t-transparent rounded-full" aria-hidden="true" />
+              Carregando contatos…
             </div>
           )}
           {state.contactsError && (
-            <div className="banner is-danger" role="alert">
-              <div className="banner-text">
+            <div className="flex items-center justify-between gap-4 p-4 bg-destructive/10 border border-destructive/20 rounded-lg text-destructive" role="alert">
+              <div className="flex items-center gap-2">
                 <Icon name="warning" size={14} aria-hidden="true" />
                 <span>{state.contactsError}</span>
               </div>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => { void loadContacts(); }}>
+              <Button variant="outline" size="sm" onClick={() => { void loadContacts(); }}>
                 Tentar novamente
-              </button>
+              </Button>
             </div>
           )}
           {state.contacts !== null && state.contacts.length === 0 && !state.contactsLoading && (
-            <div className="empty-box campaign-sheet-empty">
-              <h3>Nenhum contato encontrado</h3>
-              <p>Cadastre contatos no seu escopo para selecioná-los em campanhas.</p>
+            <div className="flex flex-col items-center justify-center gap-4 p-8 text-center border border-dashed rounded-lg bg-muted/30">
+              <h3 className="font-medium">Nenhum contato encontrado</h3>
+              <p className="text-sm text-muted-foreground">Cadastre contatos no seu escopo para selecioná-los em campanhas.</p>
             </div>
           )}
           {state.contacts !== null && state.contacts.length > 0 && (
             <>
-              <div className="source-contacts-head">
-                <div className="search-box" style={{ maxWidth: 'none' }}>
-                  <Icon name="search" size={14} aria-hidden="true" />
+              <div className="flex items-center justify-between">
+                <div className="relative flex-1" style={{ maxWidth: 'none' }}>
+                  <Icon name="search" size={14} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                   <label className="sr-only" htmlFor="wz-contact-search">Buscar contatos</label>
-                  <input
+                  <Input
                     id="wz-contact-search"
                     type="search"
-                    className="search-input"
                     placeholder="Buscar por nome ou empresa…"
                     value={state.contactSearch}
                     onChange={(e) => patch({ contactSearch: e.target.value })}
+                    className="pl-9"
                   />
                 </div>
-                <span className="tabular source-contacts-count">
+                <span className="text-sm text-muted-foreground tabular-nums">
                   {fmtNum(state.selectedContactIds.length)} de {fmtNum(state.contacts.length)} selecionado{state.selectedContactIds.length === 1 ? '' : 's'}
                 </span>
               </div>
               {state.confirmClearContacts ? (
-                <div className="confirm-strip" role="alertdialog" aria-label="Limpar seleção?">
-                  <span>Limpar {fmtNum(state.selectedContactIds.length)} contato{state.selectedContactIds.length === 1 ? '' : 's'} selecionado{state.selectedContactIds.length === 1 ? '' : 's'}?</span>
-                  <div className="confirm-strip-actions">
-                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => patch({ confirmClearContacts: false })}>Cancelar</button>
-                    <button type="button" className="btn btn-danger btn-sm" onClick={() => patch({ selectedContactIds: [], confirmClearContacts: false })}>Limpar</button>
+                <div className="bg-amber-50 border-amber-200 flex items-center justify-between gap-4 p-4 rounded-lg" role="alertdialog" aria-label="Limpar seleção?">
+                  <div className="flex-1">
+                    Limpar {fmtNum(state.selectedContactIds.length)} contato{state.selectedContactIds.length === 1 ? '' : 's'} selecionado{state.selectedContactIds.length === 1 ? '' : 's'}?
+                  </div>
+                  <div className="flex gap-2">
+                    <Button variant="outline" size="sm" onClick={() => patch({ confirmClearContacts: false })}>Cancelar</Button>
+                    <Button variant="destructive" size="sm" onClick={() => patch({ selectedContactIds: [], confirmClearContacts: false })}>Limpar</Button>
                   </div>
                 </div>
               ) : state.selectedContactIds.length > 0 ? (
-                <div className="source-contacts-clear">
-                  <button type="button" className="btn btn-quiet btn-sm" onClick={() => patch({ confirmClearContacts: true })}>
+                <div className="flex justify-end">
+                  <Button variant="ghost" size="sm" onClick={() => patch({ confirmClearContacts: true })}>
                     Limpar seleção
-                  </button>
+                  </Button>
                 </div>
               ) : null}
-              <div className="mini-table-wrap">
-                <table className="mini-table">
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
                   <thead>
-                    <tr>
-                      <th style={{ width: 36 }}>
+                    <tr className="border-b">
+                      <th className="w-9 p-2 text-center">
                         <input
                           type="checkbox"
                           aria-label="Selecionar todos"
@@ -744,17 +794,21 @@ export function CampaignWizardSheet({
                           }}
                         />
                       </th>
-                      <th>Contato</th>
-                      <th>Empresa</th>
-                      <th>Telefone</th>
+                      <th className="text-left p-2 font-medium">Contato</th>
+                      <th className="text-left p-2 font-medium">Empresa</th>
+                      <th className="text-left p-2 font-medium">Telefone</th>
                     </tr>
                   </thead>
                   <tbody>
                     {filteredContacts.map((c) => {
                       const checked = state.selectedContactIds.includes(c.id);
                       return (
-                        <tr key={c.id} className="is-clickable" onClick={() => toggleContact(c.id)}>
-                          <td onClick={(e) => e.stopPropagation()}>
+                        <tr
+                          key={c.id}
+                          className="cursor-pointer hover:bg-muted/50 transition-colors"
+                          onClick={() => toggleContact(c.id)}
+                        >
+                          <td className="p-2 text-center" onClick={(e) => e.stopPropagation()}>
                             <input
                               type="checkbox"
                               aria-label={`Selecionar ${c.name}`}
@@ -762,9 +816,9 @@ export function CampaignWizardSheet({
                               onChange={() => toggleContact(c.id)}
                             />
                           </td>
-                          <td><strong>{c.name}</strong></td>
-                          <td className="cell-muted">{c.company?.razao || '—'}</td>
-                          <td className="mono cell-muted cell-small">{fmtPhone(c.phone)}</td>
+                          <td className="p-2"><strong>{c.name}</strong></td>
+                          <td className="p-2 text-muted-foreground">{c.company?.razao || '—'}</td>
+                          <td className="p-2 text-muted-foreground text-xs font-mono">{fmtPhone(c.phone)}</td>
                         </tr>
                       );
                     })}
@@ -783,61 +837,78 @@ export function CampaignWizardSheet({
 
   const messageStep = (
     <>
-      <div className="choice-grid cols-2">
-        <label className={`choice-card${state.sendMode === 'template' ? ' is-selected' : ''}`}>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <label
+          className={cn(
+            'relative flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors',
+            state.sendMode === 'template'
+              ? 'border-primary bg-primary/5 ring-2 ring-primary ring-offset-2'
+              : 'border-border hover:bg-muted/50'
+          )}
+        >
           <input
             type="radio"
             name="wzSendMode"
             value="template"
             checked={state.sendMode === 'template'}
             onChange={() => patch({ sendMode: 'template' })}
+            className="sr-only"
           />
-          <div className="choice-body">
+          <div className="flex flex-col gap-1">
             <strong>Escrever variantes</strong>
-            <span>Mesmo modelo com <code>{'{{variáveis}}'}</code> interpoladas.</span>
+            <span className="text-sm text-muted-foreground">Mesmo modelo com <code className="bg-muted px-1 rounded">{'{{variáveis}}'}</code> interpoladas.</span>
           </div>
         </label>
-        <label className={`choice-card${state.sendMode === 'ai' ? ' is-selected' : ''}`}>
+        <label
+          className={cn(
+            'relative flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors',
+            state.sendMode === 'ai'
+              ? 'border-primary bg-primary/5 ring-2 ring-primary ring-offset-2'
+              : 'border-border hover:bg-muted/50'
+          )}
+        >
           <input
             type="radio"
             name="wzSendMode"
             value="ai"
             checked={state.sendMode === 'ai'}
             onChange={() => patch({ sendMode: 'ai' })}
+            className="sr-only"
           />
-          <div className="choice-body">
-            <strong><Icon name="spark" size={12} aria-hidden="true" /> Escrever com IA</strong>
-            <span>Uma mensagem única para cada destinatário.</span>
+          <div className="flex flex-col gap-1">
+            <strong className="flex items-center gap-1"><Icon name="spark" size={12} aria-hidden="true" /> Escrever com IA</strong>
+            <span className="text-sm text-muted-foreground">Uma mensagem única para cada destinatário.</span>
           </div>
         </label>
       </div>
 
       {state.sendMode === 'template' ? (
         <>
-          <div className="field">
-            <div className="field-head-row">
-              <span className="field-label">Variantes (rotação automática)</span>
-              <span className="field-hint tabular">{state.messageVariants.length}/5</span>
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <Label className="text-sm font-medium text-muted-foreground">Variantes (rotação automática)</Label>
+              <span className="text-sm text-muted-foreground tabular-nums">{state.messageVariants.length}/5</span>
             </div>
-            <div className="variant-list">
+            <div className="space-y-3">
               {state.messageVariants.map((v, i) => (
-                <div key={i} className="variant-card">
-                  <div className="variant-head">
-                    <label htmlFor={`wz-var-${i}`}>Variante {i + 1}</label>
+                <div key={i} className="border rounded-lg p-3">
+                  <div className="flex items-center justify-between mb-2">
+                    <Label htmlFor={`wz-var-${i}`} className="text-sm font-medium">Variante {i + 1}</Label>
                     {state.messageVariants.length > 1 && (
-                      <button
+                      <Button
                         type="button"
-                        className="icon-btn danger variant-remove"
+                        variant="ghost"
+                        size="icon"
+                        className="text-destructive hover:text-destructive hover:bg-destructive/10"
                         aria-label={`Remover variante ${i + 1}`}
                         onClick={() => removeVariant(i)}
                       >
                         <Icon name="trash" size={13} aria-hidden="true" />
-                      </button>
+                      </Button>
                     )}
                   </div>
-                  <textarea
+                  <Textarea
                     id={`wz-var-${i}`}
-                    className="textarea"
                     rows={2}
                     placeholder="Olá {{nome}}, tudo bem?"
                     value={v}
@@ -854,23 +925,24 @@ export function CampaignWizardSheet({
               ))}
             </div>
             {state.variantUndo && (
-              <div className="confirm-strip" role="status">
+              <div className="flex items-center justify-between p-3 bg-amber-50 border border-amber-200 rounded-lg" role="status">
                 <span>Variante {state.variantUndo.index + 1} removida.</span>
-                <button type="button" className="btn btn-secondary btn-sm" onClick={restoreVariant}>Desfazer</button>
+                <Button variant="outline" size="sm" onClick={restoreVariant}>Desfazer</Button>
               </div>
             )}
-            <div className="chip-row">
-              <span className="chip-label">Inserir variável:</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm text-muted-foreground">Inserir variável:</span>
               {vars.map((vr) => (
-                <button key={vr} type="button" className="var-chip" onClick={() => insertVariable(vr)}>
+                <Button key={vr} type="button" variant="outline" size="sm" onClick={() => insertVariable(vr)}>
                   {`{{${vr}}}`}
-                </button>
+                </Button>
               ))}
             </div>
             <div>
-              <button
+              <Button
                 type="button"
-                className="btn btn-secondary btn-sm"
+                variant="outline"
+                size="sm"
                 disabled={state.messageVariants.length >= 5}
                 onClick={() => {
                   setState((prev) => {
@@ -879,112 +951,129 @@ export function CampaignWizardSheet({
                   });
                 }}
               >
-                <Icon name="plus" size={13} aria-hidden="true" />Adicionar variante
-              </button>
+                <Icon name="plus" size={13} aria-hidden="true" className="mr-1" />Adicionar variante
+              </Button>
             </div>
           </div>
 
-          <div className="wa-preview" aria-label="Pré-visualização no WhatsApp">
-            <div className="wa-preview-head">
+          <div className="border rounded-lg overflow-hidden" aria-label="Pré-visualização no WhatsApp">
+            <div className="flex items-center justify-between p-3 border-b">
               <span>Pré-visualização (exemplo: {sample.nome || 'destinatário'})</span>
               {state.messageVariants.length > 1 && (
-                <div className="wa-preview-switch">
+                <div className="flex gap-1">
                   {state.messageVariants.map((_, i) => (
-                    <button
+                    <Button
                       key={i}
                       type="button"
-                      className={`btn btn-sm wa-v-btn${state.activePreviewIdx === i ? ' btn-primary' : ' btn-quiet'}`}
+                      size="sm"
+                      variant={state.activePreviewIdx === i ? 'default' : 'ghost'}
                       onClick={() => patch({ activePreviewIdx: i })}
                     >
                       V{i + 1}
-                    </button>
+                    </Button>
                   ))}
                 </div>
               )}
             </div>
-            <div className="wa-preview-body">
-              <div className="wa-bubble">
+            <div className="p-3 bg-muted/30">
+              <div className="max-w-[80%] rounded-2xl p-3 bg-primary text-primary-foreground">
                 {renderInterpolatedPreview(activeVariant, sample)}
-                <div className="wa-meta">14:32 ✓✓</div>
+                <div className="text-xs text-primary-foreground/70 text-right mt-1">14:32 ✓✓</div>
               </div>
             </div>
           </div>
         </>
       ) : (
         <>
-          <div className="field">
-            <label className="field-label" htmlFor="wz-ai-agent">Agente de IA que escreve</label>
-            <select
-              id="wz-ai-agent"
-              className="select"
-              value={state.aiAgentId}
-              onChange={(e) => patch({ aiAgentId: e.target.value })}
-            >
-              <option value="">Escolha o agente…</option>
-              {aiAgents.map((a) => (
-                <option key={a.id} value={a.id}>{a.name}</option>
-              ))}
-            </select>
+          <div className="space-y-1.5">
+            <Label htmlFor="wz-ai-agent" className="text-sm font-medium text-muted-foreground">Agente de IA que escreve</Label>
+            <Select value={state.aiAgentId} onValueChange={(v) => patch({ aiAgentId: v })} >
+              <SelectTrigger>
+                <SelectValue placeholder="Escolha o agente…" />
+              </SelectTrigger>
+              <SelectContent>
+                {aiAgents.map((a) => (
+                  <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             {aiAgents.length === 0 && (
-              <span className="field-hint field-hint-warning">Nenhum agente de IA ativo encontrado no seu escopo.</span>
+              <p className="text-sm text-amber-600">Nenhum agente de IA ativo encontrado no seu escopo.</p>
             )}
             {selectedAgent && !selectedAgent.hasKnowledge && (
-              <span className="field-hint field-hint-warning">
+              <p className="text-sm text-amber-600">
                 Sem base de conhecimento anexada — adicione em Equipe &amp; IA para respostas mais precisas.
-              </span>
+              </p>
             )}
           </div>
-          <div className="field">
-            <label className="field-label" htmlFor="wz-briefing">Objetivo da mensagem</label>
-            <textarea
+          <div className="space-y-1.5">
+            <Label htmlFor="wz-briefing" className="text-sm font-medium text-muted-foreground">Objetivo da mensagem</Label>
+            <Textarea
               id="wz-briefing"
-              className="textarea"
               rows={3}
               maxLength={2000}
               placeholder="Ex.: apresentar nossa solução mencionando a empresa do lead e propor conversa de 15 minutos."
               value={state.aiBriefing}
               onChange={(e) => patch({ aiBriefing: e.target.value })}
             />
-            <span className="field-hint tabular">
-              {fmtNum(state.aiBriefing.length)}/2.000
-              {selectedAgent?.instructions ? ' · o agente também usa as instruções dele.' : ''}
-            </span>
-            <div className="chip-row">
-              <span className="chip-label">Variáveis:</span>
+            <div className="flex items-center justify-between">
+              <p className="text-sm text-muted-foreground tabular-nums">
+                {fmtNum(state.aiBriefing.length)}/2.000
+                {selectedAgent?.instructions ? ' · o agente também usa as instruções dele.' : ''}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm text-muted-foreground">Variáveis:</span>
               {vars.map((vr) => (
-                <button key={vr} type="button" className="var-chip" onClick={() => insertVariable(vr)}>
+                <Button key={vr} type="button" variant="outline" size="sm" onClick={() => insertVariable(vr)}>
                   {`{{${vr}}}`}
-                </button>
+                </Button>
               ))}
             </div>
           </div>
-          <div className="field">
-            <span className="field-label">Antes de enviar</span>
-            <div className="choice-grid">
-              <label className={`choice-card${state.reviewMode === 'required' ? ' is-selected' : ''}`}>
+          <div className="space-y-1.5">
+            <span className="text-sm font-medium text-muted-foreground">Antes de enviar</span>
+            <div className="grid grid-cols-1 gap-3">
+              <label
+                className={cn(
+                  'relative flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors',
+                  state.reviewMode === 'required'
+                    ? 'border-primary bg-primary/5 ring-2 ring-primary ring-offset-2'
+                    : 'border-border hover:bg-muted/50'
+                )}
+              >
                 <input
                   type="radio"
                   name="wzReviewMode"
                   value="required"
                   checked={state.reviewMode === 'required'}
                   onChange={() => patch({ reviewMode: 'required' })}
+                  className="sr-only"
                 />
-                <div className="choice-body">
+                <div className="flex flex-col gap-1">
                   <strong>Revisar cada mensagem (recomendado)</strong>
-                  <span>Nada é enviado sem você aprovar individualmente.</span>
+                  <span className="text-sm text-muted-foreground">Nada é enviado sem você aprovar individualmente.</span>
                 </div>
               </label>
-              <label className={`choice-card${state.reviewMode === 'auto' ? ' is-selected' : ''}`}>
+              <label
+                className={cn(
+                  'relative flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors',
+                  state.reviewMode === 'auto'
+                    ? 'border-primary bg-primary/5 ring-2 ring-primary ring-offset-2'
+                    : 'border-border hover:bg-muted/50'
+                )}
+              >
                 <input
                   type="radio"
                   name="wzReviewMode"
                   value="auto"
                   checked={state.reviewMode === 'auto'}
                   onChange={() => patch({ reviewMode: 'auto' })}
+                  className="sr-only"
                 />
-                <div className="choice-body">
+                <div className="flex flex-col gap-1">
                   <strong>Enviar automaticamente</strong>
-                  <span>A IA gera e dispara respeitando o limite diário.</span>
+                  <span className="text-sm text-muted-foreground">A IA gera e dispara respeitando o limite diário.</span>
                 </div>
               </label>
             </div>
@@ -996,12 +1085,11 @@ export function CampaignWizardSheet({
 
   const configStep = (
     <>
-      <div className="field-row">
-        <div className="field">
-          <label className="field-label" htmlFor="wz-daily-limit">Limite diário</label>
-          <input
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="space-y-1.5">
+          <Label htmlFor="wz-daily-limit" className="text-sm font-medium text-muted-foreground">Limite diário</Label>
+          <Input
             id="wz-daily-limit"
-            className="input tabular"
             type="number"
             inputMode="numeric"
             min={1}
@@ -1009,167 +1097,214 @@ export function CampaignWizardSheet({
             value={state.dailyLimit}
             onChange={(e) => patch({ dailyLimit: e.target.value })}
             onBlur={(e) => patch({ dailyLimit: String(clampDailyLimit(e.target.value)) })}
+            className="tabular-nums"
           />
-          <span className="field-hint">Máximo de 500 envios/dia por campanha.</span>
+          <p className="text-sm text-muted-foreground">Máximo de 500 envios/dia por campanha.</p>
         </div>
-        <div className="field">
-          <label className="field-label" htmlFor="wz-timezone">Fuso horário</label>
-          <select
-            id="wz-timezone"
-            className="select"
-            value={state.timezone}
-            onChange={(e) => patch({ timezone: e.target.value })}
-          >
-            {TIMEZONE_IDS.map((tz) => (
-              <option key={tz} value={tz}>{timezoneLabel(tz)}</option>
-            ))}
-          </select>
+        <div className="space-y-1.5">
+          <Label htmlFor="wz-timezone" className="text-sm font-medium text-muted-foreground">Fuso horário</Label>
+          <Select value={state.timezone} onValueChange={(v) => patch({ timezone: v })} >
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {TIMEZONE_IDS.map((tz) => (
+                <SelectItem key={tz} value={tz}>{timezoneLabel(tz)}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       </div>
 
-      <div className="field">
-        <span className="field-label">Início dos envios</span>
-        <div className="choice-grid cols-2">
-          <label className={`choice-card${state.startsAtMode === 'now' ? ' is-selected' : ''}`}>
+      <div className="space-y-1.5">
+        <span className="text-sm font-medium text-muted-foreground">Início dos envios</span>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <label
+            className={cn(
+              'relative flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors',
+              state.startsAtMode === 'now'
+                ? 'border-primary bg-primary/5 ring-2 ring-primary ring-offset-2'
+                : 'border-border hover:bg-muted/50'
+            )}
+          >
             <input
               type="radio"
               name="wzStart"
               value="now"
               checked={state.startsAtMode === 'now'}
               onChange={() => patch({ startsAtMode: 'now' })}
+              className="sr-only"
             />
-            <div className="choice-body">
+            <div className="flex flex-col gap-1">
               <strong>Imediato</strong>
-              <span>Começa assim que for criada.</span>
+              <span className="text-sm text-muted-foreground">Começa assim que for criada.</span>
             </div>
           </label>
-          <label className={`choice-card${state.startsAtMode === 'later' ? ' is-selected' : ''}`}>
+          <label
+            className={cn(
+              'relative flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors',
+              state.startsAtMode === 'later'
+                ? 'border-primary bg-primary/5 ring-2 ring-primary ring-offset-2'
+                : 'border-border hover:bg-muted/50'
+            )}
+          >
             <input
               type="radio"
               name="wzStart"
               value="later"
               checked={state.startsAtMode === 'later'}
               onChange={() => patch({ startsAtMode: 'later' })}
+              className="sr-only"
             />
-            <div className="choice-body">
+            <div className="flex flex-col gap-1">
               <strong>Agendar</strong>
-              <span>Definir data e hora de início.</span>
+              <span className="text-sm text-muted-foreground">Definir data e hora de início.</span>
             </div>
           </label>
         </div>
         {state.startsAtMode === 'later' && (
           <>
             <label className="sr-only" htmlFor="wz-starts-at">Data e hora de início</label>
-            <input
+            <Input
               id="wz-starts-at"
-              className="input tabular"
               type="datetime-local"
               value={state.startsAtLocal}
               onChange={(e) => patch({ startsAtLocal: e.target.value })}
+              className="tabular-nums"
             />
           </>
         )}
       </div>
 
-      <div className="field">
-        <span className="field-label">Janela comercial diária</span>
-        <div className="choice-grid cols-2">
-          <label className={`choice-card${state.windowMode === 'none' ? ' is-selected' : ''}`}>
+      <div className="space-y-1.5">
+        <span className="text-sm font-medium text-muted-foreground">Janela comercial diária</span>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <label
+            className={cn(
+              'relative flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors',
+              state.windowMode === 'none'
+                ? 'border-primary bg-primary/5 ring-2 ring-primary ring-offset-2'
+                : 'border-border hover:bg-muted/50'
+            )}
+          >
             <input
               type="radio"
               name="wzWindow"
               value="none"
               checked={state.windowMode === 'none'}
               onChange={() => patch({ windowMode: 'none' })}
+              className="sr-only"
             />
-            <div className="choice-body">
+            <div className="flex flex-col gap-1">
               <strong>Sem limite</strong>
-              <span>Envia em qualquer horário.</span>
+              <span className="text-sm text-muted-foreground">Envia em qualquer horário.</span>
             </div>
           </label>
-          <label className={`choice-card${state.windowMode === 'window' ? ' is-selected' : ''}`}>
+          <label
+            className={cn(
+              'relative flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors',
+              state.windowMode === 'window'
+                ? 'border-primary bg-primary/5 ring-2 ring-primary ring-offset-2'
+                : 'border-border hover:bg-muted/50'
+            )}
+          >
             <input
               type="radio"
               name="wzWindow"
               value="window"
               checked={state.windowMode === 'window'}
               onChange={() => patch({ windowMode: 'window' })}
+              className="sr-only"
             />
-            <div className="choice-body">
+            <div className="flex flex-col gap-1">
               <strong>Restringir horário</strong>
-              <span>Recomendado para evitar bloqueios.</span>
+              <span className="text-sm text-muted-foreground">Recomendado para evitar bloqueios.</span>
             </div>
           </label>
         </div>
         {state.windowMode === 'window' && (
           <>
-            <div className="window-presets">
+            <div className="flex flex-wrap gap-2">
               {WINDOW_PRESETS.map((preset) => {
                 const active = state.windowStartHour === preset.start && state.windowEndHour === preset.end;
                 return (
-                  <button
+                  <Button
                     key={preset.label}
                     type="button"
-                    className={`btn btn-sm ${active ? 'btn-primary' : 'btn-secondary'}`}
+                    size="sm"
+                    variant={active ? 'default' : 'outline'}
                     onClick={() => patch({ windowStartHour: preset.start, windowEndHour: preset.end })}
                   >
                     {preset.label}
-                  </button>
+                  </Button>
                 );
               })}
             </div>
-            <div className="field-row">
-              <select
-                className="select tabular"
-                aria-label="Hora de início"
-                value={state.windowStartHour}
-                onChange={(e) => patch({ windowStartHour: Number(e.target.value) })}
+            <div className="grid grid-cols-2 gap-2">
+              <Select
+                value={String(state.windowStartHour)}
+                onValueChange={(v) => patch({ windowStartHour: Number(v) })}
               >
-                {HOURS.map((h) => (
-                  <option key={h} value={h}>{String(h).padStart(2, '0')}h</option>
-                ))}
-              </select>
-              <select
-                className="select tabular"
-                aria-label="Hora de fim"
-                value={state.windowEndHour}
-                onChange={(e) => patch({ windowEndHour: Number(e.target.value) })}
+                <SelectTrigger aria-label="Hora de início">
+                  <SelectValue placeholder="Início" />
+                </SelectTrigger>
+                <SelectContent>
+                  {HOURS.map((h) => (
+                    <SelectItem key={h} value={String(h)}>{String(h).padStart(2, '0')}h</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select
+                value={String(state.windowEndHour)}
+                onValueChange={(v) => patch({ windowEndHour: Number(v) })}
               >
-                {HOURS.map((h) => (
-                  <option key={h} value={h}>{String(h).padStart(2, '0')}h</option>
-                ))}
-              </select>
+                <SelectTrigger aria-label="Hora de fim">
+                  <SelectValue placeholder="Fim" />
+                </SelectTrigger>
+                <SelectContent>
+                  {HOURS.map((h) => (
+                    <SelectItem key={h} value={String(h)}>{String(h).padStart(2, '0')}h</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </>
         )}
       </div>
 
-      <label className={`choice-card${state.skipLandlines ? ' is-selected' : ''}`}>
-        <input
-          type="checkbox"
+      <label
+        className={cn(
+          'relative flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors',
+          state.skipLandlines
+            ? 'border-primary bg-primary/5 ring-2 ring-primary ring-offset-2'
+            : 'border-border hover:bg-muted/50'
+        )}
+      >
+        <Checkbox
           checked={state.skipLandlines}
-          onChange={(e) => patch({ skipLandlines: e.target.checked })}
+          onCheckedChange={(checked: boolean) => patch({ skipLandlines: checked })}
+          className="sr-only"
         />
-        <div className="choice-body">
+        <div className="flex flex-col gap-1">
           <strong>Pular números fixos</strong>
-          <span>Ignora telefones cujo primeiro dígito após o DDD é 3 (menor taxa de erro).</span>
+          <span className="text-sm text-muted-foreground">Ignora telefones cujo primeiro dígito após o DDD é 3 (menor taxa de erro).</span>
         </div>
       </label>
 
-      <div className="field">
-        <label className="field-label" htmlFor="wz-reply-agent">Agente de IA para respostas (opcional)</label>
-        <select
-          id="wz-reply-agent"
-          className="select"
-          value={state.replyAiAgentId}
-          onChange={(e) => patch({ replyAiAgentId: e.target.value })}
-        >
-          <option value="">Nenhum — respostas manuais na Caixa de Entrada</option>
-          {aiAgents.map((a) => (
-            <option key={a.id} value={a.id}>{a.name}</option>
-          ))}
-        </select>
-        <span className="field-hint">Quando um lead responder à campanha, este agente assume automaticamente.</span>
+      <div className="space-y-1.5">
+        <Label htmlFor="wz-reply-agent" className="text-sm font-medium text-muted-foreground">Agente de IA para respostas (opcional)</Label>
+        <Select value={state.replyAiAgentId} onValueChange={(v) => patch({ replyAiAgentId: v })} >
+          <SelectTrigger>
+            <SelectValue placeholder="Nenhum — respostas manuais na Caixa de Entrada" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="">Nenhum — respostas manuais na Caixa de Entrada</SelectItem>
+            {aiAgents.map((a) => (
+              <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <p className="text-sm text-muted-foreground">Quando um lead responder à campanha, este agente assume automaticamente.</p>
       </div>
     </>
   );
@@ -1193,45 +1328,61 @@ export function CampaignWizardSheet({
 
   const reviewStep = (
     <>
-      <dl className="summary-dl">
-        <div><dt>Nome</dt><dd><strong>{state.name.trim() || '—'}</strong></dd></div>
-        <div><dt>Conexão</dt><dd>{connection?.name ?? '—'}</dd></div>
+      <dl className="grid gap-4 text-sm">
+        <div><dt className="text-muted-foreground">Nome</dt><dd><strong>{state.name.trim() || '—'}</strong></dd></div>
+        <div><dt className="text-muted-foreground">Conexão</dt><dd>{connection?.name ?? '—'}</dd></div>
         <div>
-          <dt>Público</dt>
-          <dd className="tabular">
+          <dt className="text-muted-foreground">Público</dt>
+          <dd className="tabular-nums">
             {state.sourceType === 'csv'
               ? `CSV (${state.csvFile?.name ?? '—'}) — amostra de ${fmtNum(state.csvRows.length)} linha${state.csvRows.length === 1 ? '' : 's'}`
               : `${fmtNum(selectedCount)} contato${selectedCount === 1 ? '' : 's'} do CRM`}
           </dd>
         </div>
         <div>
-          <dt>Mensagem</dt>
+          <dt className="text-muted-foreground">Mensagem</dt>
           <dd>
             {state.sendMode === 'ai'
               ? `Escrita com IA (${writerName}) · ${state.reviewMode === 'required' ? 'revisão obrigatória' : 'envio automático'}`
               : `${fmtNum(state.messageVariants.length)} variante${state.messageVariants.length === 1 ? '' : 's'} escrita${state.messageVariants.length === 1 ? '' : 's'}`}
           </dd>
         </div>
-        <div><dt>Respostas</dt><dd>{replierName}</dd></div>
+        <div><dt className="text-muted-foreground">Respostas</dt><dd>{replierName}</dd></div>
         <div>
-          <dt>Limite / janela</dt>
-          <dd className="tabular">{fmtNum(limitPreview)} envios/dia · {winText} ({state.timezone})</dd>
+          <dt className="text-muted-foreground">Limite / janela</dt>
+          <dd className="tabular-nums">{fmtNum(limitPreview)} envios/dia · {winText} ({state.timezone})</dd>
         </div>
-        <div><dt>Início</dt><dd>{startsAtIso ? fmtDateTime(startsAtIso) : 'Imediato'}</dd></div>
-        <div><dt>Telefones fixos</dt><dd>{state.skipLandlines ? 'Ignorar (iniciados em 3 após DDD)' : 'Incluir todos'}</dd></div>
+        <div><dt className="text-muted-foreground">Início</dt><dd>{startsAtIso ? fmtDateTime(startsAtIso) : 'Imediato'}</dd></div>
+        <div><dt className="text-muted-foreground">Telefones fixos</dt><dd>{state.skipLandlines ? 'Ignorar (iniciados em 3 após DDD)' : 'Incluir todos'}</dd></div>
       </dl>
 
-      <div className="consequence-box">
+      <div className="p-4 rounded-lg bg-muted/50 border">
         {state.sendMode === 'ai' && state.reviewMode === 'required'
           ? (
             state.sourceType === 'csv'
-              ? <>A campanha será criada em <strong>revisão obrigatória</strong>: as mensagens são geradas para os destinatários do CSV e <strong>nada é enviado sem sua aprovação</strong>.</>
-              : <>A campanha será criada em <strong>revisão obrigatória</strong>: as mensagens são geradas para os <strong className="tabular">{fmtNum(selectedCount)}</strong> destinatário{selectedCount === 1 ? '' : 's'} e <strong>nada é enviado sem sua aprovação</strong>.</>
+              ? (
+                <>
+                  A campanha será criada em <strong>revisão obrigatória</strong>: as mensagens são geradas para os destinatários do CSV e <strong>nada é enviado sem sua aprovação</strong>.
+                </>
+              )
+              : (
+                <>
+                  A campanha será criada em <strong>revisão obrigatória</strong>: as mensagens são geradas para os <strong className="tabular-nums">{fmtNum(selectedCount)}</strong> destinatário{selectedCount === 1 ? '' : 's'} e <strong>nada é enviado sem sua aprovação</strong>.
+                </>
+              )
           )
           : (
             state.sourceType === 'csv'
-              ? <>Ao criar, até <strong className="tabular">{fmtNum(limitPreview)}</strong> mensagens serão disparadas hoje pela conexão <strong>{connection?.name ?? '—'}</strong>, conforme o limite diário configurado.</>
-              : <>Ao criar, até <strong className="tabular">{fmtNum(Math.min(limitPreview, selectedCount))}</strong> mensage{Math.min(limitPreview, selectedCount) === 1 ? 'm' : 'ns'} será{Math.min(limitPreview, selectedCount) === 1 ? '' : 'ão'} disparada{Math.min(limitPreview, selectedCount) === 1 ? '' : 's'} hoje pela conexão <strong>{connection?.name ?? '—'}</strong>.</>
+              ? (
+                <>
+                  Ao criar, até <strong className="tabular-nums">{fmtNum(limitPreview)}</strong> mensagens serão disparadas hoje pela conexão <strong>{connection?.name ?? '—'}</strong>, conforme o limite diário configurado.
+                </>
+              )
+              : (
+                <>
+                  Ao criar, até <strong className="tabular-nums">{fmtNum(Math.min(limitPreview, selectedCount))}</strong> mensage{Math.min(limitPreview, selectedCount) === 1 ? 'm' : 'ns'} será{Math.min(limitPreview, selectedCount) === 1 ? '' : 'ão'} disparada{Math.min(limitPreview, selectedCount) === 1 ? '' : 's'} hoje pela conexão <strong>{connection?.name ?? '—'}</strong>.
+                </>
+              )
           )}
       </div>
     </>
@@ -1252,7 +1403,7 @@ export function CampaignWizardSheet({
 
   const footer = (
     <>
-      <div className="foot-missing" aria-live="polite">
+      <div className="flex items-center gap-2 text-sm text-destructive" aria-live="polite">
         {missing.length > 0 && (
           <>
             <Icon name="warning" size={13} aria-hidden="true" />
@@ -1260,52 +1411,53 @@ export function CampaignWizardSheet({
           </>
         )}
       </div>
-      <div className="foot-actions">
+      <div className="flex justify-end gap-2">
         {prevStep ? (
-          <button
+          <Button
             type="button"
-            className="btn btn-secondary"
+            variant="outline"
             disabled={state.busy}
             onClick={goPrev}
           >
             Voltar
-          </button>
+          </Button>
         ) : (
-          <button
+          <Button
             type="button"
-            className="btn btn-secondary"
+            variant="outline"
             disabled={state.busy}
             onClick={requestClose}
           >
             Cancelar
-          </button>
+          </Button>
         )}
         {isLast ? (
-          <button
+          <Button
             type="button"
-            className="btn btn-primary"
             disabled={state.busy}
             aria-busy={state.busy}
             onClick={() => { void handleSubmit(); }}
           >
             {state.busy ? (
-              <><span className="spinner" aria-hidden="true" />Criando…</>
+              <>
+                <span className="animate-spin h-4 w-4 border-2 border-current border-t-transparent rounded-full mr-2" aria-hidden="true" />
+                Criando…
+              </>
             ) : (
               <>
-                <Icon name={state.sendMode === 'ai' ? 'spark' : 'play'} size={14} aria-hidden="true" />
+                <Icon name={state.sendMode === 'ai' ? 'spark' : 'play'} size={14} aria-hidden="true" className="mr-1" />
                 {state.sendMode === 'ai' ? 'Criar e gerar mensagens' : 'Criar e iniciar envios'}
               </>
             )}
-          </button>
+          </Button>
         ) : (
-          <button
+          <Button
             type="button"
-            className="btn btn-primary"
             disabled={!canContinue}
             onClick={goNext}
           >
             Continuar
-          </button>
+          </Button>
         )}
       </div>
     </>
@@ -1318,51 +1470,56 @@ export function CampaignWizardSheet({
       onClose={requestClose}
       dismissDisabled={state.busy}
       beforeFooter={state.confirmDiscard ? (
-        <div className="campaign-discard-wrap">
-          <div className="confirm-strip" role="alertdialog" aria-label="Descartar rascunho?">
-            <span>Descartar alterações desta nova campanha?</span>
-            <div className="confirm-strip-actions">
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => patch({ confirmDiscard: false })}>
-                Continuar editando
-              </button>
-              <button type="button" className="btn btn-danger btn-sm" onClick={onClose}>
-                Descartar
-              </button>
+        <div className="p-4">
+          <div className="bg-amber-50 border-amber-200 p-4 rounded-lg" role="alertdialog" aria-label="Descartar rascunho?">
+            <div className="flex items-center justify-between">
+              <span>Descartar alterações desta nova campanha?</span>
+              <div className="flex gap-2">
+                <Button variant="outline" size="sm" onClick={() => patch({ confirmDiscard: false })}>
+                  Continuar editando
+                </Button>
+                <Button variant="destructive" size="sm" onClick={onClose}>
+                  Descartar
+                </Button>
+              </div>
             </div>
           </div>
         </div>
       ) : undefined}
       footer={footer}
     >
-      <nav className="campaign-sheet-stepper" aria-label="Etapas da criação">
+      <nav className="flex gap-1 overflow-x-auto pb-2" aria-label="Etapas da criação">
         {STEPS.map((step, i) => {
           const isDone = i < currentIndex;
           const isActive = i === currentIndex;
           return (
-            <button
+            <Button
               key={step.key}
               type="button"
-              className={`step-btn${isDone ? ' is-done' : ''}${isActive ? ' is-active' : ''}`}
+              variant="ghost"
+              className={cn(
+                'flex items-center gap-2 px-3 py-2 rounded-lg text-sm whitespace-nowrap transition-colors',
+                isDone ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300' : '',
+                isActive ? 'bg-primary text-primary-foreground' : ''
+              )}
               disabled={!isDone}
               aria-current={isActive ? 'step' : undefined}
               onClick={() => goToStep(step.key)}
             >
-              <span className="step-num">
+              <span className="flex items-center justify-center w-5 h-5 rounded-full text-xs">
                 {isDone ? <Icon name="check" size={11} aria-hidden="true" /> : i + 1}
               </span>
               {step.label}
-            </button>
+            </Button>
           );
         })}
       </nav>
 
-      <div className="campaign-step-pane">
+      <div className="pt-4">
         {state.error && (
-          <div className="banner is-danger" role="alert">
-            <div className="banner-text">
-              <Icon name="warning" size={14} aria-hidden="true" />
-              <span>{state.error}</span>
-            </div>
+          <div className="mb-4 flex items-center gap-2 p-4 bg-destructive/10 border border-destructive/20 rounded-lg text-destructive" role="alert">
+            <Icon name="warning" size={14} aria-hidden="true" />
+            <span>{state.error}</span>
           </div>
         )}
         {stepBody}

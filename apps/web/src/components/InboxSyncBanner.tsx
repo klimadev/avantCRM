@@ -6,6 +6,9 @@ function formatCount(value: number): string {
   return value.toLocaleString('pt-BR');
 }
 
+const BANNER =
+  'flex items-start gap-2 rounded-lg border border-border bg-subtle px-3 py-2 text-sm text-ink-900';
+
 interface InboxSyncBannerProps {
   sync: InboxSyncStateDto | null;
   /** Nome amigável da conexão em sincronização, quando aplicável. */
@@ -47,7 +50,7 @@ export function InboxSyncBanner({ sync, connectionName, listVisible = true }: In
 
   if (sync.state === 'error' && !done) {
     return (
-      <div className="inbox-sync-banner inbox-sync-banner-error" role="status">
+      <div className={BANNER} role="status">
         <Icon name="warning" size={14} />
         <span>
           <strong>Não conseguimos terminar de sincronizar o histórico</strong>
@@ -59,9 +62,9 @@ export function InboxSyncBanner({ sync, connectionName, listVisible = true }: In
 
   if (!done) {
     return (
-      <div className="inbox-sync-banner" role="status" aria-live="polite">
-        <span className="button-spinner dark" aria-hidden="true" />
-        <span className="inbox-sync-banner-text">
+      <div className={BANNER} role="status" aria-live="polite">
+        <span className="inline-block h-3.5 w-3.5 flex-none animate-spin rounded-full border-2 border-current border-b-transparent" aria-hidden="true" />
+        <span>
           <strong>Sincronizando suas conversas…</strong>
           {progress !== null ? ` ${progress}%` : ''}
           {sync.messagesCount !== undefined && sync.messagesCount > 0
@@ -69,19 +72,19 @@ export function InboxSyncBanner({ sync, connectionName, listVisible = true }: In
             : ''}
           {connectionName ? ` · conexão ${connectionName}` : ''}
           {listVisible && (
-            <span className="inbox-sync-banner-hint">Você já pode usar as conversas abaixo — as mais antigas chegam nesta lista automaticamente.</span>
+            <span className="mt-0.5 block text-xs text-muted-foreground">Você já pode usar as conversas abaixo — as mais antigas chegam nesta lista automaticamente.</span>
           )}
         </span>
         {progress !== null && (
           <span
-            className="inbox-sync-progress"
+            className="relative h-1 w-20 flex-none overflow-hidden rounded-full bg-border"
             role="progressbar"
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={progress}
             aria-label="Progresso da sincronização"
           >
-            <span className="inbox-sync-progress-fill" style={{ transform: `scaleX(${progress / 100})` }} />
+            <span className="absolute inset-0 origin-left bg-primary transition-transform duration-300" style={{ transform: `scaleX(${progress / 100})` }} />
 
           </span>
         )}
@@ -90,7 +93,7 @@ export function InboxSyncBanner({ sync, connectionName, listVisible = true }: In
   }
 
   return (
-    <div className="inbox-sync-banner inbox-sync-banner-done" role="status">
+    <div className={BANNER} role="status">
       <Icon name="check-check" size={14} />
       <span>
         <strong>Histórico sincronizado.</strong>
@@ -98,7 +101,7 @@ export function InboxSyncBanner({ sync, connectionName, listVisible = true }: In
           ? ` ${formatCount(sync.messagesCount)} mensagens carregadas${where}.`
           : ' Todas as conversas estão atualizadas.'}
       </span>
-      <button type="button" className="button-quiet inbox-sync-dismiss" onClick={() => setDismissed(true)} aria-label="Dispensar aviso de sincronização">
+      <button type="button" className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-md border border-transparent bg-transparent text-muted-foreground hover:bg-muted hover:text-primary transition-colors" onClick={() => setDismissed(true)} aria-label="Dispensar aviso de sincronização">
         Entendi
       </button>
     </div>

@@ -1,10 +1,14 @@
+"use client";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Sheet } from './Sheet';
 import { Icon } from './Icon';
-import '../styles/conexoes.css';
 import { apiRequest, errorMessage } from '../lib/api';
 import { formatPhone } from '../lib/format';
+import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import type {
   ChannelConnectionDto,
   PairingCodeDto,
@@ -89,16 +93,21 @@ interface ParearConexaoSheetProps {
   open: boolean;
   onClose: () => void;
   connection: ChannelConnectionDto | null;
-  /** Chamado ao conectar (telefone já atualizado) para a lista refletir na hora. */
   onConnected?: (connection: ChannelConnectionDto) => void;
-  /** De onde veio: 'criar' mostra o stepper 1 Criar -> 2 Parear; 'lista' dispensa o passo 1. */
   origin?: 'criar' | 'lista';
-  /** Destino do botão "Começar a usar"; sem ele, /inbox. */
   successPath?: string;
   onBackToCreate?: () => void;
 }
 
-export function ParearConexaoSheet({ open, onClose, connection, onConnected, origin = 'lista', successPath, onBackToCreate }: ParearConexaoSheetProps) {
+export function ParearConexaoSheet({
+  open,
+  onClose,
+  connection,
+  onConnected,
+  origin = 'lista',
+  successPath,
+  onBackToCreate,
+}: ParearConexaoSheetProps) {
   const navigate = useNavigate();
   const [tab, setTab] = useState<Tab>('qr');
   const [phase, setPhase] = useState<Phase>('loading');
@@ -154,11 +163,15 @@ export function ParearConexaoSheet({ open, onClose, connection, onConnected, ori
   const stopPolling = useCallback(() => {
     if (pollTimerRef.current !== undefined) window.clearTimeout(pollTimerRef.current);
     pollTimerRef.current = undefined;
+    pollBackoffRef.current = POLL_MS;
   }, []);
 
   const stopRetry = useCallback(() => {
     if (retryTimerRef.current !== undefined) window.clearTimeout(retryTimerRef.current);
     retryTimerRef.current = undefined;
+    retryCountRef.current = 0;
+    retryDeadlineRef.current = 0;
+    setRetryAttempt(0);
   }, []);
 
   const stopQrRefresh = useCallback(() => {
@@ -166,193 +179,137 @@ export function ParearConexaoSheet({ open, onClose, connection, onConnected, ori
     qrRefreshTimerRef.current = undefined;
   }, []);
 
-  const markConnected = useCallback((phoneValue: string | null) => {
-    const conn = connectionIdRef.current;
-    if (!conn || connectedFiredRef.current) return;
+  const scheduleQrRefresh = useCallback(() => {
+    stopQrRefresh();
+    const freshMs = expiresAtMsRef.current !== null
+      ? Math.max(0, expiresAtMsRef.current - Date.now())
+      : Math.max(0, (rotatedAtRef.current ?? 0) + QR_FRESH_FALLBACK_MS - Date.now());
+    if (freshMs > 0) {
+      qrRefreshTimerRef.current = window.setTimeout(() => {
+        const connId = connectionIdRef.current;
+        if (connId && phaseRef.current === 'ready' && qrSvg !== null) {
+          qrReqSeqRef.current += 1;
+          const seq = qrReqSeqRef.current;
+          apiRequest<PairingQrDto>(`/api/conexoes/${encodeURIComponent(connId)}/qr`, { method: 'POST' })
+            .then((result) => {
+              if (seq !== qrReqSeqRef.current) return;
+              if (connectionIdRef.current !== connId) return;
+              if (phaseRef.current !== 'ready') return;
+              if (result.qrSvg !== qrSvg) {
+                setQrSvg(result.qrSvg ?? null);
+                if (result.version !== undefined) setQrVersion(String(result.version));
+                if (result.rotatedAt) {
+                  const rot = new Date(result.rotatedAt).getTime();
+                  setRotatedAtMs(rot);
+                  rotatedAtRef.current = rot;
+                }
+              }
+            })
+            .catch(() => { /* silencioso: o polling de status cobre a recuperação */ });
+        }
+      }, freshMs);
+    }
+  }, [qrSvg, stopQrRefresh]);
+
+  const loadQr = useCallback(async (connId: string, _forceNew = false) => {
+    setBusyQr(true);
+    setErrorMessageText(null);
+    try {
+      qrReqSeqRef.current += 1;
+      const seq = qrReqSeqRef.current;
+      const result = await apiRequest<PairingQrDto>(`/api/conexoes/${encodeURIComponent(connId)}/qr`, {
+        method: 'POST',
+      });
+      if (seq !== qrReqSeqRef.current) return;
+      if (connectionIdRef.current !== connId) return;
+      if (result.status !== 'qr') {
+        if (result.retryable === false) {
+          setErrorMessageText(result.message ?? 'Erro ao carregar QR');
+          setPhase('error');
+          return;
+        }
+        throw new Error(result.message ?? 'Erro ao carregar QR');
+      }
+      setQrSvg(result.qrSvg ?? null);
+      setQrVersion(result.version ?? null);
+      if (result.version !== undefined) qrVersionRef.current = String(result.version);
+      if (result.expiresAt) {
+        const exp = new Date(result.expiresAt).getTime();
+        setExpiresAtMs(exp);
+        expiresAtMsRef.current = exp;
+      }
+      if (result.rotatedAt) {
+        const rot = new Date(result.rotatedAt).getTime();
+        setRotatedAtMs(rot);
+        rotatedAtRef.current = rot;
+      }
+      setPhase('ready');
+      setPollSummary('Aguardando você escanear…');
+      stopRetry();
+    } catch (error) {
+      if (connectionIdRef.current !== connId) return;
+      if (retryCountRef.current < RETRY_DELAYS_MS.length) {
+        const delay = RETRY_DELAYS_MS[retryCountRef.current];
+        retryCountRef.current += 1;
+        setRetryAttempt(retryCountRef.current);
+        retryDeadlineRef.current = Date.now() + RETRY_TOTAL_BUDGET_MS;
+        setPhase('loading');
+        retryTimerRef.current = window.setTimeout(() => {
+          void loadQr(connId, false);
+        }, delay);
+      } else {
+        setErrorMessageText(errorMessage(error));
+        setPhase('error');
+      }
+    } finally {
+      setBusyQr(false);
+    }
+  }, [stopRetry]);
+
+  const markConnected = useCallback((connectedPhone: string | null) => {
+    if (connectedFiredRef.current) return;
     connectedFiredRef.current = true;
     stopPolling();
     stopRetry();
     stopQrRefresh();
-    setPhase('connected');
-    setPhone(phoneValue);
-    if (onConnected && connection) {
-      onConnected({ ...connection, status: 'connected', phone: phoneValue ?? connection.phone ?? null });
-    }
-    // Celebração curta e fecha sozinho — exceto com foco dentro do Sheet
-    // (quem está digitando nunca perde a tela; "Começar a usar" continua).
     if (autoCloseTimerRef.current !== undefined) window.clearTimeout(autoCloseTimerRef.current);
-    autoCloseTimerRef.current = window.setTimeout(() => {
-      autoCloseTimerRef.current = undefined;
-      const panel = sheetRef.current;
-      const active = typeof document !== 'undefined' ? document.activeElement : null;
-      const focusInside = focusInsideRef.current || (panel !== null && active !== null && panel.contains(active));
-      if (!focusInside) onClose();
-    }, AUTO_CLOSE_MS);
-  }, [connection, onConnected, onClose, stopPolling, stopRetry, stopQrRefresh]);
-
-  const applyQrResult = useCallback((result: PairingQrDto) => {
-    const version = result.version ?? null;
-    const rotated = result.rotatedAt ? Date.parse(result.rotatedAt) : NaN;
-    const exp = result.expiresAt ? Date.parse(result.expiresAt) : NaN;
-    const now = Date.now();
-    const anchor = Number.isFinite(rotated) ? rotated : (Number.isFinite(exp) ? exp - QR_FRESH_FALLBACK_MS : now);
-    const isNewVersion = version !== null && qrVersionRef.current !== null && version !== qrVersionRef.current;
-    const neverShown = qrVersionRef.current === null && version !== null;
-    if (isNewVersion || neverShown || qrVersionRef.current === null) {
-      qrVersionRef.current = version;
-      rotatedAtRef.current = anchor;
-      setQrVersion(version);
-      setRotatedAtMs(anchor);
+    if (tickRef.current !== undefined) window.clearInterval(tickRef.current);
+    setPhone(connectedPhone);
+    setPhase('connected');
+    setPollSummary('Conectado');
+    if (connection) {
+      onConnected?.({ ...connection, phone: connectedPhone ?? connection.phone, status: 'connected' });
     }
-    const freshUntil = Number.isFinite(exp) ? exp : anchor + QR_FRESH_FALLBACK_MS;
-    expiresAtMsRef.current = freshUntil;
-    setExpiresAtMs(freshUntil);
-    if (result.qrSvg) {
-      // Troca só quando a versão muda (ou na 1ª exibição): mesmo SVG repetido
-      // não pisca; versão nova substitui na hora, sem clique nem erro.
-      if (isNewVersion || neverShown || qrSvg === null) setQrSvg(result.qrSvg);
-      else setQrSvg((prev) => prev ?? result.qrSvg!);
-    }
-    setPhase('ready');
-    setErrorMessageText(null);
-    setRetryAttempt(0);
-    retryCountRef.current = 0;
-  }, [qrSvg]);
+  }, [connection, onConnected, stopPolling, stopRetry, stopQrRefresh]);
 
-  // Falha transitória: agenda a próxima tentativa (1s→2s→4s, teto ~40s).
-  // Retorna true se agendou (a UI mostra "Tentando novamente… n/3").
-  // Chama `loadQrRef.current` (atualizado a cada render): sem recursão de
-  // TDZ entre scheduleRetry/loadQr nas deps do useCallback.
-  const loadQrRef = useRef<(id: string, fresh?: boolean) => Promise<void>>(async () => undefined);
-
-  const scheduleRetry = useCallback((id: string, message: string): boolean => {
-    const attempt = retryCountRef.current + 1;
-    if (attempt > RETRY_DELAYS_MS.length || Date.now() > retryDeadlineRef.current) return false;
-    retryCountRef.current = attempt;
-    setRetryAttempt(attempt);
-    setPhase('loading');
-    setErrorMessageText(message);
-    const delay = RETRY_DELAYS_MS[attempt - 1] ?? 4_000;
-    const attemptLoad = () => {
-      retryTimerRef.current = undefined;
-      if (document.visibilityState !== 'visible' || !navigator.onLine) {
-        // Pausado oculta/offline: reagenda a MESMA tentativa (não martela nem consome).
-        retryTimerRef.current = window.setTimeout(attemptLoad, delay);
-        return;
-      }
-      void loadQrRef.current(id, false);
-    };
-    retryTimerRef.current = window.setTimeout(attemptLoad, delay);
-    return true;
-  }, []);
-
-  const loadQr = useCallback(async (id: string, fresh = false): Promise<void> => {
-    const seq = ++qrReqSeqRef.current;
-    stopRetry();
-    if (fresh) {
-      retryCountRef.current = 0;
-      retryDeadlineRef.current = Date.now() + RETRY_TOTAL_BUDGET_MS;
-      setRetryAttempt(0);
-    }
-    setBusyQr(true);
-    try {
-      const result = await apiRequest<PairingQrDto>(`/api/conexoes/${encodeURIComponent(id)}/qr`, { method: 'POST' });
-      if (connectionIdRef.current !== id || seq !== qrReqSeqRef.current) return;
-      if (result.status === 'connected') {
-        markConnected(result.phone ?? null);
-        return;
-      }
-      if (result.status === 'error') {
-        const message = result.message ?? 'Não foi possível gerar o QR agora. Tente de novo.';
-        if (result.retryable && scheduleRetry(id, message)) return;
-        setPhase('error');
-        setErrorMessageText(message);
-        return;
-      }
-      if (result.qrSvg) {
-        applyQrResult(result);
-        return;
-      }
-      if (result.status === 'pairing') {
-        setPhase('ready');
-        setTab('codigo');
-        setErrorMessageText(result.message ?? null);
-        return;
-      }
-      // disconnected sem SVG: transitório enquanto o gate aquece — tenta de novo.
-      const message = result.message ?? 'O QR ainda não ficou pronto. Preparando de novo…';
-      if (result.retryable !== false && scheduleRetry(id, message)) return;
-      setPhase('error');
-      setErrorMessageText(message);
-    } catch (error) {
-      if (connectionIdRef.current !== id || seq !== qrReqSeqRef.current) return;
-      const message = errorMessage(error);
-      if (scheduleRetry(id, message)) return;
-      setPhase('error');
-      setErrorMessageText(message);
-    } finally {
-      if (seq === qrReqSeqRef.current) setBusyQr(false);
-    }
-  }, [markConnected, applyQrResult, scheduleRetry, stopRetry]);
-
-  useEffect(() => { loadQrRef.current = loadQr; }, [loadQr]);
-
-  // Refresh silencioso do QR quando o teto de frescor zera: pede o próximo
-  // (o backend devolve a versão atual, possivelmente já rotacionada) sem
-  // overlay de erro nem clique. Pausa oculta/offline como o polling.
-  const scheduleQrRefresh = useCallback(() => {
-    stopQrRefresh();
-    // Agenda para o teto de frescor desta versão (expiresAt - agora), não um
-    // ciclo fixo cego: versão com teto curto (rotação observada) refresca cedo.
-    const now = Date.now();
-    const anchor = rotatedAtRef.current;
-    const exp = expiresAtMsRef.current;
-    const due = exp !== null ? exp : (anchor !== null ? anchor + QR_FRESH_FALLBACK_MS : now + QR_FRESH_FALLBACK_MS);
-    const delay = Math.max(1_000, Math.min(QR_FRESH_FALLBACK_MS, due - now));
-    qrRefreshTimerRef.current = window.setTimeout(() => {
-      qrRefreshTimerRef.current = undefined;
-      if (connectionIdRef.current && document.visibilityState === 'visible' && navigator.onLine && phaseRef.current !== 'connected') {
-        void loadQrRef.current(connectionIdRef.current, false);
-      }
-    }, delay);
-  }, [stopQrRefresh]);
-
-  // Abertura: reseta e busca o QR. Fechamento: para o polling (a linha mantém "Parear").
   useEffect(() => {
-    /* eslint-disable react-hooks/set-state-in-effect -- reset síncrono de abertura (mesmo padrão dos demais Sheets) */
     if (!open || !connection) return;
     connectionIdRef.current = connection.id;
     connectedFiredRef.current = false;
-    pollBackoffRef.current = POLL_MS;
-    retryCountRef.current = 0;
-    retryDeadlineRef.current = Date.now() + RETRY_TOTAL_BUDGET_MS;
     qrVersionRef.current = null;
     rotatedAtRef.current = null;
+    expiresAtMsRef.current = null;
+    setQrSvg(null);
+    setExpiresAtMs(null);
+    setRotatedAtMs(null);
+    setQrVersion(null);
+    setPairingCode(null);
+    setPhone(null);
+    setCodePhone('');
+    setCodeError(null);
+    setErrorMessageText(null);
+    setPollSummary('');
+    setPhase('loading');
+    setRetryAttempt(0);
+    stopPolling();
     stopRetry();
     stopQrRefresh();
     if (autoCloseTimerRef.current !== undefined) window.clearTimeout(autoCloseTimerRef.current);
-    autoCloseTimerRef.current = undefined;
-    setTab('qr');
-    setPhase('loading');
-    setQrSvg(null);
-    setExpiresAtMs(null);
-    setQrVersion(null);
-    setRotatedAtMs(null);
-    setRetryAttempt(0);
-    setPollSummary('');
-    setErrorMessageText(null);
-    setPhone(connection.phone ?? null);
-    const known = knownPairingPhone(connection);
-    setCodePhone(known ? maskBrPhone(known) : '');
-    setCodeError(null);
-    setPairingCode(null);
-    setCopied(false);
+    if (tickRef.current !== undefined) window.clearInterval(tickRef.current);
     // Com telefone conhecido, o código pode ser gerado sem digitar nada: a aba
     // Código já abre com o código quando ele existir (ver efeito abaixo).
     void loadQr(connection.id, true);
-    /* eslint-enable react-hooks/set-state-in-effect */
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, connection?.id]);
+  }, [open, connection?.id, loadQr, stopPolling, stopRetry, stopQrRefresh]);
 
   // Telefone conhecido (sync ou último usado nesta conexão): gera o código
   // automaticamente uma vez, para a aba Código já abrir pronta ao conferir.
@@ -380,8 +337,7 @@ export function ParearConexaoSheet({ open, onClose, connection, onConnected, ori
         }
       } catch { /* código automático é conveniência: falha silenciosa, campo segue editável */ }
     })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, connection?.id, pairingCode]);
+  }, [open, connection?.id, pairingCode, markConnected]);
 
   useEffect(() => () => {
     stopPolling();
@@ -406,8 +362,6 @@ export function ParearConexaoSheet({ open, onClose, connection, onConnected, ori
     tickRef.current = window.setInterval(() => setNowMs(Date.now()), 1000);
     return () => { if (tickRef.current !== undefined) window.clearInterval(tickRef.current); };
   }, [open]);
-
-  // Expiração vira overlay (não apaga o QR: esmaece) — derivada no render.
 
   // Polling de status: pausa oculta/offline, backoff em erro (padrão do Inbox).
   useEffect(() => {
@@ -446,7 +400,6 @@ export function ParearConexaoSheet({ open, onClose, connection, onConnected, ori
       stopPolling();
       window.removeEventListener('online', onOnline);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- id do efeito é connection?.id; o objeto só muda junto
   }, [open, connection?.id, markConnected, stopPolling]);
 
   const handleGenerateQr = () => {
@@ -527,45 +480,38 @@ export function ParearConexaoSheet({ open, onClose, connection, onConnected, ori
   // "atualiza sozinho" — proibido mostrar número que mente (PAIR-009).
   const msLeft = expiresAtMs === null ? QR_FRESH_FALLBACK_MS : Math.max(0, expiresAtMs - nowMs);
   const showCountdown = phase === 'ready' && qrSvg !== null && rotatedAtMs !== null && qrVersion !== null;
-  const expired = false; // refresh silencioso substitui o overlay: versão velha nunca fica como se valesse
   const retrying = retryAttempt > 0 && phase === 'loading';
   const liveText = phase === 'connected'
     ? 'Conectado'
     : retrying
       ? `Tentando novamente… ${retryAttempt}/${RETRY_DELAYS_MS.length}`
       : pollSummary || (phase === 'ready' ? statusText(tab === 'codigo' && pairingCode ? 'pairing' : 'qr') : statusText('disconnected'));
-  // focusInside vem do estado sincronizado nos handlers (sem ler ref no render).
   const stepperVisible = origin === 'criar';
   const title = phase === 'connected' ? 'WhatsApp conectado' : 'Parear WhatsApp';
 
-  /* Rodapé no contrato: secundário à esquerda, ação primária à direita
-     (a mesma memória muscular dos demais Sheets). "Gerar novo QR" é a ação
-     desta tela — primário; em conectado, "Começar a usar" segue primário. */
   const footer = phase === 'connected' ? (
     <>
-      <button type="button" className="button button-secondary" onClick={onClose}>
+      <Button variant="secondary" onClick={onClose}>
         Fechar
-      </button>
-      <button type="button" className="button button-primary" onClick={handleStartUsing} autoFocus>
+      </Button>
+      <Button variant="default" onClick={handleStartUsing} autoFocus>
         Começar a usar
-      </button>
+      </Button>
     </>
   ) : (
     <>
-      <button type="button" className="button button-secondary" onClick={onClose}>
+      <Button variant="secondary" onClick={onClose}>
         Parear depois
-      </button>
-      <button type="button" className="button button-primary" onClick={handleGenerateQr} disabled={busyQr}>
+      </Button>
+      <Button variant="default" onClick={handleGenerateQr} disabled={busyQr}>
         <Icon name="refresh" size={14} aria-hidden="true" />
         {busyQr ? 'Gerando…' : 'Gerar novo QR'}
-      </button>
+      </Button>
     </>
   );
 
   return (
     <Sheet open={open} onClose={onClose} title={title} width="md" testId="parear-conexao-sheet" footer={footer} initialSnap="full">
-      {/* Foco dentro do Sheet adia o fechamento automático do sucesso:
-          quem está digitando o código nunca perde a tela (PAIR-012). */}
       <div
         ref={sheetRef}
         onFocus={() => { focusInsideRef.current = true; setFocusInside(true); }}
@@ -587,172 +533,195 @@ export function ParearConexaoSheet({ open, onClose, connection, onConnected, ori
         data-version={qrVersion ?? undefined}
         data-focus-inside={focusInside ? 'true' : undefined}
       >
-      {/* Variante B: key só por aba re-anima QR↔código sem remontar no
-          polling (phase no key zerava o input do código — regressão). */}
-      <div key={tab} className={`parear sheet-step-enter${tab === 'codigo' ? ' sheet-step-enter--back' : ''}`}>
-        {stepperVisible && (
-          <ol className="parear-stepper" aria-label="Etapas da conexão">
-            <li className="parear-step parear-step-done">
-              <span className="parear-step-rail parear-step-rail-done" aria-hidden="true" />
-              <span className="parear-step-num" aria-hidden="true"><Icon name="check" size={13} /></span>
-              <span>Criar</span>
-            </li>
-            <li className="parear-step parear-step-active" aria-current="step">
-              <span className="parear-step-rail" aria-hidden="true" />
-              <span className="parear-step-num" aria-hidden="true">2</span>
-              <span>Parear</span>
-            </li>
-          </ol>
-        )}
+        <div key={tab} className={cn('parear sheet-step-enter', tab === 'codigo' && 'sheet-step-enter--back')}>
+          {stepperVisible && (
+            <ol className="flex items-center gap-4 text-sm" aria-label="Etapas da conexão">
+              <li className="flex items-center gap-2 text-muted-foreground" aria-current="step">
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-green-100 text-green-700 text-xs font-medium" aria-hidden="true">
+                  <Icon name="check" size={13} />
+                </span>
+                <span>Criar</span>
+              </li>
+              <li className="flex items-center gap-2 text-foreground">
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground text-xs font-medium" aria-hidden="true">2</span>
+                <span>Parear</span>
+              </li>
+            </ol>
+          )}
+          {stepperVisible && connection && (
+            <p className="text-sm font-medium text-foreground">{connection.name}</p>
+          )}
 
-        <p className="parear-instruction">
-          {phase === 'connected'
-            ? phone ? `Número conectado: ${formatPhone(phone)}.` : 'O número já pode atender.'
-            : 'Escaneie com o WhatsApp do número que vai atender.'}
-        </p>
+          <p className="text-sm text-muted-foreground">
+            {phase === 'connected'
+              ? phone ? `Número conectado: ${formatPhone(phone)}.` : 'O número já pode atender.'
+              : 'Escaneie com o WhatsApp do número que vai atender.'}
+          </p>
 
-        <div className="parear-live" role="status" aria-live="polite">
-          <span className={`parear-live-dot ${phase === 'connected' ? 'parear-live-dot-on' : ''}`} aria-hidden="true" />
-          <span>{liveText}</span>
-        </div>
-
-        {phase === 'connected' ? (
-          <div className="parear-success" role="status">
-            <svg className="parear-success-check" viewBox="0 0 52 52" width="72" height="72" aria-hidden="true">
-              <circle className="parear-success-circle" cx="26" cy="26" r="24" />
-              <path className="parear-success-mark" d="M14 27l8 8 16-17" />
-            </svg>
-            <strong>WhatsApp conectado</strong>
-            {phone && <span className="parear-success-phone">{formatPhone(phone)}</span>}
-            {focusInside && <p className="parear-hint">Toque em “Começar a usar” quando terminar.</p>}
+          <div className="flex items-center gap-2 text-sm" role="status" aria-live="polite">
+            <span className={cn('h-2 w-2 rounded-full', phase === 'connected' && 'bg-green-500', phase !== 'connected' && 'bg-primary animate-pulse')} aria-hidden="true" />
+            <span>{liveText}</span>
           </div>
-        ) : (
-          <>
-            <div className="parear-tabs" role="tablist" aria-label="Forma de parear">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tab === 'qr'}
-                className={`parear-tab ${tab === 'qr' ? 'parear-tab-active' : ''}`}
-                onClick={() => setTab('qr')}
-              >
-                QR code
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tab === 'codigo'}
-                className={`parear-tab ${tab === 'codigo' ? 'parear-tab-active' : ''}`}
-                onClick={() => setTab('codigo')}
-              >
-                Código de pareamento
-              </button>
+
+          {phase === 'connected' ? (
+            <div className="flex flex-col items-center gap-4 py-8 text-center" role="status">
+              <svg className="h-18 w-18 text-green-500" viewBox="0 0 52 52" width="72" height="72" aria-hidden="true">
+                <circle className="stroke-green-500 stroke-[3]" cx="26" cy="26" r="24" fill="none" strokeDasharray="150" strokeDashoffset="0" strokeLinecap="round" />
+                <path className="stroke-green-500 stroke-[3.5]" d="M14 27l8 8 16-17" fill="none" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="50" strokeDashoffset="0" />
+              </svg>
+              <strong className="text-lg">WhatsApp conectado</strong>
+              {phone && <span className="font-mono tabular-nums text-muted-foreground">{formatPhone(phone)}</span>}
+              {focusInside && <p className="text-xs text-muted-foreground">Toque em "Começar a usar" quando terminar.</p>}
             </div>
-
-            {phase === 'error' && errorMessageText && (
-              <div className="conexoes-banner conexoes-banner-warning parear-error" role="alert">
-                <Icon name="warning" size={14} aria-hidden="true" />
-                <span>{errorMessageText}</span>
-                <button type="button" className="button button-secondary button-compact" onClick={handleRetryQr} disabled={busyQr}>
-                  {busyQr ? 'Tentando…' : 'Tentar de novo'}
-                </button>
+          ) : (
+            <>
+              <div className="flex gap-1 bg-muted p-1 rounded-lg" role="tablist" aria-label="Forma de parear">
+                <Button
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === 'qr'}
+                  variant={tab === 'qr' ? 'default' : 'ghost'}
+                  size="sm"
+                  className="flex-1"
+                  onClick={() => setTab('qr')}
+                >
+                  QR code
+                </Button>
+                <Button
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === 'codigo'}
+                  variant={tab === 'codigo' ? 'default' : 'ghost'}
+                  size="sm"
+                  className="flex-1"
+                  onClick={() => setTab('codigo')}
+                >
+                  Código de pareamento
+                </Button>
               </div>
-            )}
 
-            {retrying && (
-              <p className="parear-retry" role="status">
-                <span className="button-spinner" aria-hidden="true" />
-                Tentando novamente… {retryAttempt}/{RETRY_DELAYS_MS.length}
-              </p>
-            )}
+              {phase === 'error' && errorMessageText && (
+                <div className="flex items-center gap-2 p-3 rounded-lg border border-destructive/20 bg-destructive/5" role="alert">
+                  <Icon name="warning" size={14} aria-hidden="true" className="text-destructive" />
+                  <span className="text-sm text-destructive flex-1">{errorMessageText}</span>
+                  <Button variant="secondary" size="sm" onClick={handleRetryQr} disabled={busyQr}>
+                    {busyQr ? 'Tentando…' : 'Tentar de novo'}
+                  </Button>
+                </div>
+              )}
 
-            {tab === 'qr' ? (
-              <div className="parear-qr-zone">
-                <div className={`parear-qr-frame ${expired ? 'parear-qr-frame-expired' : ''}`}>
-                  <span className="parear-corner parear-corner-tl" aria-hidden="true" />
-                  <span className="parear-corner parear-corner-tr" aria-hidden="true" />
-                  <span className="parear-corner parear-corner-bl" aria-hidden="true" />
-                  <span className="parear-corner parear-corner-br" aria-hidden="true" />
-                  {phase === 'loading' && !qrSvg ? (
-                    <div className="parear-qr-loading parear-qr-skeleton" role="status">
-                      <span className="parear-qr-skeleton-box" aria-hidden="true" />
-                      <span>{retryAttempt > 0 ? `Tentando novamente… ${retryAttempt}/${RETRY_DELAYS_MS.length}` : 'Preparando seu QR…'}</span>
+              {retrying && (
+                <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
+                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />
+                  <span>{`Tentando nuevamente… ${retryAttempt}/${RETRY_DELAYS_MS.length}`}</span>
+                </p>
+              )}
+
+              {tab === 'qr' ? (
+                <div className="relative">
+                  <div className="relative rounded-xl border-4 border-primary/50 bg-white p-1">
+                    <span className="absolute -top-[3px] -left-[3px] h-[9px] w-[9px] rounded-tl-lg border-t-3 border-l-3 border-primary" aria-hidden="true" />
+                    <span className="absolute -top-[3px] -right-[3px] h-[9px] w-[9px] rounded-tr-lg border-t-3 border-r-3 border-primary" aria-hidden="true" />
+                    <span className="absolute -bottom-[3px] -left-[3px] h-[9px] w-[9px] rounded-bl-lg border-b-3 border-l-3 border-primary" aria-hidden="true" />
+                    <span className="absolute -bottom-[3px] -right-[3px] h-[9px] w-[9px] rounded-br-lg border-b-3 border-r-3 border-primary" aria-hidden="true" />
+                    {phase === 'loading' && !qrSvg ? (
+                      <div className="flex flex-col items-center justify-center h-80 w-full" role="status">
+                        <div className="h-20 w-20 animate-pulse rounded-lg bg-muted mb-4" />
+                        <span>{retryAttempt > 0 ? `Tentando novamente… ${retryAttempt}/${RETRY_DELAYS_MS.length}` : 'Preparando seu QR…'}</span>
+                      </div>
+                    ) : qrSvg ? (
+                      <img
+                        key={qrVersion ?? 'qr'}
+                        src={`data:image/svg+xml;utf8,${encodeURIComponent(qrSvg)}`}
+                        alt="QR code do WhatsApp para parear"
+                        width={320}
+                        height={320}
+                        className="rounded-lg"
+                      />
+                    ) : (
+                      <div className="flex flex-col items-center justify-center h-80 w-full text-muted-foreground">
+                        <span>Nenhum QR pronto ainda.</span>
+                      </div>
+                    )}
+                  </div>
+                  {phase === 'ready' && qrSvg && (
+                    <p className="mt-3 text-center text-sm text-muted-foreground" aria-live="off">
+                      {showCountdown ? (
+                        <>Atualiza sozinho em <strong className="tabular-nums">{formatCountdown(msLeft)}</strong></>
+                      ) : (
+                        'Atualiza sozinho a cada poucos segundos'
+                      )}
+                    </p>
+                  )}
+                  <p className="mt-4 text-center text-xs text-muted-foreground">WhatsApp → Aparelhos conectados → Conectar um aparelho.</p>
+                </div>
+              ) : (
+                <form onSubmit={(e) => { void handleRequestCode(e); }} noValidate className="space-y-4">
+                  <p className="text-sm text-muted-foreground">
+                    {pairingCode && phone
+                      ? <>No aparelho <strong>{formatPhone(phone)}</strong>, toque em "Conectar com número de telefone" e digite:</>
+                      : 'Informe o número que vai atender. O código aparece para digitar nesse aparelho.'}
+                  </p>
+                  {!pairingCode ? (
+                    <div className="space-y-2">
+                      <Label htmlFor="parear-phone" className="text-sm font-medium">Número do WhatsApp</Label>
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <Input
+                          id="parear-phone"
+                          className="font-mono tabular-nums flex-1"
+                          type="tel"
+                          inputMode="tel"
+                          autoComplete="tel"
+                          placeholder="11 99999-9999"
+                          value={codePhone}
+                          onChange={(e) => { setCodePhone(maskBrPhone(e.target.value)); setCodeError(null); }}
+                          disabled={busyCode}
+                          aria-invalid={codeError ? 'true' : 'false'}
+                          aria-describedby={codeError ? 'parear-phone-error' : undefined}
+                        />
+                        <Button type="submit" disabled={busyCode} className="whitespace-nowrap">
+                          {busyCode && <span className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />}
+                          {busyCode ? 'Gerando…' : 'Gerar código'}
+                        </Button>
+                      </div>
+                      {codeError && <p id="parear-phone-error" className="text-sm text-destructive" role="alert">{codeError}</p>}
                     </div>
-                  ) : qrSvg ? (
-                    // SVG do servidor via elemento img: fundo branco forçado pela moldura (--qr-bg).
-                    // key por versão: rotação troca o nó sem flash de QR velho.
-                    // impeccable-disable-next-line broken-image -- src é data-URI SVG dinâmico do servidor; detector não resolve template literal
-                    <img key={qrVersion ?? 'qr'} className="parear-qr-img" src={`data:image/svg+xml;utf8,${encodeURIComponent(qrSvg)}`} alt="QR code do WhatsApp para parear" width={320} height={320} />
-
                   ) : (
-                    <div className="parear-qr-empty">
-                      <span>Nenhum QR pronto ainda.</span>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <code className="font-mono text-lg tabular-nums bg-muted px-3 py-2 rounded-lg flex-1 min-w-0 break-all" aria-label={`Código de pareamento ${pairingCode}`}>
+                        {pairingCode}
+                      </code>
+                      <Button variant="secondary" size="sm" onClick={() => { void handleCopyCode(); }}>
+                        {copied ? (
+                          <>
+                            <Icon name="check" size={14} aria-hidden="true" />
+                            Copiado
+                          </>
+                        ) : (
+                          <>
+                            <Icon name="copy" size={14} aria-hidden="true" />
+                            Copiar
+                          </>
+                        )}
+                      </Button>
+                      <Button variant="ghost" size="sm" onClick={() => { setPairingCode(null); }}>
+                        Usar outro número
+                      </Button>
                     </div>
                   )}
-                </div>
-                {phase === 'ready' && qrSvg && (
-                  <p className="parear-countdown" aria-live="off">
-                    {showCountdown ? (
-                      <>Atualiza sozinho em <strong className="tabular-nums">{formatCountdown(msLeft)}</strong></>
-                    ) : (
-                      'Atualiza sozinho a cada poucos segundos'
-                    )}
-                  </p>
-                )}
-                <p className="parear-hint">WhatsApp → Aparelhos conectados → Conectar um aparelho.</p>
-              </div>
-            ) : (
-              <form className="parear-code-zone" onSubmit={(e) => { void handleRequestCode(e); }} noValidate>
-                <p className="parear-code-instruction">
-                  {pairingCode && phone
-                    ? <>No aparelho <strong>{formatPhone(phone)}</strong>, toque em “Conectar com número de telefone” e digite:</>
-                    : 'Informe o número que vai atender. O código aparece para digitar nesse aparelho.'}
-                </p>
-                {!pairingCode ? (
-                  <div className="field">
-                    <label htmlFor="parear-phone" className="field-label">Número do WhatsApp</label>
-                    <input
-                      id="parear-phone"
-                      className="text-input font-data tabular-nums"
-                      type="tel"
-                      inputMode="tel"
-                      autoComplete="tel"
-                      placeholder="11 99999-9999"
-                      value={codePhone}
-                      onChange={(e) => { setCodePhone(maskBrPhone(e.target.value)); setCodeError(null); }}
-                      disabled={busyCode}
-                      aria-invalid={codeError ? 'true' : 'false'}
-                      aria-describedby={codeError ? 'parear-phone-error' : undefined}
-                    />
-                    {codeError && <p id="parear-phone-error" className="field-error" role="alert">{codeError}</p>}
-                    <button type="submit" className="button button-primary parear-code-submit" disabled={busyCode}>
-                      {busyCode && <span className="button-spinner" aria-hidden="true" />}
-                      {busyCode ? 'Gerando…' : 'Gerar código'}
-                    </button>
-                  </div>
-                ) : (
-                  <div className="parear-code-box">
-                    <code className="parear-code-value" aria-label={`Código de pareamento ${pairingCode}`}>{pairingCode}</code>
-                    <button type="button" className="button button-secondary" onClick={() => { void handleCopyCode(); }}>
-                      {copied ? <><Icon name="check" size={14} aria-hidden="true" /> Copiado</> : <><Icon name="copy" size={14} aria-hidden="true" /> Copiar</>}
-                    </button>
-                    <button type="button" className="button button-quiet" onClick={() => { setPairingCode(null); }}>
-                      Usar outro número
-                    </button>
-                  </div>
-                )}
-              </form>
-            )}
-          </>
-        )}
+                </form>
+              )}
+            </>
+          )}
 
-        {stepperVisible && onBackToCreate && phase !== 'connected' && (
-          <button type="button" className="button-quiet parear-back" onClick={onBackToCreate}>
-            ← Voltar à criação
-          </button>
-        )}
-        <span className="sr-only" data-reduced-motion={reducedMotion ? 'true' : undefined} aria-hidden="true" />
-      </div>
+          {stepperVisible && onBackToCreate && phase !== 'connected' && (
+            <Button variant="ghost" size="sm" className="mt-4" onClick={onBackToCreate}>
+              <Icon name="chevron-left" size={14} className="mr-1" />
+              Voltar à criação
+            </Button>
+          )}
+          <span className="sr-only" data-reduced-motion={reducedMotion ? 'true' : undefined} aria-hidden="true" />
+        </div>
       </div>
     </Sheet>
   );

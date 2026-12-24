@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { formatFileSize } from '../lib/format';
+import { Button } from '@/components/ui/button';
 
 /** Página isolada do componente InboxComposer para revisão visual de variantes.
  * Renderiza apenas o composer, com recursos reais (mesmos hooks/estilos da produção),
@@ -24,15 +25,16 @@ export function ComposerSandboxPage() {
   const variantButtons = VARIANT_ORDER.map((v) => {
     const cfg = VARIANTS[v];
     return (
-      <button
+      <Button
         key={v}
         type="button"
-        className={`button button-compact ${variant === v ? 'is-active' : ''}`}
+        size="sm"
+        className={variant === v ? 'is-active' : ''}
         onClick={() => setVariant(v)}
         title={cfg.label}
       >
         {cfg.label}
-      </button>
+      </Button>
     );
   });
 
@@ -58,18 +60,20 @@ export function ComposerSandboxPage() {
   }, [demoAttachments]);
 
   return (
-    <section className="inbox-page composer-sandbox" aria-label="Sandbox do compositor">
-      <header className="sandbox-header">
-        <Link to="/" className="button button-quiet" onClick={() => navigate('/')}>
-          <Icon name="chevron-left" size={16} aria-hidden="true" /> Voltar
-        </Link>
-        <div className="sandbox-variants" role="radiogroup" aria-label="Variantes do composer">
+    <section className="flex flex-col h-[100dvh] min-h-[100dvh] max-h-[100dvh] bg-background text-foreground text-[14px] leading-[1.5] overflow-hidden" aria-label="Sandbox do compositor">
+      <header className="flex items-center justify-between gap-2 px-4 py-3 border-b border-border shrink-0">
+        <Button asChild variant="ghost" onClick={() => navigate('/')}>
+          <Link to="/">
+            <Icon name="chevron-left" size={16} aria-hidden="true" /> Voltar
+          </Link>
+        </Button>
+        <div className="flex gap-1" role="radiogroup" aria-label="Variantes do composer">
           {variantButtons}
         </div>
       </header>
 
-      <div className="sandbox-body">
-        <div className="sandbox-preview sandbox-wireframe">
+      <div className="flex-1 overflow-y-auto p-4">
+        <div className="flex flex-col gap-3 border border-border rounded-lg p-4">
           <div className="wf-quoted">
             {variantCfg.quotedReply ? 'Cotação: Cliente — Olá, preciso de ajuda…' : '—'}
           </div>
@@ -92,7 +96,7 @@ export function ComposerSandboxPage() {
             <button type="button" className="wf-send" disabled={!canSend}>Enviar</button>
           </div>
         </div>
-          <div className="sandbox-notes">
+          <div className="mt-4 border-t border-border pt-4 space-y-2">
             <h3>Estado atual</h3>
             <ul>
               <li>Variante: <strong>{variantCfg.label}</strong></li>

@@ -4,13 +4,15 @@ import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/auth-context';
 import { Icon } from '../components/Icon';
 import type { IconName } from '../components/Icon';
-import { EmptyState, ErrorState, LoadingSkeleton } from '../components/Ui';
 import { CreateTaskModal } from '../components/tasks/CreateTaskModal';
 import { TaskDrawer } from '../components/tasks/TaskDrawer';
 import { TasksGantt, TasksList } from '../components/tasks/TasksViews';
 import { bySchedule, elapsedSeconds, formatTrackedTime, localDateInputValue, notifyTasksChanged, TASKS_CHANGED_EVENT } from '../components/tasks/task-utils';
 import { apiRequest, errorMessage } from '../lib/api';
-import '../styles/tasks.css';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { EmptyState } from '@/components/shared/empty-state';
+import { SkeletonTable } from '@/components/shared/skeleton';
 
 function offsetDate(value: string, days: number): string {
   const date = new Date(`${value}T12:00:00Z`);
@@ -24,6 +26,13 @@ function isValidCalendarDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(`${value}T00:00:00Z`);
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+interface Metric {
+  label: string;
+  value: string;
+  icon: IconName;
+  detail: string;
 }
 
 export function TasksPage() {
@@ -233,44 +242,91 @@ export function TasksPage() {
     setCreateOpen(false);
   }
 
-  if (loading && !tasks.length) return <LoadingSkeleton variant="table" />;
-  if (error && !tasks.length) return <ErrorState message={error} onRetry={reload} />;
+  const metrics: Metric[] = [
+    { label: 'Tarefas do dia', value: String(tasks.length), icon: 'task', detail: 'Atividades agendadas' },
+    { label: 'Concluídas', value: String(completed), icon: 'check', detail: `${tasks.length ? Math.round((completed / tasks.length) * 100) : 0}% do plano concluído` },
+    { label: 'Em andamento', value: String(inProgress), icon: 'play', detail: `${running} ${running === 1 ? 'cronômetro ativo' : 'cronômetros ativos'}` },
+    { label: 'Tempo rastreado', value: formatTrackedTime(trackedSeconds), icon: 'timer', detail: 'Total registrado no dia' },
+  ];
+
+  if (loading && !tasks.length) return <SkeletonTable rows={6} columns={4} />;
+  if (error && !tasks.length) return (
+    <div className="flex flex-col items-center justify-center py-12">
+      <div className="rounded-lg border border-destructive/20 bg-destructive/50 p-4 text-destructive text-center">
+        <h2 className="text-sm font-semibold">Não foi possível carregar estas tarefas</h2>
+        <p className="text-[9px] mt-1">{error}</p>
+        <button type="button" onClick={reload} className="mt-3 inline-flex items-center gap-1 text-[9px] font-semibold underline underline-offset-4 hover:text-destructive"><Icon name="refresh" size={13} className="mr-1" />Tentar novamente</button>
+      </div>
+    </div>
+  );
 
   return (
-    <div className="tasks-page">
-      <header className="tasks-page-header">
-        <p>Planeje o dia, execute subtarefas e registre o tempo real de cada atividade.</p>
-        {canCreate && <button className="button button-primary" type="button" onClick={() => setCreateOpen(true)}><Icon name="plus" size={15} />Nova tarefa</button>}
+    <div className="flex flex-col gap-4">
+      <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <p className="text-sm text-muted-foreground">Planeje o dia, execute subtarefas e registre o tempo real de cada atividade.</p>
+        {canCreate && (
+          <Button type="button" onClick={() => setCreateOpen(true)} className="px-4 py-1.5 text-[10px]">
+            <Icon name="plus" size={14} className="mr-2" />Nova tarefa
+          </Button>
+        )}
       </header>
 
-      <div className="tasks-toolbar">
-        <div className="tasks-date-controls" role="group" aria-label="Selecionar data das tarefas">
-          <div className="tasks-segmented tasks-day-shortcuts">
-            <button type="button" aria-pressed={selectedDate === offsetDate(today, -1)} onClick={() => setSelectedDate(offsetDate(today, -1))}>Ontem</button>
-            <button type="button" aria-pressed={selectedDate === today} onClick={() => setSelectedDate(today)}>Hoje</button>
-            <button type="button" aria-pressed={selectedDate === offsetDate(today, 1)} onClick={() => setSelectedDate(offsetDate(today, 1))}>Amanhã</button>
+      <div className="flex flex-wrap items-center justify-between gap-3 border border-input bg-card p-3 rounded-lg">
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Selecionar data das tarefas">
+          <div className="inline-flex items-center gap-0.5 rounded-md border border-input bg-background">
+            <Button type="button" size="sm" variant="outline" aria-pressed={selectedDate === offsetDate(today, -1)} onClick={() => setSelectedDate(offsetDate(today, -1))} className="px-3 py-1 text-[9px]">Ontem</Button>
+            <Button type="button" size="sm" variant="outline" aria-pressed={selectedDate === today} onClick={() => setSelectedDate(today)} className="px-3 py-1 text-[9px]">Hoje</Button>
+            <Button type="button" size="sm" variant="outline" aria-pressed={selectedDate === offsetDate(today, 1)} onClick={() => setSelectedDate(offsetDate(today, 1))} className="px-3 py-1 text-[9px]">Amanhã</Button>
           </div>
-          <label className="tasks-date-picker"><Icon name="calendar" size={15} /><span className="sr-only">Data das tarefas</span><input type="date" value={selectedDate} onChange={(event) => { if (isValidCalendarDate(event.target.value)) setSelectedDate(event.target.value); }} /></label>
+          <div className="relative">
+            <Icon name="calendar" size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
+            <span className="sr-only">Data das tarefas</span>
+            <Input type="date" value={selectedDate} className="pl-9 pr-3 text-[9px]" onChange={(event) => { if (isValidCalendarDate(event.target.value)) setSelectedDate(event.target.value); }} />
+          </div>
         </div>
-        <div className="tasks-segmented" role="group" aria-label="Forma de visualização">
-          <button type="button" aria-pressed={view === 'gantt'} onClick={() => setView('gantt')}><Icon name="kanban" size={14} />Cronograma</button>
-          <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}><Icon name="list" size={14} />Lista</button>
+        <div className="inline-flex items-center gap-0.5 rounded-md border border-input bg-background" role="group" aria-label="Forma de visualização">
+          <Button type="button" size="sm" variant="outline" aria-pressed={view === 'gantt'} onClick={() => setView('gantt')} className="px-3 py-1 text-[9px]"><Icon name="kanban" size={12} className="mr-1.5" />Cronograma</Button>
+          <Button type="button" size="sm" variant="outline" aria-pressed={view === 'list'} onClick={() => setView('list')} className="px-3 py-1 text-[9px]"><Icon name="list" size={12} className="mr-1.5" />Lista</Button>
         </div>
       </div>
 
-      <p className="tasks-selected-day"><Icon name="clock" size={13} />Dia selecionado: {selectedDayFormatter.format(new Date(`${selectedDate}T12:00:00`))}</p>
+      <p className="flex items-center gap-2 text-[10px] text-muted-foreground"><Icon name="clock" size={12} />Dia selecionado: {selectedDayFormatter.format(new Date(`${selectedDate}T12:00:00`))}</p>
 
-      <section className="metrics-grid tasks-kpis" aria-label="Resumo das tarefas do dia">
-        <TaskMetric label="Tarefas do dia" value={String(tasks.length)} icon="task" detail="Atividades agendadas" />
-        <TaskMetric label="Concluídas" value={String(completed)} icon="check" detail={`${tasks.length ? Math.round((completed / tasks.length) * 100) : 0}% do plano concluído`} />
-        <TaskMetric label="Em andamento" value={String(inProgress)} icon="play" detail={`${running} ${running === 1 ? 'cronômetro ativo' : 'cronômetros ativos'}`} />
-        <TaskMetric label="Tempo rastreado" value={formatTrackedTime(trackedSeconds)} icon="timer" detail="Total registrado no dia" />
-      </section>
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-3" aria-label="Resumo das tarefas do dia">
+        {metrics.map((metric) => (
+          <div key={metric.label} className="rounded-lg border border-input bg-card p-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[9px] font-medium text-muted-foreground">{metric.label}</span>
+              <Icon name={metric.icon} size={13} className="text-muted-foreground" />
+            </div>
+            <div className="text-xl font-bold mt-1">{metric.value}</div>
+            <p className="text-[9px] text-muted-foreground mt-1">{metric.detail}</p>
+          </div>
+        ))}
+      </div>
 
-      {error && <div className="inline-error" role="alert">{error}<button type="button" onClick={reload}>Tentar novamente</button></div>}
-      {mutationError && <div className="inline-error" role="alert"><span>{mutationError} A alteração foi desfeita.</span><button type="button" aria-label="Fechar mensagem de erro" onClick={() => setMutationError(null)}><Icon name="close" size={14} /></button></div>}
+      {error && (
+        <div className="rounded-lg border border-destructive/20 bg-destructive/50 p-3 text-destructive" role="alert">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[9px]">{error}</span>
+            <button type="button" onClick={reload} className="text-[9px] font-semibold underline underline-offset-4 hover:text-destructive">Tentar novamente</button>
+          </div>
+        </div>
+      )}
+      {mutationError && (
+        <div className="rounded-lg border border-destructive/20 bg-destructive/50 p-3 text-destructive" role="alert">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[9px]">{mutationError} A alteração foi desfeita.</span>
+            <button type="button" aria-label="Fechar mensagem de erro" onClick={() => setMutationError(null)} className="text-[9px]"><Icon name="close" size={12} /></button>
+          </div>
+        </div>
+      )}
 
-      {!tasks.length ? <EmptyState title="Nenhuma tarefa neste dia" description="Não há atividades agendadas para a data selecionada no seu escopo." action={<button className="button button-primary" type="button" disabled={!canCreate} title={!canCreate ? 'Seu perfil não tem permissão para criar tarefas.' : undefined} onClick={() => setCreateOpen(true)}><Icon name="plus" size={15} />Agendar tarefa</button>} /> : view === 'gantt' ? (
+      {!tasks.length ? (
+        <EmptyState className="" title="Nenhuma tarefa neste dia" message="Não há atividades agendadas para a data selecionada no seu escopo." action={
+          <Button type="button" disabled={!canCreate} onClick={() => setCreateOpen(true)} className="text-[10px]" title={!canCreate ? 'Seu perfil não tem permissão para criar tarefas.' : undefined}><Icon name="plus" size={14} className="mr-1.5" />Agendar tarefa</Button>
+        } />
+      ) : view === 'gantt' ? (
         <TasksGantt tasks={tasks} now={now} busy={busy} canEdit={canEditTask} onOpen={openTask} onToggleDone={(task) => { void toggleDone(task); }} onToggleTimer={(task) => { void toggleTimer(task); }} />
       ) : (
         <TasksList tasks={tasks} now={now} busy={busy} canEdit={canEditTask} onOpen={openTask} onToggleDone={(task) => { void toggleDone(task); }} onToggleTimer={(task) => { void toggleTimer(task); }} />
@@ -279,15 +335,5 @@ export function TasksPage() {
       {selectedTask && <TaskDrawer key={selectedTask.id} task={selectedTask} now={now} busy={busy} canEdit={canEditTask(selectedTask)} error={mutationError} onClose={closeDrawer} onToggleDone={(task) => { void toggleDone(task); }} onToggleTimer={(task) => { void toggleTimer(task); }} onToggleSubtask={(task, subtask) => { void toggleSubtask(task, subtask); }} onEditSubtask={editSubtask} onAddSubtask={addSubtask} onSaveNotes={saveNotes} />}
       {createOpen && user && <CreateTaskModal user={user} canManage={canManage} initialDate={selectedDate} onClose={closeCreate} onCreate={createTask} />}
     </div>
-  );
-}
-
-function TaskMetric({ label, value, detail, icon }: { label: string; value: string; detail: string; icon: IconName }) {
-  return (
-    <article className="metric-card">
-      <header><span>{label}</span><span className="metric-icon"><Icon name={icon} size={15} /></span></header>
-      <strong>{value}</strong>
-      <footer><span>{detail}</span></footer>
-    </article>
   );
 }

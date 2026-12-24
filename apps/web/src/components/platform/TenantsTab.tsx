@@ -7,6 +7,7 @@ import { Sheet } from '../Sheet';
 import { DataTable, type DataTableColumn, type DataTableRowAction, type SortDirection } from '../DataTable';
 import { apiRequest, errorMessage } from '../../lib/api';
 import { formatCurrency, formatNumber, parseCurrencyToCents } from '../../lib/format';
+import { Button } from '@/components/ui/button';
 
 interface TenantsTabProps {
   onImpersonate: (tenantId: string) => Promise<void>;
@@ -16,7 +17,6 @@ interface TenantsTabProps {
 }
 
 export function TenantsTab({ onImpersonate, impersonationTarget, activeTenantId, onOpenInvites }: TenantsTabProps) {
-
   const [tenants, setTenants] = useState<PlatformTenantDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -88,13 +88,13 @@ export function TenantsTab({ onImpersonate, impersonationTarget, activeTenantId,
         const document = tenant.documentType === 'CPF' ? tenant.cpf : tenant.cnpj;
         const formatted = document ? formatDocument(tenant.documentType, document) : '';
         return (
-          <div className="platform-tenant-name"><strong>{tenant.name}</strong><span>{formatted ? `${formatted} · ` : ''}{tenant.ownerName}</span></div>
+          <div className="flex flex-col gap-0.5"><strong className="text-ink-900">{tenant.name}</strong><span className="text-xs text-muted-foreground">{formatted ? `${formatted} · ` : ''}{tenant.ownerName}</span></div>
         );
       },
     },
     { key: 'plan', header: 'Plano', render: (_, tenant) => tenant.plan },
-    { key: 'status', header: 'Status', align: 'center', render: (_, tenant) => (<><span className={`platform-status tenant-${tenant.status.toLowerCase().replace(' ', '-')}`}><i />{tenant.status}</span>{activeTenantId === tenant.id && <small className="platform-active-label">Acesso ativo</small>}</>) },
-    { key: 'mrrCents', header: 'MRR', align: 'numeric', sortable: true, render: (_, tenant) => <span className="platform-money">{formatCurrency(tenant.mrrCents)}</span> },
+    { key: 'status', header: 'Status', align: 'center', render: (_, tenant) => (<><span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${tenantStatusVariant(tenant.status)}`}><span className="h-1.5 w-1.5 rounded-full" aria-hidden="true" />{tenant.status}</span>{activeTenantId === tenant.id && <small className="text-xs text-primary font-medium ml-2">Acesso ativo</small>}</>) },
+    { key: 'mrrCents', header: 'MRR', align: 'numeric', sortable: true, render: (_, tenant) => <span className="font-mono text-ink-900 tabular-nums">{formatCurrency(tenant.mrrCents)}</span> },
     { key: 'users', header: 'Usuários', render: (_, tenant) => <Quota used={tenant.usersUsed} max={tenant.maxUsers} label="Usuários" /> },
     { key: 'deals', header: 'Negócios', render: (_, tenant) => <Quota used={tenant.dealsUsed} max={tenant.maxDeals} label="Negócios" dark /> },
     { key: 'funnels', header: 'Funis', render: (_, tenant) => <Quota used={tenant.funnelsUsed} max={tenant.maxFunnels} label="Funis" /> },
@@ -103,12 +103,21 @@ export function TenantsTab({ onImpersonate, impersonationTarget, activeTenantId,
   ];
 
   return (
-    <div className="platform-stack">
-      <div className="platform-toolbar"><p>Planos, situação financeira e limites de uso por empresa.</p><button className="button button-secondary button-compact" type="button" onClick={reload} disabled={loading}><Icon name="refresh" size={14} />{loading ? 'Atualizando…' : 'Atualizar'}</button></div>
-      {error && <div className="inline-error" role="alert">{error}</div>}
-      <section className="platform-card platform-table-card" aria-labelledby="platform-tenants-title">
-        <header className="platform-card-header"><div><h2 id="platform-tenants-title">Empresas clientes</h2><p>Uso de cotas e ações administrativas</p></div><span className="platform-count">{formatNumber(tenants.length)} empresas</span></header>
-        {tenants.length === 0 ? <EmptyState title="Nenhuma empresa cliente" description="Crie um convite na aba Convites & Planos para ativar o primeiro workspace." action={<button className="button button-primary" type="button" onClick={onOpenInvites}><Icon name="mail" size={15} />Criar primeiro convite</button>} /> : (
+    <div className="space-y-5">
+      <div className="flex items-center justify-between">
+        <p className="text-sm text-muted-foreground">Planos, situação financeira e limites de uso por empresa.</p>
+        <Button variant="outline" size="sm" type="button" onClick={reload} disabled={loading}><Icon name="refresh" size={14} />{loading ? 'Atualizando…' : 'Atualizar'}</Button>
+      </div>
+      {error && <div className="text-xs text-destructive mb-2 border border-destructive/20 bg-destructive/5 px-2 py-1 rounded-md" role="alert">{error}</div>}
+      <section className="border border-border rounded-xl bg-card p-4" aria-labelledby="platform-tenants-title">
+        <header className="flex items-center justify-between mb-3 pb-2 border-b border-border">
+          <div>
+            <h2 id="platform-tenants-title" className="text-lg font-semibold text-ink-950">Empresas clientes</h2>
+            <p className="text-sm text-muted-foreground">Uso de cotas e ações administrativas</p>
+          </div>
+          <span className="text-sm font-medium text-ink-900">{formatNumber(tenants.length)} empresas</span>
+        </header>
+        {tenants.length === 0 ? <EmptyState title="Nenhuma empresa cliente" description="Crie um convite na aba Convites & Planos para ativar o primeiro workspace." action={<Button type="button" onClick={onOpenInvites}><Icon name="mail" size={15} />Criar primeiro convite</Button>} /> : (
           <DataTable<PlatformTenantDto>
             className="datatable--preserve-table"
             columns={tenantsColumns}
@@ -135,9 +144,27 @@ export function TenantsTab({ onImpersonate, impersonationTarget, activeTenantId,
   );
 }
 
+function tenantStatusVariant(status: string): string {
+  switch (status.toLowerCase()) {
+    case 'em dia': return 'bg-success-bg text-success-foreground border border-success-border/50';
+    case 'trial': return 'bg-warning-bg text-warning-foreground border border-warning-border/50';
+    case 'atrasado': return 'bg-danger-bg text-danger-foreground border border-danger-border/50';
+    default: return 'bg-muted text-muted-foreground border border-border/30';
+  }
+}
+
 function Quota({ used, max, label, dark = false }: { used: number; max: number; label: string; dark?: boolean }) {
   const percentage = max > 0 ? Math.min(100, Math.max(0, used / max * 100)) : 0;
-  return <div className="platform-quota"><div><span>{formatNumber(used)} / {formatNumber(max)}</span><small>{Math.round(percentage)}%</small></div><div className="platform-quota-track" role="progressbar" aria-label={`${label}: ${formatNumber(used)} de ${formatNumber(max)}`} aria-valuemin={0} aria-valuemax={max} aria-valuenow={Math.min(used, max)}><span className={dark ? 'is-dark' : ''} style={{ width: `${percentage}%` }} /></div></div>;
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <div className="flex items-end gap-1">
+        <span>{formatNumber(used)}</span><span className="text-xs text-muted-foreground">/ {formatNumber(max)}</span>
+        <small className="text-xs text-muted-foreground">({Math.round(percentage)}%)</small>
+      </div>
+      <div className="flex-1 h-1.5 bg-border/50 rounded-full overflow-hidden" role="progressbar" aria-label={`${label}: ${formatNumber(used)} de ${formatNumber(max)}`} aria-valuemin={0} aria-valuemax={max} aria-valuenow={Math.min(used, max)}>
+        <span className={`${dark ? 'bg-ink-900' : 'bg-primary'} h-full block rounded-full transition-all duration-300`} style={{ width: `${percentage}%` }} /></div>
+    </div>
+  );
 }
 
 interface TenantForm {
@@ -187,28 +214,47 @@ function TenantEditModal({ tenant, onClose, onSave }: { tenant: PlatformTenantDt
       dismissDisabled={saving}
       footer={(
         <>
-          <button type="button" className="button button-secondary" onClick={onClose} disabled={saving}>Cancelar</button>
-          <button type="submit" form={formId} className="button button-primary" disabled={saving}>{saving ? <><span className="button-spinner" aria-hidden="true" />Salvando…</> : <><Icon name="check" size={15} aria-hidden="true" />Salvar alterações</>}</button>
+          <Button type="button" variant="outline" onClick={onClose} disabled={saving}>Cancelar</Button>
+          <Button type="submit" form={formId} disabled={saving}>{saving ? <><span className="animate-spin h-4 w-4 border-2 border-current rounded-full border-b-transparent" aria-hidden="true" />Salvando…</> : <><Icon name="check" size={15} aria-hidden="true" />Salvar alterações</>}</Button>
         </>
       )}
     >
-      <form id={formId} className="platform-form" onSubmit={(event) => { void submit(event); }}>
-        {error && <div className="form-error" role="alert"><Icon name="warning" size={16} /><span>{error}</span></div>}
-        <div className="platform-form-grid">
-          <label className="field"><span>Plano</span><select className="text-input" required value={form.plan} onChange={(event) => update('plan', event.target.value)} disabled={saving}>{!isPlan(form.plan) ? <option value={form.plan}>{form.plan}</option> : null}{plans.map((plan) => <option key={plan} value={plan}>{plan}</option>)}</select>{!isPlan(form.plan) ? <span className="field-hint">Plano atual fora dos planos válidos; escolha um plano para salvar.</span> : null}</label>
-          <label className="field"><span>Status</span><select className="text-input" value={form.status} onChange={(event) => update('status', event.target.value as PlatformTenantStatus)} disabled={saving}><option value="EM DIA">EM DIA</option><option value="TRIAL">TRIAL</option><option value="ATRASADO">ATRASADO</option></select></label>
-          <label className="field"><span>MRR mensal (R$)</span><input className="text-input" required inputMode="decimal" placeholder="0,00" value={form.mrr} onChange={(event) => update('mrr', event.target.value)} disabled={saving} /></label>
-          <NumberField label="Dias de trial restantes" value={form.trialDays} min={0} max={365} onChange={(value) => update('trialDays', value)} disabled={saving} />
-          <NumberField label="Máximo de usuários" value={form.maxUsers} min={1} max={10000} onChange={(value) => update('maxUsers', value)} disabled={saving} />
-          <NumberField label="Máximo de negócios" value={form.maxDeals} min={1} max={1000000} onChange={(value) => update('maxDeals', value)} disabled={saving} />
-          <NumberField label="Máximo de funis" value={form.maxFunnels} min={1} max={1000} onChange={(value) => update('maxFunnels', value)} disabled={saving} />
-          <NumberField label="Chamadas de API por dia" value={form.maxApiCalls} min={1} max={100000000} onChange={(value) => update('maxApiCalls', value)} disabled={saving} />
+      <form id={formId} className="space-y-4" onSubmit={(event) => { void submit(event); }}>
+        {error && <div className="text-xs text-destructive mb-2 border border-destructive/20 bg-destructive/5 px-2 py-1 rounded-md" role="alert"><Icon name="warning" size={16} /><span>{error}</span></div>}
+        <div className="grid grid-cols-2 gap-4">
+          <div className="flex flex-col gap-1">
+            <label className="text-xs font-medium text-ink-900">Plano</label>
+            <select className="text-input border border-border rounded-lg px-3 py-2 text-sm bg-background" required value={form.plan} onChange={(event) => update('plan', event.target.value)} disabled={saving}>{!isPlan(form.plan) ? <option value={form.plan}>{form.plan}</option> : null}{plans.map((plan) => <option key={plan} value={plan}>{plan}</option>)}</select>{!isPlan(form.plan) ? <span className="text-xs text-muted-foreground">Plano atual fora dos planos válidos; escolha um plano para salvar.</span> : null}</div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs font-medium text-ink-900">Status</label>
+            <select className="text-input border border-border rounded-lg px-3 py-2 text-sm bg-background" value={form.status} onChange={(event) => update('status', event.target.value as PlatformTenantStatus)} disabled={saving}><option value="EM DIA">EM DIA</option><option value="TRIAL">TRIAL</option><option value="ATRASADO">ATRASADO</option></select>
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs font-medium text-ink-900">MRR mensal (R$)</label>
+            <input className="text-input border border-border rounded-lg px-3 py-2 text-sm bg-background" required inputMode="decimal" placeholder="0,00" value={form.mrr} onChange={(event) => update('mrr', event.target.value)} disabled={saving} />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs font-medium text-ink-900">Dias de trial restantes</label>
+            <input className="text-input border border-border rounded-lg px-3 py-2 text-sm bg-background" type="number" required min={0} max={365} step={1} value={form.trialDays} onChange={(event) => update('trialDays', event.target.value)} disabled={saving} />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs font-medium text-ink-900">Máximo de usuários</label>
+            <input className="text-input border border-border rounded-lg px-3 py-2 text-sm bg-background" type="number" required min={1} max={10000} step={1} value={form.maxUsers} onChange={(event) => update('maxUsers', event.target.value)} disabled={saving} />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs font-medium text-ink-900">Máximo de negócios</label>
+            <input className="text-input border border-border rounded-lg px-3 py-2 text-sm bg-background" type="number" required min={1} max={1000000} step={1} value={form.maxDeals} onChange={(event) => update('maxDeals', event.target.value)} disabled={saving} />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs font-medium text-ink-900">Máximo de funis</label>
+            <input className="text-input border border-border rounded-lg px-3 py-2 text-sm bg-background" type="number" required min={1} max={1000} step={1} value={form.maxFunnels} onChange={(event) => update('maxFunnels', event.target.value)} disabled={saving} />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs font-medium text-ink-900">Chamadas de API por dia</label>
+            <input className="text-input border border-border rounded-lg px-3 py-2 text-sm bg-background" type="number" required min={1} max={100000000} step={1} value={form.maxApiCalls} onChange={(event) => update('maxApiCalls', event.target.value)} disabled={saving} />
+          </div>
         </div>
       </form>
     </Sheet>
   );
-}
-
-function NumberField({ label, value, min, max, onChange, disabled }: { label: string; value: string; min: number; max: number; onChange: (value: string) => void; disabled: boolean }) {
-  return <label className="field"><span>{label}</span><input className="text-input" type="number" required min={min} max={max} step={1} value={value} onChange={(event) => onChange(event.target.value)} disabled={disabled} /></label>;
 }

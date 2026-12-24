@@ -1,3 +1,4 @@
+"use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DragEvent, KeyboardEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -13,7 +14,13 @@ import { Icon } from '../components/Icon';
 import { EmptyState, ErrorState, LoadingSkeleton } from '../components/Ui';
 import { ApiError, apiRequest, errorMessage } from '../lib/api';
 import { formatCurrency } from '../lib/format';
-import '../styles/funnel-config.css';
+import { Card, CardContent } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Separator } from '@/components/ui/separator';
+import { cn } from '@/lib/utils';
 
 export function FunnelPage() {
   const { user } = useAuth();
@@ -284,45 +291,260 @@ export function FunnelPage() {
   if (error && !funnels.length && !configOpen) return <ErrorState message={error} onRetry={reload} />;
 
   return (
-    <div className="funnel-page">
-      <div className="funnel-toolbar">
-        <div className="funnel-toolbar-left"><FunnelSelect funnels={funnels} value={selectedFunnelId} onChange={selectFunnel} disabled={!funnels.length} /><label className="search-field funnel-search"><span className="sr-only">Buscar negócios</span><Icon name="search" size={16} /><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar negócio, contato ou empresa" /></label></div>
-        <div className="funnel-toolbar-right"><label className="select-field compact-select"><span className="sr-only">Filtrar negócios por situação</span><select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as 'OPEN' | 'CLOSED' | 'ALL')}><option value="OPEN">Em andamento</option><option value="CLOSED">Encerrados</option><option value="ALL">Todos</option></select><Icon name="chevron-down" size={14} /></label>{user?.role.permissions.includes('vendas.funnels') && <button className="button button-secondary button-compact" type="button" onClick={openConfig}><Icon name="gear" size={15} />Configurar funis</button>}{user?.role.permissions.includes('vendas.create') && <button className="button button-primary button-compact" type="button" onClick={() => setCreateOpen(true)} disabled={!funnels.length || !funnels.some((item) => item.stages.length > 0)} title={!funnels.length ? 'Crie um funil antes de criar o primeiro negócio.' : !funnels.some((item) => item.stages.length > 0) ? 'O funil selecionado não tem etapas.' : undefined}><Icon name="plus" size={15} />Novo negócio</button>}</div>
+    <div className="flex flex-col h-full gap-4">
+      <div className="flex flex-col sm:flex-row gap-4 items-stretch sm:items-center justify-between">
+        <div className="flex flex-1 gap-3 min-w-0">
+          <FunnelSelect funnels={funnels} value={selectedFunnelId} onChange={selectFunnel} disabled={!funnels.length} />
+          <div className="relative flex-1 max-w-md">
+            <Icon name="search" size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Buscar negócio, contato ou empresa"
+              className="pl-10"
+              aria-label="Buscar negócios"
+            />
+          </div>
+        </div>
+        <div className="flex items-center gap-2 flex-wrap">
+          <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as 'OPEN' | 'CLOSED' | 'ALL')}>
+            <SelectTrigger className="w-[160px]">
+              <SelectValue placeholder="Situação" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="OPEN">Em andamento</SelectItem>
+              <SelectItem value="CLOSED">Encerrados</SelectItem>
+              <SelectItem value="ALL">Todos</SelectItem>
+            </SelectContent>
+          </Select>
+          {user?.role.permissions.includes('vendas.funnels') && (
+            <Button variant="secondary" size="sm" onClick={openConfig}>
+              <Icon name="gear" size={14} className="mr-1" />
+              Configurar funis
+            </Button>
+          )}
+          {user?.role.permissions.includes('vendas.create') && (
+            <Button size="sm" onClick={() => { setCreateOpen(true); setSelectedFunnelId(funnels[0]?.id ?? ''); }}>
+              <Icon name="plus" size={14} className="mr-1" />
+              Novo negócio
+            </Button>
+          )}
+        </div>
       </div>
-      {error && <div className="inline-error" role="alert">{error} <button type="button" onClick={reload}>Tentar novamente</button></div>}
-      {!funnel ? <EmptyState title="Nenhum funil disponível" description="Os funis disponíveis no seu escopo aparecerão aqui." action={user?.role.permissions.includes('vendas.funnels') ? <button className="button button-primary" type="button" onClick={openConfig}><Icon name="gear" size={15} />Criar primeiro funil</button> : <button className="button button-secondary" type="button" disabled title="Seu perfil não tem permissão para configurar funis.">Sem permissão para configurar funis</button>} /> : (
+
+      {error && (
+        <div className="flex items-center gap-2 text-sm text-destructive bg-destructive/10 border border-destructive/20 rounded-lg p-3" role="alert">
+          <Icon name="warning" size={16} className="shrink-0" />
+          <span className="flex-1">{error}</span>
+          <Button variant="ghost" size="sm" onClick={reload}>
+            Tentar novamente
+          </Button>
+        </div>
+      )}
+
+      {!funnel ? (
+        <EmptyState
+          title="Nenhum funil disponível"
+          description="Os funis disponíveis no seu escopo aparecerão aqui."
+          action={
+            user?.role.permissions.includes('vendas.funnels') ? (
+              <Button onClick={openConfig}>
+                <Icon name="gear" size={14} className="mr-1" />
+                Criar primeiro funil
+              </Button>
+            ) : (
+              <Button variant="secondary" disabled title="Seu perfil não tem permissão para configurar funis.">
+                Sem permissão para configurar funis
+              </Button>
+            )
+          }
+        />
+      ) : (
         <>
-          <div className="board-context"><div><span className="live-dot" />{visibleDeals.length} {visibleDeals.length === 1 ? 'negócio visível' : 'negócios visíveis'}<span className="context-divider" />{formatCurrency(visibleDeals.reduce((sum, deal) => sum + deal.valueCents, 0))}</div><p><Icon name="deal" size={14} />Arraste os cartões ou abra um negócio para mover pelo teclado.</p></div>
-          {!visibleDeals.length && deals.some((deal) => deal.funnelId === selectedFunnelId) ? <EmptyState title="Nenhum negócio nesta visualização" description="Altere a busca ou o filtro de situação para ver outros negócios." action={<button className="button button-secondary" type="button" onClick={() => { setQuery(''); setStatusFilter('ALL'); }}>Limpar filtros</button>} /> : (
-            <section className="kanban-board" aria-label={`Funil ${funnel.name}`}>
-              {orderedStages.map((stage) => {
-                const stageDeals = visibleDeals.filter((deal) => deal.stageId === stage.id);
-                const isDropTarget = dropStageId === stage.id && draggedDealId !== null;
-                return <div className={`kanban-stage${isDropTarget ? ' drop-target' : ''}`} key={stage.id} data-testid={`stage-${stage.id}`} onDragOver={(event) => { if (draggedDealId) { event.preventDefault(); event.dataTransfer.dropEffect = 'move'; setDropStageId(stage.id); } }} onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropStageId(null); }} onDrop={(event) => handleDrop(event, stage.id)}>
-                  <header className="stage-header"><div><span className="stage-dot" style={{ backgroundColor: funnel.dot }} /><h2>{stage.name}</h2><span className="stage-count">{stageDeals.length}</span></div><strong>{formatCurrency(stageDeals.reduce((sum, deal) => sum + deal.valueCents, 0))}</strong>{stage.reqs.length > 0 && <p title={`Requisitos de entrada: ${stage.reqs.join(', ')}`}><Icon name="check" size={12} />{stage.reqs.length} {stage.reqs.length === 1 ? 'requisito de entrada' : 'requisitos de entrada'}</p>}</header>
-                  <div className="stage-cards">{stageDeals.map((deal) => <article
-                    key={`${deal.id}-${guard?.dealId === deal.id ? guard.nonce : 0}`}
-                    className={`deal-card${draggedDealId === deal.id ? ' dragging' : ''}${guard?.dealId === deal.id ? ' guard-shake' : ''}`}
-                    data-testid={`deal-card-${deal.id}`}
-                    draggable={deal.status === 'OPEN' && busy === null}
-                    tabIndex={0}
-                    role="button"
-                    aria-label={`Abrir negócio ${deal.title}, ${formatCurrency(deal.valueCents)}`}
-                    onClick={() => openDeal(deal.id)}
-                    onKeyDown={(event) => handleCardKeyDown(event, deal.id)}
-                    onDragStart={(event) => handleDragStart(event, deal)}
-                    onDragEnd={() => { setDraggedDealId(null); setDropStageId(null); }}
-                  ><div className="deal-card-top"><span className={`finance-badge finance-${deal.finStatus.toLowerCase().replace(/\s/g, '-').replace('á', 'a')}`}>{deal.finStatus}</span>{deal.status !== 'OPEN' && <span className={`status-badge status-${deal.status.toLowerCase()}`}>{deal.status === 'WON' ? 'Ganho' : deal.status === 'LOST' ? 'Perdido' : 'Arquivado'}</span>}<span className="deal-card-id">{deal.id}</span></div><h3>{deal.title}</h3><p className="deal-company"><Icon name="building" size={13} />{deal.contact.company?.razao ?? 'Contato PF'}</p><strong className="deal-value">{formatCurrency(deal.valueCents)}</strong><div className="deal-card-meta"><span className={deal.stalledDays > 0 ? 'stalled' : 'on-track'}><Icon name="calendar" size={12} />{deal.stalledDays === 0 ? 'Em dia' : `${deal.stalledDays} d parado`}</span><span>{deal.ownerName}</span></div></article>)}
-                    {!stageDeals.length && <div className="stage-empty"><Icon name="deal" size={18} /><span>{draggedDealId ? 'Solte para mover para esta etapa' : 'Nenhum negócio nesta etapa'}</span></div>}
-                  </div>
-                </div>;
-              })}
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-sm">
+            <div className="flex items-center gap-3">
+              <span className="flex h-2 w-2 rounded-full bg-success" aria-hidden="true" />
+              <span>
+                {visibleDeals.length} {visibleDeals.length === 1 ? 'negócio visível' : 'negócios visíveis'}
+              </span>
+              <Separator orientation="vertical" className="h-4 mx-1" />
+              <span>{formatCurrency(visibleDeals.reduce((sum, deal) => sum + deal.valueCents, 0))}</span>
+            </div>
+            <p className="text-muted-foreground flex items-center gap-1">
+              <Icon name="deal" size={14} />
+              Arraste os cartões ou abra um negócio para mover pelo teclado.
+            </p>
+          </div>
+
+          {!visibleDeals.length && deals.some((deal) => deal.funnelId === selectedFunnelId) ? (
+            <EmptyState
+              title="Nenhum negócio nesta visualização"
+              description="Altere a busca ou o filtro de situação para ver outros negócios."
+              action={
+                <Button variant="secondary" onClick={() => { setQuery(''); setStatusFilter('ALL'); }}>
+                  Limpar filtros
+                </Button>
+              }
+            />
+          ) : (
+            <section className="flex-1 overflow-auto" aria-label={`Funil ${funnel.name}`}>
+              <div className="flex gap-4 pb-4" role="list">
+                {orderedStages.map((stage) => {
+                  const stageDeals = visibleDeals.filter((deal) => deal.stageId === stage.id);
+                  const isDropTarget = dropStageId === stage.id && draggedDealId !== null;
+                  return (
+                      <div
+                        key={stage.id}
+                        data-testid={`stage-${stage.id}`}
+                        className={`flex flex-col flex-1 min-w-[280px] ${isDropTarget ? 'bg-primary/5 rounded-lg' : ''}`}
+                      role="listitem"
+                      onDragOver={(event) => {
+                        if (draggedDealId) {
+                          event.preventDefault();
+                          event.dataTransfer.dropEffect = 'move';
+                          setDropStageId(stage.id);
+                        }
+                      }}
+                      onDragLeave={(event) => {
+                        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropStageId(null);
+                      }}
+                      onDrop={(event) => handleDrop(event, stage.id)}
+                    >
+                      <div className="flex items-center justify-between px-3 py-2">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className="flex h-2.5 w-2.5 rounded-full"
+                            style={{ backgroundColor: funnel.dot }}
+                            aria-hidden="true"
+                          />
+                          <h3 className="text-sm font-semibold truncate">{stage.name}</h3>
+                          <Badge variant="secondary" className="text-xs">{stageDeals.length}</Badge>
+                        </div>
+                        <strong className="text-sm tabular-nums">{formatCurrency(stageDeals.reduce((sum, deal) => sum + deal.valueCents, 0))}</strong>
+                      </div>
+                      {stage.reqs.length > 0 && (
+                        <p className="px-3 pb-2 text-xs text-muted-foreground" title={`Requisitos de entrada: ${stage.reqs.join(', ')}`}>
+                          <Icon name="check" size={10} className="inline mr-0.5" />
+                          {stage.reqs.length} {stage.reqs.length === 1 ? 'requisito de entrada' : 'requisitos de entrada'}
+                        </p>
+                      )}
+                      <div className="flex-1 overflow-y-auto space-y-2 px-2 pb-2">
+                        {stageDeals.map((deal) => (
+                          <Card
+                            key={`${deal.id}-${guard?.dealId === deal.id ? guard.nonce : 0}`}
+                            data-testid={`deal-card-${deal.id}`}
+                            className={`cursor-pointer transition-shadow ${draggedDealId === deal.id ? 'ring-2 ring-primary opacity-50' : ''}`}
+                            draggable={deal.status === 'OPEN' && busy === null}
+                            tabIndex={0}
+                            role="button"
+                            aria-label={`Abrir negócio ${deal.title}, ${formatCurrency(deal.valueCents)}`}
+                            onClick={() => openDeal(deal.id)}
+                            onKeyDown={(event) => handleCardKeyDown(event, deal.id)}
+                            onDragStart={(event) => handleDragStart(event, deal)}
+                            onDragEnd={() => { setDraggedDealId(null); setDropStageId(null); }}
+                          >
+                            <CardContent className="p-3 space-y-2">
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="flex flex-wrap gap-1.5">
+                                  <Badge variant="outline" className="text-xs">
+                                    {deal.finStatus}
+                                  </Badge>
+                                  {deal.status !== 'OPEN' && (
+                                    <Badge
+                                      variant={deal.status === 'WON' ? 'default' : deal.status === 'LOST' ? 'destructive' : 'secondary'}
+                                      className="text-xs"
+                                    >
+                                      {deal.status === 'WON' ? 'Ganho' : deal.status === 'LOST' ? 'Perdido' : 'Arquivado'}
+                                    </Badge>
+                                  )}
+                                  <Badge variant="outline" className="text-xs text-muted-foreground">
+                                    {deal.id}
+                                  </Badge>
+                                </div>
+                              </div>
+                              <h4 className="font-medium text-sm truncate">{deal.title}</h4>
+                              <p className="flex items-center gap-1 text-xs text-muted-foreground truncate">
+                                <Icon name="building" size={11} />
+                                {deal.contact.company?.razao ?? 'Contato PF'}
+                              </p>
+                              <strong className="text-lg tabular-nums">{formatCurrency(deal.valueCents)}</strong>
+                              <div className="flex flex-wrap items-center gap-2 text-xs">
+                                <span className={cn(
+                                  "flex items-center gap-1",
+                                  deal.stalledDays > 0 ? "text-destructive" : "text-success"
+                                )}>
+                                  <Icon name="calendar" size={11} />
+                                  {deal.stalledDays > 0 ? `${deal.stalledDays} dias parado` : 'Em dia'}
+                                </span>
+                              </div>
+                              {deal.checklist?.length && (
+                                <ul className="space-y-1 pt-1 border-t">
+                                  {deal.checklist.map((item) => (
+                                    <li key={item.key} className={cn("flex items-center gap-1 text-xs", item.done ? "text-success line-through" : "text-muted-foreground")}>
+                                      <Icon name={item.done ? 'check-check' : 'check'} size={10} />
+                                      {item.label}
+                                    </li>
+                                  ))}
+                                </ul>
+                              )}
+                            </CardContent>
+                          </Card>
+                        ))}
+                        {!stageDeals.length && (
+                          <div className="flex flex-col items-center justify-center py-8 text-center text-sm text-muted-foreground">
+                            <Icon name="deal" size={18} className="mb-1 opacity-50" />
+                            <span>{draggedDealId ? 'Solte para mover para esta etapa' : 'Nenhum negócio nesta etapa'}</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </section>
           )}
         </>
       )}
-      {selectedDeal && selectedDealFunnel && <DealDrawer key={selectedDeal.id} deal={selectedDeal} funnel={selectedDealFunnel} busy={busy} guard={guard} mutationError={mutationError} canArchive={user?.role.permissions.includes('vendas.archive') ?? false} canAddDetails={user?.role.permissions.includes('vendas.create') ?? false} onClose={closeDrawer} onUpdated={(updated) => setDeals((current) => current.map((item) => item.id === updated.id ? updated : item))} onMutationStart={beginMutation} onMutationEnd={endMutation} onMove={moveDeal} onChecklist={updateChecklist} onOutcome={setOutcome} />}
-      {createOpen && <CreateDealDrawer companies={companies} contacts={contacts} funnels={funnels} onClose={closeCreate} onCompanyCreated={(company) => setCompanies((current) => [...current, company])} onContactCreated={(contact) => setContacts((current) => [...current, contact])} onFunnelCreated={(funnel) => setFunnels((current) => current.some((item) => item.id === funnel.id) ? current.map((item) => item.id === funnel.id ? funnel : item) : [...current, funnel])} onCreated={(deal) => { setDeals((current) => [...current, deal]); setFunnels((current) => current.map((item) => item.id === deal.funnelId ? { ...item, openDeals: item.openDeals + 1 } : item)); setSelectedFunnelId(deal.funnelId); setCreateOpen(false); setStatusFilter('OPEN'); setQuery(''); openDeal(deal.id); }} />}
+      {selectedDeal && selectedDealFunnel && (
+        <DealDrawer
+          key={selectedDeal.id}
+          deal={selectedDeal}
+          funnel={selectedDealFunnel}
+          busy={busy}
+          guard={guard}
+          mutationError={mutationError}
+          canArchive={user?.role.permissions.includes('vendas.archive') ?? false}
+          canAddDetails={user?.role.permissions.includes('vendas.create') ?? false}
+          onClose={closeDrawer}
+          onUpdated={(updated) => setDeals((current) => current.map((item) => item.id === updated.id ? updated : item))}
+          onMutationStart={beginMutation}
+          onMutationEnd={endMutation}
+          onMove={moveDeal}
+          onChecklist={updateChecklist}
+          onOutcome={setOutcome}
+        />
+      )}
+      {createOpen && (
+        <CreateDealDrawer
+          companies={companies}
+          contacts={contacts}
+          funnels={funnels}
+          onClose={closeCreate}
+          onCompanyCreated={(company) => setCompanies((current) => [...current, company])}
+          onContactCreated={(contact) => setContacts((current) => [...current, contact])}
+          onFunnelCreated={(funnel) => setFunnels((current) => current.some((item) => item.id === funnel.id) ? current.map((item) => item.id === funnel.id ? funnel : item) : [...current, funnel])}
+          onCreated={(deal) => {
+            setDeals((current) => [...current, deal]);
+            setFunnels((current) => current.map((item) => item.id === deal.funnelId ? { ...item, openDeals: item.openDeals + 1 } : item));
+            setSelectedFunnelId(deal.funnelId);
+            setCreateOpen(false);
+            setStatusFilter('OPEN');
+            setQuery('');
+            openDeal(deal.id);
+          }}
+        />
+      )}
       {configOpen && <FunnelConfigDrawer initialFunnelId={selectedFunnelId} onClose={closeConfig} onChanged={reload} />}
     </div>
   );

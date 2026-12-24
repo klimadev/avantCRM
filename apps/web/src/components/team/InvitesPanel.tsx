@@ -5,6 +5,7 @@ import { formatDate } from '../../lib/format';
 import { DataTable, type DataTableColumn, type DataTableRowAction, type SortDirection } from '../DataTable';
 import { Icon } from '../Icon';
 import { EmptyState } from '../Ui';
+import { Button } from '../ui/button';
 
 export function InvitesPanel({ invites, canManage, onCreate, onRevoke }: { invites: InviteDto[]; canManage: boolean; onCreate: () => void; onRevoke: (inviteId: string) => Promise<void> }) {
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -55,7 +56,10 @@ export function InvitesPanel({ invites, canManage, onCreate, onRevoke }: { invit
       header: 'Convidado',
       sortable: true,
       render: (_, invite) => (
-        <div className="team-invite-email"><strong>{invite.email}</strong><span>Criado em {formatDate(invite.createdAt)}</span></div>
+        <div className="flex flex-col gap-1">
+          <strong className="text-ink-900">{invite.email}</strong>
+          <span className="text-xs text-muted-foreground">Criado em {formatDate(invite.createdAt)}</span>
+        </div>
       ),
     },
     { key: 'role', header: 'Cargo', render: (_, invite) => invite.roleName ?? '—' },
@@ -67,7 +71,8 @@ export function InvitesPanel({ invites, canManage, onCreate, onRevoke }: { invit
       align: 'center',
       render: (_, invite) => {
         const statusLabel = invite.status === 'ATIVO' ? 'Pendente' : invite.status === 'ACEITO' ? 'Aceito' : 'Expirado';
-        return <span className="team-invite-status" data-status={invite.status}><i />{statusLabel}</span>;
+        const variant = invite.status === 'ATIVO' ? 'bg-warning-bg text-warning-foreground border border-warning-border/50' : invite.status === 'ACEITO' ? 'bg-success-bg text-success-foreground border border-success-border/50' : 'bg-danger-bg text-danger-foreground border border-danger-border/50';
+        return <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${variant}`} data-status={invite.status}><span className="h-1.5 w-1.5 rounded-full" aria-hidden="true" />{statusLabel}</span>;
       },
     },
   ];
@@ -89,10 +94,16 @@ export function InvitesPanel({ invites, canManage, onCreate, onRevoke }: { invit
     },
   ];
 
-  return <section className="team-card team-invites-card" aria-labelledby="team-invites-heading">
-    <header className="team-card-header"><div><h2 id="team-invites-heading">Convites internos</h2><p>Acompanhe acessos pendentes e links de entrada.</p></div>{invites.length > 0 && <button className="button button-primary button-compact" type="button" disabled={!canManage} title={!canManage ? createTitle : undefined} onClick={onCreate}><Icon name="plus" size={14} />Criar convite</button>}</header>
-    {error && <div className="form-error" role="alert"><Icon name="warning" size={16} />{error}</div>}
-    {invites.length === 0 ? <EmptyState title="Nenhum convite encontrado" description="Os convites internos criados para sua equipe aparecerão aqui." action={<button className="button button-primary" type="button" disabled={!canManage} title={!canManage ? createTitle : undefined} onClick={onCreate}><Icon name="mail" size={15} />Criar primeiro convite</button>} /> : (
+  return <section className="border border-border rounded-xl bg-card p-4" aria-labelledby="team-invites-heading">
+    <header className="flex items-center justify-between mb-3 pb-2 border-b border-border">
+      <div>
+        <h2 id="team-invites-heading" className="text-lg font-semibold text-ink-950">Convites internos</h2>
+        <p className="text-sm text-muted-foreground">Acompanhe acessos pendentes e links de entrada.</p>
+      </div>
+      {invites.length > 0 && <Button size="sm" type="button" disabled={!canManage} title={!canManage ? createTitle : undefined} onClick={onCreate}><Icon name="plus" size={14} />Criar convite</Button>}
+    </header>
+    {error && <div className="text-xs text-destructive mb-2 border border-destructive/20 bg-destructive/5 px-2 py-1 rounded-md" role="alert"><Icon name="warning" size={16} />{error}</div>}
+    {invites.length === 0 ? <EmptyState title="Nenhum convite encontrado" description="Os convites internos criados para sua equipe aparecerão aqui." action={<Button type="button" disabled={!canManage} title={!canManage ? createTitle : undefined} onClick={onCreate}><Icon name="mail" size={15} />Criar primeiro convite</Button>} /> : (
       <DataTable<InviteDto>
         columns={columns}
         rows={sortedInvites}

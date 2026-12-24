@@ -1,3 +1,5 @@
+"use client";
+
 import { useState } from 'react';
 import type { CompanyDto, ContactDto, ContactProfileDto, TouchChannel, UpdateContactInput } from '@avantcrm/contracts';
 import { contactOrigins, formatDocument } from '@avantcrm/contracts';
@@ -6,9 +8,15 @@ import { Icon } from '../../components/Icon';
 import { apiRequest, errorMessage, fieldErrorsOf } from '../../lib/api';
 import { updateContactSchema } from '@avantcrm/contracts';
 import { FieldError, validateForm } from '../../components/FieldErrors';
-import { digits, docOf, followLabel, initials, lastTouchLabel, moneyCents } from './ContactsList';
+import { digits, docOf, followLabel, lastTouchLabel, moneyCents } from './ContactsList';
 import { FollowUpList } from '../../components/ai/FollowUpList';
 import { useAuth } from '../../auth/auth-context';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { cn } from '../../lib/utils';
 
 /* ── Split-view fiel à imagem do protótipo ────────────────────────────────
    Cabeçalho fixo (avatar, nome, cargo, documento) + 5 ações circulares +
@@ -31,51 +39,133 @@ export interface ContactDetailProps {
 }
 
 function waHref(phone: string): string {
-  const d = digits(phone);
-  return `https://wa.me/${d.startsWith('55') && d.length > 11 ? d : `55${d}`}`;
+  return `https://wa.me/${digits(phone)}`;
 }
 
-export function ContactDetail({ contact, profile, profileError, companies, ownerOptions, canEdit, canDelete, onClose, onSaved, onDelete, onToast, onRecordTouch }: ContactDetailProps) {
+export function ContactDetail({
+  contact,
+  profile,
+  profileError,
+  companies,
+  ownerOptions,
+  canEdit,
+  canDelete,
+  onClose,
+  onSaved,
+  onDelete,
+  onToast,
+  onRecordTouch,
+}: ContactDetailProps) {
   const { user } = useAuth();
-  const canUseAi = user?.role.permissions.includes('ia.use') ?? false;
+  const canUseAi = user?.role?.dataScope === 'ALL' || user?.role?.dataScope === 'TEAM';
   const [editing, setEditing] = useState(false);
-  const [calCursor, setCalCursor] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
-  const doc = docOf(contact);
-  const follow = followLabel(contact);
-  const deals = profile?.deals ?? [];
+  const [calCursor, setCalCursor] = useState(() => new Date());
 
-  const touch = (channel: TouchChannel) => { void onRecordTouch(contact, channel); };
+  const deals = profile?.deals ?? [];
+  const follow = followLabel(contact);
+
+  async function touch(channel: TouchChannel) {
+    await onRecordTouch(contact, channel);
+    if (channel === 'WhatsApp') window.open(waHref(contact.phone), '_blank', 'noopener,noreferrer');
+  }
+
+  const displayInitials = contact.name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part.charAt(0))
+    .join('');
 
   return (
-    <aside className="contact-detail" aria-label={`Detalhe de ${contact.name}`}>
-      <div className="sp-fixed">
-        <div className="sp-head">
-          <span className="sp-avatar" aria-hidden="true">{initials(contact.name)}</span>
-          <div className="sp-headtexts">
-            <h3 className="sp-name">{editing ? 'Editar contato' : contact.name}</h3>
-            <p className="sp-role">{editing ? contact.name : (contact.roleTitle || contact.type)}</p>
-            {doc && <p className="sp-doc tabular-nums">{doc.type} {doc.formatted}</p>}
+    <>
+      <div className="fixed inset-0 bg-black/40 backdrop-blur-sm" aria-hidden="true" onClick={onClose} />
+      <aside className="fixed inset-y-0 right-0 z-50 w-full max-w-2xl bg-background shadow-xl flex flex-col h-full" role="dialog" aria-modal="true" aria-label="Detalhe do contato">
+      <div className="flex items-start justify-between p-4 border-b">
+        <div className="flex items-center gap-4 min-w-0 flex-1">
+          <Avatar className="h-14 w-14 shrink-0">
+            <AvatarFallback className="text-lg">{displayInitials}</AvatarFallback>
+          </Avatar>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              <h2 className="truncate text-lg font-semibold">{contact.name}</h2>
+              <span className="text-sm text-muted-foreground">{contact.roleTitle}</span>
+            </div>
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <span className="font-mono">{docOf(contact)?.formatted ?? '—'}</span>
+            </div>
           </div>
         </div>
         {!editing && (
-          <div className="sp-actions">
-            <a className="act-circle wa" href={waHref(contact.phone)} target="_blank" rel="noreferrer" title="WhatsApp" aria-label="WhatsApp" onClick={() => touch('WhatsApp')}><Icon name="whatsapp" size={18} /></a>
-            <a className="act-circle" href={`tel:${digits(contact.phone)}`} title="Ligar" aria-label="Ligar" onClick={() => touch('Ligação')}><Icon name="phone" size={18} /></a>
+          <div className="flex items-center gap-2 shrink-0">
+            <a
+              className="p-2 rounded-full bg-primary/10 text-primary hover:bg-primary/20 transition-colors"
+              href={waHref(contact.phone)}
+              target="_blank"
+              rel="noreferrer"
+              title="WhatsApp"
+              aria-label="WhatsApp"
+              onClick={() => touch('WhatsApp')}
+            >
+              <Icon name="whatsapp" size={18} />
+            </a>
+            <a
+              className="p-2 rounded-full bg-primary/10 text-primary hover:bg-primary/20 transition-colors"
+              href={`tel:${digits(contact.phone)}`}
+              title="Ligar"
+              aria-label="Ligar"
+              onClick={() => touch('Ligação')}
+            >
+              <Icon name="phone" size={18} />
+            </a>
             {contact.email ? (
-              <a className="act-circle" href={`mailto:${contact.email}`} title="E-mail" aria-label="E-mail" onClick={() => touch('E-mail')}><Icon name="mail" size={18} /></a>
+              <a
+                className="p-2 rounded-full bg-primary/10 text-primary hover:bg-primary/20 transition-colors"
+                href={`mailto:${contact.email}`}
+                title="E-mail"
+                aria-label="E-mail"
+                onClick={() => touch('E-mail')}
+              >
+                <Icon name="mail" size={18} />
+              </a>
             ) : (
-              <button type="button" className="act-circle" title="E-mail" aria-label="E-mail" onClick={() => onToast('Contato sem e-mail cadastrado.')}><Icon name="mail" size={18} /></button>
+              <button
+                type="button"
+                className="p-2 rounded-full bg-primary/10 text-primary hover:bg-primary/20 transition-colors"
+                title="E-mail"
+                aria-label="E-mail"
+                onClick={() => onToast('Contato sem e-mail cadastrado.')}
+              >
+                <Icon name="mail" size={18} />
+              </button>
             )}
-            <button type="button" className="act-circle" title="Nota" aria-label="Nota" onClick={() => touch('Nota')}><Icon name="file" size={18} /></button>
-            <button type="button" className="act-circle" title="Agendar follow-up" aria-label="Agendar follow-up"
-              onClick={() => { touch('Tarefa'); onToast('Follow-up agendado a partir da próxima tarefa do negócio.'); }}><Icon name="calendar" size={18} /></button>
+            <button
+              type="button"
+              className="p-2 rounded-full bg-primary/10 text-primary hover:bg-primary/20 transition-colors"
+              title="Nota"
+              aria-label="Nota"
+              onClick={() => touch('Nota')}
+            >
+              <Icon name="file" size={18} />
+            </button>
+            <button
+              type="button"
+              className="p-2 rounded-full bg-primary/10 text-primary hover:bg-primary/20 transition-colors"
+              title="Agendar follow-up"
+              aria-label="Agendar follow-up"
+              onClick={() => { touch('Tarefa'); onToast('Follow-up agendado a partir da próxima tarefa do negócio.'); }}
+            >
+              <Icon name="calendar" size={18} />
+            </button>
           </div>
         )}
       </div>
 
-      <div className="sp-scroll">
-        <div className="sp-body">
-          {profileError && <div className="inline-error" role="alert">{profileError}</div>}
+      <div className="flex-1 overflow-y-auto p-4">
+        <div className="space-y-6">
+          {profileError && (
+            <div className="flex items-center gap-2 p-3 bg-destructive/10 border border-destructive/20 rounded-lg text-destructive" role="alert">
+              {profileError}
+            </div>
+          )}
           {editing ? (
             <EditForm
               contact={contact}
@@ -86,72 +176,115 @@ export function ContactDetail({ contact, profile, profileError, companies, owner
             />
           ) : (
             <>
-              <section className="sp-section sp-nosep" aria-label="Dados">
-                <h4>Dados</h4>
-                <div className="kv"><span className="k">Telefone</span><span className="v tabular-nums">{contact.phone || '—'}</span></div>
-                <div className="kv"><span className="k">E-mail</span><span className="v">{contact.email || '—'}</span></div>
-                <div className="kv"><span className="k">Tipo</span><span className="v"><span className="type-dot" aria-hidden="true" />{contact.type}</span></div>
-                <div className="kv"><span className="k">Responsável</span><span className="v">{contact.ownerName?.trim() ? contact.ownerName : 'Sem responsável'}</span></div>
-                <div className="kv"><span className="k">Origem</span><span className="v">{contact.origin || 'Direto'}</span></div>
+              <section className="space-y-3" aria-label="Dados">
+                <h4 className="text-sm font-medium text-muted-foreground uppercase tracking-wider">Dados</h4>
+                <dl className="space-y-2">
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-sm text-muted-foreground shrink-0">Telefone</dt>
+                    <dd className="text-sm font-mono tabular-nums text-right">{contact.phone || '—'}</dd>
+                  </div>
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-sm text-muted-foreground shrink-0">E-mail</dt>
+                    <dd className="text-sm text-right">{contact.email || '—'}</dd>
+                  </div>
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-sm text-muted-foreground shrink-0">Tipo</dt>
+                    <dd className="text-sm text-right flex items-center justify-end gap-1">
+                      <span className="w-2 h-2 rounded-full bg-primary" aria-hidden="true" />
+                      {contact.type}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-sm text-muted-foreground shrink-0">Responsável</dt>
+                    <dd className="text-sm text-right">{contact.ownerName?.trim() ? contact.ownerName : 'Sem responsável'}</dd>
+                  </div>
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-sm text-muted-foreground shrink-0">Origem</dt>
+                    <dd className="text-sm text-right">{contact.origin || 'Direto'}</dd>
+                  </div>
+                </dl>
               </section>
 
-              <section className="sp-section" aria-label="Empresa">
-                <h4>Empresa</h4>
+              <section className="space-y-3" aria-label="Empresa">
+                <h4 className="text-sm font-medium text-muted-foreground uppercase tracking-wider">Empresa</h4>
                 {contact.company ? (
                   <>
-                    <p className="co-name">{contact.company.razao}</p>
-                    <p className="co-sub">
+                    <p className="font-medium">{contact.company.razao}</p>
+                    <p className="text-sm text-muted-foreground">
                       {contact.company.segment}
                       {contact.company.documentType && (contact.company.cnpj ?? contact.company.cpf) && (
-                        <> · <span className="mono">{formatDocument(contact.company.documentType, (contact.company.cnpj ?? contact.company.cpf)!)}</span></>
+                        <>
+                          {' · '}
+                          <span className="font-mono">{formatDocument(contact.company.documentType, (contact.company.cnpj ?? contact.company.cpf)!)}</span>
+                        </>
                       )}
                     </p>
                   </>
                 ) : (
-                  <p className="plain-note">Pessoa física — sem empresa{' '}
+                  <p className="text-sm text-muted-foreground">
+                    Pessoa física — sem empresa{' '}
                     {canEdit && (
-                      <button type="button" className="link-btn" onClick={() => setEditing(true)}>Vincular</button>
+                      <button type="button" className="text-primary hover:underline" onClick={() => setEditing(true)}>Vincular</button>
                     )}
                   </p>
                 )}
               </section>
 
-              <section className="sp-section" aria-label="Negócios">
-                <h4>Negócios</h4>
-                {!profile ? <p className="plain-note">Carregando negócios…</p>
-                  : deals.length === 0 ? <p className="plain-note">Sem negócios abertos.</p>
-                  : (
-                    <div>
-                      {deals.map((deal) => (
-                        <Link key={deal.id} to={`/funnel?deal=${encodeURIComponent(deal.id)}`} className="deal-row">
-                          <span className="deal-top">
-                            <span className="deal-title">{deal.title}</span>
-                            <span className="deal-val tabular-nums">{moneyCents(deal.valueCents)}</span>
-                          </span>
-                          <span className="deal-stage"><span className="type-dot" aria-hidden="true" />{deal.stageName}</span>
-                        </Link>
-                      ))}
-                    </div>
-                  )}
+              <section className="space-y-3" aria-label="Negócios">
+                <h4 className="text-sm font-medium text-muted-foreground uppercase tracking-wider">Negócios</h4>
+                {!profile ? (
+                  <p className="text-sm text-muted-foreground">Carregando negócios…</p>
+                ) : deals.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">Sem negócios abertos.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {deals.map((deal) => (
+                      <Link
+                        key={deal.id}
+                        to={`/funnel?deal=${encodeURIComponent(deal.id)}`}
+                        className="flex items-center justify-between p-3 rounded-lg border hover:bg-muted/50 transition-colors"
+                      >
+                        <div className="flex items-center gap-3">
+                          <div>
+                            <p className="font-medium">{deal.title}</p>
+                          </div>
+                          <span className="text-sm font-mono tabular-nums text-muted-foreground">{moneyCents(deal.valueCents)}</span>
+                        </div>
+                        <span className="flex items-center gap-1 text-sm">
+                          <span className="w-2 h-2 rounded-full bg-primary" aria-hidden="true" />
+                          {deal.stageName}
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
+                )}
               </section>
 
-              <section className="sp-section" aria-label="Histórico">
-                <h4>Histórico</h4>
+              <section className="space-y-3" aria-label="Histórico">
+                <h4 className="text-sm font-medium text-muted-foreground uppercase tracking-wider">Histórico</h4>
                 <History contact={contact} profile={profile} />
               </section>
 
-              <section className="sp-section" aria-label="Próximo follow-up">
-                <h4>Próximo follow-up</h4>
-                <div className="kv">
-                  <span className="k">Retorno</span>
-                  <span className={`v${follow?.overdue ? ' ret-overdue' : ''}`}>
-                    {follow ? `${follow.main} · ${follow.sub}` : 'Sem follow-up agendado'}
-                  </span>
-                </div>
-                <div className="sp-edit-actions">
-                  {canEdit && <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditing(true)}>Editar</button>}
+              <section className="space-y-3" aria-label="Próximo follow-up">
+                <h4 className="text-sm font-medium text-muted-foreground uppercase tracking-wider">Próximo follow-up</h4>
+                <dl className="space-y-2">
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-sm text-muted-foreground shrink-0">Retorno</dt>
+                    <dd className={cn('text-sm text-right', follow?.overdue && 'text-destructive')}>
+                      {follow ? `${follow.main} · ${follow.sub}` : 'Sem follow-up agendado'}
+                    </dd>
+                  </div>
+                </dl>
+                <div className="flex items-center gap-2 pt-2">
+                  {canEdit && (
+                    <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+                      Editar
+                    </Button>
+                  )}
                   {canDelete && (
-                    <button type="button" className="btn btn-danger-ghost btn-sm" onClick={onDelete}>Excluir</button>
+                    <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive hover:bg-destructive/10" onClick={onDelete}>
+                      Excluir
+                    </Button>
                   )}
                 </div>
                 <MiniCalendar
@@ -163,8 +296,8 @@ export function ContactDetail({ contact, profile, profileError, companies, owner
               </section>
 
               {canUseAi && (
-                <section className="sp-section" aria-label="Follow-ups automáticos">
-                  <h4>Follow-ups automáticos</h4>
+                <section className="space-y-3" aria-label="Follow-ups automáticos">
+                  <h4 className="text-sm font-medium text-muted-foreground uppercase tracking-wider">Follow-ups automáticos</h4>
                   <FollowUpList match={(f) => f.contactId === contact.id} compact />
                 </section>
               )}
@@ -172,8 +305,16 @@ export function ContactDetail({ contact, profile, profileError, companies, owner
           )}
         </div>
       </div>
-      <button type="button" className="sp-close" aria-label="Fechar detalhe" onClick={onClose}><Icon name="close" size={16} /></button>
+      <button
+        type="button"
+        className="absolute top-4 right-4 p-2 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+        aria-label="Fechar detalhe"
+        onClick={onClose}
+      >
+        <Icon name="close" size={16} />
+      </button>
     </aside>
+    </>
   );
 }
 
@@ -198,7 +339,7 @@ function History({ contact, profile }: { contact: ContactDto; profile: ContactPr
     }
   }
   items.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
-  if (!items.length) return <p className="plain-note">Sem toque registrado ainda.</p>;
+  if (!items.length) return <p className="text-sm text-muted-foreground text-center py-4">Sem toque registrado ainda.</p>;
   const fmtDate = (iso: string) => {
     const d = new Date(iso);
     const days = Math.max(0, Math.floor((Date.now() - d.getTime()) / 86_400_000));
@@ -206,12 +347,12 @@ function History({ contact, profile }: { contact: ContactDto; profile: ContactPr
     return `${short} · há ${days}d`;
   };
   return (
-    <div className="hist">
+    <div className="space-y-3">
       {items.slice(0, 8).map((item, i) => (
-        <div key={`${item.at}-${i}`} className={`hist-item ${item.cls}`}>
-          <div className="hist-date tabular-nums">{fmtDate(item.at)}</div>
-          <div className="hist-title">{item.title}</div>
-          {item.sub && <div className="hist-sub">{item.sub}</div>}
+        <div key={`${item.at}-${i}`} className={cn('space-y-1 p-3 rounded-lg border', item.cls === 'h-call' && 'bg-primary/5', item.cls === 'h-deal' && 'bg-muted/30')}>
+          <div className="text-sm font-mono tabular-nums text-muted-foreground">{fmtDate(item.at)}</div>
+          <div className="font-medium">{item.title}</div>
+          {item.sub && <div className="text-sm text-muted-foreground">{item.sub}</div>}
         </div>
       ))}
     </div>
@@ -231,26 +372,49 @@ function MiniCalendar({ cursor, onPrev, onNext, picked }: { cursor: Date; onPrev
   const cells: (number | null)[] = [...Array.from({ length: startDow }, () => null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)];
   const isoOfDay = (day: number) => `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
   return (
-    <div className="mini-cal" style={{ marginTop: 16 }}>
-      <div className="mc-head">
-        <span className="mc-title">{title}</span>
-        <span>
-          <button type="button" className="mc-nav" aria-label="Mês anterior" onClick={onPrev}><Icon name="chevron-left" size={15} /></button>
-          <button type="button" className="mc-nav" aria-label="Próximo mês" onClick={onNext}><Icon name="chevron-right" size={15} /></button>
-        </span>
+    <div className="mt-4">
+      <div className="flex items-center justify-between mb-2">
+        <span className="font-medium">{title}</span>
+        <div className="flex gap-1">
+          <Button variant="ghost" size="icon" aria-label="Mês anterior" onClick={onPrev}>
+            <Icon name="chevron-left" size={15} />
+          </Button>
+          <Button variant="ghost" size="icon" aria-label="Próximo mês" onClick={onNext}>
+            <Icon name="chevron-right" size={15} />
+          </Button>
+        </div>
       </div>
-      <div className="mc-grid">
-        {['S', 'T', 'Q', 'Q', 'S', 'S', 'D'].map((d, i) => <span key={i} className="mc-dow">{d}</span>)}
+      <div className="grid grid-cols-7 gap-1">
+        {['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map((d, i) => (
+          <span key={i} className="text-center text-xs text-muted-foreground py-1">{d}</span>
+        ))}
         {cells.map((day, i) => {
-          if (day === null) return <span key={i} className="mc-day" aria-hidden="true" />;
+          if (day === null) return <span key={i} className="py-2" aria-hidden="true" />;
           const iso = isoOfDay(day);
           const isPicked = iso === picked;
           const isToday = iso === todayIso;
           const overdue = isPicked && iso < todayIso;
           return (
-            <span key={i} className={`mc-day${isToday ? ' today' : ''}${isPicked ? ' picked' : ''}`} aria-label={iso}>
+            <span
+              key={i}
+              className={cn(
+                'relative flex h-8 w-8 items-center justify-center text-sm rounded-lg transition-colors',
+                isToday && 'bg-primary/10 text-primary font-medium',
+                isPicked && 'bg-primary text-primary-foreground',
+                overdue && 'bg-destructive text-destructive-foreground'
+              )}
+              aria-label={iso}
+            >
               {day}
-              {isPicked && <span className={`cdot${overdue ? ' overdue' : ''}`} aria-hidden="true" />}
+              {isPicked && (
+                <span
+                  className={cn(
+                    'absolute bottom-1 w-1.5 h-1.5 rounded-full',
+                    overdue ? 'bg-destructive-foreground' : 'bg-primary-foreground'
+                  )}
+                  aria-hidden="true"
+                />
+              )}
             </span>
           );
         })}
@@ -290,7 +454,7 @@ function EditForm({ contact, companies, ownerOptions, onCancel, onSaved }: {
     if (type !== contact.type) input.type = type;
     if (origin !== (contact.origin || 'Direto')) input.origin = origin as UpdateContactInput['origin'];
     if (ownerId !== contact.ownerId) input.ownerId = ownerId;
-    if (companyPjId !== (contact.companyPjId ?? '')) input.companyPjId = companyPjId === '' ? null : companyPjId;
+    if (companyPjId !== (contact.companyPjId ?? '')) input.companyPjId = companyPjId === '' || companyPjId === '__none__' ? null : companyPjId;
     const rawDoc = document.trim();
     if (rawDoc) {
       const d = digits(rawDoc);
@@ -312,34 +476,132 @@ function EditForm({ contact, companies, ownerOptions, onCancel, onSaved }: {
   }
 
   return (
-    <form className="sp-editform" onSubmit={(e) => { void save(e); }}>
-      {error && <div className="contacts-form-err" role="alert">{error}</div>}
-      <label className="field"><span>Nome completo</span><input className="text-input" required value={name} onChange={(e) => setName(e.target.value)} disabled={saving} aria-invalid={!!fieldErrors.name} /><FieldError errors={fieldErrors} field="name" /></label>
-      <label className="field"><span>Cargo</span><input className="text-input" required value={roleTitle} onChange={(e) => setRoleTitle(e.target.value)} disabled={saving} aria-invalid={!!fieldErrors.roleTitle} /><FieldError errors={fieldErrors} field="roleTitle" /></label>
-      <label className="field"><span>E-mail (opcional)</span><input className="text-input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} disabled={saving} aria-invalid={!!fieldErrors.email} /><FieldError errors={fieldErrors} field="email" /></label>
-      <label className="field"><span>Telefone</span><input className="text-input" required type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} disabled={saving} aria-invalid={!!fieldErrors.phone} /><FieldError errors={fieldErrors} field="phone" /></label>
-      <label className="field"><span>Documento{doc ? ` (${doc.type} atual: ${doc.formatted})` : ''}</span>
-        <input className="text-input tabular-nums" inputMode="numeric" maxLength={18} value={document} onChange={(e) => setDocument(e.target.value)} disabled={saving} placeholder={doc?.formatted ?? 'CPF ou CNPJ (opcional)'} aria-invalid={!!(fieldErrors.document || fieldErrors['document.value'])} /><FieldError errors={fieldErrors} field={fieldErrors['document.value'] ? 'document.value' : 'document'} /></label>
-      <label className="field"><span>Empresa</span>
-        <select className="text-input" value={companyPjId} onChange={(e) => setCompanyPjId(e.target.value)} disabled={saving}>
-          <option value="">Sem empresa vinculada</option>
-          {companies.map((c) => <option key={c.id} value={c.id}>{c.razao}</option>)}
-        </select></label>
-      <label className="field"><span>Responsável</span>
-        <select className="text-input" value={ownerId} onChange={(e) => setOwnerId(e.target.value)} disabled={saving}>
-          {ownerOptions.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-        </select></label>
-      <label className="field"><span>Tipo</span>
-        <select className="text-input" value={type} onChange={(e) => setType(e.target.value as ContactDto['type'])} disabled={saving}>
-          <option value="Lead">Lead</option><option value="Cliente">Cliente</option>
-        </select></label>
-      <label className="field"><span>Origem</span>
-        <select className="text-input" value={origin} onChange={(e) => setOrigin(e.target.value)} disabled={saving}>
-          {contactOrigins.map((o) => <option key={o} value={o}>{o}</option>)}
-        </select></label>
-      <div className="sp-edit-actions">
-        <button type="button" className="btn btn-secondary" onClick={onCancel} disabled={saving}>Cancelar</button>
-        <button type="submit" className="btn btn-ink" disabled={saving}>{saving ? 'Salvando…' : 'Salvar alterações'}</button>
+    <form className="space-y-4" onSubmit={(e) => { void save(e); }}>
+      {error && (
+        <div className="flex items-center gap-2 p-3 bg-destructive/10 border border-destructive/20 rounded-lg text-destructive" role="alert">
+          {error}
+        </div>
+      )}
+      <div className="space-y-1.5">
+        <Label className="text-sm font-medium text-muted-foreground">Nome completo</Label>
+        <Input
+          required
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          disabled={saving}
+          aria-invalid={!!fieldErrors.name}
+        />
+        <FieldError errors={fieldErrors} field="name" />
+      </div>
+      <div className="space-y-1.5">
+        <Label className="text-sm font-medium text-muted-foreground">Cargo</Label>
+        <Input
+          required
+          value={roleTitle}
+          onChange={(e) => setRoleTitle(e.target.value)}
+          disabled={saving}
+          aria-invalid={!!fieldErrors.roleTitle}
+        />
+        <FieldError errors={fieldErrors} field="roleTitle" />
+      </div>
+      <div className="space-y-1.5">
+        <Label className="text-sm font-medium text-muted-foreground">E-mail (opcional)</Label>
+        <Input
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          disabled={saving}
+          aria-invalid={!!fieldErrors.email}
+        />
+        <FieldError errors={fieldErrors} field="email" />
+      </div>
+      <div className="space-y-1.5">
+        <Label className="text-sm font-medium text-muted-foreground">Telefone</Label>
+        <Input
+          required
+          type="tel"
+          value={phone}
+          onChange={(e) => setPhone(e.target.value)}
+          disabled={saving}
+          aria-invalid={!!fieldErrors.phone}
+        />
+        <FieldError errors={fieldErrors} field="phone" />
+      </div>
+      <div className="space-y-1.5">
+        <Label className="text-sm font-medium text-muted-foreground">
+          Documento{doc ? ` (${doc.type} atual: ${doc.formatted})` : ''}
+        </Label>
+        <Input
+          inputMode="numeric"
+          maxLength={18}
+          value={document}
+          onChange={(e) => setDocument(e.target.value)}
+          disabled={saving}
+          placeholder={doc?.formatted ?? 'CPF ou CNPJ (opcional)'}
+          aria-invalid={!!(fieldErrors.document || fieldErrors['document.value'])}
+          className="tabular-nums"
+        />
+        <FieldError errors={fieldErrors} field={fieldErrors['document.value'] ? 'document.value' : 'document'} />
+      </div>
+      <div className="space-y-1.5">
+        <Label className="text-sm font-medium text-muted-foreground">Empresa</Label>
+        <Select value={companyPjId} onValueChange={(v) => setCompanyPjId(v)} disabled={saving}>
+          <SelectTrigger>
+            <SelectValue placeholder="Sem empresa vinculada" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__none__">Sem empresa vinculada</SelectItem>
+            {companies.map((c) => (
+              <SelectItem key={c.id} value={c.id}>{c.razao}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="space-y-1.5">
+        <Label className="text-sm font-medium text-muted-foreground">Responsável</Label>
+        <Select value={ownerId} onValueChange={(v) => setOwnerId(v)} disabled={saving}>
+          <SelectTrigger>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {ownerOptions.map((o) => (
+              <SelectItem key={o.id} value={o.id}>{o.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="space-y-1.5">
+        <Label className="text-sm font-medium text-muted-foreground">Tipo</Label>
+        <Select value={type} onValueChange={(v) => setType(v as ContactDto['type'])} disabled={saving}>
+          <SelectTrigger>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="Lead">Lead</SelectItem>
+            <SelectItem value="Cliente">Cliente</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="space-y-1.5">
+        <Label className="text-sm font-medium text-muted-foreground">Origem</Label>
+        <Select value={origin} onValueChange={(v) => setOrigin(v)} disabled={saving}>
+          <SelectTrigger>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {contactOrigins.map((o) => (
+              <SelectItem key={o} value={o}>{o}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="flex items-center justify-end gap-2 pt-2">
+        <Button variant="outline" type="button" onClick={onCancel} disabled={saving}>
+          Cancelar
+        </Button>
+        <Button type="submit" disabled={saving}>
+          {saving ? 'Salvando…' : 'Salvar alterações'}
+        </Button>
       </div>
     </form>
   );

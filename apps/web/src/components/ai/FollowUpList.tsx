@@ -4,6 +4,7 @@ import { errorMessage } from '../../lib/api';
 import { formatDateTime } from '../../lib/format';
 import { cancelFollowUp, fetchPendingFollowUps } from './aiApi';
 import { FollowUpForm } from './FollowUpForm';
+import { Button } from '@/components/ui/button';
 
 /**
  * Lista de follow-ups pendentes (por contato/chat) + agendamento + cancelamento.
@@ -66,28 +67,26 @@ export function FollowUpList({
   return (
     <div>
       {!compact && <h4>Próximos follow-ups</h4>}
-      {error && <p className="followup-error" role="alert">{error}</p>}
-      {items === null && !error && <p className="plain-note">Carregando follow-ups…</p>}
-      {items !== null && items.length === 0 && <p className="plain-note">Nenhum follow-up agendado.</p>}
+      {error && <p className="text-destructive text-xs font-medium" role="alert">{error}</p>}
+      {items === null && !error && <p className="text-xs text-muted-foreground">Carregando follow-ups…</p>}
+      {items !== null && items.length === 0 && <p className="text-xs text-muted-foreground">Nenhum follow-up agendado.</p>}
       {items !== null && items.length > 0 && (
-        <div className="followup-list">
+          <div className="flex flex-col gap-2 mt-2.5">
           {items.map((f) => (
-            <div key={f.id} className="followup-item">
-              <div className="followup-item-main">
-                <p className="followup-item-msg">{f.message}</p>
-                <p className="followup-item-meta">{formatDateTime(new Date(f.runAt).getTime())}</p>
+            <div key={f.id} className="flex items-start gap-2 p-2.5 border border-border rounded-lg bg-subtle">
+              <div className="flex-1 min-w-0">
+                <p className="m-0 mb-0.5 text-[13px] overflow-wrap-anywhere">{f.message}</p>
+                <p className="text-xs text-ink-500">{formatDateTime(new Date(f.runAt).getTime())}</p>
               </div>
-              <button type="button" className="button button-secondary button-compact" onClick={() => void handleCancel(f)} disabled={cancellingId === f.id}>
+              <Button type="button" variant="outline" size="sm" onClick={() => void handleCancel(f)} disabled={cancellingId === f.id}>
                 {cancellingId === f.id ? 'Cancelando…' : 'Cancelar'}
-              </button>
+              </Button>
             </div>
           ))}
         </div>
       )}
       {canSchedule && !showForm && (
-        <button type="button" className="button button-secondary button-compact" style={{ marginTop: 10 }} onClick={() => { setShowForm(true); setMessage(''); }}>
-          Agendar follow-up
-        </button>
+        <Button type="button" variant="outline" size="sm" className="mt-2.5" onClick={() => { setShowForm(true); setMessage(''); }}>Agendar follow-up</Button>
       )}
       {canSchedule && showForm && (
         <FollowUpForm

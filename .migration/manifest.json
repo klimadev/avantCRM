@@ -1,0 +1,337 @@
+{
+ "pages/campaigns/CampaignWizardSheet.tsx": {
+  "tokens": 69,
+  "occ": 411,
+  "brief": "/var/www/avantCRM/.migration/pages__campaigns__CampaignWizardSheet.tsx.md"
+ },
+ "pages/contacts/ContactsList.tsx": {
+  "tokens": 62,
+  "occ": 164,
+  "brief": "/var/www/avantCRM/.migration/pages__contacts__ContactsList.tsx.md"
+ },
+ "components/DealDrawer.tsx": {
+  "tokens": 59,
+  "occ": 230,
+  "brief": "/var/www/avantCRM/.migration/components__DealDrawer.tsx.md"
+ },
+ "components/FunnelConfigDrawer.tsx": {
+  "tokens": 54,
+  "occ": 233,
+  "brief": "/var/www/avantCRM/.migration/components__FunnelConfigDrawer.tsx.md"
+ },
+ "pages/contacts/ContactDetail.tsx": {
+  "tokens": 51,
+  "occ": 275,
+  "brief": "/var/www/avantCRM/.migration/pages__contacts__ContactDetail.tsx.md"
+ },
+ "components/DataTable/DataTable.tsx": {
+  "tokens": 44,
+  "occ": 56,
+  "brief": "/var/www/avantCRM/.migration/components__DataTable__DataTable.tsx.md"
+ },
+ "components/InboxComposer.tsx": {
+  "tokens": 39,
+  "occ": 44,
+  "brief": "/var/www/avantCRM/.migration/components__InboxComposer.tsx.md"
+ },
+ "components/MessageBubble.tsx": {
+  "tokens": 35,
+  "occ": 44,
+  "brief": "/var/www/avantCRM/.migration/components__MessageBubble.tsx.md"
+ },
+ "components/platform/FinanceTab.tsx": {
+  "tokens": 31,
+  "occ": 70,
+  "brief": "/var/www/avantCRM/.migration/components__platform__FinanceTab.tsx.md"
+ },
+ "pages/campaigns/campaignUtils.tsx": {
+  "tokens": 27,
+  "occ": 120,
+  "brief": "/var/www/avantCRM/.migration/pages__campaigns__campaignUtils.tsx.md"
+ },
+ "components/onboarding/DashboardOnboarding.tsx": {
+  "tokens": 26,
+  "occ": 39,
+  "brief": "/var/www/avantCRM/.migration/components__onboarding__DashboardOnboarding.tsx.md"
+ },
+ "pages/CampaignsPage.tsx": {
+  "tokens": 25,
+  "occ": 45,
+  "brief": "/var/www/avantCRM/.migration/pages__CampaignsPage.tsx.md"
+ },
+ "pages/campaigns/CampaignEditSheet.tsx": {
+  "tokens": 25,
+  "occ": 318,
+  "brief": "/var/www/avantCRM/.migration/pages__campaigns__CampaignEditSheet.tsx.md"
+ },
+ "components/Charts.tsx": {
+  "tokens": 24,
+  "occ": 26,
+  "brief": "/var/www/avantCRM/.migration/components__Charts.tsx.md"
+ },
+ "components/team/RolesPanel.tsx": {
+  "tokens": 24,
+  "occ": 168,
+  "brief": "/var/www/avantCRM/.migration/components__team__RolesPanel.tsx.md"
+ },
+ "pages/AgendaPage.tsx": {
+  "tokens": 24,
+  "occ": 82,
+  "brief": "/var/www/avantCRM/.migration/pages__AgendaPage.tsx.md"
+ },
+ "components/CreateDealDrawer.tsx": {
+  "tokens": 22,
+  "occ": 193,
+  "brief": "/var/www/avantCRM/.migration/components__CreateDealDrawer.tsx.md"
+ },
+ "components/platform/TenantsTab.tsx": {
+  "tokens": 22,
+  "occ": 217,
+  "brief": "/var/www/avantCRM/.migration/components__platform__TenantsTab.tsx.md"
+ },
+ "components/UnifiedConversationList.tsx": {
+  "tokens": 22,
+  "occ": 57,
+  "brief": "/var/www/avantCRM/.migration/components__UnifiedConversationList.tsx.md"
+ },
+ "components/platform/InvitesTab.tsx": {
+  "tokens": 22,
+  "occ": 204,
+  "brief": "/var/www/avantCRM/.migration/components__platform__InvitesTab.tsx.md"
+ },
+ "pages/ComposerSandboxPage.tsx": {
+  "tokens": 22,
+  "occ": 23,
+  "brief": "/var/www/avantCRM/.migration/pages__ComposerSandboxPage.tsx.md"
+ },
+ "components/InboxContactPanel.tsx": {
+  "tokens": 20,
+  "occ": 25,
+  "brief": "/var/www/avantCRM/.migration/components__InboxContactPanel.tsx.md"
+ },
+ "pages/DashboardPage.tsx": {
+  "tokens": 20,
+  "occ": 28,
+  "brief": "/var/www/avantCRM/.migration/pages__DashboardPage.tsx.md"
+ },
+ "components/team/MembersPanel.tsx": {
+  "tokens": 19,
+  "occ": 34,
+  "brief": "/var/www/avantCRM/.migration/components__team__MembersPanel.tsx.md"
+ },
+ "components/Ui.tsx": {
+  "tokens": 15,
+  "occ": 36,
+  "brief": "/var/www/avantCRM/.migration/components__Ui.tsx.md"
+ },
+ "components/team/TeamsPanel.tsx": {
+  "tokens": 14,
+  "occ": 23,
+  "brief": "/var/www/avantCRM/.migration/components__team__TeamsPanel.tsx.md"
+ },
+ "components/team/TeamModals.tsx": {
+  "tokens": 13,
+  "occ": 177,
+  "brief": "/var/www/avantCRM/.migration/components__team__TeamModals.tsx.md"
+ },
+ "components/team/AiAgentModal.tsx": {
+  "tokens": 13,
+  "occ": 210,
+  "brief": "/var/www/avantCRM/.migration/components__team__AiAgentModal.tsx.md"
+ },
+ "components/Sheet.tsx": {
+  "tokens": 12,
+  "occ": 16,
+  "brief": "/var/www/avantCRM/.migration/components__Sheet.tsx.md"
+ },
+ "components/team/AiAgentsPanel.tsx": {
+  "tokens": 11,
+  "occ": 36,
+  "brief": "/var/www/avantCRM/.migration/components__team__AiAgentsPanel.tsx.md"
+ },
+ "components/InboxSyncBanner.tsx": {
+  "tokens": 10,
+  "occ": 27,
+  "brief": "/var/www/avantCRM/.migration/components__InboxSyncBanner.tsx.md"
+ },
+ "pages/campaigns/CampaignSheet.tsx": {
+  "tokens": 10,
+  "occ": 14,
+  "brief": "/var/www/avantCRM/.migration/pages__campaigns__CampaignSheet.tsx.md"
+ },
+ "pages/contacts/ContactCreateSheet.tsx": {
+  "tokens": 9,
+  "occ": 140,
+  "brief": "/var/www/avantCRM/.migration/pages__contacts__ContactCreateSheet.tsx.md"
+ },
+ "components/platform/AuditTab.tsx": {
+  "tokens": 9,
+  "occ": 40,
+  "brief": "/var/www/avantCRM/.migration/components__platform__AuditTab.tsx.md"
+ },
+ "components/ai/AiChatControl.tsx": {
+  "tokens": 9,
+  "occ": 40,
+  "brief": "/var/www/avantCRM/.migration/components__ai__AiChatControl.tsx.md"
+ },
+ "components/base/CompanyFormModal.tsx": {
+  "tokens": 7,
+  "occ": 182,
+  "brief": "/var/www/avantCRM/.migration/components__base__CompanyFormModal.tsx.md"
+ },
+ "components/finance/StageDistribution.tsx": {
+  "tokens": 7,
+  "occ": 7,
+  "brief": "/var/www/avantCRM/.migration/components__finance__StageDistribution.tsx.md"
+ },
+ "components/ai/FollowUpList.tsx": {
+  "tokens": 7,
+  "occ": 19,
+  "brief": "/var/www/avantCRM/.migration/components__ai__FollowUpList.tsx.md"
+ },
+ "components/tasks/TasksViews.tsx": {
+  "tokens": 6,
+  "occ": 16,
+  "brief": "/var/www/avantCRM/.migration/components__tasks__TasksViews.tsx.md"
+ },
+ "components/ai/FollowUpForm.tsx": {
+  "tokens": 6,
+  "occ": 135,
+  "brief": "/var/www/avantCRM/.migration/components__ai__FollowUpForm.tsx.md"
+ },
+ "pages/contacts/CompanyEditSheet.tsx": {
+  "tokens": 6,
+  "occ": 153,
+  "brief": "/var/www/avantCRM/.migration/pages__contacts__CompanyEditSheet.tsx.md"
+ },
+ "components/team/InvitesPanel.tsx": {
+  "tokens": 6,
+  "occ": 30,
+  "brief": "/var/www/avantCRM/.migration/components__team__InvitesPanel.tsx.md"
+ },
+ "components/ChannelSwitcher.tsx": {
+  "tokens": 6,
+  "occ": 9,
+  "brief": "/var/www/avantCRM/.migration/components__ChannelSwitcher.tsx.md"
+ },
+ "components/ParearConexaoSheet.tsx": {
+  "tokens": 5,
+  "occ": 9,
+  "brief": "/var/www/avantCRM/.migration/components__ParearConexaoSheet.tsx.md"
+ },
+ "components/inbox/message-bubble.tsx": {
+  "tokens": 4,
+  "occ": 6,
+  "brief": "/var/www/avantCRM/.migration/components__inbox__message-bubble.tsx.md"
+ },
+ "components/base/ProductFormModal.tsx": {
+  "tokens": 4,
+  "occ": 136,
+  "brief": "/var/www/avantCRM/.migration/components__base__ProductFormModal.tsx.md"
+ },
+ "components/finance/FinanceGauge.tsx": {
+  "tokens": 4,
+  "occ": 4,
+  "brief": "/var/www/avantCRM/.migration/components__finance__FinanceGauge.tsx.md"
+ },
+ "App.tsx": {
+  "tokens": 4,
+  "occ": 18,
+  "brief": "/var/www/avantCRM/.migration/App.tsx.md"
+ },
+ "pages/ReleasesPage.tsx": {
+  "tokens": 4,
+  "occ": 4,
+  "brief": "/var/www/avantCRM/.migration/pages__ReleasesPage.tsx.md"
+ },
+ "components/platform/OnboardingFlow.tsx": {
+  "tokens": 3,
+  "occ": 5,
+  "brief": "/var/www/avantCRM/.migration/components__platform__OnboardingFlow.tsx.md"
+ },
+ "components/InboxAvatar.tsx": {
+  "tokens": 3,
+  "occ": 3,
+  "brief": "/var/www/avantCRM/.migration/components__InboxAvatar.tsx.md"
+ },
+ "components/inbox/chat-list.tsx": {
+  "tokens": 3,
+  "occ": 5,
+  "brief": "/var/www/avantCRM/.migration/components__inbox__chat-list.tsx.md"
+ },
+ "pages/ContactsPage.tsx": {
+  "tokens": 3,
+  "occ": 16,
+  "brief": "/var/www/avantCRM/.migration/pages__ContactsPage.tsx.md"
+ },
+ "components/ui/tooltip.tsx": {
+  "tokens": 3,
+  "occ": 5,
+  "brief": "/var/www/avantCRM/.migration/components__ui__tooltip.tsx.md"
+ },
+ "components/ai/AiAgentConnectionPin.tsx": {
+  "tokens": 2,
+  "occ": 11,
+  "brief": "/var/www/avantCRM/.migration/components__ai__AiAgentConnectionPin.tsx.md"
+ },
+ "components/tasks/TaskDrawer.tsx": {
+  "tokens": 2,
+  "occ": 8,
+  "brief": "/var/www/avantCRM/.migration/components__tasks__TaskDrawer.tsx.md"
+ },
+ "components/inbox/composer.tsx": {
+  "tokens": 2,
+  "occ": 4,
+  "brief": "/var/www/avantCRM/.migration/components__inbox__composer.tsx.md"
+ },
+ "components/ai/ContactFromChatForm.tsx": {
+  "tokens": 2,
+  "occ": 3,
+  "brief": "/var/www/avantCRM/.migration/components__ai__ContactFromChatForm.tsx.md"
+ },
+ "components/tasks/CreateTaskModal.tsx": {
+  "tokens": 2,
+  "occ": 10,
+  "brief": "/var/www/avantCRM/.migration/components__tasks__CreateTaskModal.tsx.md"
+ },
+ "components/campaigns/kpi-strip.tsx": {
+  "tokens": 2,
+  "occ": 2,
+  "brief": "/var/www/avantCRM/.migration/components__campaigns__kpi-strip.tsx.md"
+ },
+ "components/FieldErrors.tsx": {
+  "tokens": 1,
+  "occ": 1,
+  "brief": "/var/www/avantCRM/.migration/components__FieldErrors.tsx.md"
+ },
+ "components/shell/Rail.tsx": {
+  "tokens": 1,
+  "occ": 1,
+  "brief": "/var/www/avantCRM/.migration/components__shell__Rail.tsx.md"
+ },
+ "pages/ReleasesPage.test.tsx": {
+  "tokens": 1,
+  "occ": 2,
+  "brief": "/var/www/avantCRM/.migration/pages__ReleasesPage.test.tsx.md"
+ },
+ "components/ui/scroll-area.tsx": {
+  "tokens": 1,
+  "occ": 1,
+  "brief": "/var/www/avantCRM/.migration/components__ui__scroll-area.tsx.md"
+ },
+ "components/ui/select.tsx": {
+  "tokens": 1,
+  "occ": 1,
+  "brief": "/var/www/avantCRM/.migration/components__ui__select.tsx.md"
+ },
+ "components/tasks/TaskTimerButton.tsx": {
+  "tokens": 1,
+  "occ": 7,
+  "brief": "/var/www/avantCRM/.migration/components__tasks__TaskTimerButton.tsx.md"
+ },
+ "pages/FunnelPage.tsx": {
+  "tokens": 1,
+  "occ": 3,
+  "brief": "/var/www/avantCRM/.migration/pages__FunnelPage.tsx.md"
+ }
+}

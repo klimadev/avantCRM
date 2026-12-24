@@ -1,6 +1,6 @@
+"use client";
 import type { FunnelDto } from '@avantcrm/contracts';
-import { Icon } from './Icon';
-import '../styles/funnel-select.css';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 export interface FunnelSelectProps {
   funnels: Array<FunnelDto & { openDeals: number }>;
@@ -17,26 +17,31 @@ export function FunnelSelect({ funnels, value, onChange, disabled = false }: Fun
   const selectedFunnel = funnels.find((funnel) => funnel.id === value);
 
   return (
-    <label className="funnel-select">
-      <span className="sr-only">Selecionar funil</span>
-      <select
-        className="funnel-select__control"
-        data-testid="funnel-select"
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        disabled={disabled || funnels.length === 0}
-        title={selectedFunnel ? optionLabel(selectedFunnel) : undefined}
-      >
+    <Select value={value} onValueChange={onChange} disabled={disabled || funnels.length === 0}>
+      <SelectTrigger className="w-full max-w-[280px] flex-1 min-w-[200px]">
+        <div className="flex items-center gap-2">
+          <div
+            className="flex h-2 w-2 rounded-full"
+            style={{ backgroundColor: selectedFunnel?.dot ?? 'var(--color-primary)' }}
+            aria-hidden="true"
+          />
+          <SelectValue placeholder="Selecionar funil" />
+        </div>
+      </SelectTrigger>
+      <SelectContent className="w-[280px]">
         {funnels.map((funnel) => (
-          <option key={funnel.id} value={funnel.id}>{optionLabel(funnel)}</option>
+          <SelectItem key={funnel.id} value={funnel.id}>
+            <div className="flex items-center gap-2">
+              <div
+                className="flex h-2 w-2 rounded-full"
+                style={{ backgroundColor: funnel.dot }}
+                aria-hidden="true"
+              />
+              <span>{optionLabel(funnel)}</span>
+            </div>
+          </SelectItem>
         ))}
-      </select>
-      <span
-        className="funnel-select__dot"
-        style={{ backgroundColor: selectedFunnel?.dot ?? 'var(--orange-500)' }}
-        aria-hidden="true"
-      />
-      <Icon className="funnel-select__chevron" name="chevron-down" size={14} />
-    </label>
+      </SelectContent>
+    </Select>
   );
 }

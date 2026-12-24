@@ -1,6 +1,5 @@
 import type { AiAgentDto, AiChatStateDto, AiCopilotAction, AiCopilotResultDto, FollowUpDto } from '@avantcrm/contracts';
 import { apiRequest } from '../../lib/api';
-import '../../styles/ai.css';
 
 export const fetchAiAgents = () =>
   apiRequest<AiAgentDto[]>('/api/ai/agents');

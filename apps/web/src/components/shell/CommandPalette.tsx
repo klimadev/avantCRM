@@ -114,9 +114,9 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div className="shell-command-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <section ref={panelRef} className="shell-command" role="dialog" aria-modal="true" aria-label="Buscar">
-        <div className="shell-command-input"><Icon name="search" size={18} /><input
+    <div className="fixed inset-0 z-50 bg-black/30 backdrop-blur-sm" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <section ref={panelRef} className="fixed left-1/2 top-20 -translate-x-1/2 z-50 w-full max-w-2xl rounded-lg border bg-popover shadow-lg" role="dialog" aria-modal="true" aria-label="Buscar">
+        <div className="relative px-4 py-3 border-b border-border"><Icon name="search" size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" /><input
           ref={inputRef}
           value={query}
           onChange={(event) => {
@@ -134,27 +134,28 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
           aria-expanded="true"
           aria-controls={listboxId}
           aria-activedescendant={activeOptionId}
-        /><kbd>ESC</kbd></div>
-        <div id={listboxId} className="shell-command-results" role="listbox" aria-label="Resultados da busca">
-          {loading && <p className="shell-command-message">Buscando no seu escopo…</p>}
-          {!loading && error && <p className="shell-command-message shell-error" role="alert">{error}</p>}
-          {!loading && !error && !results.length && <p className="shell-command-message">Nenhum resultado encontrado.</p>}
+          className="w-full pl-10 pr-8 py-2 text-sm bg-transparent placeholder:text-muted-foreground focus:outline-none"
+        /><kbd className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">ESC</kbd></div>
+        <div id={listboxId} className="max-h-96 overflow-y-auto" role="listbox" aria-label="Resultados da busca">
+          {loading && <p className="px-4 py-3 text-sm text-muted-foreground text-center">Buscando no seu escopo…</p>}
+          {!loading && error && <p className="px-4 py-3 text-sm text-destructive text-center" role="alert">{error}</p>}
+          {!loading && !error && !results.length && <p className="px-4 py-3 text-sm text-muted-foreground text-center">Nenhum resultado encontrado.</p>}
           {!loading && !error && results.map((result, index) => <button
             id={`${listboxId}-option-${result.kind}-${result.id}`}
             type="button"
             role="option"
             aria-selected={index === activeIndex}
-            className={`shell-command-result${index === activeIndex ? ' is-active' : ''}`}
+            className={`flex items-center gap-3 px-4 py-3 text-sm hover:bg-accent/10 cursor-pointer w-full text-left ${index === activeIndex ? 'bg-accent/10' : ''}`}
             key={`${result.kind}-${result.id}`}
             onMouseEnter={() => setActiveIndex(index)}
             onClick={() => openResult(result)}
           >
-            <span className="shell-command-result-icon"><Icon name={kindIcons[result.kind]} size={16} /></span>
-            <span><strong>{result.title}</strong><small>{kindLabels[result.kind]} · {result.subtitle}</small></span>
-            <Icon name="arrow-right" size={14} />
+            <span className="flex-shrink-0 w-5 h-5 text-muted-foreground"><Icon name={kindIcons[result.kind]} size={16} /></span>
+            <span className="flex-1 min-w-0"><strong className="block truncate">{result.title}</strong><small className="block text-muted-foreground">{kindLabels[result.kind]} · {result.subtitle}</small></span>
+            <Icon name="arrow-right" size={14} className="text-muted-foreground" />
           </button>)}
         </div>
-        <footer className="shell-command-footer"><span><kbd>↑</kbd><kbd>↓</kbd> navegar</span><span><kbd>Enter</kbd> abrir</span></footer>
+        <footer className="px-4 py-2 border-t border-border text-xs text-muted-foreground flex justify-between"><span><kbd className="px-1.5 py-0.5 bg-muted rounded">↑</kbd><kbd className="px-1.5 py-0.5 bg-muted rounded">↓</kbd> navegar</span><span><kbd className="px-1.5 py-0.5 bg-muted rounded">Enter</kbd> abrir</span></footer>
       </section>
     </div>
   );

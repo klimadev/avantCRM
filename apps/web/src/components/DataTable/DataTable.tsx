@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ReactNode, CSSProperties, KeyboardEvent, MouseEvent } from 'react';
+import { cn } from '@/lib/utils';
 import { Icon } from '../Icon';
 import type { IconName } from '../Icon';
-import '../../styles/table.css';
+import { EmptyState } from '@/components/shared/empty-state';
+import { SkeletonTable } from '@/components/shared/skeleton';
 
 export type TableVariant = 'operational' | 'compact' | 'selector';
 export type TableDensity = 'comfortable' | 'compact';
@@ -116,7 +118,7 @@ export function DataTable<T>({
   const [columnVisibility, setColumnVisibility] = useState<Record<string, boolean>>(
     useMemo(() => Object.fromEntries(columns.map(c => [c.key, !c.hidden])), [columns])
   );
-  const selectAllCheckboxRef = useRef<HTMLInputElement>(null);
+  const selectAllCheckboxRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (selectAllCheckboxRef.current) {
@@ -192,18 +194,21 @@ export function DataTable<T>({
   const isRowSelected = useCallback((row: T) => selectedRowIds.has(getRowIdMemo(row)), [selectedRowIds, getRowIdMemo]);
   const isRowFocused = useCallback((row: T) => focusedRowId === getRowIdMemo(row), [focusedRowId, getRowIdMemo]);
 
-  const tableClasses = useMemo(() => [
-    'datatable',
+  const densityPadding = density === 'compact' ? 'px-2 py-1.5' : 'px-3 py-3';
+
+  const tableClasses = cn(
+    'border-collapse border border-border rounded-lg bg-card',
     `datatable--${variant}`,
     `datatable--${density}`,
+    density === 'compact' ? 'text-[11px]' : '',
     stickyHeader && 'datatable--sticky-header',
     stickyFirstColumn && 'datatable--sticky-first-col',
     className,
-  ].filter(Boolean).join(' '), [variant, density, stickyHeader, stickyFirstColumn, className]);
-  const wrapperClasses = [
-    'datatable-wrapper',
+  );
+  const wrapperClasses = cn(
+    'datatable-wrapper overflow-x-auto',
     variant !== 'selector' && !className?.split(/\s+/).includes('datatable--preserve-table') && 'datatable-wrapper--responsive-cards',
-  ].filter(Boolean).join(' ');
+  );
 
   const rowCount = rows.length;
   const hasSelection = onSelectionChange !== undefined;
@@ -217,25 +222,21 @@ export function DataTable<T>({
     return {};
   }, []);
 
-  const getCellAlignStyle = useCallback((align?: string) => {
+  const alignClass = (align?: string) => {
     switch (align) {
-      case 'center': return { textAlign: 'center' as const };
-      case 'right': return { textAlign: 'right' as const, fontVariantNumeric: 'tabular-nums' as const };
-      case 'numeric': return { textAlign: 'right' as const, fontVariantNumeric: 'tabular-nums' as const };
-      default: return { textAlign: 'left' as const };
+      case 'center': return 'text-center tabular-nums';
+      case 'right': return 'text-right tabular-nums';
+      case 'numeric': return 'text-right tabular-nums';
+      default: return 'text-left';
     }
-  }, []);
+  };
 
   if (loading) {
     return (
-      <div className={wrapperClasses} style={style}>
-        <div className="datatable-scroll" role="region" aria-label={ariaLabel || caption || 'Tabela de dados'} tabIndex={0}>
-          <div role="status" aria-label="Tabela carregando" className="datatable-loading">
-            <div className="datatable-skeleton-row" />
-            <div className="datatable-skeleton-row" />
-            <div className="datatable-skeleton-row" />
-            <div className="datatable-skeleton-row" />
-            <div className="datatable-skeleton-row" />
+      <div style={style}>
+        <div className={wrapperClasses} role="region" aria-label={ariaLabel || caption || 'Tabela de dados'} tabIndex={0}>
+          <div role="status" aria-label="Tabela carregando" className="flex flex-col items-center justify-center py-8">
+            <SkeletonTable rows={5} columns={visibleColumns.length + (hasSelection ? 1 : 0) + (rowActions ? 1 : 0)} />
           </div>
         </div>
       </div>
@@ -244,13 +245,10 @@ export function DataTable<T>({
 
   if (rowCount === 0) {
     return (
-      <div className={wrapperClasses} style={style}>
-        <div className="datatable-empty" role="status" aria-label={ariaLabel || 'Tabela vazia'}>
+      <div style={style}>
+        <div className="flex flex-col items-center justify-center py-8 text-center" role="status" aria-label={ariaLabel || 'Tabela vazia'}>
           {emptyState || (
-            <>
-              <Icon name="archive" size={48} className="datatable-empty-icon" />
-              <p className="datatable-empty-text">Nenhum registro encontrado</p>
-            </>
+            <EmptyState message="Nenhum registro encontrado" className="" />
           )}
         </div>
       </div>
@@ -258,15 +256,15 @@ export function DataTable<T>({
   }
 
   const renderSelectAll = () => hasSelection && (
-    <th className="datatable-th datatable-th--select" scope="col">
-      <label className="datatable-select-all" aria-label={allSelected ? 'Desmarcar todas as linhas' : someSelected ? 'Selecionar ou desmarcar todas as linhas' : 'Selecionar todas as linhas'}>
+    <th className={cn('w-12', densityPadding, 'text-left align-middle', 'cursor-pointer select-none')} scope="col">
+      <label className="flex items-center justify-center" aria-label={allSelected ? 'Desmarcar todas as linhas' : someSelected ? 'Selecionar ou desmarcar todas as linhas' : 'Selecionar todas as linhas'}>
         <input
           ref={selectAllCheckboxRef}
           type="checkbox"
           checked={allSelected}
           onChange={(e) => handleSelectAll(e.target.checked)}
         />
-        <span className="datatable-checkbox-indicator" aria-hidden="true" />
+        <span className="h-4 w-4 rounded border-border" aria-hidden="true" />
       </label>
     </th>
   );
@@ -274,32 +272,40 @@ export function DataTable<T>({
   const renderHeaders = () => sortedColumns.map((column) => (
     <th
       key={column.key}
-      className={`datatable-th ${column.align ? `datatable-th--${column.align}` : ''} ${column.sortable ? 'datatable-th--sortable' : ''} ${column.sorted ? `datatable-th--sorted-${column.sortDirection}` : ''}`}
+      className={cn(
+        densityPadding,
+        'text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider align-middle',
+        column.sortable ? 'datatable-th--sortable cursor-pointer select-none hover:bg-muted' : '',
+        column.sorted ? 'bg-accent text-accent-foreground' : '',
+        column.key === 'actions' ? 'text-right' : '',
+        alignClass(column.align),
+        stickyHeader ? 'bg-card' : '',
+      )}
       scope="col"
       aria-sort={column.sortable ? (column.sorted ? (column.sortDirection === 'asc' ? 'ascending' : 'descending') : 'none') : undefined}
-      style={getCellAlignStyle(column.align)}
+      onClick={column.sortable ? () => handleSort(column.key) : undefined}
     >
       {column.sortable ? (
         <button
           type="button"
-          className="datatable-sort-button"
+          className="flex items-center gap-1 text-sm text-muted-foreground hover:text-primary transition-colors"
           aria-label={`Ordenar por ${column.header}. Clique para ordenar ${column.sorted && column.sortDirection === 'asc' ? 'decrescente' : 'crescente'}.`}
-          onClick={() => handleSort(column.key)}
+          onClick={(e) => { e.stopPropagation(); handleSort(column.key); }}
         >
-          <span className="datatable-sort-label">{column.header}</span>
-          <span aria-hidden="true" className="datatable-sort-icon">
+          <span>{column.header}</span>
+          <span aria-hidden="true" className="h-4 w-4 text-muted-foreground">
             <Icon name="chevron-down" size={12} style={{ opacity: column.sorted ? 1 : 0.3 }} />
           </span>
         </button>
       ) : (
-        <span className="datatable-th-label">{column.header}</span>
+        <span>{column.header}</span>
       )}
     </th>
   ));
 
   const renderActionsHeader = () => rowActions && (
-    <th className="datatable-th datatable-th--actions" scope="col">
-      <span className="datatable-th-label">{rowActionLabel}</span>
+    <th className={cn(densityPadding, 'text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider align-middle text-right', stickyHeader ? 'bg-card' : '')} scope="col">
+      <span>{rowActionLabel}</span>
     </th>
   );
 
@@ -309,9 +315,9 @@ export function DataTable<T>({
     const focused = isRowFocused(row);
     const customClass = rowClassName?.(row, rowIndex);
     const rowClasses = [
-      'datatable-body-row',
-      selected && 'datatable-row--selected',
-      focused && 'datatable-row--focused',
+      'datatable-row border-b border-border hover:bg-muted/50',
+      selected && 'datatable-row--selected bg-muted/50',
+      focused && 'datatable-row--focused ring-1 ring-ring',
       customClass,
     ].filter(Boolean).join(' ');
 
@@ -329,8 +335,9 @@ export function DataTable<T>({
         aria-selected={selected}
       >
         {hasSelection && (
-          <td className="datatable-td datatable-td--select">
-            <label className="datatable-row-select" aria-label={selected ? `Desmarcar ${rowId}` : `Marcar ${rowId}`}>
+          <td className={cn('w-12', densityPadding, 'align-middle')}>
+
+            <label className="flex items-center justify-center" aria-label={selected ? `Desmarcar ${rowId}` : `Marcar ${rowId}`}>
               <input
                 type="checkbox"
                 checked={selected}
@@ -339,37 +346,53 @@ export function DataTable<T>({
                   handleSelectionChange(rowId, e.target.checked);
                 }}
               />
-              <span className="datatable-checkbox-indicator" aria-hidden="true" />
+              <span className="h-4 w-4 rounded border-border" aria-hidden="true" />
             </label>
           </td>
         )}
         {sortedColumns.map((column, colIndex) => {
           const value = (row as Record<string, unknown>)[column.key];
           const content = column.render ? column.render(value, row, rowIndex) : (value as ReactNode);
+          const stickyClasses = column.sticky ? 'sticky left-0 z-20 bg-card' : '';
+          const firstStickyClasses = colIndex === 0 && stickyFirstColumn ? 'z-30' : '';
           return (
             <td
               key={column.key}
               data-label={column.header || undefined}
               data-align={column.align}
-              className={`datatable-td ${column.align ? `datatable-td--${column.align}` : ''} ${column.sticky ? 'datatable-td--sticky' : ''} ${colIndex === 0 && stickyFirstColumn ? 'datatable-td--first-sticky' : ''}`}
-              style={getCellAlignStyle(column.align)}
+              className={cn(
+                'datatable-td',
+                densityPadding,
+                'align-middle',
+                alignClass(column.align),
+                (column.align === 'center' || column.align === 'numeric' || column.align === 'right') && `datatable-td--${column.align}`,
+                stickyClasses,
+                firstStickyClasses,
+              )}
             >
               {content}
             </td>
           );
         })}
         {rowActions && (
-          <td className="datatable-td datatable-td--actions">
-            <div className="datatable-actions">
+          <td className={cn(densityPadding, 'align-middle text-right')}>
+            <div className="flex items-center gap-2">
               {rowActions.map((action) => {
                 const disabled = action.disabled?.(row);
                 const hidden = action.hidden?.(row);
                 if (hidden) return null;
+                const variantClasses = action.variant === 'primary'
+                  ? 'bg-primary text-primary-foreground hover:bg-primary/90'
+                  : action.variant === 'danger'
+                    ? 'bg-destructive text-destructive-foreground hover:bg-destructive/90'
+                    : action.variant === 'ghost'
+                      ? 'bg-transparent text-muted-foreground hover:bg-muted hover:text-primary'
+                      : 'border-transparent bg-transparent text-muted-foreground hover:bg-muted hover:text-primary';
                 return (
                   <button
                     key={action.key}
                     type="button"
-                    className={`datatable-action-button datatable-action-button--${action.variant || 'secondary'} ${disabled ? 'datatable-action-button--disabled' : ''}`}
+                    className={`datatable-action-button--${action.variant ?? 'secondary'} inline-flex items-center justify-center gap-1.5 px-2 py-1 h-[30px] text-[11px] font-medium rounded-md border border-transparent transition-colors disabled:opacity-50 disabled:pointer-events-none ${variantClasses} ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
                     aria-label={typeof action.ariaLabel === 'function' ? action.ariaLabel(row) : action.ariaLabel ?? action.label}
                     aria-disabled={disabled}
                     disabled={disabled}
@@ -381,7 +404,7 @@ export function DataTable<T>({
                     }}
                   >
                     {action.icon && <Icon name={action.icon} size={14} aria-hidden="true" />}
-                    <span className="datatable-action-label">{action.label}</span>
+                    <span>{action.label}</span>
                   </button>
                 );
               })}
@@ -393,10 +416,10 @@ export function DataTable<T>({
   });
 
   const renderColumnVisibility = () => showColumnVisibility && (
-    <div className="datatable-column-visibility" role="group" aria-label="Visibilidade das colunas">
+    <div className="p-2 border border-border rounded-md bg-popover" role="group" aria-label="Visibilidade das colunas">
       <button
         type="button"
-        className="datatable-col-vis-trigger"
+        className="inline-flex items-center gap-1.5 px-2 py-1 text-xs font-medium rounded-md border border-border text-muted-foreground hover:bg-muted"
         aria-label="Gerenciar colunas visíveis"
         aria-expanded={columnVisibilityOpen}
         aria-controls={`${tableId}-column-visibility`}
@@ -406,19 +429,19 @@ export function DataTable<T>({
         }}
       >
         <Icon name="grid" size={15} />
-        <span className="datatable-col-vis-trigger-label">Colunas</span>
+        <span>Colunas</span>
       </button>
       <div
         id={`${tableId}-column-visibility`}
-        className="datatable-col-vis-panel"
+        className="mt-1 p-2 border border-border rounded-md bg-popover shadow-lg"
         role="group"
         aria-label="Colunas"
         hidden={!columnVisibilityOpen}
       >
         {columns.map((column) => (
-          <label key={column.key} className="datatable-col-vis-item">
+          <label key={column.key} className="flex items-center gap-2 px-2 py-1 text-xs rounded hover:bg-muted">
             <input type="checkbox" checked={columnVisibility[column.key] !== false} onChange={(e) => setColumnVisibility(prev => ({ ...prev, [column.key]: e.target.checked }))} />
-            <span className="datatable-col-vis-label">{column.header}</span>
+            <span className="text-muted-foreground">{column.header}</span>
           </label>
         ))}
       </div>
@@ -426,33 +449,33 @@ export function DataTable<T>({
   );
 
   const renderPagination = () => showPagination && totalPages > 1 && (
-    <div className="datatable-pagination" role="navigation" aria-label="Paginação da tabela">
+    <div className="flex items-center justify-between px-4 py-3 border-t border-border" role="navigation" aria-label="Paginação da tabela">
       <button
         type="button"
-        className="datatable-page-btn"
+        className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-md border border-transparent text-muted-foreground hover:bg-muted hover:text-primary disabled:opacity-50 disabled:pointer-events-none"
         aria-label="Página anterior"
         disabled={page <= 1}
         onClick={() => onPageChange?.(page - 1)}
       >
         <Icon name="chevron-down" size={16} aria-hidden="true" style={{ transform: 'rotate(-90deg)' }} />
       </button>
-      <span className="datatable-page-info" aria-live="polite">
+      <span className="text-xs text-muted-foreground" aria-live="polite">
         Página {page} de {totalPages} ({totalRows} registros)
       </span>
       <button
         type="button"
-        className="datatable-page-btn"
+        className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-md border border-transparent text-muted-foreground hover:bg-muted hover:text-primary disabled:opacity-50 disabled:pointer-events-none"
         aria-label="Próxima página"
         disabled={page >= totalPages}
         onClick={() => onPageChange?.(page + 1)}
       >
         <Icon name="chevron-down" size={16} aria-hidden="true" style={{ transform: 'rotate(90deg)' }} />
       </button>
-      <div className="datatable-page-size" role="group" aria-label="Tamanho da página">
-        <label htmlFor={`${tableId}-page-size`} className="datatable-page-size-label">Itens por página</label>
+      <div className="flex items-center gap-2" role="group" aria-label="Tamanho da página">
+        <label htmlFor={`${tableId}-page-size`} className="text-xs text-muted-foreground">Itens por página</label>
         <select
           id={`${tableId}-page-size`}
-          className="datatable-page-size-select"
+          className="text-xs border border-border rounded-md px-1 py-1 bg-card"
           value={pageSize}
           onChange={(e) => onPageSizeChange?.(Number(e.target.value))}
         >
@@ -466,11 +489,11 @@ export function DataTable<T>({
   );
 
   const renderSelectionBar = () => someSelected && (
-    <div className="datatable-selection-bar" role="status" aria-live="polite">
-      <span className="datatable-selection-count">{selectedRowIds.size} linha{selectedRowIds.size !== 1 ? 's' : ''} selecionada{selectedRowIds.size !== 1 ? 's' : ''}</span>
+    <div className="border-t border-border bg-card p-2 flex items-center justify-between" role="status" aria-live="polite">
+      <span className="text-xs text-muted-foreground">{selectedRowIds.size} linha{selectedRowIds.size !== 1 ? 's' : ''} selecionada{selectedRowIds.size !== 1 ? 's' : ''}</span>
       <button
         type="button"
-        className="datatable-selection-clear"
+        className="text-xs text-primary hover:text-primary/80 underline underline-offset-4"
         onClick={() => onSelectionChange?.(new Set())}
         aria-label="Limpar seleção"
       >
@@ -480,30 +503,26 @@ export function DataTable<T>({
   );
 
   return (
-    <div className={wrapperClasses} style={style}>
+    <div style={style}>
       {renderColumnVisibility()}
-      <div className="datatable-scroll" role="region" aria-label={ariaLabel || caption || 'Tabela de dados'} tabIndex={0}>
+      <div className={wrapperClasses} role="region" aria-label={ariaLabel || caption || 'Tabela de dados'} tabIndex={0}>
         <table className={tableClasses} id={tableId} aria-label={ariaLabel || caption}>
-          {caption && <caption className="datatable-caption">{caption}</caption>}
+          {caption && <caption className="text-xs font-medium text-muted-foreground mb-2">{caption}</caption>}
           <colgroup>
-            {hasSelection && <col className="datatable-col-select" style={{ width: '44px' }} />}
-            {sortedColumns.map((column, index) => (
-              <col
-                key={column.key}
-                className={`datatable-col ${column.sticky ? 'datatable-col--sticky' : ''} ${index === 0 && stickyFirstColumn ? 'datatable-col--first-sticky' : ''}`}
-                style={getColumnWidthStyle(column)}
-              />
+            {hasSelection && <col className="w-12" style={{ width: '44px' }} />}
+            {sortedColumns.map((column) => (
+              <col key={column.key} style={getColumnWidthStyle(column)} />
             ))}
-            {rowActions && <col className="datatable-col-actions" style={{ width: '48px' }} />}
+            {rowActions && <col className="w-12" style={{ width: '48px' }} />}
           </colgroup>
-          <thead className="datatable-head">
-            <tr className="datatable-header-row">
+          <thead className={cn(stickyHeader && 'sticky top-0 z-10')}>
+            <tr>
               {renderSelectAll()}
               {renderHeaders()}
               {renderActionsHeader()}
             </tr>
           </thead>
-          <tbody className="datatable-body">
+          <tbody>
             {renderRows()}
           </tbody>
         </table>

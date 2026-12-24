@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { AgendaItemDto, TaskDto } from '@avantcrm/contracts';
 import { Link, useSearchParams } from 'react-router-dom';
+import { Button } from '@/components/ui/button';
 import { useAuth } from '../auth/auth-context';
 import { Icon } from '../components/Icon';
 import { EmptyState, ErrorState, LoadingSkeleton } from '../components/Ui';
@@ -104,21 +105,31 @@ export function AgendaPage() {
   if (error && !tasks) return <ErrorState message={error} onRetry={() => setAttempt((v) => v + 1)} />;
 
   return (
-    <div className="agenda-page">
-      <header className="pagehead agenda-head">
-        <div className="agenda-nav">
-          <button type="button" className="mc-nav" aria-label="Mês anterior" onClick={() => stepMonth(-1)}><Icon name="chevron-left" size={16} /></button>
-          <button type="button" className="mc-nav" aria-label="Próximo mês" onClick={() => stepMonth(1)}><Icon name="chevron-right" size={16} /></button>
+    <div className="flex flex-col gap-4 min-w-0">
+      <header className="flex items-start justify-between gap-4 px-1 pt-2">
+        <div className="flex gap-1">
+          <Button type="button" variant="outline" size="sm" aria-label="Mês anterior" onClick={() => stepMonth(-1)}><Icon name="chevron-left" size={16} /></Button>
+          <Button type="button" variant="outline" size="sm" aria-label="Próximo mês" onClick={() => stepMonth(1)}><Icon name="chevron-right" size={16} /></Button>
         </div>
       </header>
 
       {tasks === null ? <LoadingSkeleton variant="table" /> : (
-        <section className="agenda-card" aria-label="Calendário do mês">
-          <div className="agenda-dow" aria-hidden="true">
-            {['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((d) => <span key={d}>{d}</span>)}
+          <section className="bg-card border border-border rounded-xl overflow-hidden" aria-label="Calendário do mês">
+          <div className="grid grid-cols-7 border-b border-border" aria-hidden="true">
+            {['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((d) => (
+              <span className="px-3 py-2 text-[11px] font-semibold tracking-[0.06em] uppercase text-muted-foreground text-center" key={d}>
+                {d}
+              </span>
+            ))}
           </div>
-          <div className="agenda-grid">
-            {Array.from({ length: startDow }, (_, i) => <span key={`blank-${i}`} className="agenda-cell is-blank" aria-hidden="true" />)}
+          <div className="grid grid-cols-7">
+            {Array.from({ length: startDow }, (_, i) => (
+              <span
+                key={`blank-${i}`}
+                className="min-h-[120px] lg:min-h-[160px] p-2 border-r border-b border-border flex flex-col gap-1 text-ink-950 hover:bg-muted transition-colors duration-100 [&:nth-child(7n)]:border-r-0"
+                aria-hidden="true"
+              />
+            ))}
             {Array.from({ length: daysInMonth }, (_, i) => {
               const day = i + 1;
               const date = new Date(year!, mon! - 1, day);
@@ -129,45 +140,61 @@ export function AgendaPage() {
               const open = dayTasks.filter((t) => !t.done);
               const overdue = isPast && open.length > 0;
               return (
-                <Link key={iso} to={`/tasks?date=${iso}`} className={`agenda-cell${isToday ? ' is-today' : ''}${overdue ? ' is-overdue' : ''}`}
+                <Link key={iso} to={`/tasks?date=${iso}`} className={`min-h-[120px] lg:min-h-[160px] p-2 border-r border-b border-border flex flex-col gap-1 text-ink-950 hover:bg-muted transition-colors duration-100 [&:nth-child(7n)]:border-r-0${isToday ? ' [box-shadow:inset_0_0_0_1.5px_var(--color-primary)]' : ''}`}
                   aria-label={`${day} de ${title}${dayTasks.length ? `, ${dayTasks.length} tarefa${dayTasks.length === 1 ? '' : 's'}` : ''}`}>
-                  <span className="agenda-daynum tabular-nums">{day}</span>
+                  <span className={`text-sm font-semibold text-ink-950 tabular-nums${isToday ? ' text-primary font-bold' : ''}`}>{day}</span>
                   {dayTasks.length > 0 && (
-                    <span className="agenda-dots" aria-hidden="true">
-                      {dayTasks.slice(0, 3).map((t) => <span key={t.id} className={`cdot${!t.done && overdue ? ' overdue' : ''}`} />)}
-                      {dayTasks.length > 3 && <span className="agenda-more tabular-nums">+{dayTasks.length - 3}</span>}
+                    <span className="flex items-center gap-1" aria-hidden="true">
+                      {dayTasks.slice(0, 3).map((t) => (
+                        <span
+                          key={t.id}
+                          className={`w-[5px] h-[5px] rounded-full bg-ink-950${!t.done && overdue ? ' bg-destructive' : ''}`}
+                        />
+                      ))}
+                      {dayTasks.length > 3 && <span className="text-[11px] text-muted-foreground tabular-nums">+{dayTasks.length - 3}</span>}
                     </span>
                   )}
                   {dayTasks.slice(0, 2).map((t) => (
-                    <span key={t.id} className={`agenda-chip${t.done ? ' is-done' : ''}`}>{t.title}</span>
+                    <span
+                      key={t.id}
+                      className={`block overflow-hidden text-ellipsis whitespace-nowrap text-xs font-medium text-ink-950 bg-muted border border-border rounded-md px-1.5 py-0.5 max-w-full${t.done ? ' text-muted-foreground line-through' : ''}`}
+                    >
+                      {t.title}
+                    </span>
                   ))}
                   {(followUpsByDay.get(iso) ?? []).slice(0, 1).map((f) => (
-                    <span key={f.id} className="agenda-followup-chip"><Icon name="timer" size={11} aria-hidden="true" />{f.message}</span>
+                    <span
+                      key={f.id}
+                      className="inline-flex items-center gap-1 rounded-md border border-primary/20 bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary"
+                    >
+                      <Icon name="timer" size={11} aria-hidden="true" />
+                      {f.message}
+                    </span>
                   ))}
                 </Link>
               );
             })}
           </div>
-          <footer className="agenda-foot">
+          <footer className="flex items-center gap-4 border-t border-border px-4 py-2 text-xs text-muted-foreground">
             <span className="tabular-nums">{tasks.length} tarefa{tasks.length === 1 ? '' : 's'} em {title.toLowerCase()}</span>
-            {overdueCount > 0 && <span className="agenda-overdue-note">{overdueCount} atrasada{overdueCount === 1 ? '' : 's'} — retome hoje</span>}
+            {overdueCount > 0 && <span className="text-destructive font-semibold">{overdueCount} atrasada{overdueCount === 1 ? '' : 's'} — retome hoje</span>}
           </footer>
         </section>
       )}
       {tasks !== null && tasks.length === 0 && aiFollowUps.length === 0 && (
-        <EmptyState title="Nenhuma tarefa neste mês" description="Agende a primeira atividade em Atividades para ela aparecer aqui." action={<Link to="/tasks" className="btn btn-primary"><Icon name="task" size={16} />Ir para Atividades</Link>} />
+        <EmptyState title="Nenhuma tarefa neste mês" description="Agende a primeira atividade em Atividades para ela aparecer aqui." action={<Button asChild size="sm"><Link to="/tasks"><Icon name="task" size={16} />Ir para Atividades</Link></Button>} />
       )}
-      {agendaError && <p className="inline-error" role="alert">{agendaError}</p>}
+      {agendaError && <p className="text-destructive text-xs font-medium" role="alert">{agendaError}</p>}
       {aiFollowUps.length > 0 && (
         <section aria-label="Follow-ups de IA do mês">
           <h2>Follow-ups de IA</h2>
           {aiFollowUps.map((f) => (
-            <div key={f.id} className="agenda-followup-detail">
+            <div key={f.id} className="flex flex-wrap items-center gap-2 border border-border rounded-lg bg-muted py-2 px-3 mb-2">
               <Icon name="spark" size={14} aria-hidden="true" />
-              <span className="msg">{f.message}</span>
-              <span className="meta">{formatDateTime(new Date(f.runAt).getTime())} · {f.status}{f.chatId ? ` · conversa ${f.chatId.split('@')[0]}` : ''}</span>
-              <Link to="/inbox" className="button button-secondary button-compact">Abrir no Inbox</Link>
-              {f.status === 'pending' && <button type="button" className="button button-secondary button-compact" onClick={() => void handleCancelFollowUp(f)}>Cancelar</button>}
+              <span className="flex-1 min-w-[180px] text-[11px]">{f.message}</span>
+              <span className="text-[11px] text-muted-foreground">{formatDateTime(new Date(f.runAt).getTime())} · {f.status}{f.chatId ? ` · conversa ${f.chatId.split('@')[0]}` : ''}</span>
+              <Button asChild variant="outline" size="sm"><Link to="/inbox">Abrir no Inbox</Link></Button>
+              {f.status === 'pending' && <Button type="button" variant="outline" size="sm" onClick={() => void handleCancelFollowUp(f)}>Cancelar</Button>}
             </div>
           ))}
         </section>

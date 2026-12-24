@@ -1,4 +1,5 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
+import { Button } from '@/components/ui/button';
 import type { AiAgentDto, AiKnowledgeUploadResultDto } from '@avantcrm/contracts';
 import { apiRequest, errorMessage } from '../../lib/api';
 import { Icon } from '../Icon';
@@ -128,23 +129,23 @@ export function AiAgentModal({
       triggerId={triggerId}
       dismissDisabled={busy}
       footer={<>
-        <button type="button" className="button button-secondary" onClick={onClose} disabled={busy}>Cancelar</button>
-        <button type="submit" form={formId} className="button button-primary" disabled={busy || name.trim().length < 1 || model.trim().length < 1}>
-          {submitting ? <><span className="button-spinner" aria-hidden="true" />Salvando…</> : <><Icon name="check" size={15} aria-hidden="true" />Salvar agente</>}
-        </button>
+        <Button variant="outline" type="button" onClick={onClose} disabled={busy}>Cancelar</Button>
+        <Button type="submit" form={formId} disabled={busy || name.trim().length < 1 || model.trim().length < 1}>
+          {submitting ? <><span className="size-3 rounded-full border-2 border-current border-r-transparent animate-spin" aria-hidden="true" />Salvando…</> : <><Icon name="check" size={15} aria-hidden="true" />Salvar agente</>}
+        </Button>
       </>}
     >
-      <form id={formId} className="team-modal-form" onSubmit={(event) => { void handleSubmit(event); }}>
+      <form id={formId} className="grid gap-3" onSubmit={(event) => { void handleSubmit(event); }}>
         {/* Mesmo vocabulário/contrato de TeamPage (.team-tabs/.team-tab +
            tab/tabpanel com setas) — substitui as pills .ai-form-tabs. */}
-        <div className="team-tabs" role="tablist" aria-label="Dados do agente">
+        <div className="inline-flex items-start flex-wrap gap-[3px] min-w-0 max-w-full p-[3px] bg-subtle rounded-[9px]" role="tablist" aria-label="Dados do agente">
           {tabDefs.map((t) => (
             <button
               key={t.id}
               id={`${formId}-tab-${t.id}`}
               type="button"
               role="tab"
-              className="team-tab"
+              className="inline-flex flex-shrink-0 items-center gap-[5px] min-h-[28px] px-[10px] py-[6px] text-ink-500 bg-transparent border-0 rounded-[7px] text-xs font-semibold whitespace-nowrap transition-colors hover:text-ink-950 focus-visible:text-ink-950 focus-visible:bg-subtle focus-visible:outline-none focus-visible:[box-shadow:inset_0_0_0_1px_var(--color-border-strong)]"
               aria-selected={tab === t.id}
               aria-controls={`${formId}-panel-${t.id}`}
               tabIndex={tab === t.id ? 0 : -1}
@@ -157,25 +158,25 @@ export function AiAgentModal({
         <div id={`${formId}-panel-geral`} role="tabpanel" aria-labelledby={`${formId}-tab-geral`} hidden={tab !== 'geral'}>
           {tab === 'geral' && (
             <>
-              <div className="field">
-                <label className="field-label" htmlFor={`${formId}-name`}>Nome</label>
+              <div className="grid gap-[5px] text-ink-700 text-[11px] font-semibold">
+                <label className="text-ink-950 text-xs font-semibold" htmlFor={`${formId}-name`}>Nome</label>
                 <input id={`${formId}-name`} className="text-input" value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} disabled={busy} autoComplete="off" placeholder="Ex.: Atendimento" />
               </div>
-              <div className="field">
-                <label className="field-label" htmlFor={`${formId}-model`}>Modelo</label>
-                <span className="select-field">
+              <div className="grid gap-[5px] text-ink-700 text-[11px] font-semibold">
+                <label className="text-ink-950 text-xs font-semibold" htmlFor={`${formId}-model`}>Modelo</label>
+                <span className="relative inline-flex items-center w-full">
                   <select id={`${formId}-model`} value={model} onChange={(e) => setModel(e.target.value)} required disabled={busy}>
                     {AI_MODELS.map((m) => <option key={m} value={m}>{m}</option>)}
                     {!AI_MODELS.includes(model as (typeof AI_MODELS)[number]) && <option value={model}>{model}</option>}
                   </select>
                   <Icon name="chevron-down" size={14} aria-hidden="true" />
                 </span>
-                <span className="field-hint">Por enquanto só este modelo está disponível (provedor local).</span>
+                <span className="text-ink-500 text-xs font-normal leading-[1.45]">Por enquanto só este modelo está disponível (provedor local).</span>
               </div>
               {/* Só na edição: na criação o POST ignora `enabled` — linha morta.
                   Linha inteira clicável (padrão .team-scope-option). */}
               {agentId && (
-                <label className="team-scope-option" htmlFor={`${formId}-enabled`}>
+                <label className="flex items-start gap-[7px] p-[9px] bg-card border border-border rounded-md cursor-pointer hover:bg-orange-100 hover:border-orange-200" htmlFor={`${formId}-enabled`}>
                   <input id={`${formId}-enabled`} type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} disabled={busy} />
                   <span><strong>Habilitado</strong><small>Agente desabilitado não responde às conversas.</small></span>
                 </label>
@@ -186,22 +187,22 @@ export function AiAgentModal({
 
         <div id={`${formId}-panel-avancado`} role="tabpanel" aria-labelledby={`${formId}-tab-avancado`} hidden={tab !== 'avancado'}>
           {tab === 'avancado' && (
-            <div className="field">
-              <label className="field-label" htmlFor={`${formId}-instructions`}>Instruções (system prompt)</label>
+            <div className="grid gap-[5px] text-ink-700 text-[11px] font-semibold">
+              <label className="text-ink-950 text-xs font-semibold" htmlFor={`${formId}-instructions`}>Instruções (system prompt)</label>
               <textarea id={`${formId}-instructions`} className="text-input" rows={8} value={instructions} onChange={(e) => setInstructions(e.target.value)} maxLength={20000} disabled={busy} placeholder="Tom, limites e o que fazer em caso de dúvida…" />
             </div>
           )}
         </div>
 
-        {error && <p className="inline-error" role="alert">{error}</p>}
+        {error && <p className="flex items-start gap-[7px] px-2.5 py-2 rounded-md border border-orange-200 bg-orange-100 text-orange-700 text-xs" role="alert">{error}</p>}
 
-        <div className="field">
-          <span className="field-label" id={`${formId}-kb-label`}>Base de conhecimento</span>
-          <div className="ai-agent-kb">
+        <div className="grid gap-[5px] text-ink-700 text-[11px] font-semibold">
+          <span className="text-ink-950 text-xs font-semibold" id={`${formId}-kb-label`}>Base de conhecimento</span>
+          <div className="flex flex-col gap-2 p-3 border border-dashed border-border rounded-lg">
             {hasKnowledge ? (
-              <p className="plain-note">Atual: <strong>{kbFileName ?? 'arquivo'}</strong></p>
+              <p className="text-ink-500 text-[13px]">Atual: <strong>{kbFileName ?? 'arquivo'}</strong></p>
             ) : (
-              <p className="plain-note" role="note">Sem base de conhecimento — recomendado: a IA responde melhor com suas informações, preços e regras. Você pode salvar e enviar depois.</p>
+              <p className="text-ink-500 text-[13px]" role="note">Sem base de conhecimento — recomendado: a IA responde melhor com suas informações, preços e regras. Você pode salvar e enviar depois.</p>
             )}
             <input
               ref={fileRef}
@@ -214,21 +215,21 @@ export function AiAgentModal({
               onChange={(e) => { const f = e.target.files?.[0]; if (f) void handleUpload(f); }}
             />
             <div>
-              <label htmlFor={`${formId}-kb-file`} className={`button button-secondary button-compact${busy || !agentId ? ' ai-kb-upload-disabled' : ''}`} aria-disabled={busy || !agentId || undefined}>
+              <label htmlFor={`${formId}-kb-file`} className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium bg-secondary text-secondary-foreground rounded-md hover:bg-secondary/80 ${busy || !agentId ? 'opacity-50 cursor-not-allowed' : ''}`} aria-disabled={busy || !agentId || undefined}>
                 <Icon name="paperclip" size={14} aria-hidden="true" /> Enviar arquivo
               </label>
             </div>
-            <span className="field-hint">PDF, DOCX ou TXT, até 15 MB.{!agentId ? ' Salve o agente antes de enviar a base.' : ''}</span>
-            {kbError && <p className="inline-error" role="alert">{kbError}</p>}
-            {kbSuccess && <p className="form-success" role="status">{kbSuccess}</p>}
+            <span className="text-ink-500 text-[11px] font-normal leading-[1.45]">PDF, DOCX ou TXT, até 15 MB.{!agentId ? ' Salve o agente antes de enviar a base.' : ''}</span>
+            {kbError && <p className="flex items-start gap-[7px] px-2.5 py-2 rounded-md border border-orange-200 bg-orange-100 text-orange-700 text-xs" role="alert">{kbError}</p>}
+            {kbSuccess && <p className="text-success text-xs font-medium" role="status">{kbSuccess}</p>}
             {hasKnowledge && (
               <div>
-                <button type="button" className="button button-secondary button-compact" onClick={() => void handleRemoveKb()} disabled={busy}>
+                <Button variant="outline" size="sm" type="button" onClick={() => void handleRemoveKb()} disabled={busy}>
                   <Icon name="trash" size={14} /> Remover base
-                </button>
+                </Button>
               </div>
             )}
-            {kbBusy && <p className="plain-note" role="status">Enviando…</p>}
+            {kbBusy && <p className="text-ink-500 text-[13px]" role="status">Enviando…</p>}
           </div>
         </div>
       </form>

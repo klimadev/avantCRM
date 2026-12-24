@@ -23,6 +23,12 @@ function hueOf(name: string): number {
   return Math.abs(hash) % 360;
 }
 
+const SIZES = {
+  sm: 'h-7 w-7 text-[10px]',
+  md: 'h-9 w-9 text-xs',
+  lg: 'h-11 w-11 text-sm',
+} as const;
+
 interface InboxAvatarProps {
   name: string;
   avatarUrl?: string | undefined;
@@ -41,13 +47,13 @@ export function InboxAvatar({ name, avatarUrl, style, size = 'md' }: InboxAvatar
   const showPhoto = Boolean(avatarUrl) && !photoError;
   return (
     <span
-      className={`inbox-avatar inbox-avatar-${size}`}
+      className={`inline-flex flex-none items-center justify-center overflow-hidden rounded-full font-semibold select-none ${SIZES[size]}`}
       style={{ backgroundColor: `hsl(${hueOf(name)}, 58%, 82%)`, color: `hsl(${hueOf(name)}, 45%, 32%)`, ...style }}
       aria-hidden="true"
     >
       {showPhoto ? (
         <img
-          className="inbox-avatar-photo"
+          className="h-full w-full object-cover"
           src={avatarUrl}
           alt=""
           loading="lazy"

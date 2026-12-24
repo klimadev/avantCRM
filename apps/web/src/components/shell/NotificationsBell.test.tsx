@@ -84,7 +84,7 @@ beforeEach(() => {
 });
 
 const bellButton = () => screen.getByRole('button', { name: /Notificações/ });
-const badge = () => bellButton().closest('.shell-popover-anchor')?.querySelector('.shell-notification-count');
+const badge = () => bellButton().querySelector('span');
 const ariaLabel = () => bellButton().getAttribute('aria-label') ?? '';
 
 function openBell() {
@@ -115,7 +115,7 @@ describe('NotificationsBell (releases)', () => {
     const markReadMock = vi.fn();
     renderBell({ ...releasesContext(feed), markRead: markReadMock });
     await openBell();
-    expect(screen.getByText('Versão 1.2.0').closest('.shell-release')!.className).toContain('is-unread');
+    expect(screen.getByText('Versão 1.2.0').closest('a')!.className).toContain('bg-accent/5');
 
     fireEvent.click(screen.getByRole('button', { name: 'Fechar notificações' }));
     await waitFor(() => expect(screen.queryByText('Novidades do sistema')).toBeNull());
@@ -143,7 +143,7 @@ describe('NotificationsBell (releases)', () => {
 
     const entry = screen.getByRole('link', { name: /Versão 1\.2\.0/ });
     expect(entry.getAttribute('href')).toBe('/novidades?release=1.2.0');
-    expect(entry.className).toContain('is-unread');
+    expect(entry.className).toContain('bg-accent/5');
 
     fireEvent.click(entry);
 
@@ -161,7 +161,7 @@ describe('NotificationsBell (releases)', () => {
     renderBell(releasesContext(readFeed));
     await openBell();
     const link = screen.getByRole('link', { name: /Versão 1\.2\.0/ });
-    expect(link.className).not.toContain('is-unread');
+    expect(link.className).not.toContain('bg-accent/5');
     await waitFor(() => expect(badge()?.textContent).toBe('1'));
   });
 });
@@ -173,7 +173,7 @@ describe('NotificationsBell (operacionais - não regressão)', () => {
     await waitFor(() =>
       expect(apiRequestMock).toHaveBeenCalledWith('/api/notifications/read', expect.objectContaining({ method: 'POST', body: { ids: ['n-1', 'n-2'] } })),
     );
-    expect(screen.getByText('Tarefa vencida').closest('.shell-notification')!.className).not.toContain('is-unread');
+    expect(screen.getByText('Tarefa vencida').closest('article')!.className).not.toContain('bg-accent/5');
     await waitFor(() => expect(badge()?.textContent).toBe('2'));
   });
 
@@ -187,6 +187,6 @@ describe('NotificationsBell (operacionais - não regressão)', () => {
     renderBell(releasesContext(feed));
     await openBell();
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('fora do ar'));
-    expect(screen.getByText('Resumo da versão 1.2.0.').closest('.shell-release')!.className).toContain('is-unread');
+    expect(screen.getByText('Resumo da versão 1.2.0.').closest('a')!.className).toContain('bg-accent/5');
   });
 });

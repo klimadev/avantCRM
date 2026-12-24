@@ -4,6 +4,10 @@ import { formatDocument } from '@avantcrm/contracts';
 import { Icon } from '../../components/Icon';
 import { Sheet } from '../../components/Sheet';
 import { apiRequest, errorMessage } from '../../lib/api';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 /**
  * Editar empresa (extraído de ContactsPage na rodada 15): razão social por
@@ -43,24 +47,34 @@ export function CompanyEditSheet({ company, onClose, onSaved }: { company: Compa
   return (
     <Sheet open title="Editar empresa" subtitle={company.razao} width="md" dismissDisabled={submitting} onClose={onClose}
       footer={<>
-        <button type="button" className="button button-secondary" onClick={onClose} disabled={submitting}>Cancelar</button>
-        <button type="submit" form="contacts-company-edit-form" className="button button-primary" disabled={submitting}>{submitting ? 'Salvando…' : 'Salvar alterações'}</button>
+        <Button type="button" variant="outline" onClick={onClose} disabled={submitting}>Cancelar</Button>
+        <Button type="submit" form="contacts-company-edit-form" disabled={submitting}>{submitting ? 'Salvando…' : 'Salvar alterações'}</Button>
       </>}>
-      <form id="contacts-company-edit-form" className="contacts-createform" onSubmit={(e) => { void handleSubmit(e); }}>
-        <div className="contacts-form-err" role="alert" aria-live="polite">{error && <><Icon name="warning" size={15} /><span>{error}</span></>}</div>
-        <label className="field"><span>{documentType === 'CPF' ? 'Nome do autônomo' : 'Razão social'}</span>
-          <input className="text-input" required minLength={2} maxLength={160} value={razao} onChange={(e) => setRazao(e.target.value)} disabled={submitting} /></label>
-        <div className="field-row">
-          <label className="field field-half"><span>Tipo de documento</span>
-            <select className="text-input" value={documentType} onChange={(e) => setDocumentType(e.target.value as DocumentType)} disabled={submitting}>
-              <option value="CNPJ">CNPJ</option><option value="CPF">CPF</option>
-            </select></label>
-          <label className="field field-half"><span>{documentType}{currentDoc ? ` (atual: ${currentDoc})` : ''}</span>
-            <input className="text-input tabular-nums" inputMode="numeric" maxLength={18} value={document} onChange={(e) => setDocument(e.target.value)} disabled={submitting} placeholder={currentDoc || (documentType === 'CNPJ' ? '00.000.000/0001-00' : '000.000.000-00')} /></label>
+      <form id="contacts-company-edit-form" className="grid grid-cols-1 sm:grid-cols-2 gap-3" onSubmit={(e) => { void handleSubmit(e); }}>
+        <div className={`min-h-[20px] flex items-center gap-2 text-destructive text-xs font-semibold ${!error ? 'hidden' : ''}`} role="alert" aria-live="polite">{error && <><Icon name="warning" size={15} /><span>{error}</span></>}</div>
+        <div className="flex flex-col gap-1">
+          <Label className="text-xs font-medium text-ink-900">{documentType === 'CPF' ? 'Nome do autônomo' : 'Razão social'}</Label>
+          <Input required minLength={2} maxLength={160} value={razao} onChange={(e) => setRazao(e.target.value)} disabled={submitting} />
         </div>
-        <label className="field"><span>Segmento</span>
-          <input className="text-input" required minLength={2} maxLength={80} value={segment} onChange={(e) => setSegment(e.target.value)} disabled={submitting} /></label>
-        <p className="field-hint">Deixe o documento vazio para manter o atual.</p>
+        <div className="flex flex-col gap-1">
+          <Label className="text-xs font-medium text-ink-900">Tipo de documento</Label>
+          <Select value={documentType} onValueChange={(v) => setDocumentType(v as DocumentType)} disabled={submitting}>
+            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="CNPJ">CNPJ</SelectItem>
+              <SelectItem value="CPF">CPF</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="flex flex-col gap-1 sm:col-span-2">
+          <Label className="text-xs font-medium text-ink-900">{documentType}{currentDoc ? ` (atual: ${currentDoc})` : ''}</Label>
+          <Input inputMode="numeric" maxLength={18} value={document} onChange={(e) => setDocument(e.target.value)} disabled={submitting} placeholder={currentDoc || (documentType === 'CNPJ' ? '00.000.000/0001-00' : '000.000.000-00')} className="tabular-nums" />
+          <p className="text-[11px] text-muted-foreground">Deixe o documento vazio para manter o atual.</p>
+        </div>
+        <div className="flex flex-col gap-1 sm:col-span-2">
+          <Label className="text-xs font-medium text-ink-900">Segmento</Label>
+          <Input required minLength={2} maxLength={80} value={segment} onChange={(e) => setSegment(e.target.value)} disabled={submitting} />
+        </div>
       </form>
     </Sheet>
   );

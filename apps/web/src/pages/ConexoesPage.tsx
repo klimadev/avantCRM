@@ -7,39 +7,26 @@ import { Icon } from '../components/Icon';
 import { Sheet } from '../components/Sheet';
 import { AiAgentConnectionPin } from '../components/ai/AiAgentConnectionPin';
 import { fetchEquipeAgents, fetchAiAgents } from '../components/ai/aiApi';
-import '../styles/conexoes.css';
 import { apiRequest, errorMessage } from '../lib/api';
 import { formatPhone } from '../lib/format';
 import { useAuth } from '../auth/auth-context';
 import type { AiAgentDto, ChannelConnectionDto, UserDto } from '@avantcrm/contracts';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
-function getStatusClass(status: ChannelConnectionDto['status']): string {
+function getStatusBadge(status: ChannelConnectionDto['status']) {
   switch (status) {
     case 'connected':
-      return 'conex-status connected';
+      return <Badge variant="success">Conectado</Badge>;
     case 'disconnected':
-      return 'conex-status disconnected';
+      return <Badge variant="secondary">Desconectado</Badge>;
     case 'error':
-      return 'conex-status error';
+      return <Badge variant="destructive">Erro</Badge>;
     case 'connecting':
-      return 'conex-status connecting';
+      return <Badge variant="outline">Aguardando QR</Badge>;
     default:
-      return 'conex-status disconnected';
-  }
-}
-
-function getStatusLabel(status: ChannelConnectionDto['status']): string {
-  switch (status) {
-    case 'connected':
-      return 'Conectado';
-    case 'disconnected':
-      return 'Desconectado';
-    case 'error':
-      return 'Erro';
-    case 'connecting':
-      return 'Aguardando QR';
-    default:
-      return 'Desconhecido';
+      return <Badge variant="secondary">Desconhecido</Badge>;
   }
 }
 
@@ -205,8 +192,8 @@ export function ConexoesPage() {
       header: 'Nome',
       render: (_, connection) => (
         <div>
-          <div className="conexoes-cell-name" title={connection.name}>{connection.name}</div>
-          <div className="conexoes-cell-owner">Dono: {getOwnerLabel(user, connection)}</div>
+          <div className="font-medium" title={connection.name}>{connection.name}</div>
+          <div className="text-xs text-muted-foreground">Dono: {getOwnerLabel(user, connection)}</div>
         </div>
       ),
     },
@@ -214,23 +201,21 @@ export function ConexoesPage() {
       key: 'provider',
       header: 'Provedor',
       render: (_, connection) => (
-        <span className="conexoes-muted">{connection.provider === 'instagram' ? 'Instagram' : 'Baileygate'}</span>
+        <span className="text-muted-foreground">{connection.provider === 'instagram' ? 'Instagram' : 'Baileygate'}</span>
       ),
     },
     {
       key: 'instance',
       header: 'Instância',
       render: (_, connection) => (
-        <code className="font-data tabular-nums conexoes-muted" title={connection.instance}>{connection.instance}</code>
+        <code className="font-mono tabular-nums text-muted-foreground" title={connection.instance}>{connection.instance}</code>
       ),
     },
-    /* Coluna 'Tipo' removida (limpeza 12/12): a página inteira é WhatsApp — valor
-       constante em todas as linhas não decide nada. */
     {
       key: 'phone',
       header: 'Telefone',
       render: (_, connection) => (
-        <span className="font-data tabular-nums conexoes-muted">{formatPhone(connection.phone)}</span>
+        <span className="font-mono tabular-nums text-muted-foreground">{formatPhone(connection.phone)}</span>
       ),
     },
     {
@@ -248,23 +233,20 @@ export function ConexoesPage() {
       key: 'status',
       header: 'Status',
       render: (_, connection) => (
-        <span className="conex-status-cell">
-          <span className={getStatusClass(connection.status)}>
-            <span className="conex-dot" aria-hidden="true" />
-            {getStatusLabel(connection.status)}
-          </span>
+        <div className="flex items-center gap-2">
+          {getStatusBadge(connection.status)}
           {connection.status !== 'connected' && (
-            <button
-              type="button"
-              className="button button-primary button-compact conex-parear-button"
+            <Button
+              variant="default"
+              size="sm"
               onClick={() => setParearConnection(connection)}
               aria-label={`Parear WhatsApp de ${connection.name}`}
             >
               <Icon name="phone" size={13} aria-hidden="true" />
               Parear
-            </button>
+            </Button>
           )}
-        </span>
+        </div>
       ),
     },
   ];
@@ -298,115 +280,117 @@ export function ConexoesPage() {
   ];
 
   return (
-    <section className="conexoes-page" aria-label="Conexões WhatsApp">
-      <div className="page-toolbar">
-        <button
-          type="button"
-          id="nova-conexao-button"
-          className="button button-primary"
-          onClick={() => setNovaConexaoOpen(true)}
-          data-testid="nova-conexao-button"
-        >
-          <Icon name="plus" size={16} />
+    <section aria-label="Conexões WhatsApp" className="space-y-6">
+      <div className="flex items-center justify-between gap-4">
+        <Button onClick={() => setNovaConexaoOpen(true)} data-testid="nova-conexao-button">
+          <Icon name="plus" size={16} className="mr-2" />
           Nova conexão
-        </button>
+        </Button>
       </div>
 
-      <div className="conexoes-panel">
-        {error && (
-          <div className="inline-error" role="alert">
-            <Icon name="warning" size={14} />
-            <div>
-              <strong>Erro ao carregar conexões</strong>
-              <span>{error}</span>
+      <Card>
+        <CardHeader>
+          <CardTitle>Conexões WhatsApp</CardTitle>
+        </CardHeader>
+        <CardContent className="pt-0 space-y-4">
+          {error && (
+            <div className="flex items-start gap-3 p-4 rounded-lg border border-destructive/20 bg-destructive/5" role="alert">
+              <Icon name="warning" size={16} className="text-destructive shrink-0 mt-0.5" />
+              <div className="flex-1">
+                <p className="font-medium text-destructive">Erro ao carregar conexões</p>
+                <p className="text-sm text-muted-foreground">{error}</p>
+              </div>
+              <Button variant="ghost" size="sm" onClick={fetchConnections}>
+                Tentar novamente
+              </Button>
             </div>
-            <button className="button-quiet" type="button" onClick={fetchConnections}>
-              Tentar novamente
-            </button>
-          </div>
-        )}
+          )}
 
-        {connectedNames.map((item) => (
-          <div key={item.id} className="conexoes-undo conexoes-banner-success" role="status">
-            <Icon name="check-check" size={14} aria-hidden="true" />
-            <div>
-              <strong>WhatsApp conectado{item.phone ? ` — ${formatPhone(item.phone)}` : ''}.</strong>{' '}
-              <span>{item.name} já pode atender.</span>
+          {connectedNames.map((item) => (
+            <div key={item.id} className="flex items-start gap-3 p-4 rounded-lg border border-green-200 bg-green-50" role="status">
+              <Icon name="check-check" size={16} className="text-green-600 shrink-0 mt-0.5" />
+              <div className="flex-1">
+                <p className="font-medium text-green-800">
+                  WhatsApp conectado{item.phone ? ` — ${formatPhone(item.phone)}` : ''}.
+                </p>
+                <p className="text-sm text-green-700">{item.name} já pode atender.</p>
+              </div>
             </div>
-          </div>
-        ))}
-        {undones.map((connection) => {
-          const restoreError = restoreErrors.find((item) => item.id === connection.id);
-          const restoring = restoringIds.includes(connection.id);
-          if (restoreError) {
-            return (
-              <div key={connection.id} className="conexoes-undo conexoes-undo-error" role="alert">
-                <Icon name="warning" size={14} />
-                <div>
-                  <strong>Não foi possível desfazer a remoção de {connection.name}.</strong>{' '}
-                  <span>{restoreError.message}</span>
+          ))}
+
+          {undones.map((connection) => {
+            const restoreError = restoreErrors.find((item) => item.id === connection.id);
+            const restoring = restoringIds.includes(connection.id);
+            if (restoreError) {
+              return (
+                <div key={connection.id} className="flex items-start gap-3 p-4 rounded-lg border border-destructive/20 bg-destructive/5" role="alert">
+                  <Icon name="warning" size={16} className="text-destructive shrink-0 mt-0.5" />
+                  <div className="flex-1">
+                    <p className="font-medium text-destructive">Não foi possível desfazer a remoção de {connection.name}.</p>
+                    <p className="text-sm text-muted-foreground">{restoreError.message}</p>
+                  </div>
+                  <Button variant="secondary" size="sm" onClick={() => handleUndoDelete(connection)} disabled={restoring}>
+                    {restoring ? 'Desfazendo…' : 'Tentar novamente'}
+                  </Button>
                 </div>
-                <button className="button button-secondary button-compact" type="button" onClick={() => handleUndoDelete(connection)} disabled={restoring}>
-                  {restoring ? 'Desfazendo…' : 'Tentar novamente'}
-                </button>
+              );
+            }
+            return (
+              <div key={connection.id} className="flex items-start gap-3 p-4 rounded-lg border border-orange-200 bg-orange-50" role="alert">
+                <Icon name="check-check" size={16} className="text-orange-600 shrink-0 mt-0.5" />
+                <div className="flex-1">
+                  <p className="font-medium text-orange-800">Conexão {connection.name} removida.</p>
+                </div>
+                <Button variant="secondary" size="sm" onClick={() => handleUndoDelete(connection)} disabled={restoring}>
+                  {restoring ? 'Desfazendo…' : 'Desfazer'}
+                </Button>
               </div>
             );
-          }
-          return (
-            <div key={connection.id} className="conexoes-undo" role="alert">
-              <Icon name="check-check" size={14} />
-              <div>
-                <strong>Conexão {connection.name} removida.</strong>
-              </div>
-              <button className="button button-secondary button-compact" type="button" onClick={() => handleUndoDelete(connection)} disabled={restoring}>
-                {restoring ? 'Desfazendo…' : 'Desfazer'}
-              </button>
-            </div>
-          );
-        })}
-        {restoredNames.map((item) => (
-          <div key={item.id} className="conexoes-undo" role="alert">
-            <Icon name="check-check" size={14} />
-            <div>
-              <strong>Conexão {item.name} restaurada.</strong>
-            </div>
-          </div>
-        ))}
+          })}
 
-        {loading && connections.length === 0 ? (
-          <div className="state-panel">
-            <span className="sr-only" role="status">Carregando conexões…</span>
-            <div className="skeleton-layout conexoes-skeleton" aria-hidden="true">
-              <div className="shimmer w-full" />
-              <div className="shimmer w-3/4" />
-              <div className="shimmer w-1/2" />
+          {restoredNames.map((item) => (
+            <div key={item.id} className="flex items-start gap-3 p-4 rounded-lg border border-green-200 bg-green-50" role="status">
+              <Icon name="check-check" size={16} className="text-green-600 shrink-0 mt-0.5" />
+              <div className="flex-1">
+                <p className="font-medium text-green-800">Conexão {item.name} restaurada.</p>
+              </div>
             </div>
-          </div>
-        ) : connections.length === 0 ? (
-          <div className="inbox-empty state-panel empty-state">
-            <span className="state-icon"><Icon name="chat" size={20} /></span>
-            <strong>Nenhuma conexão ainda</strong>
-            <p>Crie uma conexão para começar a enviar e receber mensagens pelo WhatsApp.</p>
-            <button id="empty-create-button" className="button button-secondary button-compact" type="button" onClick={() => setNovaConexaoOpen(true)}>
-              Criar conexão
-            </button>
-          </div>
-        ) : (
-          <DataTable
-            columns={columns}
-            rows={connections}
-            getRowId={(c) => c.id}
-            rowActions={rowActions}
-            onRowAction={(key, row) => {
-              const action = rowActions.find((a) => a.key === key);
-              if (action && action.onClick) action.onClick(row);
-            }}
-            ariaLabel="Lista de conexões WhatsApp"
-            emptyState={null}
-            loading={loading}
-          />
-        )}
-      </div>
+          ))}
+
+          {loading && connections.length === 0 ? (
+            <div className="space-y-3" role="status" aria-label="Carregando conexões">
+              <div className="h-12 animate-pulse bg-muted rounded-lg" />
+              <div className="h-12 animate-pulse bg-muted rounded-lg w-3/4" />
+              <div className="h-12 animate-pulse bg-muted rounded-lg w-1/2" />
+            </div>
+          ) : connections.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-12 text-center">
+              <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center mb-4">
+                <Icon name="chat" size={24} className="text-muted-foreground" />
+              </div>
+              <p className="font-medium text-lg">Nenhuma conexão ainda</p>
+              <p className="text-muted-foreground">Crie uma conexão para começar a enviar e receber mensagens pelo WhatsApp.</p>
+              <Button variant="secondary" size="sm" className="mt-4" onClick={() => setNovaConexaoOpen(true)}>
+                Criar conexão
+              </Button>
+            </div>
+          ) : (
+            <DataTable
+              columns={columns}
+              rows={connections}
+              getRowId={(c) => c.id}
+              rowActions={rowActions}
+              onRowAction={(key, row) => {
+                const action = rowActions.find((a) => a.key === key);
+                if (action && action.onClick) action.onClick(row);
+              }}
+              ariaLabel="Lista de conexões WhatsApp"
+              emptyState={null}
+              loading={loading}
+            />
+          )}
+        </CardContent>
+      </Card>
 
       <NovaConexaoSheet
         open={novaConexaoOpen}
@@ -445,33 +429,17 @@ export function ConexoesPage() {
         testId="remover-conexao-sheet"
         footer={
           <>
-            <button
-              type="button"
-              className="button button-secondary"
-              onClick={() => {
-                setRemoverOpen(false);
-                setRemoverTarget(null);
-              }}
-            >
+            <Button variant="secondary" onClick={() => { setRemoverOpen(false); setRemoverTarget(null); }}>
               Cancelar
-            </button>
-            <button
-              type="button"
-              className="button conexoes-danger"
-              onClick={async () => {
-                if (!removerTarget) return;
-                await handleDeleteConnection(removerTarget);
-                setRemoverOpen(false);
-                setRemoverTarget(null);
-              }}
-            >
+            </Button>
+            <Button variant="destructive" onClick={async () => { if (!removerTarget) return; await handleDeleteConnection(removerTarget); setRemoverOpen(false); setRemoverTarget(null); }}>
               Remover conexão
-            </button>
+            </Button>
           </>
         }
       >
         {removerTarget && (
-          <p>
+          <p className="text-sm">
             <strong>{removerTarget.name}</strong> será excluída; conversas vinculadas param de sincronizar.
           </p>
         )}

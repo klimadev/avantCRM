@@ -217,7 +217,7 @@ export function renderInterpolatedPreview(
   template: string,
   sample: Record<string, string>,
 ): React.ReactNode {
-  if (!template.trim()) return <span className="wa-empty">(vazio)</span>;
+  if (!template.trim()) return <span className="text-ink-500">(vazio)</span>;
   const parts: React.ReactNode[] = [];
   let lastIndex = 0;
   let key = 0;
@@ -300,95 +300,68 @@ export const RecipientRow = memo(function RecipientRow({
 
   return (
     <article className={`recipient-row${recipient.status === 'awaiting_review' ? ' is-review' : ''}`}>
-      <div className="rec-person">
-        <div className="rec-avatar" aria-hidden="true">{avatarLabel}</div>
-        <div className="rec-info">
+      <div className="flex gap-2.5 items-start min-w-0">
+        <div className="grid size-8 rounded-md bg-muted text-ink-700 text-xs font-bold place-items-center shrink-0" aria-hidden="true">{avatarLabel}</div>
+        <div className="grid gap-0.5 min-w-0">
           <strong>{name}</strong>
           {contextName && <span className="mono">{fmtPhone(recipient.phone)}</span>}
-          {company && <span className="rec-company" title={company}>{company}</span>}
+          {company && <span className="text-xs text-ink-600 truncate" title={company}>{company}</span>}
         </div>
       </div>
 
-      <div className="rec-body">
-        <div className="rec-meta-line">
+      <div className="grid gap-1.5 min-w-0">
+        <div className="flex items-center flex-wrap gap-2 text-xs text-ink-500 tabular">
           <span className={`badge is-${recipient.status}`}>{RECIPIENT_STATUS_LABELS[recipient.status]}</span>
           <span>{fmtNum(recipient.attempts)} tentativa{recipient.attempts === 1 ? '' : 's'}</span>
           {recipient.sentAt && <span>· Enviada em {fmtDateTime(recipient.sentAt)}</span>}
-          {repliedIn && <span className="rec-replied-in">· Respondeu em {repliedIn}</span>}
+          {repliedIn && <span className="text-info font-semibold">· Respondeu em {repliedIn}</span>}
         </div>
 
         {editing ? (
-          <div className="rec-editor">
+          <div className="grid gap-2">
             <label className="sr-only" htmlFor={`recEditTa-${recipient.id}`}>
               Editar mensagem para {name}
             </label>
-            <textarea
-              id={`recEditTa-${recipient.id}`}
-              className="textarea"
-              rows={3}
-              value={draft}
-              disabled={busy}
-              onChange={(e) => setDraft(e.target.value)}
-            />
-            <div className="rec-editor-actions">
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                disabled={busy || !draft.trim()}
-                onClick={() => { void saveEdit(); }}
-              >
+            <textarea id={`recEditTa-${recipient.id}`} className="text-input border border-border rounded-lg px-3 py-2 bg-background" rows={3} value={draft} disabled={busy} onChange={(e) => setDraft(e.target.value)} />
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-md border border-transparent bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 disabled:pointer-events-none transition-colors" disabled={busy || !draft.trim()} onClick={() => { void saveEdit(); }}>
                 <Icon name="check" size={13} aria-hidden="true" />Salvar e aprovar
               </button>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                disabled={busy}
-                onClick={() => setEditing(false)}
-              >
+              <button type="button" className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-md border border-transparent bg-transparent text-muted-foreground hover:bg-muted hover:text-primary disabled:opacity-50 disabled:pointer-events-none transition-colors" disabled={busy} onClick={() => setEditing(false)}>
                 Cancelar
               </button>
             </div>
           </div>
         ) : message ? (
-          <p className="rec-msg">{message}</p>
+          <p className="m-0 text-sm leading-[1.5] text-ink-900 bg-input border border-hairline rounded-md p-3 whitespace-pre-wrap [overflow-wrap:anywhere]">{message}</p>
         ) : null}
 
         {recipient.lastError && (
-          <div className="rec-error">
-            <div className="rec-error-head">
+          <div className="grid gap-1 text-xs text-danger bg-danger-bg border border-danger-border rounded-md p-2 [overflow-wrap:anywhere]">
+            <div className="flex items-center justify-between flex-wrap gap-2">
               <span><strong>Erro:</strong> {formatShortError(recipient.lastError)}</span>
               <button
                 type="button"
-                className="rec-error-toggle"
+                className="text-xs font-bold text-danger underline p-0 bg-transparent border-0"
                 aria-expanded={errorExpanded}
                 onClick={() => setErrorExpanded((v) => !v)}
               >
                 {errorExpanded ? 'Ocultar detalhes' : 'Ver detalhes'}
               </button>
             </div>
-            {errorExpanded && <pre className="rec-error-raw">{recipient.lastError}</pre>}
+            {errorExpanded && <pre className="mt-1 px-2 py-1.5 rounded-sm bg-background border border-danger-border mono text-xs text-ink-700 whitespace-pre-wrap [overflow-wrap:anywhere]">{recipient.lastError}</pre>}
           </div>
         )}
       </div>
 
-      <div className="rec-actions">
+      <div className="flex flex-wrap items-center justify-end gap-1.5">
         {canAct && !editing && (
           <>
-            <button
-              type="button"
-              className="btn btn-quiet btn-sm"
-              title="Gerar nova versão com IA"
-              disabled={busy}
-              onClick={() => { void run(() => onGenerate(recipient.id)); }}
-            >
-              {busy ? <span className="spinner" aria-hidden="true" /> : <Icon name="refresh" size={13} aria-hidden="true" />}
+            <button type="button" className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-md border border-transparent bg-transparent text-muted-foreground hover:bg-muted hover:text-primary disabled:opacity-50 disabled:pointer-events-none transition-colors" title="Gerar nova versão com IA" disabled={busy} onClick={() => { void run(() => onGenerate(recipient.id)); }}>
+              {busy ? <span className="inline-block h-3 w-3 border-2 border-current rounded-full border-b-transparent animate-spin" aria-hidden="true" /> : <Icon name="refresh" size={13} aria-hidden="true" />}
               {busy ? 'Gerando…' : 'Regenerar'}
             </button>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              disabled={busy}
-              onClick={() => {
+            <button type="button" className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-md border border-transparent bg-transparent text-muted-foreground hover:bg-muted hover:text-primary disabled:opacity-50 disabled:pointer-events-none transition-colors" disabled={busy} onClick={() => {
                 setDraft(message);
                 setEditing(true);
               }}
@@ -397,20 +370,10 @@ export const RecipientRow = memo(function RecipientRow({
             </button>
             {recipient.status === 'awaiting_review' && (
               <>
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  disabled={busy}
-                  onClick={() => { void run(() => onReview(recipient.id, 'approve')); }}
-                >
+                <button type="button" className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-md border border-transparent bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 disabled:pointer-events-none transition-colors" disabled={busy} onClick={() => { void run(() => onReview(recipient.id, 'approve')); }}>
                   <Icon name="check" size={13} aria-hidden="true" />Aprovar
                 </button>
-                <button
-                  type="button"
-                  className="btn btn-danger-ghost btn-sm"
-                  disabled={busy}
-                  onClick={() => { void run(() => onReview(recipient.id, 'reject')); }}
-                >
+                <button type="button" className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-md border border-transparent bg-transparent text-destructive hover:bg-destructive hover:text-destructive-foreground disabled:opacity-50 disabled:pointer-events-none transition-colors" disabled={busy} onClick={() => { void run(() => onReview(recipient.id, 'reject')); }}>
                   <Icon name="close" size={13} aria-hidden="true" />Rejeitar
                 </button>
               </>

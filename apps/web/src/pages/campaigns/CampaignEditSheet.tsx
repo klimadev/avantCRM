@@ -125,7 +125,7 @@ export function CampaignEditSheet({
       onClose={onClose}
       dismissDisabled={busy}
       footer={(
-        <div className="foot-actions">
+        <div className="flex flex-wrap items-center gap-2 ml-auto">
           <button type="button" className="btn btn-secondary" disabled={busy} onClick={onClose}>
             Cancelar
           </button>
@@ -145,31 +145,29 @@ export function CampaignEditSheet({
         </div>
       )}
     >
-      <div className="campaign-step-pane">
+      <div className="grid gap-4">
         {error && (
-          <div className="banner is-danger" role="alert">
-            <div className="banner-text">
-              <Icon name="warning" size={14} aria-hidden="true" />
-              <span>{error}</span>
-            </div>
+          <div className="flex items-start gap-2 text-destructive text-xs font-medium border border-destructive/20 bg-destructive/5 px-2 py-1 rounded-md" role="alert">
+            <Icon name="warning" size={14} aria-hidden="true" />
+            <span>{error}</span>
           </div>
         )}
 
-        <div className="field">
-          <label className="field-label" htmlFor="ed-name">Nome da campanha</label>
+        <div className="flex flex-col gap-1">
+          <label className="text-xs font-medium text-ink-900" htmlFor="ed-name">Nome da campanha</label>
           <input
             id="ed-name"
             ref={nameInputRef}
-            className="input"
+            className="text-input border border-border rounded-lg px-3 py-2 bg-background"
             maxLength={120}
             value={name}
             onChange={(e) => { setName(e.target.value); clearError(); }}
           />
         </div>
 
-        <div className="field-row">
-          <div className="field">
-            <label className="field-label" htmlFor="ed-limit">Limite diário</label>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="flex flex-col gap-1">
+            <label className="text-xs font-medium text-ink-900" htmlFor="ed-limit">Limite diário</label>
             <input
               id="ed-limit"
               className="input tabular"
@@ -181,10 +179,10 @@ export function CampaignEditSheet({
               onChange={(e) => { setDailyLimit(e.target.value); clearError(); }}
               onBlur={(e) => setDailyLimit(String(clampLimit(e.target.value)))}
             />
-            <span className="field-hint">De 1 a 500 envios/dia</span>
+            <span className="text-xs text-muted-foreground">De 1 a 500 envios/dia</span>
           </div>
-          <div className="field">
-            <label className="field-label" htmlFor="ed-reply-agent">IA para respostas</label>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs font-medium text-ink-900" htmlFor="ed-reply-agent">IA para respostas</label>
             <select
               id="ed-reply-agent"
               className="select"
@@ -201,8 +199,8 @@ export function CampaignEditSheet({
 
         {isAi ? (
           <>
-            <div className="field">
-              <label className="field-label" htmlFor="ed-ai-agent">Agente que escreve a mensagem</label>
+            <div className="flex flex-col gap-1">
+              <label className="text-xs font-medium text-ink-900" htmlFor="ed-ai-agent">Agente que escreve a mensagem</label>
               <select
                 id="ed-ai-agent"
                 className="select"
@@ -215,8 +213,8 @@ export function CampaignEditSheet({
                 ))}
               </select>
             </div>
-            <div className="field">
-              <label className="field-label" htmlFor="ed-briefing">Objetivo da mensagem</label>
+            <div className="flex flex-col gap-1">
+              <label className="text-xs font-medium text-ink-900" htmlFor="ed-briefing">Objetivo da mensagem</label>
               <textarea
                 id="ed-briefing"
                 className="textarea"
@@ -227,21 +225,21 @@ export function CampaignEditSheet({
               />
             </div>
           </>
-        ) : (
-          <div className="field">
-            <div className="field-head-row">
-              <span className="field-label">Variantes de mensagem</span>
-              <span className="field-hint tabular">{messageVariants.length}/5</span>
+        )         : (
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium text-ink-900">Variantes de mensagem</span>
+              <span className="text-xs text-muted-foreground tabular-nums">{messageVariants.length}/5</span>
             </div>
-            <div className="variant-list">
+            <div className="grid grid-cols-1 gap-3">
               {messageVariants.map((v, i) => (
-                <div key={i} className="variant-card">
-                  <div className="variant-head">
-                    <label htmlFor={`ed-var-${i}`}>Variante {i + 1}</label>
+                <div key={i} className="border border-border rounded-lg p-3 bg-card">
+                  <div className="flex items-start justify-between">
+                    <label htmlFor={`ed-var-${i}`} className="text-xs font-medium text-ink-900">Variante {i + 1}</label>
                     {messageVariants.length > 1 && (
                       <button
                         type="button"
-                        className="icon-btn danger variant-remove"
+                        className="inline-flex items-center justify-center p-1.5 rounded-md border border-transparent text-destructive hover:bg-destructive/50 hover:text-destructive transition-colors"
                         aria-label={`Remover variante ${i + 1}`}
                         onClick={() => removeVariant(i)}
                       >
@@ -249,12 +247,7 @@ export function CampaignEditSheet({
                       </button>
                     )}
                   </div>
-                  <textarea
-                    id={`ed-var-${i}`}
-                    className="textarea"
-                    rows={2}
-                    value={v}
-                    onChange={(e) => {
+                  <textarea id={`ed-var-${i}`} className="text-input border border-border rounded-lg px-3 py-2 bg-background" rows={2} value={v} onChange={(e) => {
                       const value = e.target.value;
                       setMessageVariants((prev) => prev.map((x, idx) => (idx === i ? value : x)));
                       clearError();
@@ -264,20 +257,15 @@ export function CampaignEditSheet({
               ))}
             </div>
             {variantUndo && (
-              <div className="confirm-strip" role="status">
+              <div className="flex items-center gap-2 text-xs text-muted-foreground" role="status">
                 <span>Variante {variantUndo.index + 1} removida.</span>
-                <button type="button" className="btn btn-secondary btn-sm" onClick={restoreVariant}>
+                <button type="button" className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-md border border-transparent bg-transparent text-muted-foreground hover:bg-muted hover:text-primary transition-colors" onClick={restoreVariant}>
                   Desfazer
                 </button>
               </div>
             )}
             <div>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                disabled={messageVariants.length >= 5}
-                onClick={() => { setMessageVariants((prev) => [...prev, '']); clearError(); }}
-              >
+              <button type="button" className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-md border border-transparent bg-transparent text-muted-foreground hover:bg-muted hover:text-primary transition-colors" disabled={messageVariants.length >= 5} onClick={() => { setMessageVariants((prev) => [...prev, '']); clearError(); }}>
                 <Icon name="plus" size={13} aria-hidden="true" />Adicionar variante
               </button>
             </div>

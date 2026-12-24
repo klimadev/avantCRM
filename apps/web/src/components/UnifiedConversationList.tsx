@@ -1,7 +1,9 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Button } from '@/components/ui/button';
 import { Link } from 'react-router-dom';
 import { Icon } from './Icon';
 import { InboxAvatar } from './InboxAvatar';
+import { cn } from '@/lib/utils';
 import { aiStateLabel } from './ai/AiChatControl';
 import { formatDateTime, formatPhone, formatTime } from '../lib/format';
 import type { AiChatStateDto, ChannelConnectionDto, UnifiedConversationDto } from '@avantcrm/contracts';
@@ -46,7 +48,7 @@ function saveFavorites(favs: Set<string>): void {
 
 // INBOX-181: acima deste limite a lista virtualiza (windowing simples próprio).
 const VIRTUALIZE_THRESHOLD = 200;
-/* Altura real da linha: min-height 64px + margens 2px×2 (inbox.css .inbox-chat). */
+/* Altura real da linha: min-height 64px + padding p-3 (antes .inbox-chat do inbox.css). */
 const ROW_HEIGHT = 68;
 const OVERSCAN = 8;
 
@@ -69,7 +71,14 @@ const ChatPreview = memo(
     let previewText = 'Sem mensagens';
     const aiNode = aiState && aiState.mode !== 'off' ? (
       <span
-        className={`inbox-chat-ai-dot-only${aiState.processing ? ' is-processing' : ''}${aiState.mode === 'handoff' ? ' is-handoff' : ''}`}
+        className={cn(
+          'absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full border-2 border-card',
+          aiState.processing
+            ? 'bg-primary animate-pulse'
+            : aiState.mode === 'handoff'
+              ? 'bg-warning'
+              : 'bg-success',
+        )}
         role="img"
         aria-label={aiStateLabel(aiState)}
         title={aiStateLabel(aiState)}
@@ -122,41 +131,57 @@ const ChatPreview = memo(
     return (
       <button
         type="button"
+        tabIndex={0}
         onClick={() => onSelectChat(chat)}
-        className={`inbox-chat${isActive ? ' active' : ''}`}
+        className={cn(
+          'inbox-chat',
+          isActive && 'active',
+          'min-h-[64px] flex items-center gap-3 p-3 rounded-lg border-b border-hairline transition-colors hover:bg-hover cursor-pointer',
+          isActive && 'bg-accent border-l-2 border-primary',
+        )}
         aria-current={isActive || undefined}
         aria-label={accessibleName}
       >
-        <div className="inbox-chat-avatar">
+        <div className="relative shrink-0">
           <InboxAvatar name={chat.displayName} avatarUrl={chat.avatarUrl} style={avatarStyle} size="sm" />
           {aiNode}
           {connection && (
-            <span className="inbox-chat-conn-dot" style={{ backgroundColor: connection.color }} aria-hidden="true">
+            <span
+              className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-card"
+              style={{ backgroundColor: connection.color }}
+              aria-hidden="true"
+            >
               <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.5 0-3-.4-4.2-1.1L3 20l1.2-4.6A8.5 8.5 0 1 1 21 11.5Z" />
               </svg>
             </span>
           )}
         </div>
-        <div className="inbox-chat-body">
-
-          <div className="inbox-chat-name">{chat.displayName}</div>
-          <div className="inbox-chat-meta">
-            {showChannelPhone && <span className="inbox-chat-phone">{formatPhone(chipPhone)}</span>}
-
-            <div className={`inbox-chat-preview${chat.lastMessage?.fromMe ? ' outgoing' : ''}`}>{previewText}</div>
+        <div className="min-w-0 flex-1 space-y-2">
+          <div className="text-sm font-medium text-ink-900 truncate">{chat.displayName}</div>
+          <div className="flex items-center gap-2 min-w-0">
+            {showChannelPhone && <span className="text-[11px] text-muted-foreground font-mono tabular-nums">{formatPhone(chipPhone)}</span>}
+            <div className={cn('text-xs text-muted-foreground truncate', chat.lastMessage?.fromMe && 'text-orange-700')}>
+              {previewText}
+            </div>
           </div>
         </div>
-        <div className="inbox-chat-time" title={chat.lastMessage ? formatDateTime(chat.lastMessage.timestamp) : undefined}>
+        <div
+          className="text-[11px] text-muted-foreground font-mono tabular-nums shrink-0"
+          title={chat.lastMessage ? formatDateTime(chat.lastMessage.timestamp) : undefined}
+        >
           {formatTime(chat.lastMessage?.timestamp ?? 0)}
         </div>
         {unread > 0 && (
-          <div className="inbox-chat-unread" aria-hidden="true">
+          <div
+            className="bg-primary text-primary-foreground text-[11px] rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1 shrink-0"
+            aria-hidden="true"
+          >
             {unread > 99 ? '99+' : unread}
           </div>
         )}
         <span
-          className={`inbox-chat-favbtn${isFavorite ? ' is-on' : ''}`}
+          className={cn('flex-shrink-0 p-2 rounded-full text-ink-500 hover:bg-hover transition-colors', isFavorite && 'text-primary')}
           role="button"
           tabIndex={0}
           aria-label={isFavorite ? 'Desfavoritar conversa' : 'Favoritar conversa'}
@@ -196,7 +221,8 @@ const ChatPreview = memo(
       a.avatarUrl !== b.avatarUrl ||
       a.resolvedPhone !== b.resolvedPhone ||
       a.whatsappName !== b.whatsappName
-    ) return false;
+    )
+      return false;
     const la = a.lastMessage;
     const lb = b.lastMessage;
     if (!la || !lb) return la === lb;
@@ -353,8 +379,8 @@ export function UnifiedConversationList({
 
   if (loading && chats.length === 0) {
     return (
-      <div className="state-panel" role="status" style={{ padding: '32px 12px' }}>
-        <span className="button-spinner dark" aria-hidden="true" />
+      <div className="flex flex-col items-center justify-center text-center gap-3 py-12 px-4 border border-border rounded-lg bg-card" role="status" style={{ padding: '32px 12px' }}>
+        <span className="inline-block h-4 w-4 border-2 border-current rounded-full border-b-transparent animate-spin" aria-hidden="true" />
         <p>Carregando conversas…</p>
       </div>
     );
@@ -370,8 +396,8 @@ export function UnifiedConversationList({
   const searchActive = Boolean(searchQuery.trim());
   if (!loading && searchActive && chats.length === 0) {
     return (
-      <div className="inbox-empty state-panel empty-state" style={{ padding: '24px 12px' }}>
-        <span className="state-icon"><Icon name="chat" size={20} /></span>
+      <div className="flex flex-col items-center justify-center text-center gap-3 py-12 px-4 border border-border rounded-lg bg-card" style={{ padding: '24px 12px' }}>
+        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-muted text-muted-foreground"><Icon name="chat" size={20} /></span>
         <strong>{`Nenhum resultado para “${searchQuery}”`}</strong>
         <p>Todas as conversas deste canal aparecerão aqui.</p>
         {hasGroupsHidden && <p>Grupos não aparecem aqui.</p>}
@@ -382,20 +408,20 @@ export function UnifiedConversationList({
   if (!loading && chats.length === 0) {
     if (connections.length === 0) {
       return (
-        <div className="inbox-empty state-panel empty-state" style={{ padding: '24px 12px' }}>
-          <span className="state-icon"><Icon name="chat" size={20} /></span>
-          <strong>Nenhuma conexão encontrada</strong>
+        <div className="flex flex-col items-center justify-center text-center gap-3 py-12 px-4 border border-border rounded-lg bg-card" style={{ padding: '24px 12px' }}>
+        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-muted text-muted-foreground"><Icon name="chat" size={20} /></span>
+        <strong>Nenhuma conexão encontrada</strong>
           <p>Crie uma conexão em Conexões para começar a receber mensagens.</p>
-          <Link to="/conexoes" className="button button-primary button-compact">
-            Ir para Conexões
-          </Link>
+          <Button size="sm" asChild>
+  <Link to="/conexoes">Ir para Conexões</Link>
+</Button>
         </div>
       );
     }
     if (searchQuery) {
       return (
-        <div className="inbox-empty state-panel empty-state" style={{ padding: '24px 12px' }}>
-          <span className="state-icon"><Icon name="chat" size={20} /></span>
+        <div className="flex flex-col items-center justify-center text-center gap-3 py-12 px-4 border border-border rounded-lg bg-card" style={{ padding: '24px 12px' }}>
+          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-muted text-muted-foreground"><Icon name="chat" size={20} /></span>
           <strong>{`Nenhum resultado para “${searchQuery}”`}</strong>
           <p>Todas as conversas deste canal aparecerão aqui.</p>
           {hasGroupsHidden && <p>Grupos não aparecem aqui.</p>}
@@ -403,8 +429,8 @@ export function UnifiedConversationList({
       );
     }
     return (
-      <div className="inbox-empty state-panel empty-state" style={{ padding: '24px 12px' }}>
-        <span className="state-icon"><Icon name="chat" size={20} /></span>
+      <div className="flex flex-col items-center justify-center text-center gap-3 py-12 px-4 border border-border rounded-lg bg-card" style={{ padding: '24px 12px' }}>
+        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-muted text-muted-foreground"><Icon name="chat" size={20} /></span>
         <strong>Nenhuma conversa por aqui ainda</strong>
         <p>As conversas dos seus canais WhatsApp aparecerão aqui assim que houver mensagens.</p>
         {hasGroupsHidden && <p>Grupos não aparecem aqui.</p>}
@@ -413,12 +439,17 @@ export function UnifiedConversationList({
   }
 
   return (
-    <div className="inbox-chats-panel" role="tabpanel" id="inbox-tabpanel" aria-labelledby={activeConnectionId === null ? 'inbox-tab-all' : `inbox-tab-${activeConnectionId}`}>
+    <div
+      className="flex-1 min-h-0 flex flex-col overflow-hidden"
+      role="tabpanel"
+      id="inbox-tabpanel"
+      aria-labelledby={activeConnectionId === null ? 'inbox-tab-all' : `inbox-tab-${activeConnectionId}`}
+      aria-label={`Conversas do canal ${activeConnectionId === null ? 'Todas as conversas' : connectionMap.get(activeConnectionId)?.name ?? ''}`.trim()}
+    >
       <h2 className="sr-only">Conversas</h2>
       <div
         ref={scrollRef}
-        className="inbox-chats"
-        aria-label={`Conversas do canal ${activeConnectionId === null ? 'Todas as conversas' : connectionMap.get(activeConnectionId)?.name ?? ''}`.trim()}
+        className="flex-1 min-h-0 flex-col overflow-y-auto overflow-x-hidden"
         onScroll={(event) => {
           setScrollTop(event.currentTarget.scrollTop);
           setViewportHeight(event.currentTarget.clientHeight || 600);
@@ -428,8 +459,8 @@ export function UnifiedConversationList({
         }}
       >
         {individualChats.length === 0 ? (
-          <div className="inbox-empty state-panel empty-state" style={{ padding: '24px 12px' }}>
-            <span className="state-icon"><Icon name="chat" size={20} /></span>
+          <div className="flex flex-col items-center justify-center text-center gap-3 py-12 px-4 border border-border rounded-lg bg-card" style={{ padding: '24px 12px' }}>
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-muted text-muted-foreground"><Icon name="chat" size={20} /></span>
             <strong>{emptyFilterLabel ?? 'Nenhuma conversa aqui'}</strong>
             <p>
               {filter === 'unread'
@@ -442,7 +473,7 @@ export function UnifiedConversationList({
             </p>
           </div>
         ) : virtualized ? (
-          <div className="inbox-chats-virtual" style={{ height: individualChats.length * ROW_HEIGHT }}>
+          <div style={{ height: individualChats.length * ROW_HEIGHT }}>
             <div style={{ transform: `translateY(${startIndex * ROW_HEIGHT}px)` }}>
               {visibleChats.map((chat) => {
                 const connection = chat.connectionId ? connectionMap.get(chat.connectionId) : connectionForChats;
@@ -486,9 +517,9 @@ export function UnifiedConversationList({
             );
           })
         )}
-        <div ref={sentinelRef} className="inbox-scroll-sentinel" aria-hidden="true" />
+        <div ref={sentinelRef} className="h-[1px] w-full" aria-hidden="true" />
         {hasMore && individualChats.length > 0 && (
-          <div className="inbox-load-more" role="status" aria-live="polite">
+          <div role="status" aria-live="polite">
             {loading ? 'Carregando conversas…' : 'Desça para carregar mais conversas'}
           </div>
         )}

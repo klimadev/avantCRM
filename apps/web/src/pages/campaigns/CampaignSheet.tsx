@@ -70,22 +70,22 @@ export function CampaignSheet({
   };
 
   return createPortal(
-    <div className="campaign-sheet-root">
-      <div className="campaign-sheet-scrim" aria-hidden="true" onClick={requestClose} />
+    <div className="fixed inset-0 z-50 flex items-end">
+      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" aria-hidden="true" onClick={requestClose} />
       <section
         ref={panelRef}
-        className={`campaign-sheet-panel${size === 'sm' ? ' is-sm' : ''}`}
+        className={`fixed bottom-0 left-0 right-0 z-50 bg-card border-t border-border rounded-t-2xl shadow-xl transition-transform duration-300 ease-out ${size === 'sm' ? 'max-h-[60vh]' : 'max-h-[80vh]'}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby={ariaLabel ? undefined : titleId}
         aria-label={ariaLabel}
         data-testid={`campaign-sheet-${size}`}
       >
-        <div className="campaign-sheet-handle" aria-hidden="true" />
-        <header className="campaign-sheet-head">
+        <div className="hidden mx-auto mt-2.5 mb-0.5 w-[44px] h-[5px] rounded-full bg-border-strong shrink-0" aria-hidden="true" />
+        <header className="border-b border-muted/20 px-5 py-4 flex items-start justify-between gap-3 shrink-0">
           <div>
-            <h2 id={titleId} className="campaign-sheet-title">{title}</h2>
-            {subtitle && <p className="campaign-sheet-sub">{subtitle}</p>}
+            <h2 id={titleId} className="text-lg font-bold tracking-tight">{title}</h2>
+            {subtitle && <p className="mt-0.5 text-xs text-ink-500 [overflow-wrap:anywhere]">{subtitle}</p>}
           </div>
           <button
             type="button"
@@ -97,9 +97,9 @@ export function CampaignSheet({
             <Icon name="close" size={18} aria-hidden="true" />
           </button>
         </header>
-        <div className="campaign-sheet-body">{children}</div>
+        <div className="flex-1 min-h-0 overflow-y-auto p-5 grid content-start gap-4 overscroll-contain">{children}</div>
         {beforeFooter}
-        {footer && <footer className="campaign-sheet-foot">{footer}</footer>}
+        {footer && <footer className="px-5 py-3 border-t border-muted/20 bg-card flex items-center justify-between gap-3 shrink-0 flex-wrap">{footer}</footer>}
       </section>
     </div>,
     document.body,

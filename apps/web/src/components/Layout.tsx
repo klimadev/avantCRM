@@ -11,7 +11,6 @@ import { ReleaseAnnouncement } from './shell/ReleaseAnnouncement';
 import { TaskDock } from './shell/TaskDock';
 import { useReleases } from '../releases/releases-context';
 import { formatDataScope } from '../lib/format';
-import '../styles/shell.css';
 
 const pageTitles: Record<string, string> = {
   '/dashboard': 'Dashboard',
@@ -137,12 +136,13 @@ export function AppLayout() {
   }
 
   return (
-    <div className="app-canvas" data-releases-ready={!releasesLoading}>
-      <div className={`app-frame${menuOpen ? ' has-menu-open' : ''}`}>
-        {menuOpen && <button type="button" className="rail-scrim" aria-label="Fechar navegação" onClick={() => setMenuOpen(false)} />}
+    <div className="min-h-screen bg-background" data-releases-ready={!releasesLoading}>
+      <div className="flex h-screen">
+        {menuOpen && <button type="button" className="fixed inset-0 bg-black/40 z-40 lg:hidden" aria-label="Fechar navegação" onClick={() => setMenuOpen(false)} />}
         <Rail
           user={user}
           collapsed={railCollapsed}
+          mobileOpen={menuOpen}
           onToggle={toggleRail}
           onOpenMenu={() => setMenuOpen(false)}
           onOpenCommand={() => setCommandOpen(true)}
@@ -150,26 +150,26 @@ export function AppLayout() {
           loggingOut={loggingOut}
           unreadReleases={releaseFeed?.unreadCount ?? 0}
         />
-        <div className="workspace">
-          <header className="topbar">
-            <div className="topbar-left">
+        <div className="flex-1 flex flex-col overflow-hidden min-w-0">
+          <header className="flex h-14 items-center justify-between border-b border-border px-4 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
+            <div className="flex items-center gap-3">
               <button
                 type="button"
-                className="mobile-menu-btn"
+                className="lg:hidden p-2 rounded-md hover:bg-accent/10"
                 aria-label="Abrir navegação"
                 aria-expanded={menuOpen}
                 onClick={() => setMenuOpen(true)}
               >
                 <Icon name="menu" size={18} />
               </button>
-              <div className="topbar-title-group">
-                <h1 className="topbar-title">{pageTitle}</h1>
-                {pageSubtitle && <span className="topbar-sub">{pageSubtitle}</span>}
+              <div className="flex flex-col">
+                <h1 className="text-sm font-semibold text-foreground">{pageTitle}</h1>
+                {pageSubtitle && <span className="text-xs text-muted-foreground">{pageSubtitle}</span>}
               </div>
             </div>
-            <div className="topbar-right">
+            <div className="flex items-center gap-3">
               <span
-                className="scope-pill"
+                className="px-2 py-0.5 text-xs font-medium bg-accent/10 text-accent-foreground scope-pill rounded-full"
                 title={scopeTooltips[user.role.dataScope]}
                 aria-label={scopeTooltips[user.role.dataScope]}
                 data-testid="scope-pill"
@@ -177,46 +177,47 @@ export function AppLayout() {
                 {formatDataScope(user.role.dataScope)}
               </span>
               {pageAction}
+              <div className="hidden lg:flex items-center gap-2">
+                {canTasks && <TaskDock />}
+                <NotificationsBell />
+                <span data-testid="account-menu-anchor">
+                  <div className="relative">
+                    <button className="flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-accent/10" type="button" aria-expanded={userOpen} onClick={() => setUserOpen((open) => !open)}>
+                      <span className="h-7 w-7 rounded-full text-xs font-medium flex items-center justify-center" style={{ backgroundColor: user.color }}>{user.initials}</span>
+                      <span>{user.name.split(' ')[0]}</span>
+                      <Icon name="chevron-down" size={12} />
+                    </button>
+                    {userOpen && (
+                      <>
+                        <button className="fixed inset-0 z-40" type="button" aria-label="Fechar menu da conta" onClick={() => setUserOpen(false)} />
+                        <section className="absolute right-0 top-full mt-2 w-56 rounded-lg border border-border bg-popover p-3 shadow-lg z-50 flex flex-col gap-1">
+                          <div>
+                            <strong className="text-sm font-semibold text-foreground">{user.name}</strong>
+                            <span className="text-xs text-muted-foreground">{user.email}</span>
+                            <small className="text-xs text-muted-foreground">{user.role.name} · {formatDataScope(user.role.dataScope)}</small>
+                            <small className="text-xs text-muted-foreground">{releasesLoading ? 'Verificando versão…' : releaseFeed ? `Versão ${releaseFeed.currentVersion}` : 'Versão indisponível'}</small>
+                          </div>
+                        </section>
+                      </>
+                    )}
+                  </div>
+                </span>
+              </div>
+              <div className="lg:hidden"><NotificationsBell /></div>
             </div>
           </header>
-          {/* Utilidades fora do protótipo (timer/sino/conta): montadas
-              mas fora da vista — a função continua viva. */}
-          <div className="shell-utilities-hidden" aria-hidden="true">
-            {canTasks && <TaskDock />}
-            <NotificationsBell />
-            <span data-testid="account-menu-anchor">
-              <button className="shell-user-trigger" type="button" aria-expanded={userOpen} onClick={() => setUserOpen((open) => !open)}>
-                <span className="avatar avatar-small" style={{ backgroundColor: user.color }}>{user.initials}</span>
-                <span>{user.name.split(' ')[0]}</span>
-                <Icon name="chevron-down" size={12} />
-              </button>
-              {userOpen && (
-                <>
-                  <button className="shell-popover-scrim" type="button" aria-label="Fechar menu da conta" onClick={() => setUserOpen(false)} />
-                  <section className="shell-popover shell-user-menu">
-                    <div>
-                      <strong>{user.name}</strong>
-                      <span>{user.email}</span>
-                      <small>{user.role.name} · {formatDataScope(user.role.dataScope)}</small>
-                      <small className="shell-user-version">{releasesLoading ? 'Verificando versão…' : releaseFeed ? `Versão ${releaseFeed.currentVersion}` : 'Versão indisponível'}</small>
-                    </div>
-                  </section>
-                </>
-              )}
-            </span>
-          </div>
-          {logoutError && <p className="shell-error-banner" role="alert">{logoutError}</p>}
+          {logoutError && <p className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2 bg-destructive text-destructive-foreground rounded-lg shadow-lg" role="alert">{logoutError}</p>}
           {user.impersonatedTenantId && (
-            <section className="shell-impersonation" aria-label="Impersonação ativa">
+            <section className="fixed bottom-4 left-4 right-4 md:left-auto md:right-4 md:w-96 z-50 flex items-center gap-2 p-3 bg-warning text-warning-foreground rounded-lg border shadow-lg" aria-label="Impersonação ativa">
               <Icon name="eye" size={16} />
               <span>Você está visualizando uma empresa cliente em modo de impersonação.</span>
-              <button className="button button-secondary button-compact" type="button" disabled={leavingImpersonation} onClick={() => { void stopImpersonation(); }}>
+              <button className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium bg-secondary text-secondary-foreground rounded-md hover:bg-secondary/80" type="button" disabled={leavingImpersonation} onClick={() => { void stopImpersonation(); }}>
                 {leavingImpersonation ? 'Saindo…' : 'Encerrar impersonação'}
               </button>
             </section>
           )}
           <PageHeaderContext.Provider value={setHeaderOverride}>
-            <main className="page-content" id="main-content"><Outlet /></main>
+            <main className="flex-1 min-h-0 overflow-auto p-4 lg:p-6 min-w-0 w-full" id="main-content"><Outlet /></main>
           </PageHeaderContext.Provider>
         </div>
       </div>

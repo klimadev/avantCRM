@@ -1,4 +1,4 @@
-import { useMemo, useRef, type CSSProperties } from 'react';
+import { useMemo, useRef } from 'react';
 import { Icon } from './Icon';
 import { formatPhone } from '../lib/format';
 import type { ChannelConnectionDto, UserDto, UnifiedConversationDto } from '@avantcrm/contracts';
@@ -80,7 +80,7 @@ export function ChannelSwitcher({
   return (
     <div
       ref={rootRef}
-      className="inbox-channel-switcher"
+      className="flex flex-wrap gap-2 items-center"
       role="tablist"
       aria-label="Canais de conversa"
       onKeyDown={handleKeyDown}
@@ -94,7 +94,7 @@ export function ChannelSwitcher({
           aria-controls="inbox-tabpanel"
           tabIndex={activeConnectionId === null ? 0 : -1}
           onClick={() => handleChipClick(null)}
-          className={`inbox-chip inbox-chip-all ${activeConnectionId === null ? 'is-active' : ''}`}
+          className={`flex h-8 items-center gap-2 rounded-full border px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${activeConnectionId === null ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-muted-foreground hover:bg-hover'}`}
           data-testid="channel-chip-all"
           aria-label={
             unreadCount > 0
@@ -105,7 +105,7 @@ export function ChannelSwitcher({
           <Icon name="chat" size={16} aria-hidden="true" />
           <span>Todas as conversas</span>
           {unreadCount > 0 && (
-            <span className="inbox-badge" aria-hidden="true">
+            <span className={`inbox-badge flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-bold tabular-nums ${activeConnectionId === null ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-accent text-accent-foreground'}`} aria-hidden="true">
               {unreadCount > 99 ? '99+' : unreadCount}
             </span>
           )}
@@ -121,16 +121,15 @@ export function ChannelSwitcher({
           aria-controls="inbox-tabpanel"
           tabIndex={activeConnectionId === conn.id ? 0 : -1}
           onClick={() => handleChipClick(conn.id)}
-          className={`inbox-chip ${activeConnectionId === conn.id ? 'is-active' : ''}`}
-          style={{ '--conn-color': conn.color } as CSSProperties}
+          className={`flex h-8 items-center gap-2 rounded-full border px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${activeConnectionId === conn.id ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-muted-foreground hover:bg-hover'}`}
           data-testid={`channel-chip-${conn.id}`}
         >
-          <span className="inbox-chip-dot" style={{ backgroundColor: conn.color }} aria-hidden="true" />
-          <span className="inbox-chip-label">{conn.name}{conn.phone ? ` · ${formatPhone(conn.phone)}` : ''}</span>
+          <span className="h-2 w-2 rounded-full" style={{ backgroundColor: conn.color }} aria-hidden="true" />
+          <span className="text-sm">{conn.name}{conn.phone ? ` · ${formatPhone(conn.phone)}` : ''}</span>
           {(() => {
             const n = getUnreadCount(chats, conn.id);
             return n > 0 ? (
-              <span className="inbox-badge" aria-hidden="true">{n > 99 ? '99+' : n}</span>
+              <span className={`inbox-badge flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-bold tabular-nums ${activeConnectionId === conn.id ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-accent text-accent-foreground'}`} aria-hidden="true">{n > 99 ? '99+' : n}</span>
             ) : null;
           })()}
         </button>

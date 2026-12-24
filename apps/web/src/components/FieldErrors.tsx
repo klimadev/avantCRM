@@ -10,9 +10,9 @@ export function validateForm<T>(schema: Parameters<typeof validateWithSchema<T>>
   return { fieldErrors: result.fieldErrors, message: result.message };
 }
 
-/** Linha de erro por campo (`.field-error` de styles.css). */
+/** Linha de erro por campo. */
 export function FieldError({ errors, field }: { errors: Record<string, string>; field: string }) {
   const message = errors[field];
   if (!message) return null;
-  return <span className="field-error" role="alert">{message}</span>;
+  return <span className="text-destructive text-xs font-medium" role="alert">{message}</span>;
 }

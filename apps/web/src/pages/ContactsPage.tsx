@@ -8,24 +8,38 @@ import { useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { CompanyFormModal } from '../components/base/CompanyFormModal';
 import { ProductFormModal } from '../components/base/ProductFormModal';
-import { Sheet } from '../components/Sheet';
 import { ErrorState, LoadingSkeleton } from '../components/Ui';
 import { useAuth } from '../auth/auth-context';
+import { usePageHeader } from '../components/shell/page-header-context';
 import { apiRequest, errorMessage } from '../lib/api';
 
 import { ContactDetail } from './contacts/ContactDetail';
 import { CompanyEditSheet } from './contacts/CompanyEditSheet';
 import { ContactCreateSheet } from './contacts/ContactCreateSheet';
 import { ContactsList, digits, docOf } from './contacts/ContactsList';
-import '../styles/contacts.css';
+
+import { Button } from '../components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '../components/ui/dialog';
+import { Input } from '../components/ui/input';
+import { Badge } from '../components/ui/badge';
+import { Avatar, AvatarFallback } from '../components/ui/avatar';
 
 /* ── Contatos fiel à imagem do protótipo Noite ────────────────────────────
    Pagehead "Contatos · N / Quem precisa de retorno, quem está quente e o
-   que vem a seguir." + CTA · views com indicador deslizante · busca/
-   filtros/popover em português · grade Etapa/Último/Follow-up/Resp com
-   dados reais (profile.deals, lastTouch, nextFollowUp) · split-view.
-   Seções Empresas/Produtos seguem acessíveis via rail (sistema) e deep
-   links legados (?secao=), mas NÃO ocupam aba na página: a imagem manda. */
+   que vem a seguir." + CTA (topbar via usePageHeader) · views com
+   indicador deslizante · busca/filtros/popover em português · grade
+   Etapa/Último/Follow-up/Resp com dados reais (profile.deals, lastTouch,
+   nextFollowUp) · split-view. Seções Empresas/Produtos seguem acessíveis
+   via rail (sistema) e deep links legados (?secao=), mas NÃO ocupam aba na
+   página: a imagem manda. A página agora é composta sobre shadcn/ui +
+   Radix + Tailwind v4 (components/ui); contacts.css foi removida. */
 type Section = 'pessoas' | 'empresas' | 'produtos';
 
 function companyDocText(company: CompanyDto): string {
@@ -62,6 +76,9 @@ export function ContactsPage() {
   const section: Section = rawSection === 'empresas' || rawSection === 'produtos' ? rawSection : 'pessoas';
   const deepLink = useMemo(() => ({ create: searchParams.get('create'), contato: searchParams.get('contato') }), [searchParams]);
 
+  const canCreate = user?.role.permissions.includes('vendas.create') ?? false;
+  const canDelete = user?.role.permissions.includes('vendas.archive') ?? false;
+
   const [contacts, setContacts] = useState<ContactDto[] | null>(null);
   const [companies, setCompanies] = useState<CompanyDto[]>([]);
   const [deals, setDeals] = useState<DealDto[]>([]);
@@ -74,6 +91,7 @@ export function ContactsPage() {
   const [attempt, setAttempt] = useState(0);
 
   const [query, setQuery] = useState('');
+
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
   const [draft, setDraft] = useState<Filters | null>(null);
   const [fpQ, setFpQ] = useState('');
@@ -95,6 +113,10 @@ export function ContactsPage() {
   const [confirmDelete, setConfirmDelete] = useState<ContactDto[] | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<number | undefined>(undefined);
+
+  usePageHeader({
+    subtitle: 'Quem precisa de retorno, quem está quente e o que vem a seguir.',
+  });
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -236,9 +258,6 @@ export function ContactsPage() {
   const draftActiveCount = draft ? FILTER_GROUPS.filter((g) => isFilterSet(draft, g.key)).length : 0;
   const draftDirty = draft !== null && FILTER_GROUPS.some((g) => draft[g.key] !== filters[g.key]);
 
-  const canCreate = user?.role.permissions.includes('vendas.create') ?? false;
-  const canDelete = user?.role.permissions.includes('vendas.archive') ?? false;
-
   const recordTouch = useCallback(async (contact: ContactDto, channel: TouchChannel) => {
     try {
       await apiRequest<void>(`/api/contacts/${encodeURIComponent(contact.id)}/touches`, { method: 'POST', body: { channel } });
@@ -303,7 +322,6 @@ export function ContactsPage() {
   }, [products, productQuery]);
 
   const openCompanyPeople = useCallback((company: CompanyDto) => {
-    setFilters((prev) => ({ ...prev, ownerId: prev.ownerId }));
     const next = new URLSearchParams(searchParams);
     next.delete('secao');
     setSearchParams(next, { replace: true });
@@ -324,14 +342,142 @@ export function ContactsPage() {
   if (loading && !contacts) return <LoadingSkeleton variant="table" />;
   if (error && !contacts) return <ErrorState message={error} onRetry={reload} />;
 
-  return (
-    <div className="contacts-page">
-      <header className="pagehead">
-        {canCreate && section === 'pessoas' && <button type="button" className="btn btn-primary" onClick={() => setCreateOpen(true)}><Icon name="plus" size={16} />Novo contato</button>}
-        {canCreate && section === 'empresas' && <button type="button" className="btn btn-primary" onClick={() => setCompanyOpen(true)}><Icon name="plus" size={16} />Nova empresa</button>}
-        {canCreate && section === 'produtos' && <button type="button" className="btn btn-primary" onClick={() => setProductEditor({ product: null })}><Icon name="plus" size={16} />Novo produto</button>}
-      </header>
+  const chipList = (
+    <div className="flex flex-wrap gap-2" aria-label="Filtros ativos">
+      {chips.map((chip) => (
+        <span key={chip.label} className="inline-flex items-center gap-2 rounded-full border border-border bg-muted px-3 py-1 text-[12px] font-medium text-muted-foreground">
+          <span>{chip.label}</span>
+          <button type="button" onClick={chip.clear} aria-label={`Remover filtro ${chip.label}`} className="w-5 h-5 rounded-full flex items-center justify-center text-muted-foreground hover:bg-accent/50">
+            <Icon name="close" size={12} aria-hidden="true" />
+          </button>
+        </span>
+      ))}
+      <button type="button" onClick={clearAll} className="text-[12px] font-medium text-muted-foreground underline-offset-4 hover:underline px-1">Limpar filtros</button>
+    </div>
+  );
 
+  const filterPanel = draft && (
+    <div ref={panelRef} id="contacts-filter-panel" className="absolute z-50 mt-2 w-[340px] max-w-[calc(100vw-24px)] max-h-[calc(100dvh-260px)] overflow-y-auto border border-border rounded-xl bg-background shadow-lg flex flex-col" role="dialog" aria-label="Filtros">
+      <div className="flex items-center justify-between gap-2 p-3 border-b border-border bg-background">
+        <span className="font-semibold text-sm text-foreground">Filtros</span>
+        {draftActiveCount > 0 && (
+          <Button variant="outline" size="sm" className="px-2" onClick={() => setDraft(EMPTY_FILTERS)} title="Limpar filtros do rascunho" aria-label="Limpar filtros do rascunho">
+            <span className="tabular-nums text-xs">{draftActiveCount}</span> <Icon name="close" size={11} aria-hidden="true" />
+          </Button>
+        )}
+        <Button variant="ghost" size="sm" className="p-1" aria-label="Fechar filtros" onClick={closePanel}>
+          <Icon name="close" size={15} aria-hidden="true" />
+        </Button>
+      </div>
+      <div className="p-3">
+        <div className="relative">
+          <Icon name="search" size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          <Input
+            type="search"
+            value={fpQ}
+            onChange={(e) => setFpQ(e.target.value)}
+            placeholder="Buscar atributos…"
+            aria-label="Buscar atributos"
+            className="pl-10"
+          />
+        </div>
+      </div>
+      <div className="p-3 space-y-1 border-t border-border">
+        {FILTER_GROUPS.map((group) => {
+          const options = groupOptionsFor(group.key).filter((o) => o.label.toLocaleLowerCase('pt-BR').includes(fpQ.trim().toLocaleLowerCase('pt-BR')));
+          const collapsed = collapsedGroups.has(group.key);
+          return (
+            <div key={group.key} className="border-b border-border last:border-0">
+              <div className="flex items-center justify-between gap-2">
+                <Button variant="ghost" className="flex w-full items-center gap-2 text-sm font-semibold text-foreground text-left px-0 py-2" aria-expanded={!collapsed} onClick={() => toggleGroup(group.key)}>
+                  {group.label}
+                  <Icon name="chevron-down" size={14} className={`ml-auto ${collapsed ? '' : 'rotate-180'}`} aria-hidden="true" />
+                </Button>
+                {isFilterSet(draft, group.key) && (
+                  <Button variant="outline" size="sm" className="px-2" aria-label={`Limpar filtro ${group.label}`} onClick={() => setDraft((prev) => (prev ? { ...prev, [group.key]: group.key === 'hasDeal' ? '' : '' } : prev))}>
+                    <Icon name="close" size={11} aria-hidden="true" /> <span className="hidden sm:inline">Limpar</span>
+                  </Button>
+                )}
+              </div>
+              {!collapsed && (
+                <div role="radiogroup" aria-label={group.label} className="p-2 space-y-1">
+                  {options.map((option) => {
+                    const checked = draft[group.key] === option.value;
+                    return (
+                      <label key={option.value || '__all__'} className="flex items-center gap-3 rounded-lg border border-transparent p-2 text-sm cursor-pointer select-none hover:bg-accent/50 hover:text-foreground transition-colors">
+                        <input
+                          type="radio"
+                          checked={checked}
+                          name={`contacts-filter-${group.key}`}
+                          onChange={() => setDraft((prev) => (prev ? { ...prev, [group.key]: option.value } : prev))}
+                          className={`w-4 h-4 shrink-0 rounded-full border-2 text-primary ${checked ? 'border-primary bg-primary' : 'border-input'}`}
+                        />
+                        <span className="flex-1 truncate">{option.label}</span>
+                        <span className="text-[12px] tabular-nums text-muted-foreground">{optionCount(panelBase, group.key, option.value)}</span>
+                      </label>
+                    );
+                  })}
+                  {options.length === 0 && <p className="text-sm text-muted-foreground px-2">Nenhum atributo encontrado.</p>}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <div className="border-t border-border p-3 flex justify-end gap-2 bg-background/50">
+        <Button variant="outline" size="sm" onClick={() => setDraft(EMPTY_FILTERS)}>Limpar</Button>
+        <Button size="sm" disabled={!draftDirty} onClick={applyDraft}>Aplicar</Button>
+      </div>
+    </div>
+  );
+
+  const toolbarSlot = (
+    <div className="flex items-center gap-3 flex-wrap min-w-0">
+      <div className="flex-1 min-w-[260px] relative">
+        <Icon name="search" size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+        <Input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Buscar por nome, telefone, e-mail ou CPF…"
+          aria-label="Buscar contatos"
+          className="pl-10"
+        />
+      </div>
+      <div className="relative inline-block shrink-0">
+        <Button ref={filtersBtnRef} variant="outline" size="sm" onClick={() => { if (draft) closePanel(); else openFilters(); }}
+          aria-haspopup="true" aria-expanded={draft !== null} aria-controls="contacts-filter-panel"
+          aria-label={chips.length > 0 ? `Filtros (${chips.length} ativos)` : 'Filtros'}>
+          <Icon name="filter" size={15} aria-hidden="true" />
+          <span>Filtros</span>
+          {chips.length > 0 && <Badge variant="outline" className="ml-2 hidden md:inline-block">{chips.length}</Badge>}
+        </Button>
+        {filterPanel}
+      </div>
+      {chips.length > 0 && chipList}
+      {error && contacts &&         <div className="flex items-center gap-[7px] p-2 px-2.5 text-danger bg-danger-bg border border-danger-border rounded-lg text-[11px] flex-wrap" role="alert">{error}</div>}
+    </div>
+  );
+
+  return (
+    <div className="flex flex-col min-w-0 min-h-0 h-full gap-0 p-4 sm:p-6">
+      <header className="flex items-center justify-between gap-3 px-4 py-3">
+        {canCreate && section === 'pessoas' && (
+          <Button onClick={() => setCreateOpen(true)}>
+            <Icon name="plus" size={15} aria-hidden="true" /> Novo contato
+          </Button>
+        )}
+        {canCreate && section === 'empresas' && (
+          <Button onClick={() => setCompanyOpen(true)}>
+            <Icon name="plus" size={15} aria-hidden="true" /> Nova empresa
+          </Button>
+        )}
+        {canCreate && section === 'produtos' && (
+          <Button onClick={() => setProductEditor({ product: null })}>
+            <Icon name="plus" size={15} aria-hidden="true" /> Novo produto
+          </Button>
+        )}
+      </header>
       {section === 'pessoas' && (
         <>
           <ContactsList
@@ -371,214 +517,146 @@ export function ContactsPage() {
                 onRecordTouch={recordTouch}
               />
             ) : null}
-            toolbarSlot={(
-          <>
-            <div className="toolbar">
-              <label className="search field-control">
-                <Icon name="search" size={16} />
-                <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar por nome, telefone, e-mail ou CPF…" aria-label="Buscar contatos" />
-              </label>
-              <span className="filters-anchor">
-                <button ref={filtersBtnRef} type="button"
-                  className={`btn-filters${chips.length > 0 ? ' has-active' : ''}${draft ? ' is-open' : ''}`}
-                  onClick={() => { if (draft) closePanel(); else openFilters(); }}
-                  aria-haspopup="true" aria-expanded={draft !== null} aria-controls="contacts-filter-panel"
-                  aria-label={chips.length > 0 ? `Filtros (${chips.length} ativos)` : 'Filtros'}>
-                  <Icon name="filter" size={16} /><span>Filtros</span>
-                  {chips.length > 0 && <span className="fb-badge tabular-nums" aria-hidden="true">{chips.length}</span>}
-                </button>
-                {draft && (
-                  <div ref={panelRef} id="contacts-filter-panel" className="filter-panel" role="dialog" aria-label="Filtros">
-                    <div className="fp-head">
-                      <span className="fp-title">Filtros
-                        {draftActiveCount > 0 && (
-                          <button type="button" className="fp-count-pill tabular-nums" title="Limpar filtros" aria-label="Limpar filtros do rascunho" onClick={() => setDraft(EMPTY_FILTERS)}>
-                            <span>{draftActiveCount}</span><Icon name="close" size={11} />
-                          </button>
-                        )}
-                      </span>
-                      <button type="button" className="fp-iconbtn" aria-label="Fechar filtros" onClick={closePanel}><Icon name="close" size={15} /></button>
-                    </div>
-                    <div className="fp-searchwrap">
-                      <label className="search field-control fp-search">
-                        <Icon name="search" size={16} />
-                        <input type="search" value={fpQ} onChange={(e) => setFpQ(e.target.value)} placeholder="Buscar atributos…" aria-label="Buscar atributos" />
-                      </label>
-                    </div>
-                    <div className="fp-body">
-                      {FILTER_GROUPS.map((group) => {
-                        const options = groupOptionsFor(group.key).filter((o) => o.label.toLocaleLowerCase('pt-BR').includes(fpQ.trim().toLocaleLowerCase('pt-BR')));
-                        const collapsed = collapsedGroups.has(group.key);
-                        return (
-                          <div key={group.key} className={`fgroup2${collapsed ? ' is-collapsed' : ''}`}>
-                            <div className="fg-headrow">
-                              <button type="button" className="fg-toggle" aria-expanded={!collapsed} onClick={() => toggleGroup(group.key)}>
-                                <span>{group.label}</span>
-                                <span className="fg-chev" aria-hidden="true"><Icon name="chevron-down" size={15} /></span>
-                              </button>
-                              {isFilterSet(draft, group.key) && (
-                                <button type="button" className="fg-clearpill tabular-nums" aria-label={`Limpar filtro ${group.label}`}
-                                  onClick={() => setDraft((prev) => (prev ? { ...prev, [group.key]: group.key === 'hasDeal' ? '' : '' } : prev))}>
-                                  <Icon name="close" size={11} />Limpar
-                                </button>
-                              )}
-                            </div>
-                            {!collapsed && (
-                              <div className="fg-body" role="radiogroup" aria-label={group.label}>
-                                {options.map((option) => {
-                                  const checked = draft[group.key] === option.value;
-                                  return (
-                                    <label key={option.value || '__all__'} className={`fp-opt${checked ? ' is-checked' : ''}`}>
-                                      <input type="radio" className="fp-radio" name={`contacts-filter-${group.key}`} checked={checked}
-                                        onChange={() => setDraft((prev) => (prev ? { ...prev, [group.key]: option.value } : prev))} />
-                                      <span className="fp-olabel">{option.label}</span>
-                                      <span className="fp-ocount tabular-nums">{optionCount(panelBase, group.key, option.value)}</span>
-                                    </label>
-                                  );
-                                })}
-                                {options.length === 0 && <p className="fp-noopt">Nenhum atributo encontrado.</p>}
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                    <div className="fp-foot">
-                      <button type="button" className="btn btn-ghost" onClick={() => setDraft(EMPTY_FILTERS)}>Limpar</button>
-                      <button type="button" className="btn btn-ink" disabled={!draftDirty} onClick={applyDraft}>Aplicar</button>
-                    </div>
-                  </div>
-                )}
-              </span>
-            </div>
-            {chips.length > 0 && (
-              <div className="chips has" aria-label="Filtros ativos">
-                {chips.map((chip) => (
-                  <span key={chip.label} className="chip">
-                    <span>{chip.label}</span>
-                    <button type="button" onClick={chip.clear} aria-label={`Remover filtro ${chip.label}`}><Icon name="close" size={12} /></button>
-                  </span>
-                ))}
-                <button type="button" className="clear-link" onClick={clearAll}>Limpar filtros</button>
-              </div>
-            )}
-            {error && contacts && <div className="inline-error" role="alert">{error}</div>}
-          </>
-            )}
+            toolbarSlot={toolbarSlot}
           />
         </>
       )}
 
       {section === 'empresas' && (
-        <div className="section-body">
-          <div className="catalog-toolbar">
-            <label className="search field-control catalog-search">
-              <Icon name="search" size={16} />
-              <input type="search" value={companyQuery} onChange={(e) => setCompanyQuery(e.target.value)} placeholder="Buscar por razão social, segmento ou CPF/CNPJ…" aria-label="Buscar empresas" />
-            </label>
-            <span className="result-count tabular-nums" aria-live="polite">{filteredCompanies.length} empresa{filteredCompanies.length === 1 ? '' : 's'}</span>
+        <div className="flex flex-col min-h-0">
+          <div className="flex items-center gap-3 flex-wrap pb-2">
+            <div className="flex-1 min-w-[260px] relative">
+              <Icon name="search" size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+              <Input
+                type="search"
+                value={companyQuery}
+                onChange={(e) => setCompanyQuery(e.target.value)}
+                placeholder="Buscar por razão social, segmento ou CPF/CNPJ…"
+                aria-label="Buscar empresas"
+                className="pl-10"
+              />
+            </div>
+            <span className="text-sm text-muted-foreground tabular-nums whitespace-nowrap">{filteredCompanies.length} empresa{filteredCompanies.length === 1 ? '' : 's'}</span>
           </div>
-          {mutationError && <div className="inline-error" role="alert">{mutationError}<button type="button" onClick={() => setMutationError(null)}>Fechar</button></div>}
+          {mutationError &&         <div className="mb-2 flex items-center gap-[7px] p-2 px-2.5 text-danger bg-danger-bg border border-danger-border rounded-lg text-[11px] flex-wrap" role="alert">{mutationError}<button type="button" onClick={() => setMutationError(null)}>Fechar</button></div>}
           {!companies.length ? (
-            <div className="empty">
-              <p className="et">Nenhuma empresa cadastrada</p>
-              <p>Cadastre uma empresa (PJ com CNPJ ou PF autônomo) para vincular pessoas e negócios. Pessoas físicas sem empresa também podem ser cadastradas direto nos Contatos.</p>
-              {canCreate && <div className="empty-actions"><button type="button" className="btn btn-primary" onClick={() => setCompanyOpen(true)}><Icon name="plus" size={16} />Nova empresa</button></div>}
+            <div className="flex flex-col items-center justify-center pt-16 text-center">
+              <p className="font-semibold text-sm text-foreground">Nenhuma empresa cadastrada</p>
+              <p className="text-sm text-muted-foreground max-w-[52ch]">Cadastre uma empresa (PJ com CNPJ ou PF autônomo) para vincular pessoas e negócios. Pessoas físicas sem empresa também podem ser cadastradas direto nos Contatos.</p>
+              {canCreate && <div className="mt-6"><Button onClick={() => setCompanyOpen(true)}><Icon name="plus" size={15} aria-hidden="true" /> Nova empresa</Button></div>}
             </div>
           ) : !filteredCompanies.length ? (
-            <div className="empty">
-              <p className="et">Nenhuma empresa bate com esta busca</p>
-              <p>Ajuste a busca para encontrar outra empresa.</p>
-              <div className="empty-actions"><button type="button" className="btn btn-primary" onClick={() => setCompanyQuery('')}>Limpar busca</button></div>
+            <div className="flex flex-col items-center justify-center pt-16 text-center">
+              <p className="font-semibold text-sm text-foreground">Nenhuma empresa bate com esta busca</p>
+              <p className="text-sm text-muted-foreground max-w-[52ch]">Ajuste a busca para encontrar outra empresa.</p>
+              <div className="mt-6"><Button variant="outline" onClick={() => setCompanyQuery('')}>Limpar busca</Button></div>
             </div>
           ) : (
-            <section className="table-card" aria-label="Lista de empresas">
-              <div className="thead" aria-hidden="true"><span>Empresa</span><span>Documento</span><span>Segmento</span><span>Contatos vinculados</span><span /></div>
-              <div className="list-wrap catalog">
+            <section className="rounded-xl border border-border bg-background flex flex-col overflow-hidden" aria-label="Lista de empresas">
+              <div className="grid grid-cols-[2fr_1fr_1fr_1fr_36px] items-center gap-3 border-b border-border px-4 py-3 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+                <span>Empresa</span><span>Documento</span><span>Segmento</span><span>Contatos vinculados</span><span className="sr-only" />
+              </div>
+              <div className="flex flex-col min-h-0 overflow-y-auto">
                 {filteredCompanies.map((company) => {
                   const linked = linkedByCompany.get(company.id) ?? [];
                   const doc = companyDocText(company);
                   return (
-                    <div className="row catalog-row" key={company.id} data-company-row={company.id}>
-                      <span className="c-name">
-                        <span className="c-avatar" aria-hidden="true">{initials(company.razao)}</span>
-                        <span className="c-ntexts">
-                          <span className="c-person">{company.documentType === 'CPF' ? 'PF · ' : 'PJ · '}{company.razao}</span>
-                          <span className="c-company">{linked.length ? linked.map((c) => c.name).join(', ') : 'Nenhum contato no seu escopo'}</span>
-                        </span>
-                      </span>
-                      <span className="c-cell tabular-nums">{doc || '—'}</span>
-                      <span className="c-cell">{company.segment}</span>
-                      <span className="c-cell">
+                    <div className="grid grid-cols-[2fr_1fr_1fr_1fr_36px] items-center gap-3 px-4 py-3 border-b border-border hover:bg-accent/50" key={company.id} data-company-row={company.id}>
+                      <div className="flex items-center gap-3 min-w-0">
+                        <Avatar className="shrink-0"><AvatarFallback className="text-[12px] font-semibold">{initials(company.razao)}</AvatarFallback></Avatar>
+                        <div className="flex flex-col min-w-0">
+                          <span className="font-medium text-foreground truncate">{company.documentType === 'CPF' ? 'PF · ' : 'PJ · '}{company.razao}</span>
+                          <span className="text-[12px] text-muted-foreground truncate">{linked.length ? linked.map((c) => c.name).join(', ') : 'Nenhum contato no seu escopo'}</span>
+                        </div>
+                      </div>
+                      <span className="text-[12px] tabular-nums text-muted-foreground">{doc || '—'}</span>
+                      <span className="text-[12px] text-muted-foreground truncate">{company.segment}</span>
+                      <span className="min-w-0">
                         {linked.length > 0 ? (
-                          <button type="button" className="link-btn" onClick={() => openCompanyPeople(company)} aria-label={`Ver ${linked.length} ${linked.length === 1 ? 'contato' : 'contatos'} de ${company.razao}`}>
+                          <Button variant="link" size="sm" className="p-0 min-w-[fit]" onClick={() => openCompanyPeople(company)} aria-label={`Ver ${linked.length} ${linked.length === 1 ? 'contato' : 'contatos'} de ${company.razao}`}>
                             {linked.length} {linked.length === 1 ? 'contato' : 'contatos'}
-                          </button>
+                          </Button>
                         ) : '0 contatos'}
                       </span>
                       <span>
-                        {canCreate && <button type="button" className="icon-btn" aria-label={`Editar ${company.razao}`} title="Editar" onClick={() => setEditingCompany(company)}><Icon name="edit" size={16} /></button>}
+                        {canCreate && <Button variant="ghost" size="icon" className="p-0" aria-label={`Editar ${company.razao}`} title="Editar" onClick={() => setEditingCompany(company)}><Icon name="edit" size={16} aria-hidden="true" /></Button>}
                       </span>
                     </div>
                   );
                 })}
               </div>
-              <footer className="foot"><span className="tabular-nums">1–{filteredCompanies.length} de {companies.length}</span><span className="spacer" /><span>Dados limitados pelo seu escopo de acesso</span></footer>
+              <footer className="flex items-center gap-4 border-t border-border px-4 py-3 text-sm text-muted-foreground bg-background">
+                <span className="tabular-nums">1–{filteredCompanies.length} de {companies.length}</span><span className="flex-1" /><span>Dados limitados pelo seu escopo de acesso</span>
+              </footer>
             </section>
           )}
         </div>
       )}
 
       {section === 'produtos' && (
-        <div className="section-body">
-          <div className="catalog-toolbar">
-            <label className="search field-control catalog-search">
-              <Icon name="search" size={16} />
-              <input type="search" value={productQuery} onChange={(e) => setProductQuery(e.target.value)} placeholder="Buscar produto ou serviço…" aria-label="Buscar produtos" />
-            </label>
-            <span className="result-count tabular-nums" aria-live="polite">{filteredProducts.length} produto{filteredProducts.length === 1 ? '' : 's'}</span>
+        <div className="flex flex-col min-h-0">
+          <div className="flex items-center gap-3 flex-wrap pb-2">
+            <div className="flex-1 min-w-[260px] relative">
+              <Icon name="search" size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+              <Input
+                type="search"
+                value={productQuery}
+                onChange={(e) => setProductQuery(e.target.value)}
+                placeholder="Buscar produto ou serviço…"
+                aria-label="Buscar produtos"
+                className="pl-10"
+              />
+            </div>
+            <span className="text-sm text-muted-foreground tabular-nums whitespace-nowrap">{filteredProducts.length} produto{filteredProducts.length === 1 ? '' : 's'}</span>
           </div>
-          {mutationError && <div className="inline-error" role="alert">{mutationError}<button type="button" onClick={() => setMutationError(null)}>Fechar</button></div>}
+          {mutationError &&         <div className="mb-2 flex items-center gap-[7px] p-2 px-2.5 text-danger bg-danger-bg border border-danger-border rounded-lg text-[11px] flex-wrap" role="alert">{mutationError}<button type="button" onClick={() => setMutationError(null)}>Fechar</button></div>}
           {productsError && !products ? (
-            <div className="empty">
-              <p className="et">Não foi possível carregar os produtos</p>
-              <p>{productsError}</p>
-              <div className="empty-actions"><button type="button" className="btn btn-secondary" onClick={reload}>Tentar novamente</button></div>
+            <div className="flex flex-col items-center justify-center pt-16 text-center">
+              <p className="font-semibold text-sm text-foreground">Não foi possível carregar os produtos</p>
+              <p className="text-sm text-muted-foreground max-w-[52ch]">{productsError}</p>
+              <div className="mt-6"><Button variant="outline" onClick={reload}>Tentar novamente</Button></div>
             </div>
           ) : !products?.length ? (
-            <div className="empty">
-              <p className="et">Nenhum produto cadastrado</p>
-              <p>Cadastre os produtos e serviços que você vende para montar o catálogo usado nos negócios.</p>
-              {canCreate && <div className="empty-actions"><button type="button" className="btn btn-primary" onClick={() => setProductEditor({ product: null })}><Icon name="plus" size={16} />Novo produto</button></div>}
+            <div className="flex flex-col items-center justify-center pt-16 text-center">
+              <p className="font-semibold text-sm text-foreground">Nenhum produto cadastrado</p>
+              <p className="text-sm text-muted-foreground max-w-[52ch]">Cadastre os produtos e serviços que você vende para montar o catálogo usado nos negócios.</p>
+              {canCreate && <div className="mt-6"><Button onClick={() => setProductEditor({ product: null })}><Icon name="plus" size={15} aria-hidden="true" /> Novo produto</Button></div>}
             </div>
           ) : !filteredProducts.length ? (
-            <div className="empty">
-              <p className="et">Nenhum produto bate com esta busca</p>
-              <p>Ajuste a busca para encontrar outro produto.</p>
-              <div className="empty-actions"><button type="button" className="btn btn-primary" onClick={() => setProductQuery('')}>Limpar busca</button></div>
+            <div className="flex flex-col items-center justify-center pt-16 text-center">
+              <p className="font-semibold text-sm text-foreground">Nenhum produto bate com esta busca</p>
+              <p className="text-sm text-muted-foreground max-w-[52ch]">Ajuste a busca para encontrar outro produto.</p>
+              <div className="mt-6"><Button variant="outline" onClick={() => setProductQuery('')}>Limpar busca</Button></div>
             </div>
           ) : (
-            <section className="table-card" aria-label="Lista de produtos">
-              <div className="thead" aria-hidden="true"><span>Produto / serviço</span><span>Status</span><span>Preço base</span><span /></div>
-              <div className="list-wrap catalog">
+            <section className="rounded-xl border border-border bg-background flex flex-col overflow-hidden" aria-label="Lista de produtos">
+              <div className="grid grid-cols-[2fr_1fr_1fr_1fr_36px] items-center gap-3 border-b border-border px-4 py-3 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+                <span>Produto / serviço</span><span>Status</span><span>Preço base</span><span className="sr-only" />
+              </div>
+              <div className="flex flex-col min-h-0 overflow-y-auto">
                 {filteredProducts.map((product) => (
-                  <div className="row catalog-row" key={product.id} data-product-row={product.id}>
-                    <span className="c-person product-name">{product.name}</span>
-                    <span className="c-cell"><span className={`product-status${product.active ? ' is-active' : ''}`}><i className="type-dot" aria-hidden="true" />{product.active ? 'Ativo' : 'Inativo'}</span></span>
-                    <span className="c-cell tabular-nums">{money(product.priceCents)}</span>
+                  <div className="grid grid-cols-[2fr_1fr_1fr_1fr_36px] items-center gap-3 px-4 py-3 border-b border-border hover:bg-accent/50" key={product.id} data-product-row={product.id}>
+                    <span className="font-medium text-foreground truncate">{product.name}</span>
+                    <span className="flex items-center gap-1.5 text-[12px]">
+                      <span className={`w-1.5 h-1.5 rounded-full ${product.active ? 'bg-success' : 'bg-muted'}`} aria-hidden="true" />
+                      {product.active ? 'Ativo' : 'Inativo'}
+                    </span>
+                    <span className="text-[12px] tabular-nums text-muted-foreground">{money(product.priceCents)}</span>
                     <span>
-                      {canCreate && <button type="button" className="icon-btn" aria-label={`Editar ${product.name}`} title="Editar" onClick={() => setProductEditor({ product })}><Icon name="edit" size={16} /></button>}
+                      {canCreate && <Button variant="ghost" size="icon" className="p-0" aria-label={`Editar ${product.name}`} title="Editar" onClick={() => setProductEditor({ product })}><Icon name="edit" size={16} aria-hidden="true" /></Button>}
                       {canCreate && (
-                        <button type="button" className="icon-btn" disabled={productBusy !== null} onClick={() => { void toggleProduct(product); }}
+                        <Button variant="ghost" size="icon" className="p-0" disabled={productBusy !== null} onClick={() => { void toggleProduct(product); }}
                           aria-label={product.active ? `Desativar ${product.name}` : `Ativar ${product.name}`} title={product.active ? 'Desativar' : 'Ativar'}>
-                          <Icon name={product.active ? 'pause' : 'play'} size={16} />
-                        </button>
+                          <Icon name={product.active ? 'pause' : 'play'} size={16} aria-hidden="true" />
+                        </Button>
                       )}
                     </span>
                   </div>
                 ))}
               </div>
-              <footer className="foot"><span className="tabular-nums">1–{filteredProducts.length} de {products.length}</span><span className="spacer" /><span>Dados limitados pelo seu escopo de acesso</span></footer>
+              <footer className="flex items-center gap-4 border-t border-border px-4 py-3 text-sm text-muted-foreground bg-background">
+                <span className="tabular-nums">1–{filteredProducts.length} de {products.length}</span><span className="flex-1" /><span>Dados limitados pelo seu escopo de acesso</span>
+              </footer>
             </section>
           )}
         </div>
@@ -609,19 +687,28 @@ export function ContactsPage() {
         }} />}
 
       {confirmDelete && (
-        <Sheet open title="Excluir contato" subtitle={confirmDelete.length === 1 ? `Excluir ${confirmDelete[0]!.name}?` : `Excluir ${confirmDelete.length} contatos?`} width="sm"
-          onClose={() => setConfirmDelete(null)}
-          footer={<>
-            <button type="button" className="button button-secondary" onClick={() => setConfirmDelete(null)}>Cancelar</button>
-            <button type="button" className="button contacts-btn-danger" onClick={() => { void handleDelete(); }}>Excluir</button>
-          </>}>
-          <p className="contacts-confirm-copy">Esta ação não pode ser desfeita. {confirmDelete.length === 1
-            ? 'Se houver negócios vinculados, a exclusão é bloqueada com explicação — nenhum negócio é apagado junto.'
-            : 'Contatos com negócios vinculados são mantidos; os demais são excluídos.'}</p>
-        </Sheet>
+        <Dialog open={confirmDelete != null} onOpenChange={(open) => { if (!open) setConfirmDelete(null); }}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Excluir contato</DialogTitle>
+              <DialogDescription>{confirmDelete.length === 1 ? `Excluir ${confirmDelete[0]!.name}?` : `Excluir ${confirmDelete.length} contatos?`}</DialogDescription>
+            </DialogHeader>
+            <p className="text-sm text-muted-foreground">Esta ação não pode ser desfeita. {confirmDelete.length === 1
+              ? 'Se houver negócios vinculados, a exclusão é bloqueada com explicação — nenhum negócio é apagado junto.'
+              : 'Contatos com negócios vinculados são mantidos; os demais são excluídos.'}</p>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setConfirmDelete(null)}>Cancelar</Button>
+              <Button variant="destructive" onClick={() => { void handleDelete(); }}>Excluir</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       )}
 
-      {toast && <div className="contacts-toast" role="status"><Icon name="check" size={15} />{toast}</div>}
+      {toast && (
+        <div className="fixed z-[80] left-1/2 -translate-x-1/2 bottom-6 max-w-[calc(100vw-32px)] flex items-center gap-3 rounded-xl border border-border bg-background px-4 py-3 text-sm font-medium text-foreground shadow-lg" role="status">
+          <Icon name="check" size={15} className="text-primary" aria-hidden="true" />{toast}
+        </div>
+      )}
     </div>
   );
 }

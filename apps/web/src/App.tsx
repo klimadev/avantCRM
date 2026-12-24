@@ -37,19 +37,19 @@ function AppRoutes() {
   const loginDestination = typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') && from !== '/login' ? from : '/dashboard';
 
   if (loading && !isPublicInvite) {
-    return <main className="auth-loading"><BrandMark size={44} /><div className="loading-line shimmer" /><p>Restaurando sua sessão…</p></main>;
+    return <Splash message="Restaurando sua sessão…" />;
   }
   if (error && !user && !isPublicInvite) {
-    return <main className="auth-loading"><BrandMark size={44} /><ErrorState message={error} onRetry={retry} /></main>;
+    return <main className="flex flex-col items-center justify-center min-h-screen bg-card p-6"><BrandMark size={44} /><ErrorState message={error} onRetry={retry} className="text-center" /></main>;
   }
 
   return (
     <>
-      {user && typeof successMessage === 'string' && <div className="form-success" role="status">{successMessage}</div>}
+      {user && typeof successMessage === 'string' && <div className="text-success text-xs font-medium" role="status">{successMessage}</div>}
       <Routes>
       <Route path="/login" element={user && !hasOnboardingSuccess ? <Navigate to={loginDestination} replace /> : <LoginPage />} />
       <Route path="/setup" element={needsSetup === null ? (
-        <main className="auth-loading"><BrandMark size={44} /><div className="loading-line shimmer" /><p>Preparando primeiro acesso…</p></main>
+        <Splash message="Preparando primeiro acesso…" />
       ) : needsSetup === true && !user ? (
         <SetupPage />
       ) : (
@@ -86,6 +86,16 @@ function AppRoutes() {
 
 /* /base (legado) → Contatos: mapeia aba antiga (?aba=PJ|produtos) e deep links
    (?create=company|contact|product, ?contato=) para a seção correspondente. */
+function Splash({ message }: { message: string }) {
+  return (
+    <main className="flex flex-col items-center justify-center gap-4 min-h-screen bg-card p-6">
+      <BrandMark size={40} />
+      <div className="h-1 w-32 rounded-full bg-muted animate-pulse" />
+      <p className="text-sm text-muted-foreground">{message}</p>
+    </main>
+  );
+}
+
 function BaseRedirect() {
   const location = useLocation();
   const params = new URLSearchParams(location.search);

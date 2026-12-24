@@ -36,15 +36,15 @@ export function AiAgentConnectionPin({
   }
 
   return (
-    <div className="ai-connection-pin">
+    <div className="flex items-center gap-2 flex-wrap">
       <Icon name="spark" size={14} aria-hidden="true" />
       <label htmlFor={`ai-pin-${connection.id}`}>Agente IA padrão</label>
-      <select id={`ai-pin-${connection.id}`} className="text-input" value={current} onChange={(event) => { void handleChange(event); }} disabled={saving || enabled.length === 0}>
+      <select id={`ai-pin-${connection.id}`} className="text-input min-w-[180px]" value={current} onChange={(event) => { void handleChange(event); }} disabled={saving || enabled.length === 0}>
         <option value="">Nenhum</option>
         {enabled.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
       </select>
-      {saving && <span className="plain-note">Salvando…</span>}
-      {error && <span className="inbox-error-banner" role="alert">{error}</span>}
+      {saving && <span className="text-xs text-muted-foreground">Salvando…</span>}
+      {error && <span className="text-destructive text-sm" role="alert">{error}</span>}
     </div>
   );
 }

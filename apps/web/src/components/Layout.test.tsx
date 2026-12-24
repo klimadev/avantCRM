@@ -87,7 +87,7 @@ describe('AppLayout escopo e logout únicos', () => {
         </AuthContext.Provider>
       </MemoryRouter>,
     );
-    const aside = container.querySelector('.rail');
+    const aside = container.querySelector('aside');
     expect(aside?.getAttribute('data-collapsed')).toBe('false');
     fireEvent.click(screen.getByRole('button', { name: /Recolher navegação/ }));
     expect(aside?.getAttribute('data-collapsed')).toBe('true');

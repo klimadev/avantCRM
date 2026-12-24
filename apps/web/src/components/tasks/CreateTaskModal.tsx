@@ -1,3 +1,4 @@
+"use client";
 import { useEffect, useId, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { CreateTaskInput, DealDto, TaskAssigneeDto, TaskPriority, UserDto } from '@avantcrm/contracts';
@@ -5,6 +6,11 @@ import { taskGroups, taskPriorities } from '@avantcrm/contracts';
 import { apiRequest, errorMessage } from '../../lib/api';
 import { Icon } from '../Icon';
 import { Sheet } from '../Sheet';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 
 interface CreateTaskModalProps {
   user: UserDto;
@@ -106,33 +112,119 @@ export function CreateTaskModal({ user, canManage, initialDate, onClose, onCreat
       dismissDisabled={submitting}
       footer={(
         <>
-          <button type="button" className="button button-secondary" onClick={onClose} disabled={submitting}>Cancelar</button>
-          <button type="submit" form={formId} className="button button-primary" disabled={submitting || metadataLoading}>{submitting ? <><span className="button-spinner" aria-hidden="true" />Agendando…</> : <><Icon name="plus" size={15} aria-hidden="true" />Agendar tarefa</>}</button>
+          <Button type="button" variant="outline" size="sm" onClick={onClose} disabled={submitting}>Cancelar</Button>
+          <Button type="submit" form={formId} size="sm" disabled={submitting || metadataLoading}>{submitting ? <><span className="inline-block w-3 h-3 border-2 border-current border-right-transparent rounded-full animate-[spin_700ms_linear_infinite]" aria-hidden="true" />Agendando…</> : <><Icon name="plus" size={15} aria-hidden="true" className="mr-1" />Agendar tarefa</>}</Button>
         </>
       )}
     >
-      <form id={formId} className="task-create-form" onSubmit={(event) => { void handleSubmit(event); }}>
-        {metadataLoading && <p className="task-form-status" role="status"><span className="button-spinner dark" />Carregando responsáveis e negócios…</p>}
-        {metadataError && <div className="inline-error" role="alert"><span>{metadataError} Você ainda pode criar uma tarefa sem vínculo.</span><button type="button" onClick={() => setMetadataAttempt((value) => value + 1)}>Tentar novamente</button></div>}
-        {error && <div className="form-error" role="alert"><Icon name="warning" size={17} /><span>{error}</span></div>}
+      <form id={formId} className="grid gap-3" onSubmit={(event) => { void handleSubmit(event); }}>
+        {metadataLoading && <p className="flex items-center gap-2 text-xs text-muted-foreground" role="status"><span className="inline-block w-3 h-3 border-2 border-current border-right-transparent rounded-full animate-[spin_700ms_linear_infinite]" aria-hidden="true" />Carregando responsáveis e negócios…</p>}
+        {metadataError && (
+          <div className="flex items-center gap-2 rounded-lg border border-destructive/20 bg-destructive/10 p-2 text-destructive" role="alert">
+            <span className="text-xs">{metadataError} Você ainda pode criar uma tarefa sem vínculo.</span>
+            <button type="button" onClick={() => setMetadataAttempt((value) => value + 1)} className="ml-auto text-xs font-semibold underline underline-offset-4 hover:text-destructive">Tentar novamente</button>
+          </div>
+        )}
+        {error && (
+          <div className="flex items-center gap-2 rounded-lg border border-destructive/20 bg-destructive/10 p-2 text-destructive" role="alert">
+            <Icon name="warning" size={17} />
+            <span className="text-xs">{error}</span>
+          </div>
+        )}
 
-        <label className="field"><span>O que precisa ser feito?</span><input className="text-input" required minLength={3} maxLength={160} value={title} disabled={submitting} onChange={(event) => setTitle(event.target.value)} placeholder="Título da tarefa" /></label>
-        <label className="field"><span>Descrição</span><textarea className="text-input" rows={3} maxLength={2000} value={notes} disabled={submitting} onChange={(event) => setNotes(event.target.value)} placeholder="Contexto, objetivo e informações importantes" /></label>
-
-        {canManage ? <label className="field"><span>Responsável</span><select className="text-input" required value={assigneeId} disabled={submitting || metadataLoading} onChange={(event) => setAssigneeId(event.target.value)}>{assignees.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}</select></label> : <div className="task-current-assignee"><span className="task-avatar" style={{ backgroundColor: user.color }} aria-hidden="true">{user.initials}</span><div><span>Responsável</span><strong>{user.name} (você)</strong></div></div>}
-
-        <div className="task-form-grid task-form-grid-three">
-          <label className="field"><span>Data</span><input className="text-input" type="date" required value={scheduledDate} disabled={submitting} onChange={(event) => setScheduledDate(event.target.value)} /></label>
-          <label className="field"><span>Hora de início</span><input className="text-input" type="time" step={1800} required value={startTime} disabled={submitting} onChange={(event) => setStartTime(event.target.value)} /></label>
-          <label className="field"><span>Duração (horas)</span><input className="text-input" type="number" min={0.5} max={12} step={0.5} required value={duration} disabled={submitting} onChange={(event) => setDuration(event.target.value)} /></label>
+        <div className="grid gap-2">
+          <Label className="text-xs font-medium text-muted-foreground">O que precisa ser feito?</Label>
+          <Input required minLength={3} maxLength={160} value={title} disabled={submitting} onChange={(event) => setTitle(event.target.value)} placeholder="Título da tarefa" />
         </div>
-        <div className="task-form-grid">
-          <label className="field"><span>Prioridade</span><select className="text-input" value={priority} disabled={submitting} onChange={(event) => setPriority(event.target.value as TaskPriority)}>{taskPriorities.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
-          <label className="field"><span>Grupo</span><select className="text-input" value={group} disabled={submitting} onChange={(event) => setGroup(event.target.value as CreateTaskInput['group'])}>{taskGroups.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
+        <div className="grid gap-2">
+          <Label className="text-xs font-medium text-muted-foreground">Descrição</Label>
+          <Textarea rows={3} maxLength={2000} value={notes} disabled={submitting} onChange={(event) => setNotes(event.target.value)} placeholder="Contexto, objetivo e informações importantes" />
         </div>
-        <label className="field"><span>Negócio vinculado (opcional)</span><select className="text-input" value={dealId} disabled={submitting || metadataLoading || !deals.length} onChange={(event) => setDealId(event.target.value)}><option value="">Sem negócio vinculado</option>{deals.map((deal) => <option key={deal.id} value={deal.id}>{deal.title}</option>)}</select>{!metadataLoading && !deals.length && !metadataError && <span className="field-hint">Nenhum negócio disponível no seu escopo.</span>}</label>
-        <label className="field"><span>Subtarefas iniciais (opcional)</span><textarea className="text-input" rows={3} value={subtasksText} disabled={submitting} onChange={(event) => setSubtasksText(event.target.value)} placeholder={'Uma subtarefa por linha'} /><span className="field-hint">Até 20 itens, com 200 caracteres cada.</span></label>
 
+        {canManage ? (
+          <div className="grid gap-2">
+            <Label className="text-xs font-medium text-muted-foreground">Responsável</Label>
+            <Select value={assigneeId} disabled={submitting || metadataLoading} onValueChange={setAssigneeId} required>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {assignees.map((member) => (
+                  <SelectItem key={member.id} value={member.id}>{member.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        ) : (
+          <div className="rounded border border-border bg-background p-2">
+            <div className="flex items-center gap-2">
+              <span className="inline-grid place-items-center w-4 h-4 rounded-full text-xs font-bold text-white" style={{ backgroundColor: user.color }}>{user.initials}</span>
+              <div className="grid gap-0.5">
+                <span className="text-[11px] text-muted-foreground">Responsável</span>
+                <strong className="text-xs font-semibold text-ink-950">{user.name} (você)</strong>
+              </div>
+            </div>
+          </div>
+        )}
+
+        <div className="grid grid-cols-3 gap-2">
+          <div className="grid gap-2">
+            <Label className="text-xs font-medium text-muted-foreground">Data</Label>
+            <Input type="date" required value={scheduledDate} disabled={submitting} onChange={(event) => setScheduledDate(event.target.value)} />
+          </div>
+          <div className="grid gap-2">
+            <Label className="text-xs font-medium text-muted-foreground">Hora de início</Label>
+            <Input type="time" step={1800} required value={startTime} disabled={submitting} onChange={(event) => setStartTime(event.target.value)} />
+          </div>
+          <div className="grid gap-2">
+            <Label className="text-xs font-medium text-muted-foreground">Duração (horas)</Label>
+            <Input type="number" min={0.5} max={12} step={0.5} required value={duration} disabled={submitting} onChange={(event) => setDuration(event.target.value)} />
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <div className="grid gap-2">
+            <Label className="text-xs font-medium text-muted-foreground">Prioridade</Label>
+            <Select value={priority} disabled={submitting} onValueChange={(value) => setPriority(value as TaskPriority)}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {taskPriorities.map((item) => (
+                  <SelectItem key={item} value={item}>{item}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="grid gap-2">
+            <Label className="text-xs font-medium text-muted-foreground">Grupo</Label>
+            <Select value={group} disabled={submitting} onValueChange={(value) => setGroup(value as CreateTaskInput['group'])}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {taskGroups.map((item) => (
+                  <SelectItem key={item} value={item}>{item}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+        <div className="grid gap-2">
+          <Label className="text-xs font-medium text-muted-foreground">Negócio vinculado (opcional)</Label>
+          <Select
+            value={dealId}
+            disabled={submitting || metadataLoading || !deals.length}
+            onValueChange={setDealId}
+          >
+            <SelectTrigger><SelectValue placeholder="Sem negócio vinculado" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__none__">Sem negócio vinculado</SelectItem>
+              {deals.map((deal) => (
+                <SelectItem key={deal.id} value={deal.id}>{deal.title}</SelectItem>
+              ))}
+              {!metadataLoading && !deals.length && !metadataError && <span className="px-2 py-1 text-muted-foreground">Nenhum negócio disponível no seu escopo.</span>}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="grid gap-2">
+          <Label className="text-xs font-medium text-muted-foreground">Subtarefas iniciais (opcional)</Label>
+          <Textarea rows={3} value={subtasksText} disabled={submitting} onChange={(event) => setSubtasksText(event.target.value)} placeholder="Uma subtarefa por linha" />
+          <span className="text-xs text-muted-foreground">Até 20 itens, com 200 caracteres cada.</span>
+        </div>
       </form>
     </Sheet>
   );

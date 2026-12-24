@@ -2,6 +2,7 @@ import { useId } from 'react';
 import type { FinanceSummaryDto } from '@avantcrm/contracts';
 import { formatCurrency, formatNumber, formatPercent } from '../../lib/format';
 import { EmptyState } from '../Ui';
+import { Button } from '@/components/ui/button';
 
 interface StageDistributionProps {
   stages: FinanceSummaryDto['stageDistribution'];
@@ -13,7 +14,7 @@ export function StageDistribution({ stages, onReload }: StageDistributionProps) 
   const descriptionId = useId();
 
   if (!stages.length) {
-    return <EmptyState title="Sem distribuição por etapa" description="Os valores aparecerão aqui quando houver negócios abertos no funil." action={<button className="button button-secondary" type="button" onClick={onReload}>Recarregar</button>} />;
+    return <EmptyState title="Sem distribuição por etapa" description="Os valores aparecerão aqui quando houver negócios abertos no funil." action={<Button type="button" variant="outline" onClick={onReload}>Recarregar</Button>} />;
   }
 
   const width = 720;
@@ -26,7 +27,7 @@ export function StageDistribution({ stages, onReload }: StageDistributionProps) 
 
   return (
     <svg
-      className="finance-stage-chart"
+      className="w-full max-w-[720px]"
       viewBox={`0 0 ${width} ${height}`}
       role="group"
       aria-labelledby={`${titleId} ${descriptionId}`}
@@ -42,14 +43,14 @@ export function StageDistribution({ stages, onReload }: StageDistributionProps) 
         const accessibleLabel = `${stage.stageName}: ${formatCurrency(stage.valueCents)}, ${dealsLabel}, ${formatPercent(percentage)} do valor distribuído.`;
 
         return (
-          <g className="finance-stage-row" key={stage.stageId} tabIndex={0} role="img" aria-label={accessibleLabel}>
+          <g key={stage.stageId} tabIndex={0} role="img" aria-label={accessibleLabel}>
             <title>{accessibleLabel}</title>
-            <rect className="finance-stage-hit-area" x="0" y={y} width={width} height={rowHeight} fill="transparent" />
-            <text className="finance-stage-name" x="0" y={y + 25}>{label}</text>
-            <rect x={barX} y={y + 13} width={barWidth} height="14" rx="7" fill="var(--bg-subtle)" />
-            <rect className="finance-stage-bar" x={barX} y={y + 13} width={valueWidth} height="14" rx="7" fill="var(--orange-500)" />
-            <text className="finance-stage-value" x="490" y={y + 25}>{formatCurrency(stage.valueCents)}</text>
-            <text className="finance-stage-meta" x={width} y={y + 25} textAnchor="end">{dealsLabel} · {formatPercent(percentage)}</text>
+            <rect x="0" y={y} width={width} height={rowHeight} fill="none" />
+            <text x="0" y={y + 25} className="fill-ink-950">{label}</text>
+            <rect x={barX} y={y + 13} width={barWidth} height="14" rx="7" className="fill-subtle" />
+            <rect className="fill-primary-orange" x={barX} y={y + 13} width={valueWidth} height="14" rx="7" />
+            <text x="490" y={y + 25} className="fill-ink-950">{formatCurrency(stage.valueCents)}</text>
+            <text x={width} y={y + 25} textAnchor="end" className="fill-ink-500">{dealsLabel} · {formatPercent(percentage)}</text>
           </g>
         );
       })}

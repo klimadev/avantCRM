@@ -4,6 +4,10 @@ import type { CompanyDto, CreateCompanyInput, DocumentType } from '@avantcrm/con
 import { apiRequest, errorMessage } from '../../lib/api';
 import { Icon } from '../Icon';
 import { Sheet } from '../Sheet';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 interface CompanyFormModalProps {
   onClose: () => void;
@@ -102,24 +106,31 @@ export function CompanyFormModal({ onClose, onSaved }: CompanyFormModalProps) {
       dismissDisabled={submitting}
       footer={(
         <>
-          <button type="button" className="button button-secondary" onClick={onClose} disabled={submitting}>Cancelar</button>
-          <button type="submit" form={formId} className="button button-primary" disabled={submitting}>{submitting ? <><span className="button-spinner" aria-hidden="true" />Salvando…</> : <><Icon name="plus" size={15} aria-hidden="true" />{documentType === 'CPF' ? 'Criar cadastro PF' : 'Criar empresa'}</>}</button>
+          <Button type="button" variant="outline" onClick={onClose} disabled={submitting}>Cancelar</Button>
+          <Button type="submit" form={formId} disabled={submitting}>{submitting ? <><span className="animate-spin h-4 w-4 border-2 border-current rounded-full border-b-transparent" aria-hidden="true" />Salvando…</> : <><Icon name="plus" size={15} aria-hidden="true" />{documentType === 'CPF' ? 'Criar cadastro PF' : 'Criar empresa'}</>}</Button>
         </>
       )}
     >
-      <form ref={formRef} id={formId} className="create-deal-form" onSubmit={(event) => { void handleSubmit(event); }}>
-        {error && <div className="form-error" role="alert"><Icon name="warning" size={17} /><span>{error}</span></div>}
-        <label className="field"><span>{documentType === 'CPF' ? 'Nome do autônomo' : 'Razão social'}</span><input className="text-input" required minLength={2} maxLength={160} value={razao} onChange={(event) => setRazao(event.target.value)} disabled={submitting} /></label>
-        <div className="field-row">
-          <label className="field field-half"><span>Tipo de documento</span>
-            <select className="text-input" value={documentType} onChange={(event) => setDocumentType(event.target.value as DocumentType)} disabled={submitting}>
-              <option value="CNPJ">CNPJ</option>
-              <option value="CPF">CPF</option>
-            </select>
-          </label>
-          <label className="field field-half"><span>{documentType}</span>
+      <form ref={formRef} id={formId} className="flex flex-col min-h-[calc(100%-48px)] gap-4" onSubmit={(event) => { void handleSubmit(event); }}>
+        {error && <div className="flex items-start gap-2 text-destructive text-xs font-medium border border-destructive/20 bg-destructive/5 rounded-md" role="alert"><Icon name="warning" size={17} /><span>{error}</span></div>}
+        <div className="flex flex-col gap-1">
+          <Label className="text-xs font-medium text-ink-900">{documentType === 'CPF' ? 'Nome do autônomo' : 'Razão social'}</Label>
+          <Input required minLength={2} maxLength={160} value={razao} onChange={(event) => setRazao(event.target.value)} disabled={submitting} />
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="flex flex-col gap-1"><label className="text-xs font-medium text-ink-900">Tipo de documento</label>
+            <Select value={documentType} onValueChange={(v) => setDocumentType(v as DocumentType)} disabled={submitting}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="CNPJ">CNPJ</SelectItem>
+                <SelectItem value="CPF">CPF</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="sr-only">{documentType}</label>
             <input
-              className="text-input"
+              className="tabular-nums"
               required
               minLength={getMinLength(documentType)}
               maxLength={getMaxLength(documentType)}
@@ -131,10 +142,13 @@ export function CompanyFormModal({ onClose, onSaved }: CompanyFormModalProps) {
               aria-busy={lookuping}
               placeholder={getPlaceholder(documentType)}
             />
-            {lookuping && <span className="field-hint"><span className="button-spinner" aria-hidden="true" /> Consultando CNPJ…</span>}
-          </label>
+            {lookuping && <span className="text-ink-950 text-[11px] font-medium"><span className="size-4 rounded-full border-2 border-current border-r-transparent animate-spin" aria-hidden="true" /> Consultando CNPJ…</span>}
+          </div>
         </div>
-        <label className="field"><span>Segmento</span><input className="text-input" required minLength={2} maxLength={80} value={segment} onChange={(event) => setSegment(event.target.value)} disabled={submitting} /></label>
+        <div className="flex flex-col gap-1">
+          <Label className="text-xs font-medium text-ink-900">Segmento</Label>
+          <Input required minLength={2} maxLength={80} value={segment} onChange={(event) => setSegment(event.target.value)} disabled={submitting} />
+        </div>
       </form>
     </Sheet>
   );

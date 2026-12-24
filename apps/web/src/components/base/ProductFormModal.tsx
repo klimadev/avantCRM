@@ -5,6 +5,9 @@ import { apiRequest, errorMessage } from '../../lib/api';
 import { parseCurrencyToCents } from '../../lib/format';
 import { Icon } from '../Icon';
 import { Sheet } from '../Sheet';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 
 interface ProductFormModalProps {
   product?: ProductDto | undefined;
@@ -52,16 +55,24 @@ export function ProductFormModal({ product, onClose, onSaved }: ProductFormModal
       dismissDisabled={submitting}
       footer={(
         <>
-          <button type="button" className="button button-secondary" onClick={onClose} disabled={submitting}>Cancelar</button>
-          <button type="submit" form={formId} className="button button-primary" disabled={submitting}>{submitting ? <><span className="button-spinner" aria-hidden="true" />Salvando…</> : <><Icon name="check" size={15} aria-hidden="true" />Salvar produto</>}</button>
+          <Button type="button" variant="outline" onClick={onClose} disabled={submitting}>Cancelar</Button>
+          <Button type="submit" form={formId} disabled={submitting}>{submitting ? <><span className="animate-spin h-4 w-4 border-2 border-current rounded-full border-b-transparent" aria-hidden="true" />Salvando…</> : <><Icon name="check" size={15} aria-hidden="true" />Salvar produto</>}</Button>
         </>
       )}
     >
-      <form id={formId} className="create-deal-form" onSubmit={(event) => { void handleSubmit(event); }}>
-        {error && <div className="form-error" role="alert"><Icon name="warning" size={17} /><span>{error}</span></div>}
-        <label className="field"><span>Nome do produto ou serviço</span><input className="text-input" required minLength={2} maxLength={120} value={name} onChange={(event) => setName(event.target.value)} disabled={submitting} /></label>
-        <label className="field"><span>Preço base (R$)</span><input className="text-input" required inputMode="decimal" value={price} onChange={(event) => setPrice(event.target.value)} disabled={submitting} placeholder="0,00" /></label>
-        <label className="field"><input type="checkbox" checked={active} onChange={(event) => setActive(event.target.checked)} disabled={submitting} /> <span><strong>Produto ativo</strong><small>Disponível para ser associado a novos negócios.</small></span></label>
+      <form id={formId} className="grid grid-cols-1 sm:grid-cols-2 gap-3" onSubmit={(event) => { void handleSubmit(event); }}>
+        {error && <div className="sm:col-span-2 flex items-start gap-2 text-destructive text-xs font-medium border border-destructive/20 bg-destructive/5 rounded-md" role="alert"><Icon name="warning" size={17} /><span>{error}</span></div>}
+        <div className="flex flex-col gap-1 sm:col-span-2">
+          <Label className="text-xs font-medium text-ink-900">Nome do produto ou serviço</Label>
+          <Input required minLength={2} maxLength={120} value={name} onChange={(event) => setName(event.target.value)} disabled={submitting} />
+        </div>
+        <div className="flex flex-col gap-1 sm:col-span-2">
+          <Label className="text-xs font-medium text-ink-900">Preço base (R$)</Label>
+          <Input required inputMode="decimal" value={price} onChange={(event) => setPrice(event.target.value)} disabled={submitting} placeholder="0,00" />
+        </div>
+        <div className="flex items-center gap-2 sm:col-span-2">
+          <input type="checkbox" checked={active} onChange={(event) => setActive(event.target.checked)} disabled={submitting} /> <span><strong>Produto ativo</strong><small className="text-muted-foreground">Disponível para ser associado a novos negócios.</small></span>
+        </div>
       </form>
     </Sheet>
   );

@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { Button } from '@/components/ui/button';
 import { Link } from 'react-router-dom';
 import { Icon } from './Icon';
 import { InboxAvatar } from './InboxAvatar';
@@ -44,78 +45,78 @@ export function InboxContactPanel({ chat, connection, recentMedia, onZoomMedia, 
   const channelName = connection?.name ?? chat.instanceName;
 
   return (
-    <aside className="inbox-contact-panel" aria-label="Dados do contato">
-      <div className="inbox-contact-panel-head">
-        <span>Contato</span>
-        <button type="button" className="inbox-contact-panel-close" onClick={onClose} aria-label="Fechar painel do contato">
+    <aside className="bg-card border border-border rounded-xl p-4 space-y-4" aria-label="Dados do contato">
+      <div className="flex items-center justify-between">
+        <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Contato</span>
+        <button type="button" className="w-11 h-11 rounded-lg text-ink-500 hover:bg-hover transition-colors" onClick={onClose} aria-label="Fechar painel do contato">
           <Icon name="close" size={16} />
         </button>
       </div>
 
-      <div className="inbox-contact-identity">
+      <div className="flex flex-col items-center gap-2 text-center pb-4">
         <InboxAvatar name={chat.displayName} avatarUrl={chat.avatarUrl} size="lg" />
-        <h3 className="inbox-contact-name">{chat.displayName}</h3>
-        <p className="inbox-contact-sub">
+        <h3 className="text-[18px] font-semibold text-ink-900">{chat.displayName}</h3>
+        <p className="text-xs text-ink-700">
           {chat.contact ? 'Contato do CRM' : 'WhatsApp'}
           {chat.isGroup ? ' · Grupo' : ''}
         </p>
         {connection && (
-          <p className="inbox-contact-channel">
-            <span className="inbox-chip-dot" style={{ backgroundColor: connection.color }} aria-hidden="true" />
+          <p className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-orange-300 bg-accent text-orange-700 text-[11px] font-bold">
+            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: connection.color }} aria-hidden="true" />
             {channelName}
             {connection.phone ? ` · ${formatPhone(connection.phone)}` : ''}
           </p>
         )}
       </div>
 
-      <dl className="inbox-contact-facts">
-        <div>
-          <dt>Telefone</dt>
-          <dd>
+      <dl className="grid gap-4 border-t border-b border-border py-4">
+        <div className="flex items-center justify-between gap-2 text-sm">
+          <dt className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Telefone</dt>
+          <dd className="flex items-center gap-2 text-sm font-semibold text-ink-900">
             {phoneLabel}
             {phoneDigits && (
               <button
                 type="button"
-                className="inbox-contact-copy"
+                className="px-3 py-1 rounded-full border border-border text-[11px] font-semibold text-ink-700 bg-muted hover:bg-hover hover:text-ink-900 transition-colors"
                 onClick={handleCopyPhone}
                 aria-label={copied ? 'Número copiado para a área de transferência' : 'Copiar número para a área de transferência'}
               >
                 {copied ? 'Copiado!' : 'Copiar nº'}
               </button>
             )}
-            {isLid && chat.resolvedPhone ? <span className="inbox-contact-fact-note"> (via identificação do número)</span> : null}
+            {isLid && chat.resolvedPhone ? <span className="text-[11px] text-muted-foreground">(via identificação do número)</span> : null}
           </dd>
         </div>
         {chat.whatsappName && (
-          <div>
-            <dt>Nome no WhatsApp</dt>
-            <dd>{chat.whatsappName}</dd>
+          <div className="flex items-center justify-between gap-2 text-sm">
+            <dt className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Nome no WhatsApp</dt>
+            <dd className="text-sm font-semibold text-ink-900">{chat.whatsappName}</dd>
           </div>
         )}
-        <div>
-          <dt>Mensagens nesta conversa</dt>
-          <dd>{chat.totalMessages.toLocaleString('pt-BR')}</dd>
+        <div className="flex items-center justify-between gap-2 text-sm">
+          <dt className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Mensagens nesta conversa</dt>
+          <dd className="text-sm font-semibold text-ink-900">{chat.totalMessages.toLocaleString('pt-BR')}</dd>
         </div>
       </dl>
 
       {chat.contact ? (
-        <div className="inbox-contact-crm">
-          <div className="inbox-contact-crm-head">
+        <div className="grid gap-3 pt-4 border-t border-border">
+          <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
             <Icon name="contacts" size={14} />
             <strong>No CRM</strong>
           </div>
-          <p className="inbox-contact-crm-name">{chat.contact.name}</p>
-          <Link to="/contacts" className="button button-secondary button-compact">
-            Abrir contatos
-          </Link>
+          <p className="text-sm font-semibold text-ink-900">{chat.contact.name}</p>
+          <Button asChild variant="outline" size="sm">
+            <Link to="/contacts">Abrir contatos</Link>
+          </Button>
         </div>
       ) : (
-        <div className="inbox-contact-crm inbox-contact-crm-empty">
-          <div className="inbox-contact-crm-head">
+        <div className="grid gap-3 pt-4 border-t border-border">
+          <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
             <Icon name="user" size={14} />
             <strong>Fora do cadastro</strong>
           </div>
-          <p>Este número ainda não tem contato no CRM. As mensagens ficam salvas nesta conversa.</p>
+          <p className="text-sm text-muted-foreground">Este número ainda não tem contato no CRM. As mensagens ficam salvas nesta conversa.</p>
           {showCreateContact ? (
             <ContactFromChatForm
               chat={chat}
@@ -123,14 +124,14 @@ export function InboxContactPanel({ chat, connection, recentMedia, onZoomMedia, 
               onCancel={() => setShowCreateContact(false)}
             />
           ) : (
-            <button type="button" className="button button-primary button-compact" onClick={() => setShowCreateContact(true)}>
-              <Icon name="plus" size={14} /> Adicionar como contato
-            </button>
+          <Button type="button" size="sm" onClick={() => setShowCreateContact(true)}>
+            <Icon name="plus" size={14} /> Adicionar como contato
+          </Button>
           )}
         </div>
       )}
 
-      <div className="inbox-contact-crm">
+      <div className="grid gap-3 pt-4 border-t border-border">
         <FollowUpList
           match={followUpsForChat}
           connectionId={chat.connectionId}
@@ -141,24 +142,24 @@ export function InboxContactPanel({ chat, connection, recentMedia, onZoomMedia, 
       </div>
 
       {recentMedia && recentMedia.length > 0 && (
-        <div className="inbox-contact-media">
-          <div className="inbox-contact-media-head">
+        <div className="flex flex-col gap-3">
+          <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
             <strong>Mídia recente</strong>
           </div>
-          <div className="inbox-contact-media-grid">
+          <div className="grid grid-cols-3 gap-2">
             {recentMedia.slice(0, 6).map((item) =>
               item.kind === 'image' ? (
                 <button
                   key={item.id}
                   type="button"
-                  className="inbox-contact-media-thumb"
+                  className="aspect-square rounded-lg border border-border bg-muted grid place-items-center"
                   onClick={() => onZoomMedia?.(item)}
                   aria-label="Ampliar imagem recente da conversa"
                 >
                   <img src={item.src} alt="" loading="lazy" decoding="async" />
                 </button>
               ) : (
-                <span key={item.id} className="inbox-contact-media-thumb inbox-contact-media-thumb-file" aria-hidden="true">
+                <span key={item.id} className="aspect-square rounded-lg border border-border bg-muted grid place-items-center text-2xl text-muted-foreground" aria-hidden="true">
                   <Icon name={item.kind === 'video' ? 'play' : 'download'} size={16} />
                 </span>
               ),
