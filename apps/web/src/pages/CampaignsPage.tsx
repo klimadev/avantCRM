@@ -207,6 +207,9 @@ function CampaignRecipientItem({
     setBusy(true);
     try {
       await onReview(recipient.id, action, action === 'edit' ? draft : undefined);
+      if (action === 'edit') setEditing(false);
+    } catch {
+      // mantém editor aberto para o usuário tentar novamente
     } finally {
       setBusy(false);
       if (action !== 'edit') setEditing(false);
@@ -214,7 +217,7 @@ function CampaignRecipientItem({
   }
 
   return (
-    <article key={recipient.id} className="grid gap-3 p-3 border-b border-muted/50 hover:bg-muted/40 sm:grid-cols-[2fr_1fr_auto_auto] items-center">
+    <article key={recipient.id} className="grid gap-3 p-3 border-b border-muted/50 hover:bg-muted/40 sm:grid-cols-[2fr_1fr_auto_auto] items-start">
       <div className="min-w-0">
         <div className="flex items-center gap-2">
           <span className="font-medium truncate">{contextName}</span>
@@ -226,11 +229,33 @@ function CampaignRecipientItem({
           <p className="text-xs text-muted-foreground truncate">{contextCompany}</p>
         )}
         <p className="text-xs text-muted-foreground tabular-nums font-mono">{recipient.phone}</p>
-        {recipient.aiMessage || recipient.renderedMessage ? (
-          <p className="text-sm text-ink-900 truncate sm:max-w-xs md:max-w-md lg:max-w-lg">
+        {!editing && (recipient.aiMessage || recipient.renderedMessage) ? (
+          <p className="text-sm text-ink-900 mt-1 whitespace-pre-wrap">
             {recipient.aiMessage ?? recipient.renderedMessage ?? ''}
           </p>
         ) : null}
+        {editing && (
+          <div className="mt-2 w-full">
+            <form onSubmit={(e) => { e.preventDefault(); void handleReview('edit'); }} className="flex flex-col gap-2">
+              <Label htmlFor={`edit-msg-${recipient.id}`} className="sr-only">Editar mensagem para {recipient.context?.nome ?? recipient.context?.name ?? recipient.phone}</Label>
+              <textarea
+                id={`edit-msg-${recipient.id}`}
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                className="w-full min-h-[90px] text-sm p-2 rounded-md border border-input bg-background shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                disabled={busy}
+              />
+              <div className="flex items-center gap-2 justify-end">
+                <Button size="sm" variant="outline" type="button" onClick={() => { setDraft(recipient.aiMessage ?? recipient.renderedMessage ?? ''); setEditing(false); }} disabled={busy}>
+                  <X className="mr-1 h-3 w-3" /> Cancelar
+                </Button>
+                <Button size="sm" type="submit" disabled={busy || !draft.trim()}>
+                  {busy ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <CheckCircle className="mr-1 h-3 w-3" />} Salvar e aprovar
+                </Button>
+              </div>
+            </form>
+          </div>
+        )}
       </div>
       <RecipientStatusBadge status={recipient.status} />
       <div className="text-right hidden sm:block">
@@ -240,16 +265,16 @@ function CampaignRecipientItem({
           </p>
         )}
       </div>
-      <div className="flex items-center gap-1">
+      <div className="flex items-center gap-1 flex-wrap justify-end">
         {isAiCampaign && canManage && !campaignFinished && recipient.status === 'pending' && (
           <Button size="sm" onClick={() => { void onGenerate(recipient.id); }} disabled={busy} aria-busy={busy}>
             {busy ? <Loader2 className="mr-2 h-3 w-3 animate-spin" /> : <Icon name="spark" className="mr-2 h-3 w-3" />}
             Regenerar
           </Button>
         )}
-        {recipient.reviewStatus === 'awaiting' && canManage && !campaignFinished && (
+        {recipient.reviewStatus === 'awaiting' && canManage && !campaignFinished && !editing && (
           <>
-            <Button size="sm" variant="outline" onClick={() => { setEditing(true); }} disabled={busy}>
+            <Button size="sm" variant="outline" onClick={() => { setDraft(recipient.aiMessage ?? recipient.renderedMessage ?? ''); setEditing(true); }} disabled={busy}>
               <Edit className="mr-1 h-3 w-3" /> Editar
             </Button>
             <Button size="sm" onClick={() => { void handleReview('approve'); }} disabled={busy} className="text-xs">
@@ -259,18 +284,6 @@ function CampaignRecipientItem({
               Rejeitar
             </Button>
           </>
-        )}
-        {editing && (
-          <div className="flex items-end gap-1">
-            <Label htmlFor={`edit-msg-${recipient.id}`} className="sr-only">Editar mensagem para {recipient.context?.nome ?? recipient.context?.name ?? recipient.phone}</Label>
-            <Input id={`edit-msg-${recipient.id}`} value={draft} onChange={(e) => setDraft(e.target.value)} className="text-xs h-9 w-48" onBlur={() => setEditing(false)} />
-            <Button size="sm" onClick={() => { void handleReview('edit'); }} disabled={busy || !draft.trim()}>
-              <CheckCircle className="mr-1 h-3 w-3" /> Salvar e aprovar
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => { setDraft(recipient.aiMessage ?? recipient.renderedMessage ?? ''); setEditing(false); }} className="text-xs">
-              <X className="mr-1 h-3 w-3" />
-            </Button>
-          </div>
         )}
       </div>
     </article>
