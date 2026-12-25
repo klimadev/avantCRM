@@ -883,8 +883,7 @@ export class CampaignsService {
     const windowStartHour =
       typeof input.windowStartHour === 'number' ? input.windowStartHour : null;
     const windowEndHour = typeof input.windowEndHour === 'number' ? input.windowEndHour : null;
-    // Determine initial status: AI campaigns start as 'generating', template campaigns as 'running'
-    const initialStatus = sendMode === 'ai' ? 'generating' : 'running';
+    const initialStatus = 'running';
     const campaignRow: typeof campaigns.$inferInsert = {
       id: campaignId,
       tenantId: actor.tenantId,
