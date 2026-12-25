@@ -1,343 +1,394 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" class="dark">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>avantCRM — Campanhas</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
 <style>
   :root {
-    --bg: #0C0D0E;
-    --surface: #141618;
-    --surface-hover: #1A1D20;
-    --border: #22262A;
-    --border-subtle: #191C1E;
+    --bg: #0A0A0C;
+    --surface: #121316;
+    --surface-hover: #1A1C23;
+    --surface-card: #14161B;
+    --border: rgba(255, 255, 255, 0.08);
+    --border-hover: rgba(255, 255, 255, 0.16);
     --fg: #EDEDEF;
-    --fg-muted: #8A9199;
-    --fg-subtle: #565D66;
-    --accent: #E5484D;
-    --accent-hover: #F2555A;
+    --fg-muted: #8E929D;
+    --fg-subtle: #5C606B;
+    --accent: #E54817;
+    --accent-hover: #F25420;
+    --accent-muted: rgba(229, 72, 23, 0.12);
     --success: #30A46C;
     --warning: #F59E0B;
-    --radius: 6px;
-    --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+    --danger: #E5484D;
+    --radius: 8px;
+    --radius-sm: 6px;
+    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     --font-mono: 'JetBrains Mono', monospace;
   }
 
   *, *::before, *::after { box-sizing: border-box; }
   html, body {
-    margin: 0; padding: 0; height: 100%;
-    background: var(--bg); color: var(--fg);
-    font-family: var(--font-sans); font-size: 13px; line-height: 1.5;
-    -webkit-font-smoothing: antialiased;
-    overflow: hidden;
+    margin: 0; padding: 0; height: 100vh; overflow: hidden;
+    background: var(--bg); color: var(--fg); font-family: var(--font-sans);
+    font-size: 13px; line-height: 1.5; -webkit-font-smoothing: antialiased;
   }
 
   .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
   button, input, textarea, select { font: inherit; color: inherit; }
   button { cursor: pointer; background: none; border: none; }
 
-  .shell { display: grid; grid-template-rows: 48px 1fr; height: 100dvh; width: 100%; }
+  ::selection { background: var(--accent-muted); color: var(--fg); }
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--fg-subtle); }
 
-  /* Navigation */
-  header {
+  .shell { display: grid; grid-template-rows: 52px 1fr; height: 100vh; }
+
+  /* Topbar Minimalista & Utilitária (Operate Mode) */
+  .topbar {
     display: flex; align-items: center; justify-content: space-between;
     padding: 0 24px; background: var(--surface); border-bottom: 1px solid var(--border);
+    z-index: 50;
   }
-  .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13.5px; letter-spacing: -0.01em; color: var(--fg); }
-  .brand-mark { width: 6px; height: 6px; background: var(--accent); border-radius: 50%; }
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 13.5px; letter-spacing: -0.01em; }
+  .brand-dot { width: 6px; height: 6px; background: var(--accent); border-radius: 1px; }
 
   .btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-    height: 30px; padding: 0 12px; border-radius: var(--radius);
+    height: 32px; padding: 0 12px; border-radius: var(--radius-sm);
     border: 1px solid var(--border); background: var(--surface);
     color: var(--fg); font-size: 12.5px; font-weight: 500;
-    transition: background 100ms ease, border-color 100ms ease;
+    transition: background 120ms ease, border-color 120ms ease;
   }
-  .btn:hover { background: var(--surface-hover); border-color: var(--fg-subtle); }
-  .btn-primary { background: var(--fg); border-color: var(--fg); color: #0C0D0E; font-weight: 600; }
-  .btn-primary:hover { background: #FFFFFF; border-color: #FFFFFF; }
+  .btn:hover { background: var(--surface-hover); border-color: var(--border-hover); }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+  .btn-danger { background: rgba(229, 72, 77, 0.1); border-color: rgba(229, 72, 77, 0.3); color: #F87171; }
+  .btn-danger:hover { background: rgba(229, 72, 77, 0.2); }
 
-  /* Layout */
-  .canvas { overflow-y: auto; height: 100%; scrollbar-gutter: stable; }
-  .container { max-width: 1000px; margin: 0 auto; padding: 40px 24px 80px; }
+  /* Canvas */
+  .canvas { overflow-y: auto; padding: 32px 24px 80px; scrollbar-gutter: stable; }
+  .container { max-width: 1100px; margin: 0 auto; }
 
   .page-header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 24px; }
   .page-title { font-size: 18px; font-weight: 600; letter-spacing: -0.01em; margin: 0; color: var(--fg); }
+  .page-subtitle { color: var(--fg-muted); font-size: 12.5px; margin-top: 2px; }
 
-  /* Zero-Inbox Banner */
-  .inbox-alert {
+  /* Zero-Inbox Review Banner (Clean, structured notice) */
+  .review-banner {
     display: flex; align-items: center; justify-content: space-between;
-    padding: 12px 16px; background: var(--surface);
-    border: 1px solid var(--border); border-radius: var(--radius);
-    margin-bottom: 20px; font-size: 13px; color: var(--fg-muted);
+    padding: 12px 18px; background: rgba(245, 158, 11, 0.08);
+    border: 1px solid rgba(245, 158, 11, 0.25); border-radius: var(--radius);
+    margin-bottom: 20px; font-size: 13px; color: #FCD34D;
   }
-  .inbox-alert strong { color: var(--fg); font-weight: 500; }
+  .review-banner-content { display: flex; align-items: center; gap: 10px; font-weight: 500; }
 
-  /* Data Table */
-  .table-frame {
-    background: var(--surface); border: 1px solid var(--border);
+  /* Ledger Table (Precise Operate Table) */
+  .ledger-card {
+    background: var(--surface-card); border: 1px solid var(--border);
     border-radius: var(--radius); overflow: hidden;
   }
-  .table-head {
-    display: grid; grid-template-columns: 1fr 160px 140px 100px;
-    align-items: center; gap: 16px; padding: 10px 20px;
-    background: var(--border-subtle); border-bottom: 1px solid var(--border);
-    font-size: 11px; font-weight: 600; color: var(--fg-subtle);
-    text-transform: uppercase; letter-spacing: 0.05em;
+  .ledger-toolbar {
+    padding: 12px 16px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
   }
-  .table-row {
-    display: grid; grid-template-columns: 1fr 160px 140px 100px;
-    align-items: center; gap: 16px; padding: 14px 20px;
-    border-bottom: 1px solid var(--border); cursor: pointer;
-    transition: background 100ms ease;
+  .search-input {
+    background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm);
+    height: 32px; padding: 0 12px; width: 240px; color: var(--fg); font-size: 12.5px;
+    transition: border-color 120ms ease;
   }
-  .table-row:last-child { border-bottom: none; }
-  .table-row:hover { background: var(--surface-hover); }
+  .search-input:focus { outline: none; border-color: var(--accent); }
 
-  .camp-name { font-weight: 500; color: var(--fg); font-size: 13px; }
-  .camp-detail { font-size: 12px; color: var(--fg-muted); margin-top: 2px; }
-
-  .status-badge {
-    display: inline-flex; align-items: center; gap: 6px;
-    font-size: 12px; font-weight: 500;
+  .ledger-row {
+    display: grid; grid-template-columns: minmax(280px, 2fr) 150px 130px 110px 100px;
+    align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--border);
+    transition: background 100ms ease; cursor: pointer;
   }
-  .status-dot { width: 5px; height: 5px; border-radius: 50%; }
-  .status-review { color: var(--warning); }
-  .status-review .status-dot { background: var(--warning); }
-  .status-running { color: var(--success); }
-  .status-running .status-dot { background: var(--success); }
+  .ledger-row:last-child { border-bottom: none; }
+  .ledger-row:hover { background: var(--surface-hover); }
+
+  .camp-name { font-weight: 600; color: var(--fg); font-size: 13.5px; }
+  .camp-meta { color: var(--fg-muted); font-size: 11.5px; margin-top: 2px; display: flex; align-items: center; gap: 6px; }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 99px;
+    font-size: 11.5px; font-weight: 500; width: fit-content;
+  }
+  .badge-running { background: rgba(48, 164, 108, 0.12); color: #4ADE80; border: 1px solid rgba(48, 164, 108, 0.25); }
+  .badge-review { background: rgba(245, 158, 11, 0.12); color: #FCD34D; border: 1px solid rgba(245, 158, 11, 0.25); }
 
   /* Detail View */
-  .detail-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; }
-  
-  .review-item {
-    background: var(--surface); border: 1px solid var(--border);
-    border-radius: var(--radius); padding: 16px 20px; margin-bottom: 12px;
-    display: grid; grid-template-columns: 240px 1fr auto; gap: 20px; align-items: start;
+  .detail-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+  .recipient-list { background: var(--surface-card); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+  .recipient-row {
+    display: grid; grid-template-columns: 220px 1fr 140px; gap: 16px; align-items: start;
+    padding: 16px 20px; border-bottom: 1px solid var(--border);
   }
-  
-  .lead-name { font-weight: 600; color: var(--fg); font-size: 13.5px; }
-  .lead-comp { font-size: 12.5px; color: var(--fg-muted); margin-top: 2px; }
-  
-  .message-box {
-    background: var(--bg); border: 1px solid var(--border);
-    border-radius: 4px; padding: 12px; font-size: 13px; color: var(--fg);
-    white-space: pre-wrap; word-break: break-word; line-height: 1.5;
+  .recipient-row:last-child { border-bottom: none; }
+  .recipient-row:hover { background: var(--surface-hover); }
+
+  .msg-bubble {
+    background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm);
+    padding: 10px 14px; color: var(--fg); font-size: 13px; white-space: pre-wrap; line-height: 1.5;
   }
-  .textarea {
-    width: 100%; min-height: 80px; background: var(--bg); border: 1px solid var(--fg);
-    border-radius: 4px; padding: 10px 12px; color: var(--fg); resize: vertical;
-    outline: none;
+  .msg-textarea {
+    width: 100%; min-height: 90px; background: var(--bg); border: 1px solid var(--accent);
+    border-radius: var(--radius-sm); padding: 10px 14px; color: var(--fg); font-size: 13px;
+    resize: vertical;
   }
 
+  /* Toasts */
+  .toast-container { position: fixed; bottom: 24px; left: 24px; z-index: 100; display: flex; flex-direction: column; gap: 8px; }
   .toast {
-    position: fixed; bottom: 24px; left: 24px; background: var(--surface-hover);
-    border: 1px solid var(--border); padding: 10px 16px; border-radius: var(--radius);
-    font-size: 12.5px; color: var(--fg); box-shadow: 0 4px 12px rgba(0,0,0,0.4); z-index: 100;
+    background: var(--surface); border: 1px solid var(--border); color: var(--fg);
+    padding: 10px 14px; border-radius: var(--radius-sm); font-size: 12.5px; font-weight: 500;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5); display: flex; align-items: center; gap: 8px;
+    animation: fadeIn 120ms ease;
   }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 </style>
 </head>
 <body>
 <div class="shell" id="app"></div>
-<div id="toast-container"></div>
+<div class="toast-container" id="toasts"></div>
 
 <script>
-const state = {
-  view: 'list',
-  selectedId: null,
-  editingId: null,
-  editDraft: '',
-  campaigns: [
-    {
-      id: 'c1',
-      name: 'Outbound Q2 — Decisores Logística',
-      connection: 'Comercial Principal',
-      status: 'review',
-      sent: 8,
-      total: 25,
-      recipients: [
-        { id: 'r1', name: 'Mariana Costa', company: 'Vértice Logística', phone: '+55 11 99812-4401', status: 'review', msg: 'Olá Mariana, notei que a Vértice Logística ampliou rotas no Sudeste. Como vocês consolidam indicadores de frete hoje?' },
-        { id: 'r2', name: 'Camila Duarte', company: 'Atlas Saúde', phone: '+55 21 98744-1029', status: 'review', msg: 'Camila, tudo bem? Times com operação regional costumam perder visibilidade no follow-up — faz sentido trocarmos 5 min?' }
-      ]
-    },
-    {
-      id: 'c2',
-      name: 'Base CSV — Feira B2B SP',
-      connection: 'SDR Outbound',
-      status: 'running',
-      sent: 22,
-      total: 40,
-      recipients: [
-        { id: 'r3', name: 'Thiago Moreira', company: 'Nexus Pay', phone: '+55 11 98111-9021', status: 'sent', msg: 'Olá Thiago, peguei seu contato na Feira B2B e queria compartilhar nosso diagnóstico para a Nexus Pay.' }
-      ]
-    }
-  ]
-};
+class StateManager {
+  constructor() {
+    this.campaigns = [
+      {
+        id: 'cmp-1',
+        name: 'Outbound Q2 — Decisores Logística',
+        connection: 'Comercial Principal',
+        status: 'review',
+        dailyLimit: 25,
+        sentToday: 8,
+        recipients: [
+          { id: 'r1', name: 'Mariana Costa', company: 'Vértice Logística', phone: '+55 11 99812-4401', status: 'review', message: 'Olá Mariana, notei que a Vértice Logística ampliou as rotas no Sudeste este trimestre. Como vocês estão consolidando os indicadores de frete?' },
+          { id: 'r2', name: 'Camila Duarte', company: 'Atlas Saúde', phone: '+55 21 98744-1029', status: 'review', message: 'Camila, tudo bem? Vi sua liderança na Atlas Saúde. Times com operação regional costumam perder visibilidade no follow-up — faz sentido trocarmos 5 min?' },
+          { id: 'r3', name: 'Bruno Almeida', company: 'Krono Frotas', phone: '+55 31 99102-8831', status: 'review', message: 'Oi Bruno! Acompanhando a expansão da Krono Frotas em MG. Temos ajudado operações de frota a reduzir o tempo de resposta.' },
+          { id: 'r4', name: 'Fernanda Lima', company: 'Orbe Tech', phone: '+55 11 97731-0094', status: 'sent', message: 'Fernanda, parabéns pelo novo ciclo da Orbe Tech! Posso te enviar um benchmark rápido de conversão B2B?' }
+        ]
+      },
+      {
+        id: 'cmp-2',
+        name: 'Base CSV — Feira B2B São Paulo',
+        connection: 'SDR Outbound B2B',
+        status: 'running',
+        dailyLimit: 40,
+        sentToday: 22,
+        recipients: [
+          { id: 'r5', name: 'Thiago Moreira', company: 'Nexus Pay', phone: '+55 11 98111-9021', status: 'sent', message: 'Olá Thiago, tudo bem? Peguei seu contato na Feira B2B e queria compartilhar nosso diagnóstico para a Nexus Pay.' },
+          { id: 'r6', name: 'Renata Souza', company: 'Veloce Cloud', phone: '+55 11 99332-1104', status: 'sent', message: 'Olá Renata, tudo bem? Peguei seu contato na Feira B2B e queria compartilhar nosso diagnóstico para a Veloce Cloud.' }
+        ]
+      }
+    ];
+    this.view = 'list';
+    this.activeId = null;
+    this.filter = 'all';
+    this.search = '';
+    this.editingId = null;
+    this.editBuffer = '';
+  }
+}
+
+const state = new StateManager();
 
 function toast(msg) {
-  const c = document.getElementById('toast-container');
-  c.innerHTML = `<div class="toast">${msg}</div>`;
-  setTimeout(() => c.innerHTML = '', 3000);
+  const container = document.getElementById('toasts');
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.innerHTML = `<span style="color:var(--accent)">●</span> ${msg}`;
+  container.appendChild(el);
+  setTimeout(() => el.remove(), 3500);
 }
 
 function render() {
   const app = document.getElementById('app');
-  const active = state.view === 'detail' ? state.campaigns.find(c => c.id === state.selectedId) : null;
+
+  if (state.view === 'detail') {
+    const cmp = state.campaigns.find(c => c.id === state.activeId);
+    if (!cmp) { state.view = 'list'; return render(); }
+
+    const pendingCount = cmp.recipients.filter(r => r.status === 'review').length;
+
+    app.innerHTML = `
+      <header class="topbar">
+        <div class="brand"><span class="brand-dot"></span> avantCRM</div>
+      </header>
+      <main class="canvas">
+        <div class="container">
+          <div class="detail-header">
+            <div>
+              <button class="btn btn-sm" onclick="state.view='list'; render();" style="margin-bottom: 8px">← Voltar para Campanhas</button>
+              <h1 class="page-title">${cmp.name}</h1>
+              <p class="page-subtitle">${cmp.connection} · ${cmp.recipients.length} contatos</p>
+            </div>
+            <div>
+              ${pendingCount > 0 ? `<button class="btn btn-primary" onclick="approveAll('${cmp.id}')">Aprovar todas (${pendingCount})</button>` : ''}
+            </div>
+          </div>
+
+          <div class="recipient-list">
+            ${cmp.recipients.map(r => {
+              const isEditing = state.editingId === r.id;
+              return `
+                <div class="recipient-row">
+                  <div>
+                    <div style="font-weight: 600; color: var(--fg);">${r.name}</div>
+                    <div style="font-size: 12px; color: var(--fg-muted); margin-top: 2px;">${r.company}</div>
+                    <div class="mono" style="font-size: 11.5px; color: var(--fg-muted); margin-top: 4px;">${r.phone}</div>
+                    <div style="margin-top: 8px;">
+                      <span class="badge ${r.status === 'review' ? 'badge-review' : 'badge-running'}">
+                        ${r.status === 'review' ? 'Aguardando Revisão' : 'Enviada'}
+                      </span>
+                    </div>
+                  </div>
+                  <div>
+                    ${isEditing ? `
+                      <textarea class="msg-textarea" id="edit-${r.id}" oninput="state.editBuffer=this.value">${state.editBuffer}</textarea>
+                      <div style="display: flex; gap: 8px; margin-top: 8px;">
+                        <button class="btn btn-sm btn-primary" onclick="saveEdit('${cmp.id}', '${r.id}')">Salvar e Aprovar</button>
+                        <button class="btn btn-sm" onclick="state.editingId=null; render();">Cancelar</button>
+                      </div>
+                    ` : `
+                      <div class="msg-bubble">${r.message}</div>
+                    `}
+                  </div>
+                  <div style="display: flex; flex-direction: column; gap: 6px; align-items: flex-end;">
+                    ${r.status === 'review' && !isEditing ? `
+                      <button class="btn btn-sm btn-primary" onclick="reviewOne('${cmp.id}', '${r.id}')">Aprovar</button>
+                      <button class="btn btn-sm" onclick="startEdit('${r.id}', \`${r.message}\`)">Editar</button>
+                    ` : ''}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      </main>
+    `;
+    return;
+  }
+
+  // List View
   const totalReview = state.campaigns.reduce((acc, c) => acc + c.recipients.filter(r => r.status === 'review').length, 0);
+  
+  const filtered = state.campaigns.filter(c => {
+    if (state.filter === 'review' && !c.recipients.some(r => r.status === 'review')) return false;
+    if (state.search && !c.name.toLowerCase().includes(state.search.toLowerCase())) return false;
+    return true;
+  });
 
   app.innerHTML = `
-    <header>
-      <div class="brand">
-        <span class="brand-mark"></span>
-        <span>avantCRM</span>
-      </div>
-      <div>
-        <button class="btn btn-primary" onclick="toast('Nova campanha')">+ Campanha</button>
-      </div>
+    <header class="topbar">
+      <div class="brand"><span class="brand-dot"></span> avantCRM</div>
+      <button class="btn btn-primary" onclick="newCampaign()">+ Nova Campanha</button>
     </header>
     <main class="canvas">
       <div class="container">
-        ${state.view === 'detail' && active ? renderDetail(active) : renderList(totalReview)}
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Campanhas</h1>
+            <p class="page-subtitle">Disparos no WhatsApp com curadoria por IA.</p>
+          </div>
+        </div>
+
+        ${totalReview > 0 ? `
+          <div class="review-banner">
+            <div class="review-banner-content">
+              <span>⚡</span>
+              <span>Há <strong>${totalReview} mensagens</strong> geradas aguardando revisão para iniciar os disparos.</span>
+            </div>
+            <button class="btn btn-sm btn-primary" onclick="goToReview()">Revisar pendências</button>
+          </div>
+        ` : ''}
+
+        <div class="ledger-card">
+          <div class="ledger-toolbar">
+            <div style="display: flex; gap: 6px;">
+              <button class="btn btn-sm ${state.filter === 'all' ? 'btn-primary' : ''}" onclick="state.filter='all'; render();">Todas</button>
+              <button class="btn btn-sm ${state.filter === 'review' ? 'btn-primary' : ''}" onclick="state.filter='review'; render();">Revisão Pendente</button>
+            </div>
+            <input class="search-input" placeholder="Buscar campanha…" value="${state.search}" oninput="state.search=this.value; render();" />
+          </div>
+
+          <div>
+            ${filtered.length === 0 ? `<div style="padding: 32px; text-align: center; color: var(--fg-muted);">Nenhuma campanha encontrada.</div>` : filtered.map(c => {
+              const pending = c.recipients.filter(r => r.status === 'review').length;
+              return `
+                <div class="ledger-row" onclick="openCampaign('${c.id}')">
+                  <div>
+                    <div class="camp-name">${c.name}</div>
+                    <div class="camp-meta">
+                      <span>${c.connection}</span>
+                      <span>·</span>
+                      <span class="mono">${c.recipients.length} contatos</span>
+                    </div>
+                  </div>
+                  <div>
+                    <span class="badge ${pending > 0 ? 'badge-review' : 'badge-running'}">
+                      ${pending > 0 ? `${pending} para revisar` : 'Em execução'}
+                    </span>
+                  </div>
+                  <div class="mono" style="font-size: 12.5px; color: var(--fg-muted);">${c.sentToday} / ${c.dailyLimit} hoje</div>
+                  <div class="mono" style="font-size: 12.5px; color: var(--fg-muted);">—</div>
+                  <div style="text-align: right;" onclick="event.stopPropagation()">
+                    ${pending > 0 ? `<button class="btn btn-sm btn-primary" onclick="openCampaign('${c.id}')">Revisar</button>` : `<button class="btn btn-sm" onclick="togglePause('${c.id}')">Pausar</button>`}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
       </div>
     </main>
   `;
 }
 
-function renderList(totalReview) {
-  return `
-    <div class="page-header">
-      <h1 class="page-title">Campanhas</h1>
-    </div>
-
-    ${totalReview > 0 ? `
-      <div class="inbox-alert">
-        <span><strong>${totalReview} mensagens</strong> aguardando revisão para disparo.</span>
-        <button class="btn" style="height:26px; font-size:12px;" onclick="openFirstReview()">Revisar</button>
-      </div>
-    ` : ''}
-
-    <div class="table-frame">
-      <div class="table-head">
-        <div>Nome da Campanha</div>
-        <div>Estado</div>
-        <div>Progresso</div>
-        <div style="text-align:right">Ação</div>
-      </div>
-      ${state.campaigns.map(c => {
-        const reviewCount = c.recipients.filter(r => r.status === 'review').length;
-        const statusClass = reviewCount > 0 ? 'status-review' : c.status === 'running' ? 'status-running' : '';
-        const statusText = reviewCount > 0 ? `Revisão (${reviewCount})` : c.status === 'running' ? 'Em execução' : 'Pausada';
-
-        return `
-          <div class="table-row" onclick="selectCampaign('${c.id}')">
-            <div>
-              <div class="camp-name">${c.name}</div>
-              <div class="camp-detail">${c.connection} · ${c.total} contatos</div>
-            </div>
-            <div>
-              <div class="status-badge ${statusClass}">
-                <span class="status-dot"></span>
-                <span>${statusText}</span>
-              </div>
-            </div>
-            <div class="mono" style="font-size:12px; color: var(--fg-muted);">
-              ${c.sent} / ${c.total} (${Math.round((c.sent/c.total)*100)}%)
-            </div>
-            <div style="text-align:right" onclick="event.stopPropagation()">
-              <button class="btn" style="height:26px; font-size:11.5px;" onclick="selectCampaign('${c.id}')">Abrir</button>
-            </div>
-          </div>
-        `;
-      }).join('')}
-    </div>
-  `;
-}
-
-function renderDetail(c) {
-  return `
-    <div class="detail-nav">
-      <div>
-        <button class="btn" style="margin-bottom:8px; height:24px; font-size:11.5px;" onclick="state.view='list';render();">← Voltar</button>
-        <h1 class="page-title">${c.name}</h1>
-      </div>
-      <div>
-        <button class="btn btn-primary" onclick="approveAll('${c.id}')">Aprovar todas</button>
-      </div>
-    </div>
-
-    <div>
-      ${c.recipients.map(r => {
-        const isEditing = state.editingId === r.id;
-        return `
-          <div class="review-item">
-            <div>
-              <div class="lead-name">${r.name}</div>
-              <div class="lead-comp">${r.company}</div>
-              <div class="mono" style="font-size:11.5px; color: var(--fg-subtle); margin-top:4px;">${r.phone}</div>
-              <div style="font-size:11.5px; color: ${r.status==='review'?'var(--warning)':'var(--success)'}; margin-top:8px;">
-                ${r.status==='review'?'Pendente de revisão':'Enviado'}
-              </div>
-            </div>
-            <div>
-              ${isEditing ? `
-                <textarea class="textarea" oninput="state.editDraft=this.value">${state.editDraft}</textarea>
-                <div style="display:flex; gap:6px; margin-top:6px;">
-                  <button class="btn btn-primary" style="height:26px; font-size:11.5px;" onclick="saveEdit('${c.id}','${r.id}')">Salvar e Aprovar</button>
-                  <button class="btn" style="height:26px; font-size:11.5px;" onclick="state.editingId=null;render();">Cancelar</button>
-                </div>
-              ` : `
-                <div class="message-box">${r.msg}</div>
-              `}
-            </div>
-            <div style="display:flex; flex-direction:column; gap:6px; align-items:flex-end;">
-              ${r.status === 'review' && !isEditing ? `
-                <button class="btn btn-primary" style="height:26px; font-size:11.5px;" onclick="approveRec('${c.id}','${r.id}')">Aprovar</button>
-                <button class="btn" style="height:26px; font-size:11.5px;" onclick="startEdit('${r.id}','${r.msg}')">Editar</button>
-              ` : ''}
-            </div>
-          </div>
-        `;
-      }).join('')}
-    </div>
-  `;
-}
-
-window.selectCampaign = id => { state.view = 'detail'; state.selectedId = id; render(); };
-window.openFirstReview = () => {
-  const target = state.campaigns.find(c => c.recipients.some(r => r.status === 'review'));
-  if (target) selectCampaign(target.id);
+window.openCampaign = id => { state.view = 'detail'; state.activeId = id; render(); };
+window.goToReview = () => {
+  const c = state.campaigns.find(x => x.recipients.some(r => r.status === 'review'));
+  if (c) openCampaign(c.id);
 };
-window.approveRec = (cid, rid) => {
-  const c = state.campaigns.find(x => x.id === cid);
-  const r = c.recipients.find(x => x.id === rid);
+window.approveAll = cmpId => {
+  const c = state.campaigns.find(x => x.id === cmpId);
+  c.recipients.forEach(r => { if (r.status === 'review') r.status = 'sent'; });
+  toast('Todas as mensagens pendentes foram aprovadas.');
+  render();
+};
+window.reviewOne = (cmpId, recId) => {
+  const c = state.campaigns.find(x => x.id === cmpId);
+  const r = c.recipients.find(x => x.id === recId);
+  r.status === 'sent';
   r.status = 'sent';
-  c.sent++;
-  toast('Mensagem aprovada.');
+  toast('Mensagem aprovada para envio.');
   render();
 };
-window.approveAll = cid => {
-  const c = state.campaigns.find(x => x.id === cid);
-  c.recipients.forEach(r => { if (r.status === 'review') { r.status = 'sent'; c.sent++; } });
-  toast('Todas as mensagens foram aprovadas.');
+window.startEdit = (recId, msg) => {
+  state.editingId = recId;
+  state.editBuffer = msg;
   render();
 };
-window.startEdit = (rid, msg) => {
-  state.editingId = rid;
-  state.editDraft = msg;
-  render();
-};
-window.saveEdit = (cid, rid) => {
-  const c = state.campaigns.find(x => x.id === cid);
-  const r = c.recipients.find(x => x.id === rid);
-  r.msg = state.editDraft;
+window.saveEdit = (cmpId, recId) => {
+  const c = state.campaigns.find(x => x.id === cmpId);
+  const r = c.recipients.find(x => x.id === recId);
+  r.message = state.editBuffer;
   r.status = 'sent';
-  c.sent++;
   state.editingId = null;
-  toast('Mensagem salva e aprovada.');
+  toast('Mensagem editada e aprovada.');
   render();
+};
+window.togglePause = cmpId => {
+  toast('Estado da campanha alternado.');
+};
+window.newCampaign = () => {
+  toast('Criador de campanhas em modal.');
 };
 
 render();
