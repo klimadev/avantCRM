@@ -32,10 +32,10 @@ interface SheetProps {
    radius 0. Mobile <768px: bottom-sheet 100dvw colado embaixo, altura por
    snap (collapsed/half/full em dvh), ALÇA primeiro no topo (header abaixo). */
 const WIDTH_CLASSES: Record<SheetWidth, string> = {
-  sm: 'sheet-width-sm w-full md:max-w-[400px]',
-  md: 'sheet-width-md w-full md:max-w-[480px]',
-  lg: 'sheet-width-lg w-full md:max-w-[600px]',
-  full: 'sheet-width-full w-dvw h-dvh max-w-none rounded-none',
+  sm: 'w-full md:max-w-[400px]',
+  md: 'w-full md:max-w-[480px]',
+  lg: 'w-full md:max-w-[600px]',
+  full: 'w-dvw h-dvh max-w-none rounded-none',
 };
 
 const SNAP_HEIGHT: Record<SnapPoint, number> = {
@@ -276,13 +276,13 @@ export function Sheet({ open, onClose, title, subtitle, children, footer, testId
     ? isMobile
       ? 'translateY(100%)'
       : 'translateX(28px)'
-    : dragging && dragOffset !== null
-      ? `translateY(${dragOffset}px)`
-      : snapOffset !== 0
-        ? `translateY(${snapOffset}dvh)`
-        : isMobile
-          ? 'translateY(0px)'
-          : 'translateX(0px)';
+    : !isMobile
+      ? 'translateX(0px)'
+      : dragging && dragOffset !== null
+        ? `translateY(${dragOffset}px)`
+        : snapOffset !== 0
+          ? `translateY(${snapOffset}dvh)`
+          : 'translateY(0px)';
   const transitionDuration = visible ? '200ms' : '150ms';
 
   /* Portal p/ document.body: montado dentro de .team-tabpanel (contain:
@@ -312,15 +312,19 @@ export function Sheet({ open, onClose, title, subtitle, children, footer, testId
         role="dialog"
         aria-modal="true"
         aria-labelledby={`sheet-title-${sheetTitleId}`}
-        className={`${WIDTH_CLASSES[width]} ${isMobile ? 'sheet-panel-mobile fixed inset-x-0 bottom-0 rounded-t-2xl z-50 bg-background flex flex-col' : 'sheet-panel-desktop fixed inset-y-0 right-0 h-dvh rounded-l-2xl bg-background flex flex-col shadow-lg'}`}
+        className={`${WIDTH_CLASSES[width]} fixed z-50 bg-background flex flex-col shadow-2xl transition-all ${
+          isMobile
+            ? 'inset-x-0 bottom-0 rounded-t-2xl max-h-[90dvh]'
+            : 'inset-y-0 right-0 h-dvh rounded-l-2xl border-l border-border'
+        }`}
         data-snap={snap}
         data-testid={testId}
         style={{
-          /* Desktop: sem height/maxHeight inline — .sheet-panel-desktop
-             fixa top/bottom/right 0 (flush, altura 100dvh, nunca a do
-             conteúdo). Mobile: altura do snap em dvh (full = 100dvh sempre). */
-          height: isMobile ? (width === 'full' ? '100dvh' : `${SNAP_HEIGHT[snap]}dvh`) : undefined,
-          transform,
+          height: isMobile ? (width === 'full' ? '100dvh' : `${SNAP_HEIGHT[snap]}dvh`) : '100dvh',
+          transform: isMobile ? transform : undefined,
+          right: isMobile ? undefined : 0,
+          top: isMobile ? undefined : 0,
+          bottom: isMobile ? undefined : 0,
           transition: reducedMotion || dragging ? 'none' : `transform ${transitionDuration} cubic-bezier(0.19, 1, 0.22, 1), opacity ${transitionDuration} cubic-bezier(0.19, 1, 0.22, 1)`,
           opacity: visible ? 1 : 0,
         }}
@@ -331,10 +335,10 @@ export function Sheet({ open, onClose, title, subtitle, children, footer, testId
             decorativa p/ foco (aria-hidden, sem tabIndex); o drag/snap fica
             nela e o X ≥44px vive no header abaixo. */}
         {isMobile && width !== 'full' && (
-        <div
-          className="absolute top-0 inset-x-0 z-10 flex items-center justify-center h-6 cursor-grab touch-none"
-          data-testid="sheet-handle"
-          aria-hidden="true"
+          <div
+            className="absolute top-0 inset-x-0 z-10 flex items-center justify-center h-6 cursor-grab touch-none"
+            data-testid="sheet-handle"
+            aria-hidden="true"
             onTouchStart={handleDragStart}
             onTouchMove={handleDragMove}
             onTouchEnd={handleDragEnd}
