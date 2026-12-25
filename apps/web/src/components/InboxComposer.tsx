@@ -342,15 +342,17 @@ export const InboxComposer = memo(function InboxComposer({
             onChange={handleFileChange}
             aria-label="Anexar arquivo"
           />
-          <div className={`relative${copilotBusy ? ' opacity-50 pointer-events-none' : ''}`}>
-            <button
-              type="button"
-              className="inline-flex items-center justify-center h-8 w-8 rounded-full border border-border text-muted-foreground hover:bg-muted hover:text-primary transition-colors"
-              onClick={() => attachInputRef.current?.click()}
-              aria-label="Anexar arquivo"
-            >
-              <Icon name="paperclip" size={22} aria-hidden="true" />
-            </button>
+          <button
+            type="button"
+            className="inline-flex shrink-0 items-center justify-center h-9 w-9 rounded-full border border-border text-muted-foreground hover:bg-muted hover:text-primary transition-colors cursor-pointer"
+            onClick={() => attachInputRef.current?.click()}
+            disabled={copilotBusy !== null}
+            aria-label="Anexar arquivo"
+            title="Anexar arquivo"
+          >
+            <Icon name="paperclip" size={18} aria-hidden="true" />
+          </button>
+          <div className={`relative flex-1 min-w-0${copilotBusy ? ' opacity-50 pointer-events-none' : ''}`}>
             <label htmlFor="inbox-textarea" className="sr-only">Mensagem</label>
             <Textarea
               id="inbox-textarea"
@@ -359,7 +361,7 @@ export const InboxComposer = memo(function InboxComposer({
               lang="pt-BR"
               spellCheck={true}
               autoComplete="off"
-              className="max-h-[130px] resize-none"
+              className="w-full min-h-[38px] max-h-[130px] resize-none pr-11 py-2"
               disabled={copilotBusy !== null}
               aria-busy={copilotBusy !== null}
               readOnly={copilotBusy !== null}
@@ -381,26 +383,26 @@ export const InboxComposer = memo(function InboxComposer({
             {copilot && copilotBusy && (
               <button
                 type="button"
-                className="inline-flex items-center justify-center h-8 w-8 rounded-full border border-border text-destructive hover:bg-destructive/10 hover:text-destructive transition-colors"
+                className="absolute bottom-1.5 right-1.5 inline-flex items-center justify-center h-7 w-7 rounded-full border border-border bg-background text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
                 onClick={cancelCopilot}
                 aria-label="Cancelar geração da IA"
                 title="Cancelar"
               >
-                <Icon name="close" size={18} aria-hidden="true" />
+                <Icon name="close" size={16} aria-hidden="true" />
               </button>
             )}
             {!copilotBusy && copilot && (
-              <div className="absolute bottom-2 right-2">
+              <div className="absolute bottom-1.5 right-1.5">
                 <button
                   type="button"
-                  className="inline-flex items-center justify-center h-8 w-8 rounded-full border border-border text-destructive hover:bg-destructive/10 hover:text-destructive transition-colors"
+                  className="inline-flex items-center justify-center h-7 w-7 rounded-full border border-border bg-background text-primary hover:bg-primary/10 transition-colors cursor-pointer"
                   onClick={() => setCopilotMenuOpen((open) => !open)}
                   aria-label="Copilot IA"
                   aria-haspopup="menu"
                   aria-expanded={copilotMenuOpen}
                   title="Copilot IA"
                 >
-                  <Icon name="spark" size={18} aria-hidden="true" />
+                  <Icon name="spark" size={16} aria-hidden="true" />
                 </button>
                 {copilotMenuOpen && (
                   <div className="absolute bottom-10 right-2 w-48 bg-popover border border-border rounded-md shadow-lg p-1 z-50" role="menu" aria-label="Ações do Copilot IA">

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import type { AiAgentDto, AiChatStateDto } from '@avantcrm/contracts';
 import { Icon } from '../Icon';
 import { Button } from '@/components/ui/button';
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import { errorMessage } from '../../lib/api';
 import { fetchChatState, setChatMode } from './aiApi';
 
@@ -101,8 +102,7 @@ export function AiChatControl({
   const value = pendingValue ?? currentValue;
   const currentAgent = enabledAgents.find((a) => a.id === value);
 
-  function handleChange(event: React.ChangeEvent<HTMLSelectElement>) {
-    const next = event.target.value;
+  function handleChange(next: string) {
     setPendingValue(next);
     if (next === currentValue) { setPendingValue(null); return; }
     if (next === HUMAN_VALUE) void apply('human');
@@ -120,17 +120,18 @@ export function AiChatControl({
         </>
       ) : (
         <>
-          <select
-            className="text-input w-[min(220px,42vw)] min-w-0 text-[12.5px]"
-            aria-label="Modo da conversa: humano ou agente de IA"
-            title={handoff && state?.handoffReason ? `IA pediu humano: ${state.handoffReason}` : 'Humano ou agente de IA nesta conversa'}
+          <SearchableSelect
             value={value}
+            onValueChange={handleChange}
             disabled={busy || !state || enabledAgents.length === 0}
-            onChange={handleChange}
-          >
-            <option value={HUMAN_VALUE}>Modo humano</option>
-            {enabledAgents.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-          </select>
+            placeholder="Modo humano"
+            searchPlaceholder="Buscar agente IA…"
+            options={[
+              { value: HUMAN_VALUE, label: 'Modo humano' },
+              ...enabledAgents.map((a) => ({ value: a.id, label: a.name })),
+            ]}
+            className="w-[min(220px,42vw)] min-w-0 text-[12.5px]"
+          />
           {enabledAgents.length === 0 && state && (
             <span className="text-xs text-ink-500 whitespace-nowrap">Sem agente habilitado — <Link to="/team">criar em Equipe</Link></span>
           )}

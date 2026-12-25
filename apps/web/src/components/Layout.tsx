@@ -136,8 +136,8 @@ export function AppLayout() {
   }
 
   return (
-    <div className="min-h-screen bg-background" data-releases-ready={!releasesLoading}>
-      <div className="flex h-screen">
+    <div className="h-dvh overflow-hidden bg-background" data-releases-ready={!releasesLoading}>
+      <div className="flex h-full min-h-0 overflow-hidden">
         {menuOpen && <button type="button" className="fixed inset-0 bg-black/40 z-40 lg:hidden" aria-label="Fechar navegação" onClick={() => setMenuOpen(false)} />}
         <Rail
           user={user}
@@ -150,8 +150,8 @@ export function AppLayout() {
           loggingOut={loggingOut}
           unreadReleases={releaseFeed?.unreadCount ?? 0}
         />
-        <div className="flex-1 flex flex-col overflow-hidden min-w-0">
-          <header className="flex h-14 items-center justify-between border-b border-border px-4 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
+        <div className="flex-1 flex flex-col min-h-0 overflow-hidden min-w-0">
+          <header className="flex h-14 shrink-0 items-center justify-between border-b border-border px-4 lg:px-6 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
             <div className="flex items-center gap-3">
               <button
                 type="button"
@@ -217,7 +217,7 @@ export function AppLayout() {
             </section>
           )}
           <PageHeaderContext.Provider value={setHeaderOverride}>
-            <main className="flex-1 min-h-0 overflow-auto p-4 lg:p-6 min-w-0 w-full" id="main-content"><Outlet /></main>
+            <main className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-4 lg:p-6 min-w-0 w-full" id="main-content"><Outlet /></main>
           </PageHeaderContext.Provider>
         </div>
       </div>

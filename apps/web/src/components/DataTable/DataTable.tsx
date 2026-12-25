@@ -392,7 +392,7 @@ export function DataTable<T>({
                   <button
                     key={action.key}
                     type="button"
-                    className={`datatable-action-button--${action.variant ?? 'secondary'} inline-flex items-center justify-center gap-1.5 px-2 py-1 h-[30px] text-[11px] font-medium rounded-md border border-transparent transition-colors disabled:opacity-50 disabled:pointer-events-none ${variantClasses} ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
+                    className={`datatable-action-button--${action.variant ?? 'secondary'} inline-flex items-center justify-center gap-1.5 px-2.5 py-1 h-[30px] text-[11px] font-medium rounded-md border border-transparent whitespace-nowrap transition-colors disabled:opacity-50 disabled:pointer-events-none ${variantClasses} ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
                     aria-label={typeof action.ariaLabel === 'function' ? action.ariaLabel(row) : action.ariaLabel ?? action.label}
                     aria-disabled={disabled}
                     disabled={disabled}
@@ -513,7 +513,7 @@ export function DataTable<T>({
             {sortedColumns.map((column) => (
               <col key={column.key} style={getColumnWidthStyle(column)} />
             ))}
-            {rowActions && <col className="w-12" style={{ width: '48px' }} />}
+            {rowActions && <col className="w-px" />}
           </colgroup>
           <thead className={cn(stickyHeader && 'sticky top-0 z-10')}>
             <tr>

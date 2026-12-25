@@ -136,8 +136,8 @@ const ChatPreview = memo(
         className={cn(
           'inbox-chat',
           isActive && 'active',
-          'min-h-[64px] flex items-center gap-3 p-3 rounded-lg border-b border-hairline transition-colors hover:bg-hover cursor-pointer',
-          isActive && 'bg-accent border-l-2 border-primary',
+          'w-full max-w-full min-w-0 min-h-[64px] flex items-center gap-3 p-3 text-left border-b border-border/60 transition-colors hover:bg-muted/60 cursor-pointer overflow-hidden',
+          isActive && 'bg-primary/10 border-l-2 border-l-primary',
         )}
         aria-current={isActive || undefined}
         aria-label={accessibleName}
@@ -157,11 +157,13 @@ const ChatPreview = memo(
             </span>
           )}
         </div>
-        <div className="min-w-0 flex-1 space-y-2">
-          <div className="text-sm font-medium text-ink-900 truncate">{chat.displayName}</div>
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <div className="text-sm font-medium text-foreground truncate">
+            {chat.displayName || chat.whatsappName || formatPhone(chat.resolvedPhone ?? chipPhone) || 'Sem nome'}
+          </div>
           <div className="flex items-center gap-2 min-w-0">
-            {showChannelPhone && <span className="text-[11px] text-muted-foreground font-mono tabular-nums">{formatPhone(chipPhone)}</span>}
-            <div className={cn('text-xs text-muted-foreground truncate', chat.lastMessage?.fromMe && 'text-orange-700')}>
+            {showChannelPhone && <span className="shrink-0 text-[11px] text-muted-foreground font-mono tabular-nums">{formatPhone(chipPhone)}</span>}
+            <div className={cn('min-w-0 flex-1 text-xs text-muted-foreground truncate', chat.lastMessage?.fromMe && 'text-orange-700')}>
               {previewText}
             </div>
           </div>

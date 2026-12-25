@@ -209,15 +209,15 @@ export function Rail({
       </div>
       <button
         type="button"
-        className="flex items-center justify-between gap-2 px-3 py-2 text-sm bg-muted rounded-lg border border-border placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent shrink-0"
+        className={`mx-3 my-1 flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground bg-muted/70 hover:bg-muted hover:text-foreground rounded-lg border border-border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring shrink-0 cursor-pointer${collapsed ? ' justify-center px-2 mx-2' : ''}`}
         data-testid="command-button"
         aria-label="Buscar"
         aria-keyshortcuts="Control+k Meta+k"
         onClick={onOpenCommand}
       >
-        <Icon name="search" size={15} />
-        <span className={collapsed ? 'hidden' : ''}>Buscar…</span>
-        <kbd aria-hidden="true" className={`hidden lg:inline-flex${collapsed ? ' hidden' : ''}`}>Ctrl+K</kbd>
+        <Icon name="search" size={15} className="shrink-0" />
+        <span className={`flex-1 text-left truncate${collapsed ? ' hidden' : ''}`}>Buscar…</span>
+        <kbd aria-hidden="true" className={`hidden lg:inline-flex items-center rounded border border-border bg-background px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground shrink-0${collapsed ? ' hidden' : ''}`}>Ctrl+K</kbd>
       </button>
       <div className="flex-1 overflow-y-auto px-2 py-2">
         {GROUPS.map((group) => {
@@ -243,8 +243,10 @@ export function Rail({
                     data-testid={item.testId}
                     aria-label={collapsed ? item.label : undefined}
                     onClick={() => { onOpenMenu(); setFlyOpen(false); }}
-                    className={`flex items-center gap-3 px-3 py-2 text-sm font-medium text-muted-foreground rounded-lg hover:bg-accent/10 hover:text-foreground transition-colors ${
-                      isActive(item) ? 'bg-accent/10 text-accent' : ''
+                    className={`flex items-center gap-3 px-3 py-2 text-sm rounded-lg border transition-colors cursor-pointer ${
+                      isActive(item)
+                        ? 'bg-primary/10 text-primary font-semibold border-primary/20'
+                        : 'border-transparent font-medium text-muted-foreground hover:bg-muted hover:text-foreground'
                     }`}
                   >
                     {rowContent(item)}

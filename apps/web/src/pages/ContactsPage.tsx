@@ -460,8 +460,8 @@ export function ContactsPage() {
   );
 
   return (
-    <div className="flex flex-col min-w-0 min-h-0 h-full gap-0 p-4 sm:p-6">
-      <header className="flex items-center justify-between gap-3 px-4 py-3">
+    <div className="flex flex-col min-w-0 min-h-0 gap-3">
+      <header className="flex items-center justify-between gap-3 pb-1 shrink-0">
         {canCreate && section === 'pessoas' && (
           <Button onClick={() => setCreateOpen(true)}>
             <Icon name="plus" size={15} aria-hidden="true" /> Novo contato

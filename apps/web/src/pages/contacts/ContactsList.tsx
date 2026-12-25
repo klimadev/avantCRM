@@ -229,7 +229,7 @@ export function ContactsList({ contacts, deals, funnels, currentUserId, canCreat
       {/* Linha da imagem: busca · Filtros · densidade · "N contatos".
           A página injeta busca/filtros (toolbarSlot); densidade e contagem
           moram aqui, na MESMA linha — sem toolbar duplicada. */}
-      <div className="flex items-center gap-4 text-xs border-b border-border pb-2 mb-3">
+      <div className="flex flex-wrap items-center gap-3 text-xs border-b border-border pb-3 mb-3">
         {toolbarSlot}
         <button type="button" className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-border text-muted-foreground hover:text-primary hover:bg-muted hover:border-primary transition-colors" aria-pressed={compact} title={compact ? 'Confortável' : 'Compacta'}
           aria-label="Alternar densidade" onClick={() => setCompact((v) => !v)}>
@@ -239,7 +239,7 @@ export function ContactsList({ contacts, deals, funnels, currentUserId, canCreat
         {selected.size > 0 && <span className="tabular-nums font-medium text-destructive">{selected.size} selecionado{selected.size === 1 ? '' : 's'}</span>}
       </div>
 
-      <div className={`grid gap-4 ${detailSlot ? (mobile ? 'grid-cols-1' : 'lg:grid-cols-[1fr_420px]') : 'lg:grid-cols-12'}`}>
+        <div className={`grid gap-4 ${detailSlot ? (mobile ? 'grid-cols-1' : 'lg:grid-cols-[1fr_420px]') : 'grid-cols-1'}`}>
         <section className="border border-border rounded-lg bg-card p-4" aria-label="Lista de contatos">
         <div className="grid grid-cols-12 gap-2 items-center border-b border-border pb-2 mb-3 font-medium text-xs text-muted-foreground px-2" aria-hidden="true">
           <span className="col-span-1"><input type="checkbox" checked={pageItems.length > 0 && pageItems.every((c) => selected.has(c.id))} onChange={toggleAll} aria-label="Selecionar todos" /></span>

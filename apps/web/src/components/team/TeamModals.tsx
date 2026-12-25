@@ -6,6 +6,7 @@ import { errorMessage } from '../../lib/api';
 import { Icon } from '../Icon';
 import { Sheet } from '../Sheet';
 import { Button } from '@/components/ui/button';
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import { formatDataScope } from '../../lib/format';
 
 /* Contrato de Sheets: formulários curtos em Sheet md com rodapé fixo fora do
@@ -56,9 +57,19 @@ export function CreateTeamModal({ members, onClose, onSubmit }: { members: Membe
           <span className="text-xs font-mono text-muted-foreground">{color.toUpperCase()}</span>
         </div>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-col gap-1.5">
         <label className="text-xs font-medium text-ink-900">Gerente</label>
-        <select className="text-input border border-border rounded-lg px-3 py-2 text-sm bg-background" value={managerId} onChange={(event) => setManagerId(event.target.value)} disabled={submitting}><option value="">Sem gerente</option>{members.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}</select>
+        <SearchableSelect
+          value={managerId || '__none__'}
+          onValueChange={(v) => setManagerId(v === '__none__' ? '' : v)}
+          disabled={submitting}
+          placeholder="Sem gerente"
+          searchPlaceholder="Buscar membro…"
+          options={[
+            { value: '__none__', label: 'Sem gerente' },
+            ...members.map((member) => ({ value: member.id, label: member.name, description: member.email })),
+          ]}
+        />
       </div>
     </div>
   </form></Sheet>;
@@ -107,13 +118,27 @@ export function EditMemberDrawer({ member, roles, teams, canManageRoles, canMana
       </div>
     </div>
     {error && <div className="text-xs text-destructive mb-2 border border-destructive/20 bg-destructive/5 px-2 py-1 rounded-md" role="alert"><Icon name="warning" size={16} />{error}</div>}
-    <div className="flex items-center gap-2">
+    <div className="flex flex-col gap-1.5">
       <label className="text-xs font-medium text-ink-900">Equipe</label>
-      <select className="text-input border border-border rounded-lg px-3 py-2 text-sm bg-background" required value={teamId} onChange={(event) => setTeamId(event.target.value)} disabled={submitting || !teams.length}>{teams.map((team) => <option value={team.id} key={team.id}>{team.name}</option>)}</select>
+      <SearchableSelect
+        value={teamId}
+        onValueChange={setTeamId}
+        disabled={submitting || !teams.length}
+        placeholder="Selecionar equipe"
+        searchPlaceholder="Buscar equipe…"
+        options={teams.map((team) => ({ value: team.id, label: team.name }))}
+      />
     </div>
-    <div className="flex items-center gap-2">
+    <div className="flex flex-col gap-1.5">
       <label className="text-xs font-medium text-ink-900">Cargo</label>
-      <select className="text-input border border-border rounded-lg px-3 py-2 text-sm bg-background" required value={roleId} onChange={(event) => setRoleId(event.target.value)} disabled={submitting || !canManageRoles || !delegableRoles.length}>{delegableRoles.map((role) => <option value={role.id} key={role.id}>{role.name} · {formatDataScope(role.dataScope)}</option>)}</select>
+      <SearchableSelect
+        value={roleId}
+        onValueChange={setRoleId}
+        disabled={submitting || !canManageRoles || !delegableRoles.length}
+        placeholder="Selecionar cargo"
+        searchPlaceholder="Buscar cargo…"
+        options={delegableRoles.map((role) => ({ value: role.id, label: `${role.name} · ${formatDataScope(role.dataScope)}` }))}
+      />
     </div>
     {canManageSuperAdmin && (
       <>
@@ -191,13 +216,27 @@ export function InviteMemberModal({ roles, teams, onClose, onSubmit }: { roles: 
         <label className="text-xs font-medium text-ink-900">E-mail do colaborador</label>
         <input className="text-input border border-border rounded-lg px-3 py-2 text-sm w-full bg-background" type="email" required maxLength={254} autoComplete="off" value={email} onChange={(event) => setEmail(event.target.value)} disabled={submitting} placeholder="nome@empresa.com.br" />
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-col gap-1.5">
         <label className="text-xs font-medium text-ink-900">Cargo</label>
-        <select className="text-input border border-border rounded-lg px-3 py-2 text-sm bg-background" required value={roleId} onChange={(event) => setRoleId(event.target.value)} disabled={submitting || !delegableRoles.length}>{delegableRoles.map((role) => <option value={role.id} key={role.id}>{role.name} · {formatDataScope(role.dataScope)}</option>)}</select>
+        <SearchableSelect
+          value={roleId}
+          onValueChange={setRoleId}
+          disabled={submitting || !delegableRoles.length}
+          placeholder="Selecionar cargo"
+          searchPlaceholder="Buscar cargo…"
+          options={delegableRoles.map((role) => ({ value: role.id, label: `${role.name} · ${formatDataScope(role.dataScope)}` }))}
+        />
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-col gap-1.5">
         <label className="text-xs font-medium text-ink-900">Equipe</label>
-        <select className="text-input border border-border rounded-lg px-3 py-2 text-sm bg-background" required value={teamId} onChange={(event) => setTeamId(event.target.value)} disabled={submitting || !teams.length}>{teams.map((team) => <option value={team.id} key={team.id}>{team.name}</option>)}</select>
+        <SearchableSelect
+          value={teamId}
+          onValueChange={setTeamId}
+          disabled={submitting || !teams.length}
+          placeholder="Selecionar equipe"
+          searchPlaceholder="Buscar equipe…"
+          options={teams.map((team) => ({ value: team.id, label: team.name }))}
+        />
       </div>
       {(!delegableRoles.length || !teams.length) && <p className="text-xs text-muted-foreground">Cadastre ao menos uma equipe e um cargo antes de criar um convite.</p>}
     </form>}

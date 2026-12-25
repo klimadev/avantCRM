@@ -54,9 +54,12 @@ export function MembersPanel({ data, canManage, highlightedMemberId, onEditMembe
       render: (_, member) => (
         <div className="flex items-center gap-3">
           <span className="h-8 w-8 rounded-full flex items-center justify-center text-xs font-bold text-ink-950" style={{ backgroundColor: member.color }}>{member.initials}</span>
-          <div>
-            <strong className="text-ink-900">{member.name}{member.kind === 'ai' && <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-warning-bg text-warning-foreground border border-warning-border/50 ml-1">IA</span>}</strong>
-            <span className="text-xs text-muted-foreground">{member.email}</span>
+          <div className="flex flex-col min-w-0">
+            <div className="flex items-center gap-1.5">
+              <strong className="text-foreground truncate">{member.name}</strong>
+              {member.kind === 'ai' && <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-200 shrink-0">IA</span>}
+            </div>
+            <span className="text-xs text-muted-foreground truncate">{member.email}</span>
           </div>
         </div>
       ),

@@ -51,7 +51,7 @@ export function TeamPage() {
   useEffect(() => {
     const controller = new AbortController();
     Promise.all([
-      apiRequest<EquipeOverviewDto>('/api/equipe/overview', { signal: controller.signal }),
+      apiRequest<EquipeOverviewDto>('/api/equipe', { signal: controller.signal }),
       apiRequest<InviteDto[]>('/api/equipe/invites', { signal: controller.signal }),
     ])
       .then(([overviewData, invitesData]) => {

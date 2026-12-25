@@ -2,6 +2,9 @@ import { useState } from 'react';
 import type { AiAgentDto, ChannelConnectionDto } from '@avantcrm/contracts';
 import { Icon } from '../Icon';
 import { apiRequest, errorMessage } from '../../lib/api';
+import { SearchableSelect } from '@/components/ui/searchable-select';
+
+const NONE_VALUE = '__none__';
 
 /** PATCH /api/ai/connections/:id {agentId|null} — agente padrão da conexão. */
 export function AiAgentConnectionPin({
@@ -16,10 +19,10 @@ export function AiAgentConnectionPin({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const enabled = agents.filter((a) => a.enabled);
-  const current = connection.aiAgentId ?? '';
+  const current = connection.aiAgentId ?? NONE_VALUE;
 
-  async function handleChange(event: React.ChangeEvent<HTMLSelectElement>) {
-    const value = event.target.value;
+  async function handleChange(nextValue: string) {
+    const value = nextValue === NONE_VALUE ? '' : nextValue;
     setSaving(true);
     setError(null);
     try {
@@ -36,15 +39,29 @@ export function AiAgentConnectionPin({
   }
 
   return (
-    <div className="flex items-center gap-2 flex-wrap">
-      <Icon name="spark" size={14} aria-hidden="true" />
-      <label htmlFor={`ai-pin-${connection.id}`}>Agente IA padrão</label>
-      <select id={`ai-pin-${connection.id}`} className="text-input min-w-[180px]" value={current} onChange={(event) => { void handleChange(event); }} disabled={saving || enabled.length === 0}>
-        <option value="">Nenhum</option>
-        {enabled.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-      </select>
+    <div className="flex flex-col gap-1.5 min-w-[180px]">
+      <label
+        htmlFor={`ai-pin-${connection.id}`}
+        className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
+      >
+        <Icon name="spark" size={13} aria-hidden="true" />
+        <span>Agente IA padrão</span>
+      </label>
+      <SearchableSelect
+        id={`ai-pin-${connection.id}`}
+        value={current}
+        onValueChange={(value) => { void handleChange(value); }}
+        disabled={saving || enabled.length === 0}
+        placeholder="Nenhum"
+        searchPlaceholder="Buscar agente IA…"
+        options={[
+          { value: NONE_VALUE, label: 'Nenhum' },
+          ...enabled.map((a) => ({ value: a.id, label: a.name })),
+        ]}
+        className="min-w-[180px]"
+      />
       {saving && <span className="text-xs text-muted-foreground">Salvando…</span>}
-      {error && <span className="text-destructive text-sm" role="alert">{error}</span>}
+      {error && <span className="text-destructive text-xs" role="alert">{error}</span>}
     </div>
   );
 }

@@ -1015,13 +1015,13 @@ export function CampaignsPage() {
                 </button>
               ))}
             </div>
-            <div className="search-box flex items-center gap-2">
-              <Search className="h-4 w-4 text-muted-foreground" />
+            <div className="relative w-full sm:w-auto sm:min-w-[240px] max-w-full">
+              <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
               <label className="sr-only" htmlFor="rec-search">Buscar destinatário</label>
               <Input
                 id="rec-search"
                 type="search"
-                className="text-sm min-w-[160px]"
+                className="pl-9 text-sm w-full"
                 placeholder="Buscar nome, empresa ou telefone…"
                 value={recSearch}
                 autoComplete="off"
@@ -1157,13 +1157,13 @@ export function CampaignsPage() {
         </div>
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="search-box flex items-center gap-2">
-            <Search className="h-4 w-4 text-muted-foreground" />
+          <div className="relative flex-1 min-w-[240px] w-full sm:max-w-md">
+            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
             <label className="sr-only" htmlFor="list-search">Buscar campanhas</label>
             <Input
               id="list-search"
               type="search"
-              className="text-sm min-w-[160px]"
+              className="pl-9 text-sm w-full"
               placeholder="Buscar por nome ou conexão…"
               value={listSearch}
               autoComplete="off"

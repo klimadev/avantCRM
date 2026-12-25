@@ -254,8 +254,8 @@ export function TasksPage() {
     <div className="flex flex-col items-center justify-center py-12">
       <div className="rounded-lg border border-destructive/20 bg-destructive/50 p-4 text-destructive text-center">
         <h2 className="text-sm font-semibold">Não foi possível carregar estas tarefas</h2>
-        <p className="text-[9px] mt-1">{error}</p>
-        <button type="button" onClick={reload} className="mt-3 inline-flex items-center gap-1 text-[9px] font-semibold underline underline-offset-4 hover:text-destructive"><Icon name="refresh" size={13} className="mr-1" />Tentar novamente</button>
+        <p className="text-xs mt-1">{error}</p>
+        <button type="button" onClick={reload} className="mt-3 inline-flex items-center gap-1 text-xs font-semibold underline underline-offset-4 hover:text-destructive"><Icon name="refresh" size={13} className="mr-1" />Tentar novamente</button>
       </div>
     </div>
   );
@@ -265,7 +265,7 @@ export function TasksPage() {
       <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <p className="text-sm text-muted-foreground">Planeje o dia, execute subtarefas e registre o tempo real de cada atividade.</p>
         {canCreate && (
-          <Button type="button" onClick={() => setCreateOpen(true)} className="px-4 py-1.5 text-[10px]">
+          <Button type="button" onClick={() => setCreateOpen(true)} className="px-4 py-1.5 text-xs">
             <Icon name="plus" size={14} className="mr-2" />Nova tarefa
           </Button>
         )}
@@ -274,33 +274,33 @@ export function TasksPage() {
       <div className="flex flex-wrap items-center justify-between gap-3 border border-input bg-card p-3 rounded-lg">
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Selecionar data das tarefas">
           <div className="inline-flex items-center gap-0.5 rounded-md border border-input bg-background">
-            <Button type="button" size="sm" variant="outline" aria-pressed={selectedDate === offsetDate(today, -1)} onClick={() => setSelectedDate(offsetDate(today, -1))} className="px-3 py-1 text-[9px]">Ontem</Button>
-            <Button type="button" size="sm" variant="outline" aria-pressed={selectedDate === today} onClick={() => setSelectedDate(today)} className="px-3 py-1 text-[9px]">Hoje</Button>
-            <Button type="button" size="sm" variant="outline" aria-pressed={selectedDate === offsetDate(today, 1)} onClick={() => setSelectedDate(offsetDate(today, 1))} className="px-3 py-1 text-[9px]">Amanhã</Button>
+            <Button type="button" size="sm" variant="outline" aria-pressed={selectedDate === offsetDate(today, -1)} onClick={() => setSelectedDate(offsetDate(today, -1))} className="px-3 py-1 text-xs">Ontem</Button>
+            <Button type="button" size="sm" variant="outline" aria-pressed={selectedDate === today} onClick={() => setSelectedDate(today)} className="px-3 py-1 text-xs">Hoje</Button>
+            <Button type="button" size="sm" variant="outline" aria-pressed={selectedDate === offsetDate(today, 1)} onClick={() => setSelectedDate(offsetDate(today, 1))} className="px-3 py-1 text-xs">Amanhã</Button>
           </div>
           <div className="relative">
             <Icon name="calendar" size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
             <span className="sr-only">Data das tarefas</span>
-            <Input type="date" value={selectedDate} className="pl-9 pr-3 text-[9px]" onChange={(event) => { if (isValidCalendarDate(event.target.value)) setSelectedDate(event.target.value); }} />
+            <Input type="date" value={selectedDate} className="pl-9 pr-3 text-xs" onChange={(event) => { if (isValidCalendarDate(event.target.value)) setSelectedDate(event.target.value); }} />
           </div>
         </div>
         <div className="inline-flex items-center gap-0.5 rounded-md border border-input bg-background" role="group" aria-label="Forma de visualização">
-          <Button type="button" size="sm" variant="outline" aria-pressed={view === 'gantt'} onClick={() => setView('gantt')} className="px-3 py-1 text-[9px]"><Icon name="kanban" size={12} className="mr-1.5" />Cronograma</Button>
-          <Button type="button" size="sm" variant="outline" aria-pressed={view === 'list'} onClick={() => setView('list')} className="px-3 py-1 text-[9px]"><Icon name="list" size={12} className="mr-1.5" />Lista</Button>
+          <Button type="button" size="sm" variant="outline" aria-pressed={view === 'gantt'} onClick={() => setView('gantt')} className="px-3 py-1 text-xs"><Icon name="kanban" size={12} className="mr-1.5" />Cronograma</Button>
+          <Button type="button" size="sm" variant="outline" aria-pressed={view === 'list'} onClick={() => setView('list')} className="px-3 py-1 text-xs"><Icon name="list" size={12} className="mr-1.5" />Lista</Button>
         </div>
       </div>
 
-      <p className="flex items-center gap-2 text-[10px] text-muted-foreground"><Icon name="clock" size={12} />Dia selecionado: {selectedDayFormatter.format(new Date(`${selectedDate}T12:00:00`))}</p>
+      <p className="flex items-center gap-2 text-xs text-muted-foreground"><Icon name="clock" size={12} />Dia selecionado: {selectedDayFormatter.format(new Date(`${selectedDate}T12:00:00`))}</p>
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-3" aria-label="Resumo das tarefas do dia">
         {metrics.map((metric) => (
           <div key={metric.label} className="rounded-lg border border-input bg-card p-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[9px] font-medium text-muted-foreground">{metric.label}</span>
+              <span className="text-xs font-medium text-muted-foreground">{metric.label}</span>
               <Icon name={metric.icon} size={13} className="text-muted-foreground" />
             </div>
             <div className="text-xl font-bold mt-1">{metric.value}</div>
-            <p className="text-[9px] text-muted-foreground mt-1">{metric.detail}</p>
+            <p className="text-xs text-muted-foreground mt-1">{metric.detail}</p>
           </div>
         ))}
       </div>
@@ -308,23 +308,23 @@ export function TasksPage() {
       {error && (
         <div className="rounded-lg border border-destructive/20 bg-destructive/50 p-3 text-destructive" role="alert">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[9px]">{error}</span>
-            <button type="button" onClick={reload} className="text-[9px] font-semibold underline underline-offset-4 hover:text-destructive">Tentar novamente</button>
+            <span className="text-xs">{error}</span>
+            <button type="button" onClick={reload} className="text-xs font-semibold underline underline-offset-4 hover:text-destructive">Tentar novamente</button>
           </div>
         </div>
       )}
       {mutationError && (
         <div className="rounded-lg border border-destructive/20 bg-destructive/50 p-3 text-destructive" role="alert">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[9px]">{mutationError} A alteração foi desfeita.</span>
-            <button type="button" aria-label="Fechar mensagem de erro" onClick={() => setMutationError(null)} className="text-[9px]"><Icon name="close" size={12} /></button>
+            <span className="text-xs">{mutationError} A alteração foi desfeita.</span>
+            <button type="button" aria-label="Fechar mensagem de erro" onClick={() => setMutationError(null)} className="text-xs"><Icon name="close" size={12} /></button>
           </div>
         </div>
       )}
 
       {!tasks.length ? (
         <EmptyState className="" title="Nenhuma tarefa neste dia" message="Não há atividades agendadas para a data selecionada no seu escopo." action={
-          <Button type="button" disabled={!canCreate} onClick={() => setCreateOpen(true)} className="text-[10px]" title={!canCreate ? 'Seu perfil não tem permissão para criar tarefas.' : undefined}><Icon name="plus" size={14} className="mr-1.5" />Agendar tarefa</Button>
+          <Button type="button" disabled={!canCreate} onClick={() => setCreateOpen(true)} className="text-xs" title={!canCreate ? 'Seu perfil não tem permissão para criar tarefas.' : undefined}><Icon name="plus" size={14} className="mr-1.5" />Agendar tarefa</Button>
         } />
       ) : view === 'gantt' ? (
         <TasksGantt tasks={tasks} now={now} busy={busy} canEdit={canEditTask} onOpen={openTask} onToggleDone={(task) => { void toggleDone(task); }} onToggleTimer={(task) => { void toggleTimer(task); }} />
