@@ -1,2106 +1,407 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" class="dark">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>avantCRM — Campanhas (Overdrive: Spatial Canvas + Streaming Telemetry)</title>
+<title>avantCRM — Campanhas</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
 <style>
   :root {
-    --bg: #0E0E10;
-    --bg-elevated: #121215;
-    --surface: #161619;
-    --surface-2: #1B1B1F;
-    --surface-hover: #202025;
+    --bg: #07080A;
+    --surface: #0E1015;
+    --surface-hover: #151820;
+    --surface-card: #12151C;
     --border: rgba(255, 255, 255, 0.08);
-    --border-strong: rgba(255, 255, 255, 0.14);
-    --fg: #EDEDEF;
-    --fg-2: #C7C7CC;
-    --muted: #88898F;
-    --accent: #FF6A2B;
-    --accent-hover: #FF7B42;
-    --accent-ink: #1A0E00;
-    --accent-soft: rgba(255, 106, 43, 0.12);
-    --success: #22C55E;
-    --success-soft: rgba(34, 197, 94, 0.12);
+    --border-strong: rgba(255, 255, 255, 0.16);
+    --fg: #F4F5F7;
+    --fg-muted: #9BA1B0;
+    --accent: #FF5C00;
+    --accent-glow: rgba(255, 92, 0, 0.25);
+    --accent-gradient: linear-gradient(135deg, #FF7A00 0%, #FF3D00 100%);
+    --success: #10B981;
     --warning: #F59E0B;
-    --warning-soft: rgba(245, 158, 11, 0.12);
     --danger: #EF4444;
-    --danger-soft: rgba(239, 68, 68, 0.12);
-    --info: #38BDF8;
-    --info-soft: rgba(56, 189, 248, 0.12);
-    --radius: 8px;
-    --radius-sm: 6px;
-    --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    --radius: 12px;
+    --radius-sm: 8px;
+    --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
   }
 
   *, *::before, *::after { box-sizing: border-box; }
   html, body {
-    margin: 0;
-    padding: 0;
-    height: 100%;
-    background: var(--bg);
-    color: var(--fg);
-    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-    font-size: 13px;
-    line-height: 1.45;
-    -webkit-font-smoothing: antialiased;
-    overflow: hidden;
+    margin: 0; padding: 0; height: 100vh; overflow: hidden;
+    background: var(--bg); color: var(--fg); font-family: var(--font-sans);
+    font-size: 13.5px; line-height: 1.5; -webkit-font-smoothing: antialiased;
   }
 
-  .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; }
-  .tabular { font-variant-numeric: tabular-nums; }
+  .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
   button, input, textarea, select { font: inherit; color: inherit; }
   button { cursor: pointer; }
-  button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, [tabindex]:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
 
-  @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after {
-      animation-duration: 0.01ms !important;
-      animation-iteration-count: 1 !important;
-      transition-duration: 0.01ms !important;
-    }
-  }
+  .shell { display: grid; grid-template-rows: 64px 1fr; height: 100vh; }
 
-  /* App Shell */
-  .shell {
-    display: grid;
-    grid-template-rows: 48px 1fr;
-    height: 100dvh;
-    width: 100%;
-  }
-
-  /* Top Operational Telemetry Bar */
+  /* Topbar Elevada com Brilho */
   .topbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 0 20px;
-    background: var(--bg-elevated);
-    border-bottom: 1px solid var(--border);
-    z-index: 20;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 32px; background: rgba(14, 16, 21, 0.85); backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border); z-index: 50;
   }
-  .topbar-left {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    min-width: 0;
-  }
-  .brand-mark {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    font-weight: 700;
-    font-size: 13.5px;
-    letter-spacing: -0.01em;
-    color: var(--fg);
-    white-space: nowrap;
-  }
-  .brand-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 2px;
-    background: var(--accent);
-  }
-  .crumb-sep { color: var(--border-strong); font-weight: 400; }
-  .crumb-btn {
-    background: none;
-    border: none;
-    padding: 4px 8px;
-    border-radius: var(--radius-sm);
-    color: var(--muted);
-    font-weight: 500;
-    transition: color 150ms var(--ease-out), background 150ms var(--ease-out);
-  }
-  .crumb-btn:hover { color: var(--fg); background: var(--surface-hover); }
-  .crumb-current { color: var(--fg); font-weight: 600; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-  /* Live Worker Telemetry Strip */
-  .telemetry-strip {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-  .worker-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    height: 28px;
-    padding: 0 10px;
-    border-radius: 999px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    font-size: 11.5px;
-    color: var(--fg-2);
-    white-space: nowrap;
-  }
-  .pulse-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--success);
-  }
-  .pulse-dot.is-running {
-    animation: livePulse 1.8s ease-in-out infinite;
-  }
-  .pulse-dot.is-paused { background: var(--muted); }
-  @keyframes livePulse {
-    0%, 100% { opacity: 1; transform: scale(1); }
-    50% { opacity: 0.45; transform: scale(0.82); }
+  .brand { display: flex; align-items: center; gap: 12px; font-weight: 800; font-size: 15px; letter-spacing: -0.02em; }
+  .brand-logo {
+    width: 32px; height: 32px; border-radius: var(--radius-sm); background: var(--accent-gradient);
+    display: flex; align-items: center; justify-content: center; box-shadow: 0 0 20px var(--accent-glow);
+    color: #fff; font-weight: 800; font-size: 16px;
   }
 
   .btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    height: 32px;
-    padding: 0 12px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--border-strong);
-    background: var(--surface);
-    color: var(--fg);
-    font-size: 12.5px;
-    font-weight: 600;
-    transition: background 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out);
-    white-space: nowrap;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    height: 36px; padding: 0 16px; border-radius: var(--radius-sm);
+    border: 1px solid var(--border-strong); background: rgba(255, 255, 255, 0.03);
+    color: var(--fg); font-size: 13px; font-weight: 600;
+    transition: all 160ms cubic-bezier(0.16, 1, 0.3, 1);
   }
-  .btn:hover:not(:disabled) { background: var(--surface-hover); border-color: rgba(255,255,255,0.22); }
-  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
-  .btn-sm { height: 26px; padding: 0 9px; font-size: 11.5px; }
+  .btn:hover { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.3); transform: translateY(-1px); }
   .btn-primary {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--accent-ink);
+    background: var(--accent-gradient); border: none; color: #fff; font-weight: 700;
+    box-shadow: 0 4px 20px var(--accent-glow);
   }
-  .btn-primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
-  .btn-ghost { background: transparent; border-color: transparent; color: var(--muted); }
-  .btn-ghost:hover:not(:disabled) { background: var(--surface-hover); color: var(--fg); border-color: transparent; }
-  .btn-danger { color: var(--danger); border-color: rgba(239,68,68,0.28); background: rgba(239,68,68,0.06); }
-  .btn-danger:hover:not(:disabled) { background: rgba(239,68,68,0.14); border-color: rgba(239,68,68,0.45); }
+  .btn-primary:hover { filter: brightness(1.1); transform: translateY(-1px); }
 
-  /* Main Scrollable Canvas — scrollbar flush at right viewport edge */
-  .canvas-scroll {
-    overflow-y: auto;
-    overflow-x: hidden;
-    height: 100%;
-    scrollbar-gutter: stable;
-  }
-  .canvas-scroll::-webkit-scrollbar { width: 8px; }
-  .canvas-scroll::-webkit-scrollbar-track { background: transparent; }
-  .canvas-scroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: 4px; }
-  .canvas-scroll::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.22); }
+  /* Canvas */
+  .canvas { overflow-y: auto; padding: 40px 32px 100px; scrollbar-gutter: stable; }
+  .container { max-width: 1140px; margin: 0 auto; }
 
-  .container {
-    max-width: 1380px;
-    margin: 0 auto;
-    padding: 20px 24px 72px;
-  }
+  .page-header { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 28px; }
+  .page-title { font-size: 26px; font-weight: 800; letter-spacing: -0.03em; margin: 0; }
+  .page-subtitle { color: var(--fg-muted); font-size: 13.5px; margin-top: 4px; }
 
-  /* Header & KPI Strip */
-  .page-head {
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 16px;
-    margin-bottom: 18px;
-    flex-wrap: wrap;
+  /* Zero-Inbox Banner com Impacto Visual */
+  .inbox-banner {
+    background: linear-gradient(135deg, rgba(245, 158, 11, 0.12) 0%, rgba(245, 158, 11, 0.03) 100%);
+    border: 1px solid rgba(245, 158, 11, 0.3); border-radius: var(--radius);
+    padding: 20px 24px; margin-bottom: 28px; display: flex; align-items: center; justify-content: space-between; gap: 20px;
+    box-shadow: 0 8px 30px rgba(245, 158, 11, 0.06);
   }
-  .page-title {
-    margin: 0;
-    font-size: 20px;
-    font-weight: 700;
-    letter-spacing: -0.02em;
+  .inbox-banner-left { display: flex; align-items: center; gap: 16px; }
+  .inbox-icon {
+    width: 44px; height: 44px; border-radius: 10px; background: rgba(245, 158, 11, 0.15);
+    display: flex; align-items: center; justify-content: center; font-size: 20px; color: var(--warning);
   }
-  .page-sub {
-    margin: 3px 0 0;
-    color: var(--muted);
-    font-size: 12.5px;
-  }
+  .inbox-title { font-weight: 700; font-size: 15px; color: #FEE2E2; }
+  .inbox-desc { color: var(--fg-muted); font-size: 12.5px; margin-top: 2px; }
 
-  /* Micro-encoded KPI Strip (IMG5 clarity + IMG6 functional indicators) */
-  .kpi-strip {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 10px;
-    margin-bottom: 16px;
+  /* Ledger Table Card */
+  .ledger-card {
+    background: var(--surface-card); border: 1px solid var(--border);
+    border-radius: var(--radius); overflow: hidden; box-shadow: 0 10px 40px rgba(0,0,0,0.4);
   }
-  .kpi-card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 12px 14px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    position: relative;
+  .ledger-toolbar {
+    padding: 16px 24px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 16px; background: rgba(255,255,255,0.01);
   }
-  .kpi-label {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-size: 11.5px;
-    color: var(--muted);
-    font-weight: 500;
+  .search-input {
+    background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm);
+    height: 38px; padding: 0 16px; width: 260px; color: var(--fg); font-size: 13px;
+    transition: all 150ms ease;
   }
-  .kpi-val-row {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 8px;
-  }
-  .kpi-val {
-    font-size: 22px;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-    color: var(--fg);
-  }
-  .kpi-meta { font-size: 11px; color: var(--muted); }
-  .kpi-bar {
-    height: 3px;
-    width: 100%;
-    background: rgba(255,255,255,0.06);
-    border-radius: 2px;
-    overflow: hidden;
-  }
-  .kpi-bar-fill { height: 100%; border-radius: 2px; transition: width 350ms var(--ease-out); }
+  .search-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
 
-  /* Filter Toolbar */
-  .toolbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 12px;
-    flex-wrap: wrap;
-  }
-  .tabs {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-    padding: 3px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    flex-wrap: wrap;
-  }
-  .tab {
-    height: 26px;
-    padding: 0 10px;
-    border: none;
-    border-radius: 5px;
-    background: transparent;
-    color: var(--muted);
-    font-size: 12px;
-    font-weight: 500;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    transition: background 140ms var(--ease-out), color 140ms var(--ease-out);
-  }
-  .tab:hover { color: var(--fg); }
-  .tab.is-active { background: var(--surface-2); color: var(--fg); font-weight: 600; box-shadow: inset 0 0 0 1px var(--border-strong); }
-  .tab-count {
-    font-size: 10.5px;
-    padding: 0 5px;
-    border-radius: 999px;
-    background: rgba(255,255,255,0.07);
-    color: var(--fg-2);
-  }
-  .tab.is-active .tab-count { background: var(--accent-soft); color: var(--accent); }
-
-  .toolbar-right {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-  .input, .select {
-    height: 32px;
-    padding: 0 10px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--border-strong);
-    background: var(--surface);
-    color: var(--fg);
-    font-size: 12.5px;
-  }
-  .input::placeholder { color: var(--muted); }
-  .input-search { width: 220px; }
-
-  /* High-Density Editorial Campaign List */
-  .ledger {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    overflow: hidden;
-  }
-  .ledger-head {
-    display: grid;
-    grid-template-columns: 36px minmax(240px, 2fr) 175px minmax(180px, 1.4fr) 115px 100px 92px;
-    align-items: center;
-    gap: 12px;
-    padding: 9px 14px;
-    background: var(--bg-elevated);
-    border-bottom: 1px solid var(--border);
-    font-size: 11px;
-    font-weight: 600;
-    color: var(--muted);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-  }
   .ledger-row {
-    display: grid;
-    grid-template-columns: 36px minmax(240px, 2fr) 175px minmax(180px, 1.4fr) 115px 100px 92px;
-    align-items: center;
-    gap: 12px;
-    padding: 11px 14px;
-    border-bottom: 1px solid var(--border);
-    border-left: 3px solid transparent;
-    cursor: pointer;
-    transition: background 130ms var(--ease-out);
+    display: grid; grid-template-columns: 2fr 160px 140px 120px 130px;
+    align-items: center; padding: 18px 24px; border-bottom: 1px solid var(--border);
+    transition: all 140ms ease; cursor: pointer;
   }
   .ledger-row:last-child { border-bottom: none; }
   .ledger-row:hover { background: var(--surface-hover); }
-  .ledger-row.is-selected { background: rgba(255, 106, 43, 0.06); }
-  .ledger-row.st-running { border-left-color: var(--success); }
-  .ledger-row.st-review { border-left-color: var(--warning); }
-  .ledger-row.st-generating { border-left-color: var(--info); }
-  .ledger-row.st-blocked { border-left-color: var(--danger); }
-  .ledger-row.st-paused { border-left-color: var(--muted); }
-  .ledger-row.st-finished { border-left-color: rgba(255,255,255,0.16); }
 
-  .chk-cell {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    height: 28px;
-    width: 28px;
-    border-radius: 5px;
-  }
-  .chk-cell:hover { background: rgba(255,255,255,0.06); }
-  input[type="checkbox"] {
-    width: 15px;
-    height: 15px;
-    accent-color: var(--accent);
-    cursor: pointer;
-  }
+  .camp-name { font-weight: 700; color: var(--fg); font-size: 14.5px; letter-spacing: -0.01em; }
+  .camp-meta { color: var(--fg-muted); font-size: 12px; margin-top: 4px; display: flex; align-items: center; gap: 8px; }
 
-  .camp-name-col { min-width: 0; }
-  .camp-title-row {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    min-width: 0;
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 99px;
+    font-size: 12px; font-weight: 700; width: fit-content;
   }
-  .camp-name {
-    font-weight: 600;
-    color: var(--fg);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  .badge-running { background: rgba(16, 185, 129, 0.12); color: var(--success); border: 1px solid rgba(16, 185, 129, 0.25); }
+  .badge-review { background: rgba(245, 158, 11, 0.12); color: var(--warning); border: 1px solid rgba(245, 158, 11, 0.25); }
+
+  /* Detail View */
+  .detail-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; }
+  .recipient-list { background: var(--surface-card); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+  .recipient-row {
+    display: grid; grid-template-columns: 240px 1fr 150px; gap: 24px; align-items: start;
+    padding: 20px 24px; border-bottom: 1px solid var(--border);
   }
-  .mode-tag {
-    font-size: 10px;
-    font-weight: 600;
-    padding: 1px 6px;
-    border-radius: 4px;
-    background: rgba(255,255,255,0.06);
-    color: var(--fg-2);
-    flex-shrink: 0;
+  .recipient-row:last-child { border-bottom: none; }
+  .recipient-row:hover { background: var(--surface-hover); }
+
+  .msg-bubble {
+    background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm);
+    padding: 14px 18px; color: var(--fg); font-size: 13.5px; white-space: pre-wrap; line-height: 1.6;
   }
-  .mode-tag.is-ai { background: var(--accent-soft); color: var(--accent); }
-  .camp-sub {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-top: 2px;
-    font-size: 11.5px;
-    color: var(--muted);
-  }
-  .conn-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    flex-shrink: 0;
+  .msg-textarea {
+    width: 100%; min-height: 110px; background: var(--bg); border: 1.5px solid var(--accent);
+    border-radius: var(--radius-sm); padding: 14px 18px; color: var(--fg); font-size: 13.5px;
+    resize: vertical; box-shadow: 0 0 0 4px var(--accent-glow);
   }
 
-  /* Honest Status Pill */
-  .status-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 3px 8px;
-    border-radius: 999px;
-    font-size: 11.5px;
-    font-weight: 600;
-    width: fit-content;
-    white-space: nowrap;
-  }
-  .pill-running { background: var(--success-soft); color: var(--success); }
-  .pill-review { background: var(--warning-soft); color: var(--warning); }
-  .pill-generating { background: var(--info-soft); color: var(--info); }
-  .pill-blocked { background: var(--danger-soft); color: var(--danger); }
-  .pill-paused { background: rgba(255,255,255,0.07); color: var(--fg-2); }
-  .pill-finished { background: rgba(255,255,255,0.05); color: var(--muted); }
-
-  /* Inline Micro-Proportional Funnel Bar (IMG6 + IMG4 encoding) */
-  .micro-funnel {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-  .micro-track {
-    height: 6px;
-    width: 100%;
-    background: rgba(255,255,255,0.06);
-    border-radius: 3px;
-    overflow: hidden;
-    display: flex;
-  }
-  .seg-replied { background: var(--accent); transition: width 300ms var(--ease-out); }
-  .seg-sent { background: var(--success); transition: width 300ms var(--ease-out); }
-  .seg-review { background: var(--warning); transition: width 300ms var(--ease-out); }
-  .seg-sending { background: var(--info); transition: width 300ms var(--ease-out); }
-  .seg-failed { background: var(--danger); transition: width 300ms var(--ease-out); }
-  .seg-skipped { background: #64748B; transition: width 300ms var(--ease-out); }
-  .micro-nums {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-size: 11px;
-    color: var(--muted);
-  }
-
-  /* Floating Batch Bar */
-  .batch-bar {
-    position: fixed;
-    bottom: 20px;
-    left: 50%;
-    transform: translateX(-50%);
-    background: var(--surface-2);
-    border: 1px solid var(--border-strong);
-    box-shadow: 0 14px 36px rgba(0,0,0,0.5);
-    border-radius: 10px;
-    padding: 8px 12px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    z-index: 40;
-  }
-
-  /* Detail View (FLIP Morph Target) */
-  .detail-header-card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 16px 18px;
-    margin-bottom: 14px;
-  }
-  .detail-top {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 16px;
-    flex-wrap: wrap;
-  }
-  .detail-actions {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-
-  /* Contextual Alert Banners (429 Block / Review Gate / Daily Limit) */
-  .alert-banner {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 10px 14px;
-    border-radius: var(--radius);
-    margin-bottom: 14px;
-    font-size: 12.5px;
-    flex-wrap: wrap;
-  }
-  .alert-warning { background: var(--warning-soft); border: 1px solid rgba(245, 158, 11, 0.3); color: #FDE68A; }
-  .alert-danger { background: var(--danger-soft); border: 1px solid rgba(239, 68, 68, 0.35); color: #FCA5A5; }
-  .alert-info { background: var(--info-soft); border: 1px solid rgba(56, 189, 248, 0.3); color: #BAE6FD; }
-
-  /* Proportional Causal Funnel Ribbon (IMG4-inspired) */
-  .funnel-card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 14px 16px;
-    margin-bottom: 14px;
-  }
-  .funnel-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 10px;
-    gap: 12px;
-    flex-wrap: wrap;
-  }
-  .funnel-stages {
-    display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 8px;
-    margin-bottom: 10px;
-  }
-  .funnel-stage {
-    padding: 8px 10px;
-    border-radius: var(--radius-sm);
-    background: var(--bg-elevated);
-    border: 1px solid var(--border);
-    cursor: pointer;
-    transition: border-color 140ms var(--ease-out), background 140ms var(--ease-out);
-  }
-  .funnel-stage:hover { border-color: var(--border-strong); background: var(--surface-2); }
-  .funnel-stage.is-active { border-color: var(--accent); background: rgba(255,106,43,0.08); }
-  .funnel-stage-label { font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 5px; }
-  .funnel-stage-val { font-size: 17px; font-weight: 700; margin-top: 2px; }
-  .funnel-stage-pct { font-size: 10.5px; color: var(--muted); }
-  .ribbon-svg { width: 100%; height: 68px; display: block; }
-
-  /* Recipient Moderation Queue */
-  .rec-list {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    overflow: hidden;
-  }
-  .rec-item {
-    padding: 13px 16px;
-    border-bottom: 1px solid var(--border);
-    display: grid;
-    grid-template-columns: minmax(190px, 230px) 1fr auto;
-    gap: 16px;
-    align-items: start;
-    transition: background 130ms var(--ease-out);
-  }
-  .rec-item:last-child { border-bottom: none; }
-  .rec-item:hover { background: rgba(255,255,255,0.02); }
-  .rec-item.is-sending {
-    background: rgba(56, 189, 248, 0.06);
-    box-shadow: inset 3px 0 0 var(--info);
-  }
-  .rec-contact-name { font-weight: 600; color: var(--fg); }
-  .rec-contact-meta { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
-  .rec-msg-box {
-    font-size: 12.5px;
-    color: var(--fg-2);
-    white-space: pre-wrap;
-    word-break: break-word;
-    line-height: 1.5;
-    background: var(--bg-elevated);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    padding: 9px 11px;
-  }
-  .rec-error-note {
-    margin-top: 6px;
-    font-size: 11.5px;
-    color: var(--danger);
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-  .rec-textarea {
-    width: 100%;
-    min-height: 92px;
-    padding: 9px 11px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--accent);
-    background: var(--bg);
-    color: var(--fg);
-    resize: vertical;
-    line-height: 1.5;
-  }
-  .rec-actions {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 6px;
-    min-width: 150px;
-  }
-  .rec-btn-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
-
-  /* Right-Anchored Sheet / Drawer (Desktop) & Bottom Sheet (Mobile) */
-  .sheet-backdrop {
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.62);
-    backdrop-filter: blur(3px);
-    z-index: 60;
-    display: flex;
-    justify-content: flex-end;
-    animation: fadeIn 160ms var(--ease-out);
-  }
-  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-
-  .sheet-panel {
-    width: min(680px, 100vw);
-    height: 100dvh;
-    background: var(--bg-elevated);
-    border-left: 1px solid var(--border-strong);
-    display: grid;
-    grid-template-rows: auto 1fr auto;
-    animation: slideInRight 220ms var(--ease-out);
-  }
-  @keyframes slideInRight {
-    from { transform: translateX(32px); opacity: 0.6; }
-    to { transform: translateX(0); opacity: 1; }
-  }
-
-  .sheet-head {
-    padding: 16px 20px;
-    border-bottom: 1px solid var(--border);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-  }
-  .sheet-body {
-    overflow-y: auto;
-    padding: 18px 20px;
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-  }
-  .sheet-foot {
-    padding: 14px 20px;
-    border-top: 1px solid var(--border);
-    background: var(--surface);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    flex-wrap: wrap;
-  }
-
-  .form-section {
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 14px 16px;
-    background: var(--surface);
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-  .section-title {
-    font-size: 12px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--fg-2);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-  .field-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .field { display: flex; flex-direction: column; gap: 5px; }
-  .field-label { font-size: 12px; font-weight: 600; color: var(--fg-2); }
-  .field-hint { font-size: 11px; color: var(--muted); }
-  .wa-preview {
-    background: #0B141A;
-    border: 1px solid rgba(255,255,255,0.08);
-    border-radius: var(--radius);
-    padding: 12px;
-  }
-  .wa-bubble {
-    background: #005C4B;
-    color: #E9EDEF;
-    padding: 9px 12px;
-    border-radius: 8px 8px 2px 8px;
-    font-size: 12.5px;
-    line-height: 1.45;
-    white-space: pre-wrap;
-    max-width: 92%;
-    margin-left: auto;
-  }
-
-  /* Backend Live HTTP Inspector Drawer */
-  .api-log-panel {
-    position: fixed;
-    right: 18px;
-    bottom: 18px;
-    width: min(460px, calc(100vw - 36px));
-    max-height: 300px;
-    background: #0A0A0C;
-    border: 1px solid var(--border-strong);
-    border-radius: var(--radius);
-    box-shadow: 0 18px 42px rgba(0,0,0,0.65);
-    display: flex;
-    flex-direction: column;
-    z-index: 55;
-  }
-  .api-log-list {
-    overflow-y: auto;
-    padding: 8px 10px;
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-    font-size: 11px;
-  }
-  .api-log-entry {
-    display: grid;
-    grid-template-columns: 54px 44px 1fr;
-    gap: 8px;
-    align-items: baseline;
-    padding: 4px 6px;
-    border-radius: 4px;
-    background: rgba(255,255,255,0.03);
-  }
-  .code-2xx { color: var(--success); }
-  .code-4xx { color: var(--warning); }
-  .code-5xx { color: var(--danger); }
-
-  /* Toast with Undo */
-  .toast-stack {
-    position: fixed;
-    bottom: 20px;
-    left: 20px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    z-index: 80;
-  }
+  /* Toasts */
+  .toast-container { position: fixed; bottom: 32px; left: 32px; z-index: 100; display: flex; flex-direction: column; gap: 10px; }
   .toast {
-    background: var(--surface-2);
-    border: 1px solid var(--border-strong);
-    color: var(--fg);
-    padding: 9px 13px;
-    border-radius: var(--radius);
-    box-shadow: 0 10px 28px rgba(0,0,0,0.45);
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-size: 12.5px;
+    background: #181B22; border: 1px solid var(--border-strong); color: var(--fg);
+    padding: 14px 20px; border-radius: var(--radius-sm); font-size: 13.5px; font-weight: 600;
+    box-shadow: 0 16px 40px rgba(0,0,0,0.6); display: flex; align-items: center; gap: 12px;
+    animation: slideUp 200ms cubic-bezier(0.16, 1, 0.3, 1);
   }
-
-  /* Responsive */
-  @media (max-width: 980px) {
-    .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .funnel-stages { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .ledger-head { display: none; }
-    .ledger-row { grid-template-columns: 32px 1fr auto; }
-    .hide-md { display: none; }
-    .rec-item { grid-template-columns: 1fr; }
-    .rec-actions { align-items: flex-start; }
-  }
-  @media (max-width: 640px) {
-    .container { padding: 14px 14px 80px; }
-    .kpi-strip { grid-template-columns: 1fr; }
-    .funnel-stages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .field-grid-2 { grid-template-columns: 1fr; }
-    .sheet-backdrop { align-items: flex-end; }
-    .sheet-panel {
-      width: 100vw;
-      height: 92dvh;
-      border-left: none;
-      border-top: 1px solid var(--border-strong);
-      border-radius: 14px 14px 0 0;
-    }
-  }
+  @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
 </style>
 </head>
 <body>
 <div class="shell" id="app"></div>
-<div class="toast-stack" id="toasts" aria-live="polite"></div>
+<div class="toast-container" id="toasts"></div>
 
 <script>
-/**
- * SIMULATED BACKEND ENGINE (Mirrors apps/api/src/crm/campaigns.service.ts + worker + contracts)
- * States: generating | awaiting_review | running | paused | finished
- * Recipient states: pending | sending | sent | failed | replied | awaiting_review | rejected | skipped
- */
-class MockBackend {
+class StateManager {
   constructor() {
-    this.connections = [
-      { id: 'conn-1', name: 'Comercial Principal', phone: '+55 11 99410-2201', status: 'connected', color: '#22C55E' },
-      { id: 'conn-2', name: 'SDR Outbound B2B', phone: '+55 11 98122-4490', status: 'connected', color: '#38BDF8' },
-      { id: 'conn-3', name: 'Reativação Base', phone: '+55 21 97300-1180', status: 'disconnected', color: '#F59E0B' },
-    ];
-    this.agents = [
-      { id: 'ag-1', name: 'Consultor B2B Sênior', hasInstructions: true },
-      { id: 'ag-2', name: 'Qualificador SDR Rápido', hasInstructions: true },
-    ];
-    this.contacts = [
-      { id: 'ct-1', nome: 'Mariana Costa', empresa: 'Vértice Logística', cargo: 'Head Comercial', phone: '5511998124401' },
-      { id: 'ct-2', nome: 'Rafael Mendes', empresa: 'Norte Sul Engenharia', cargo: 'Diretor', phone: '551133409912' }, // DDD 11 fixo -> 3 at index 4 -> skipLandlines!
-      { id: 'ct-3', nome: 'Camila Duarte', empresa: 'Atlas Saúde', cargo: 'CEO', phone: '5521987441029' },
-      { id: 'ct-4', nome: 'Bruno Almeida', empresa: 'Krono Frotas', cargo: 'Gerente Ops', phone: '5531991028831' },
-      { id: 'ct-5', nome: 'Fernanda Lima', empresa: 'Orbe Tech', cargo: 'VP Vendas', phone: '5511977310094' },
-      { id: 'ct-6', nome: 'Gustavo Rocha', empresa: 'Ponte Cred', cargo: 'Sócio', phone: '554132210044' }, // landline
-    ];
-    this.apiLogs = [];
-    this.campaigns = this._seedCampaigns();
-  }
-
-  _log(method, path, status, note) {
-    this.apiLogs.unshift({
-      id: Math.random().toString(36).slice(2, 8),
-      time: new Date().toLocaleTimeString('pt-BR', { hour12: false }),
-      method, path, status, note
-    });
-    if (this.apiLogs.length > 40) this.apiLogs.length = 40;
-  }
-
-  _seedCampaigns() {
-    const mkRec = (id, nome, empresa, phone, status, reviewStatus, msg, err = null) => ({
-      id,
-      phone,
-      context: { nome, empresa, cargo: 'Diretoria' },
-      status,
-      reviewStatus,
-      aiMessage: msg,
-      renderedMessage: msg,
-      lastError: err,
-      attempts: status === 'pending' || status === 'awaiting_review' ? 0 : 1,
-      sentAt: ['sent', 'replied'].includes(status) ? new Date(Date.now() - Math.random() * 3600000).toISOString() : null,
-    });
-
-    return [
+    this.campaigns = [
       {
         id: 'cmp-1',
-        name: 'Outbound Q2 — Decisores Logística (IA)',
-        sourceType: 'contacts',
-        connectionId: 'conn-1',
-        sendMode: 'ai',
-        reviewMode: 'required',
-        aiAgentId: 'ag-1',
-        aiBriefing: 'Abordagem consultiva sobre redução de custo de frete e integração ERP em 5 min.',
+        name: 'Outbound Q2 — Decisores Logística',
+        connection: 'Comercial Principal',
+        status: 'review',
         dailyLimit: 25,
-        today: { sent: 8, remaining: 17 },
-        windowStartHour: 8,
-        windowEndHour: 18,
-        skipLandlines: true,
-        blockedUntil: null,
-        createdAt: new Date(Date.now() - 3600 * 1000 * 3).toISOString(),
-        messageVariants: [],
+        sentToday: 8,
         recipients: [
-          mkRec('r-101', 'Mariana Costa', 'Vértice Logística', '+55 11 99812-4401', 'awaiting_review', 'awaiting', 'Olá Mariana, notei que a Vértice Logística ampliou as rotas no Sudeste este trimestre. Como vocês estão consolidando os indicadores de frete no comercial?'),
-          mkRec('r-102', 'Camila Duarte', 'Atlas Saúde', '+55 21 98744-1029', 'awaiting_review', 'awaiting', 'Camila, tudo bem? Vi sua liderança na Atlas Saúde. Times com operação regional costumam perder visibilidade no follow-up — faz sentido trocarmos 5 min?'),
-          mkRec('r-103', 'Bruno Almeida', 'Krono Frotas', '+55 31 99102-8831', 'awaiting_review', 'awaiting', 'Oi Bruno! Acompanhando a expansão da Krono Frotas em MG. Temos ajudado operações de frota a reduzir o tempo de resposta de propostas em 40%.'),
-          mkRec('r-104', 'Fernanda Lima', 'Orbe Tech', '+55 11 97731-0094', 'replied', 'approved', 'Fernanda, parabéns pelo novo ciclo da Orbe Tech! Posso te enviar um benchmark rápido de conversão B2B?'),
-          mkRec('r-105', 'Lucas Prado', 'Delta Cargas', '+55 11 96610-2001', 'sent', 'approved', 'Lucas, vi que a Delta Cargas está contratando SDRs. Vocês já automatizaram a cadência inicial no WhatsApp?'),
-          mkRec('r-106', 'Eduardo Neves', 'Rota Express', '+55 19 99110-4421', 'skipped', 'approved', 'Eduardo, tudo bem? Gostaria de apresentar nossa solução para transportadoras.', 'Número não existe no WhatsApp (UNREACHABLE_TARGET)'),
-          mkRec('r-107', 'Patrícia Alves', 'Sul Log', '+55 51 99801-3312', 'pending', 'approved', 'Oi Patrícia! Vi que a Sul Log abriu filial em Curitiba. Podemos conversar rapidamente esta semana?'),
+          { id: 'r1', name: 'Mariana Costa', company: 'Vértice Logística', phone: '+55 11 99812-4401', status: 'review', message: 'Olá Mariana, notei que a Vértice Logística ampliou as rotas no Sudeste este trimestre. Como vocês estão consolidando os indicadores de frete?' },
+          { id: 'r2', name: 'Camila Duarte', company: 'Atlas Saúde', phone: '+55 21 98744-1029', status: 'review', message: 'Camila, tudo bem? Vi sua liderança na Atlas Saúde. Times com operação regional costumam perder visibilidade no follow-up — faz sentido trocarmos 5 min?' },
+          { id: 'r3', name: 'Bruno Almeida', company: 'Krono Frotas', phone: '+55 31 99102-8831', status: 'review', message: 'Oi Bruno! Acompanhando a expansão da Krono Frotas em MG. Temos ajudado operações de frota a reduzir o tempo de resposta.' },
+          { id: 'r4', name: 'Fernanda Lima', company: 'Orbe Tech', phone: '+55 11 97731-0094', status: 'sent', message: 'Fernanda, parabéns pelo novo ciclo da Orbe Tech! Posso te enviar um benchmark rápido de conversão B2B?' }
         ]
       },
       {
         id: 'cmp-2',
         name: 'Base CSV — Feira B2B São Paulo',
-        sourceType: 'csv',
-        connectionId: 'conn-2',
-        sendMode: 'template',
-        reviewMode: 'auto',
-        aiAgentId: null,
-        aiBriefing: null,
+        connection: 'SDR Outbound B2B',
+        status: 'running',
         dailyLimit: 40,
-        today: { sent: 22, remaining: 18 },
-        windowStartHour: 8,
-        windowEndHour: 19,
-        skipLandlines: true,
-        blockedUntil: null,
-        createdAt: new Date(Date.now() - 3600 * 1000 * 14).toISOString(),
-        messageVariants: ['Olá {{nome}}, tudo bem? Peguei seu contato na Feira B2B e queria compartilhar nosso diagnóstico para a {{empresa}}.'],
+        sentToday: 22,
         recipients: [
-          mkRec('r-201', 'Thiago Moreira', 'Nexus Pay', '+55 11 98111-9021', 'replied', 'none', 'Olá Thiago, tudo bem? Peguei seu contato na Feira B2B e queria compartilhar nosso diagnóstico para a Nexus Pay.'),
-          mkRec('r-202', 'Renata Souza', 'Veloce Cloud', '+55 11 99332-1104', 'sent', 'none', 'Olá Renata, tudo bem? Peguei seu contato na Feira B2B e queria compartilhar nosso diagnóstico para a Veloce Cloud.'),
-          mkRec('r-203', 'Daniel Vieira', 'Kora Bio', '+55 11 99441-8832', 'pending', 'none', 'Olá Daniel, tudo bem? Peguei seu contato na Feira B2B e queria compartilhar nosso diagnóstico para a Kora Bio.'),
-          mkRec('r-204', 'Sofia Ribeiro', 'Lume Studio', '+55 11 98802-7712', 'pending', 'none', 'Olá Sofia, tudo bem? Peguei seu contato na Feira B2B e queria compartilhar nosso diagnóstico para a Lume Studio.'),
-          mkRec('r-205', 'Henrique Dias', 'Fator Zero', '+55 11 97120-5501', 'failed', 'none', 'Olá Henrique, tudo bem? Peguei seu contato na Feira B2B e queria compartilhar nosso diagnóstico para a Fator Zero.', 'Timeout na sessão Baileys (retry esgotado)'),
-        ]
-      },
-      {
-        id: 'cmp-3',
-        name: 'Reativação Clientes Inativos 90d',
-        sourceType: 'contacts',
-        connectionId: 'conn-1',
-        sendMode: 'template',
-        reviewMode: 'auto',
-        dailyLimit: 15,
-        today: { sent: 15, remaining: 0 },
-        windowStartHour: 9,
-        windowEndHour: 17,
-        skipLandlines: true,
-        blockedUntil: new Date(Date.now() + 42 * 60 * 1000).toISOString(),
-        createdAt: new Date(Date.now() - 3600 * 1000 * 36).toISOString(),
-        messageVariants: ['Oi {{nome}}, faz tempo que não nos falamos. Preparamos condições novas para a {{empresa}}.'],
-        recipients: [
-          mkRec('r-301', 'Marcelo Teixeira', 'Grupo Alfa', '+55 11 99201-4400', 'sent', 'none', 'Oi Marcelo, faz tempo que não nos falamos. Preparamos condições novas para a Grupo Alfa.'),
-          mkRec('r-302', 'Carla Pinto', 'Boreal Retail', '+55 21 98109-2231', 'pending', 'none', 'Oi Carla, faz tempo que não nos falamos. Preparamos condições novas para a Boreal Retail.', 'Canal limitou os envios; nova tentativa após 42m'),
-        ]
-      },
-      {
-        id: 'cmp-4',
-        name: 'Follow-up Webinar CRM Abril',
-        sourceType: 'csv',
-        connectionId: 'conn-2',
-        sendMode: 'template',
-        reviewMode: 'auto',
-        dailyLimit: 30,
-        today: { sent: 4, remaining: 26 },
-        windowStartHour: 8,
-        windowEndHour: 18,
-        skipLandlines: true,
-        blockedUntil: null,
-        createdAt: new Date(Date.now() - 3600 * 1000 * 72).toISOString(),
-        messageVariants: ['Olá {{nome}}, obrigado por participar do webinar!'],
-        recipients: [
-          mkRec('r-401', 'André Martins', 'Sigma Tech', '+55 11 99001-1234', 'replied', 'none', 'Olá André, obrigado por participar do webinar!'),
-          mkRec('r-402', 'Beatriz Nogueira', 'Pluma Docs', '+55 11 99123-4567', 'sent', 'none', 'Olá Beatriz, obrigado por participar do webinar!'),
-          mkRec('r-403', 'Igor Santos', 'Zeta Labs', '+55 11 99876-5432', 'sent', 'none', 'Olá Igor, obrigado por participar do webinar!'),
+          { id: 'r5', name: 'Thiago Moreira', company: 'Nexus Pay', phone: '+55 11 98111-9021', status: 'sent', message: 'Olá Thiago, tudo bem? Peguei seu contato na Feira B2B e queria compartilhar nosso diagnóstico para a Nexus Pay.' },
+          { id: 'r6', name: 'Renata Souza', company: 'Veloce Cloud', phone: '+55 11 99332-1104', status: 'sent', message: 'Olá Renata, tudo bem? Peguei seu contato na Feira B2B e queria compartilhar nosso diagnóstico para a Veloce Cloud.' }
         ]
       }
-    ].map(c => this._recompute(c));
-  }
-
-  _recompute(c) {
-    const stats = {
-      total: c.recipients.length,
-      pending: 0,
-      sending: 0,
-      sent: 0,
-      failed: 0,
-      replied: 0,
-      awaitingReview: 0,
-      rejected: 0,
-      skipped: 0,
-      generated: 0,
-    };
-    for (const r of c.recipients) {
-      if (r.status === 'pending') stats.pending++;
-      else if (r.status === 'sending') stats.sending++;
-      else if (r.status === 'sent') stats.sent++;
-      else if (r.status === 'failed') stats.failed++;
-      else if (r.status === 'replied') stats.replied++;
-      else if (r.status === 'awaiting_review') stats.awaitingReview++;
-      else if (r.status === 'rejected') stats.rejected++;
-      else if (r.status === 'skipped') stats.skipped++;
-      if (r.aiMessage || r.renderedMessage) stats.generated++;
-    }
-
-    // Exact state machine from campaigns.service.ts
-    const isBlocked = c.blockedUntil && new Date(c.blockedUntil).getTime() > Date.now();
-    if (!c.manualPaused) {
-      if (c.isGenerating) {
-        c.status = 'generating';
-      } else if (stats.total > 0 && stats.pending === 0 && stats.sending === 0 && stats.awaitingReview === 0) {
-        c.status = 'finished';
-      } else if (stats.awaitingReview > 0 && stats.pending === 0 && stats.sending === 0) {
-        c.status = 'awaiting_review';
-      } else {
-        c.status = 'running';
-      }
-    } else if (stats.total > 0 && stats.pending === 0 && stats.sending === 0 && stats.awaitingReview === 0) {
-      c.status = 'finished';
-    } else {
-      c.status = 'paused';
-    }
-
-    c.isBlocked = Boolean(isBlocked);
-    c.stats = stats;
-    return c;
-  }
-
-  getCampaigns() {
-    return this.campaigns.map(c => this._recompute(c));
-  }
-
-  getCampaign(id) {
-    const c = this.campaigns.find(x => x.id === id);
-    return c ? this._recompute(c) : null;
-  }
-
-  reviewRecipient(campaignId, recipientId, action, message) {
-    const c = this.getCampaign(campaignId);
-    if (!c) return { ok: false, status: 404, error: 'Campanha não encontrada' };
-    if (c.status === 'finished') return { ok: false, status: 409, error: 'Campanha finalizada não pode ser revisada.' };
-    const r = c.recipients.find(x => x.id === recipientId);
-    if (!r) return { ok: false, status: 404, error: 'Destinatário não encontrado' };
-
-    const prev = { status: r.status, reviewStatus: r.reviewStatus, aiMessage: r.aiMessage, renderedMessage: r.renderedMessage };
-
-    if (action === 'edit') {
-      if (!message || !message.trim()) return { ok: false, status: 400, error: 'Mensagem não pode ficar vazia' };
-      r.aiMessage = message.trim();
-      r.renderedMessage = message.trim();
-      r.reviewStatus = 'approved';
-      r.status = 'pending';
-    } else if (action === 'approve') {
-      r.reviewStatus = 'approved';
-      r.status = 'pending';
-    } else if (action === 'reject') {
-      r.reviewStatus = 'rejected';
-      r.status = 'rejected';
-    }
-    this._recompute(c);
-    this._log('PATCH', `/api/campaigns/${campaignId}/recipients/${recipientId}/review`, 200, `action=${action}`);
-    return { ok: true, status: 200, recipient: r, prev };
-  }
-
-  approveAll(campaignId) {
-    const c = this.getCampaign(campaignId);
-    if (!c) return { ok: false, status: 404, error: 'Campanha não encontrada' };
-    if (c.status === 'finished') return { ok: false, status: 409, error: 'Campanha finalizada.' };
-    let approved = 0;
-    for (const r of c.recipients) {
-      if (r.status === 'awaiting_review') {
-        r.status = 'pending';
-        r.reviewStatus = 'approved';
-        approved++;
-      }
-    }
-    this._recompute(c);
-    this._log('POST', `/api/campaigns/${campaignId}/approve-all`, 200, `approved=${approved}`);
-    return { ok: true, approved };
-  }
-
-  regenerateRecipient(campaignId, recipientId) {
-    const c = this.getCampaign(campaignId);
-    if (!c) return { ok: false, status: 404, error: 'Campanha não encontrada' };
-    const r = c.recipients.find(x => x.id === recipientId);
-    if (!r) return { ok: false, status: 404, error: 'Destinatário não encontrado' };
-    if (['sent', 'sending', 'replied'].includes(r.status)) {
-      this._log('POST', `/api/campaigns/${campaignId}/recipients/${recipientId}/generate`, 400, 'Já enviado/enviando');
-      return { ok: false, status: 400, error: 'Destinatário já enviado/enviando — não é possível gerar de novo.' };
-    }
-    const hooks = [
-      `Olá ${r.context.nome}! Vi o momento da ${r.context.empresa} e preparei uma abordagem direta para reduzir o ciclo comercial no WhatsApp. Faz sentido 5 min?`,
-      `Oi ${r.context.nome}, tudo bem? Equipes como a da ${r.context.empresa} têm dobrado a taxa de resposta com cadência personalizada. Posso mostrar como?`,
     ];
-    r.aiMessage = hooks[Math.floor(Math.random() * hooks.length)];
-    r.renderedMessage = r.aiMessage;
-    r.status = c.reviewMode === 'required' ? 'awaiting_review' : 'pending';
-    r.reviewStatus = c.reviewMode === 'required' ? 'awaiting' : 'none';
-    this._recompute(c);
-    this._log('POST', `/api/campaigns/${campaignId}/recipients/${recipientId}/generate`, 200, 'Nova variação gerada');
-    return { ok: true, recipient: r };
-  }
-
-  togglePause(campaignId) {
-    const c = this.getCampaign(campaignId);
-    if (!c) return { ok: false, status: 404 };
-    if (c.status === 'finished') {
-      this._log('POST', `/api/campaigns/${campaignId}/pause`, 409, 'Campanha finalizada');
-      return { ok: false, status: 409, error: 'Campanha finalizada não pode ser pausada/retomada.' };
-    }
-    c.manualPaused = !c.manualPaused;
-    const action = c.manualPaused ? 'pause' : 'resume';
-    this._recompute(c);
-    this._log('POST', `/api/campaigns/${campaignId}/${action}`, 200, `status=${c.status}`);
-    return { ok: true, campaign: c };
-  }
-
-  createCampaign(payload) {
-    // skipLandlines rule: normalized.slice(4,5) === '3'
-    let invalid = 0;
-    const validContacts = [];
-    for (const item of payload.items) {
-      const digits = item.phone.replace(/\D/g, '');
-      const isLandline = payload.skipLandlines && digits.length >= 5 && digits.slice(4, 5) === '3';
-      if (isLandline || digits.length < 10) {
-        invalid++;
-        continue;
-      }
-      validContacts.push(item);
-    }
-    if (validContacts.length === 0) {
-      this._log('POST', '/api/campaigns', 400, 'Nenhum telefone válido');
-      return { ok: false, status: 400, error: 'Nenhum telefone válido encontrado após filtro de fixos.' };
-    }
-
-    const id = 'cmp-' + (this.campaigns.length + 1);
-    const isAi = payload.sendMode === 'ai';
-    const newCamp = {
-      id,
-      name: payload.name.trim(),
-      sourceType: payload.sourceType,
-      connectionId: payload.connectionId,
-      sendMode: payload.sendMode,
-      reviewMode: payload.reviewMode,
-      aiAgentId: isAi ? payload.aiAgentId : null,
-      aiBriefing: isAi ? payload.aiBriefing : null,
-      dailyLimit: Number(payload.dailyLimit) || 20,
-      today: { sent: 0, remaining: Number(payload.dailyLimit) || 20 },
-      windowStartHour: Number(payload.windowStartHour),
-      windowEndHour: Number(payload.windowEndHour),
-      skipLandlines: Boolean(payload.skipLandlines),
-      blockedUntil: null,
-      isGenerating: isAi,
-      manualPaused: false,
-      createdAt: new Date().toISOString(),
-      messageVariants: payload.messageVariants || [],
-      recipients: validContacts.map((ct, idx) => {
-        const tmpl = (payload.messageVariants && payload.messageVariants[0]) || '';
-        const rendered = isAi
-          ? null
-          : tmpl.replace(/\{\{nome\}\}/gi, ct.nome).replace(/\{\{empresa\}\}/gi, ct.empresa || 'sua empresa');
-        return {
-          id: `${id}-r-${idx + 1}`,
-          phone: ct.phone.startsWith('+') ? ct.phone : `+${ct.phone}`,
-          context: { nome: ct.nome, empresa: ct.empresa || 'Empresa', cargo: ct.cargo || '' },
-          status: 'pending',
-          reviewStatus: isAi && payload.reviewMode === 'required' ? 'awaiting' : 'none',
-          aiMessage: null,
-          renderedMessage: rendered,
-          lastError: null,
-          attempts: 0,
-          sentAt: null,
-        };
-      })
-    };
-
-    this.campaigns.unshift(this._recompute(newCamp));
-    this._log('POST', '/api/campaigns', 201, `created=${validContacts.length} invalid=${invalid}`);
-    return { ok: true, status: 201, campaign: newCamp, importSummary: { created: validContacts.length, duplicates: 0, invalid } };
-  }
-
-  // Worker tick simulation
-  tickWorker() {
-    let changed = false;
-    for (const c of this.campaigns) {
-      // 1. Streaming AI generation
-      if (c.isGenerating) {
-        const nextBlank = c.recipients.find(r => !r.aiMessage);
-        if (nextBlank) {
-          nextBlank.aiMessage = `Olá ${nextBlank.context.nome}! Vi a atuação da ${nextBlank.context.empresa} e gostaria de compartilhar como times B2B estão acelerando respostas no WhatsApp.`;
-          nextBlank.renderedMessage = nextBlank.aiMessage;
-          nextBlank.status = c.reviewMode === 'required' ? 'awaiting_review' : 'pending';
-          nextBlank.reviewStatus = c.reviewMode === 'required' ? 'awaiting' : 'none';
-          changed = true;
-          this._recompute(c);
-          continue;
-        } else {
-          c.isGenerating = false;
-          this._recompute(c);
-          this._log('WORKER', `/campaigns/${c.id}/generate`, 200, `Geração concluída → ${c.status}`);
-          changed = true;
-        }
-      }
-
-      // 2. Clear expired 429 block
-      if (c.blockedUntil && new Date(c.blockedUntil).getTime() <= Date.now()) {
-        c.blockedUntil = null;
-        this._recompute(c);
-        changed = true;
-      }
-
-      // 3. Dispatch pending -> sending -> sent/replied/skipped
-      if (c.status === 'running' && !c.isBlocked && c.today.remaining > 0) {
-        const sendingRec = c.recipients.find(r => r.status === 'sending');
-        if (sendingRec) {
-          const roll = Math.random();
-          if (roll < 0.14) {
-            sendingRec.status = 'skipped';
-            sendingRec.lastError = 'Número não existe no WhatsApp (UNREACHABLE_TARGET)';
-            this._log('WORKER', `/send/${sendingRec.id}`, 422, 'UNREACHABLE_TARGET → skipped');
-          } else if (roll < 0.42) {
-            sendingRec.status = 'replied';
-            sendingRec.sentAt = new Date().toISOString();
-            c.today.sent++;
-            c.today.remaining = Math.max(0, c.dailyLimit - c.today.sent);
-            this._log('WORKER', `/send/${sendingRec.id}`, 200, 'Enviada + Cliente respondeu');
-          } else {
-            sendingRec.status = 'sent';
-            sendingRec.sentAt = new Date().toISOString();
-            c.today.sent++;
-            c.today.remaining = Math.max(0, c.dailyLimit - c.today.sent);
-            this._log('WORKER', `/send/${sendingRec.id}`, 200, 'Enviada com idempotência');
-          }
-          this._recompute(c);
-          changed = true;
-        } else {
-          const nextPending = c.recipients.find(r => r.status === 'pending');
-          if (nextPending) {
-            nextPending.status = 'sending';
-            nextPending.attempts++;
-            changed = true;
-          }
-        }
-      }
-    }
-    return changed;
-  }
-
-  simulate429(campaignId) {
-    const c = this.getCampaign(campaignId);
-    if (!c) return;
-    c.blockedUntil = new Date(Date.now() + 60 * 1000).toISOString();
-    const pendingOrSending = c.recipients.find(r => r.status === 'sending' || r.status === 'pending');
-    if (pendingOrSending) {
-      pendingOrSending.status = 'pending';
-      pendingOrSending.lastError = 'Canal limitou os envios; nova tentativa após 60s';
-    }
-    this._recompute(c);
-    this._log('GATE', `/campaigns/${campaignId}/dispatch`, 429, 'Retry-After: 60s → campanha bloqueada');
+    this.view = 'list';
+    this.activeId = null;
+    this.filter = 'all';
+    this.search = '';
+    this.editingId = null;
+    this.editBuffer = '';
   }
 }
 
-const backend = new MockBackend();
+const state = new StateManager();
 
-const state = {
-  view: 'list', // 'list' | 'detail'
-  selectedCampaignId: null,
-  statusTab: 'all',
-  recTab: 'all',
-  search: '',
-  recSearch: '',
-  connFilter: 'all',
-  selectedIds: new Set(),
-  editingRecId: null,
-  editDraft: '',
-  workerRunning: true,
-  showApiLog: false,
-  drawerOpen: false,
-  wizard: {
-    name: '',
-    connectionId: 'conn-1',
-    sourceType: 'contacts',
-    selectedContactIds: new Set(['ct-1', 'ct-2', 'ct-3', 'ct-4', 'ct-5', 'ct-6']),
-    csvLoaded: false,
-    csvRows: [],
-    csvHeaders: [],
-    phoneColumn: 'telefone',
-    sendMode: 'ai',
-    reviewMode: 'required',
-    aiAgentId: 'ag-1',
-    aiBriefing: 'Abordagem direta focada em redução de tempo de resposta comercial e agendamento de 10 minutos.',
-    templateText: 'Olá {{nome}}, tudo bem? Vi a atuação da {{empresa}} e gostaria de trocar uma ideia rápida.',
-    dailyLimit: 20,
-    windowStartHour: 8,
-    windowEndHour: 18,
-    skipLandlines: true,
-    error: null,
-  }
-};
-
-function esc(str) {
-  return String(str ?? '').replace(/[&<>"']/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s]));
-}
-
-function toast(msg, undoFn) {
-  const stack = document.getElementById('toasts');
+function toast(msg) {
+  const container = document.getElementById('toasts');
   const el = document.createElement('div');
   el.className = 'toast';
-  el.innerHTML = `<span>${esc(msg)}</span>`;
-  if (undoFn) {
-    const btn = document.createElement('button');
-    btn.className = 'btn btn-sm';
-    btn.textContent = 'Desfazer';
-    btn.onclick = () => { undoFn(); el.remove(); render(); };
-    el.appendChild(btn);
-  }
-  stack.appendChild(el);
-  setTimeout(() => { if (el.isConnected) el.remove(); }, 4500);
-}
-
-function getConnection(id) {
-  return backend.connections.find(c => c.id === id) || { name: 'Desconhecida', color: '#888', phone: '' };
-}
-
-function statusMeta(c) {
-  if (c.isBlocked) {
-    const until = new Date(c.blockedUntil).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-    return { cls: 'st-blocked', pill: 'pill-blocked', label: `Bloqueada até ${until}` };
-  }
-  if (c.status === 'generating') {
-    return { cls: 'st-generating', pill: 'pill-generating', label: `Gerando IA (${c.stats.generated}/${c.stats.total})` };
-  }
-  if (c.status === 'awaiting_review') {
-    return { cls: 'st-review', pill: 'pill-review', label: `Aguardando revisão (${c.stats.awaitingReview}/${c.stats.total})` };
-  }
-  if (c.status === 'running') {
-    if (c.stats.awaitingReview > 0) {
-      return { cls: 'st-running', pill: 'pill-running', label: `Em disparo · ${c.stats.awaitingReview} p/ revisar` };
-    }
-    return { cls: 'st-running', pill: 'pill-running', label: 'Em execução' };
-  }
-  if (c.status === 'paused') return { cls: 'st-paused', pill: 'pill-paused', label: 'Pausada' };
-  return { cls: 'st-finished', pill: 'pill-finished', label: 'Finalizada' };
-}
-
-function recStatusBadge(r) {
-  const map = {
-    awaiting_review: ['pill-review', 'Revisão'],
-    pending: ['pill-paused', 'Na fila'],
-    sending: ['pill-generating', 'Enviando…'],
-    sent: ['pill-running', 'Enviada'],
-    replied: ['pill-running', 'Respondeu'],
-    failed: ['pill-blocked', 'Falhou'],
-    skipped: ['pill-finished', 'Pulada (422)'],
-    rejected: ['pill-finished', 'Rejeitada'],
-  };
-  const [cls, label] = map[r.status] || ['pill-finished', r.status];
-  return `<span class="status-pill ${cls}">${label}</span>`;
-}
-
-/* Spatial FLIP Transition helper */
-function openCampaignWithMorph(campaignId, rowEl) {
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const rect = rowEl ? rowEl.getBoundingClientRect() : null;
-  state.view = 'detail';
-  state.selectedCampaignId = campaignId;
-  state.recTab = 'all';
-  state.recSearch = '';
-  state.editingRecId = null;
-  render();
-
-  if (!reduce && rect) {
-    const target = document.getElementById('detail-morph-target');
-    if (target) {
-      const targetRect = target.getBoundingClientRect();
-      const dy = rect.top - targetRect.top;
-      target.animate(
-        [
-          { transform: `translateY(${Math.max(-180, Math.min(180, dy))}px) scale(0.985)`, opacity: 0.7 },
-          { transform: 'translateY(0) scale(1)', opacity: 1 }
-        ],
-        { duration: 240, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }
-      );
-    }
-  }
-}
-
-function renderFunnelSvg(s) {
-  const total = Math.max(s.total, 1);
-  const w = 1000;
-  const h = 68;
-  const cols = [
-    { val: s.total, color: '#3F3F46' },
-    { val: s.generated, color: '#38BDF8' },
-    { val: s.total - s.awaitingReview - s.rejected, color: '#F59E0B' },
-    { val: s.sent + s.replied, color: '#22C55E' },
-    { val: s.replied, color: '#FF6A2B' },
-    { val: s.skipped + s.failed, color: '#EF4444' },
-  ];
-  const stepW = w / cols.length;
-  let paths = '';
-  for (let i = 0; i < cols.length - 1; i++) {
-    const x1 = i * stepW + stepW * 0.5;
-    const x2 = (i + 1) * stepW + stepW * 0.5;
-    const h1 = Math.max(6, (cols[i].val / total) * (h - 14));
-    const h2 = Math.max(6, (cols[i + 1].val / total) * (h - 14));
-    const y1Top = (h - h1) / 2;
-    const y2Top = (h - h2) / 2;
-    const cx = (x1 + x2) / 2;
-    paths += `<path d="M ${x1} ${y1Top} C ${cx} ${y1Top}, ${cx} ${y2Top}, ${x2} ${y2Top} L ${x2} ${y2Top + h2} C ${cx} ${y2Top + h2}, ${cx} ${y1Top + h1}, ${x1} ${y1Top + h1} Z" fill="${cols[i + 1].color}" fill-opacity="0.22" stroke="${cols[i + 1].color}" stroke-opacity="0.55" stroke-width="1"/>`;
-  }
-  return `<svg class="ribbon-svg" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">${paths}</svg>`;
-}
-
-function renderList(campaigns) {
-  const all = campaigns;
-  const counts = {
-    all: all.length,
-    running: all.filter(c => c.status === 'running').length,
-    awaiting_review: all.filter(c => c.status === 'awaiting_review' || c.stats.awaitingReview > 0).length,
-    paused: all.filter(c => c.status === 'paused').length,
-    finished: all.filter(c => c.status === 'finished').length,
-    blocked: all.filter(c => c.isBlocked).length,
-  };
-
-  const filtered = all.filter(c => {
-    if (state.statusTab === 'running' && c.status !== 'running') return false;
-    if (state.statusTab === 'awaiting_review' && !(c.status === 'awaiting_review' || c.stats.awaitingReview > 0)) return false;
-    if (state.statusTab === 'paused' && c.status !== 'paused') return false;
-    if (state.statusTab === 'finished' && c.status !== 'finished') return false;
-    if (state.statusTab === 'blocked' && !c.isBlocked) return false;
-    if (state.connFilter !== 'all' && c.connectionId !== state.connFilter) return false;
-    if (state.search.trim()) {
-      const q = state.search.toLowerCase();
-      const conn = getConnection(c.connectionId).name.toLowerCase();
-      if (!c.name.toLowerCase().includes(q) && !conn.includes(q)) return false;
-    }
-    return true;
-  });
-
-  const activeCount = all.filter(c => ['running', 'paused', 'generating'].includes(c.status)).length;
-  const reviewQueue = all.reduce((acc, c) => acc + c.stats.awaitingReview, 0);
-  const sentToday = all.reduce((acc, c) => acc + c.today.sent, 0);
-  const limitToday = all.reduce((acc, c) => acc + c.dailyLimit, 0);
-  const totalDelivered = all.reduce((acc, c) => acc + c.stats.sent + c.stats.replied, 0);
-  const totalReplied = all.reduce((acc, c) => acc + c.stats.replied, 0);
-  const replyPct = totalDelivered > 0 ? Math.round((totalReplied / totalDelivered) * 100) : 0;
-
-  return `
-    <div class="page-head">
-      <div>
-        <h1 class="page-title">Campanhas</h1>
-        <p class="page-sub">Disparo multicanal com fila de aprovação IA, idempotência determinística e controle de cota diária.</p>
-      </div>
-      <div style="display:flex;gap:8px;align-items:center;">
-        <button class="btn" onclick="toggleApiLog()">Log Backend (${backend.apiLogs.length})</button>
-        <button class="btn btn-primary" onclick="openDrawer()">+ Nova campanha</button>
-      </div>
-    </div>
-
-    <div class="kpi-strip">
-      <div class="kpi-card">
-        <div class="kpi-label"><span>Campanhas ativas</span><span class="mono">${activeCount}/${all.length}</span></div>
-        <div class="kpi-val-row"><span class="kpi-val tabular">${activeCount}</span><span class="kpi-meta">${counts.blocked ? counts.blocked + ' bloqueada(s) 429' : 'Sem bloqueios 429'}</span></div>
-        <div class="kpi-bar"><div class="kpi-bar-fill" style="width:${(activeCount/Math.max(all.length,1))*100}%;background:var(--success)"></div></div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label"><span>Fila de revisão IA</span><span class="mono">${reviewQueue > 0 ? 'Ação necessária' : 'Limpa'}</span></div>
-        <div class="kpi-val-row"><span class="kpi-val tabular" style="color:${reviewQueue > 0 ? 'var(--warning)' : 'var(--fg)'}">${reviewQueue}</span><span class="kpi-meta">msgs bloqueando envio</span></div>
-        <div class="kpi-bar"><div class="kpi-bar-fill" style="width:${Math.min(100, reviewQueue * 10)}%;background:var(--warning)"></div></div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label"><span>Cota consumida hoje</span><span class="mono">${sentToday}/${limitToday}</span></div>
-        <div class="kpi-val-row"><span class="kpi-val tabular">${Math.round((sentToday/Math.max(limitToday,1))*100)}%</span><span class="kpi-meta">${Math.max(0, limitToday - sentToday)} restantes</span></div>
-        <div class="kpi-bar"><div class="kpi-bar-fill" style="width:${Math.min(100,(sentToday/Math.max(limitToday,1))*100)}%;background:var(--info)"></div></div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label"><span>Taxa de resposta</span><span class="mono">${totalReplied}/${totalDelivered}</span></div>
-        <div class="kpi-val-row"><span class="kpi-val tabular" style="color:var(--accent)">${replyPct}%</span><span class="kpi-meta">sobre entregas confirmadas</span></div>
-        <div class="kpi-bar"><div class="kpi-bar-fill" style="width:${replyPct}%;background:var(--accent)"></div></div>
-      </div>
-    </div>
-
-    <div class="toolbar">
-      <div class="tabs" role="tablist">
-        ${[
-          ['all', 'Todas', counts.all],
-          ['running', 'Em execução', counts.running],
-          ['awaiting_review', 'Revisão IA', counts.awaiting_review],
-          ['paused', 'Pausadas', counts.paused],
-          ['finished', 'Finalizadas', counts.finished],
-          ...(counts.blocked > 0 ? [['blocked', 'Bloqueadas 429', counts.blocked]] : [])
-        ].map(([k, lbl, cnt]) => `
-          <button class="tab ${state.statusTab === k ? 'is-active' : ''}" onclick="setStatusTab('${k}')">
-            ${lbl} <span class="tab-count mono">${cnt}</span>
-          </button>
-        `).join('')}
-      </div>
-      <div class="toolbar-right">
-        <input class="input input-search" placeholder="Buscar campanha ou conexão…" value="${esc(state.search)}" oninput="setSearch(this.value)" />
-        <select class="select" onchange="setConnFilter(this.value)">
-          <option value="all">Todas conexões</option>
-          ${backend.connections.map(cn => `<option value="${cn.id}" ${state.connFilter === cn.id ? 'selected' : ''}>${esc(cn.name)}</option>`).join('')}
-        </select>
-      </div>
-    </div>
-
-    <div class="ledger">
-      <div class="ledger-head">
-        <div class="chk-cell"><input type="checkbox" aria-label="Selecionar todas" ${filtered.length > 0 && filtered.every(c => state.selectedIds.has(c.id)) ? 'checked' : ''} onchange="toggleSelectAll(this.checked, '${filtered.map(c=>c.id).join(',')}')" /></div>
-        <div>Campanha</div>
-        <div>Estado real</div>
-        <div class="hide-md">Proporção do funil</div>
-        <div class="hide-md">Cota hoje</div>
-        <div class="hide-md">Respostas</div>
-        <div style="text-align:right">Ação</div>
-      </div>
-      ${filtered.length === 0 ? `<div style="padding:36px;text-align:center;color:var(--muted)">Nenhuma campanha corresponde ao filtro atual.</div>` : filtered.map(c => {
-        const meta = statusMeta(c);
-        const conn = getConnection(c.connectionId);
-        const s = c.stats;
-        const tot = Math.max(s.total, 1);
-        const delivered = s.sent + s.replied;
-        const rPct = delivered > 0 ? Math.round((s.replied / delivered) * 100) : 0;
-        const checked = state.selectedIds.has(c.id);
-        return `
-          <div class="ledger-row ${meta.cls} ${checked ? 'is-selected' : ''}" onclick="openCampaignWithMorph('${c.id}', this)">
-            <div class="chk-cell" onclick="event.stopPropagation()">
-              <input type="checkbox" aria-label="Selecionar ${esc(c.name)}" ${checked ? 'checked' : ''} onchange="toggleSelect('${c.id}', this.checked)" />
-            </div>
-            <div class="camp-name-col">
-              <div class="camp-title-row">
-                <span class="camp-name">${esc(c.name)}</span>
-                <span class="mode-tag ${c.sendMode === 'ai' ? 'is-ai' : ''}">${c.sendMode === 'ai' ? 'IA' : 'Template'}</span>
-              </div>
-              <div class="camp-sub">
-                <span class="conn-dot" style="background:${conn.color}"></span>
-                <span>${esc(conn.name)}</span>
-                <span>·</span>
-                <span class="mono">${s.total} contatos</span>
-                <span>·</span>
-                <span class="mono">${c.windowStartHour ?? 8}h–${c.windowEndHour ?? 18}h</span>
-              </div>
-            </div>
-            <div><span class="status-pill ${meta.pill}">${meta.label}</span></div>
-            <div class="micro-funnel hide-md">
-              <div class="micro-track" title="Respondidas / Enviadas / Revisão / Puladas">
-                <div class="seg-replied" style="width:${(s.replied/tot)*100}%"></div>
-                <div class="seg-sent" style="width:${(s.sent/tot)*100}%"></div>
-                <div class="seg-sending" style="width:${(s.sending/tot)*100}%"></div>
-                <div class="seg-review" style="width:${(s.awaitingReview/tot)*100}%"></div>
-                <div class="seg-skipped" style="width:${(s.skipped/tot)*100}%"></div>
-                <div class="seg-failed" style="width:${(s.failed/tot)*100}%"></div>
-              </div>
-              <div class="micro-nums mono">
-                <span>${delivered}/${s.total} env.</span>
-                <span>${s.awaitingReview > 0 ? s.awaitingReview + ' rev.' : (s.skipped + s.failed > 0 ? (s.skipped + s.failed) + ' skip/err' : 'OK')}</span>
-              </div>
-            </div>
-            <div class="mono hide-md" style="font-size:12px;color:${c.today.remaining === 0 ? 'var(--warning)' : 'var(--fg-2)'}">
-              ${c.today.sent} / ${c.dailyLimit}
-            </div>
-            <div class="mono hide-md" style="font-size:12px;color:${s.replied > 0 ? 'var(--accent)' : 'var(--muted)'}">
-              ${s.replied} (${rPct}%)
-            </div>
-            <div style="text-align:right" onclick="event.stopPropagation()">
-              ${s.awaitingReview > 0
-                ? `<button class="btn btn-sm btn-primary" onclick="openCampaignWithMorph('${c.id}', this.closest('.ledger-row'))">Revisar (${s.awaitingReview})</button>`
-                : c.status !== 'finished'
-                  ? `<button class="btn btn-sm" onclick="togglePause('${c.id}')">${c.status === 'paused' ? 'Retomar' : 'Pausar'}</button>`
-                  : `<span class="mono" style="font-size:11px;color:var(--muted)">Concluída</span>`
-              }
-            </div>
-          </div>
-        `;
-      }).join('')}
-    </div>
-
-    ${state.selectedIds.size > 0 ? `
-      <div class="batch-bar">
-        <span class="mono" style="font-weight:600">${state.selectedIds.size} selecionada(s)</span>
-        <button class="btn btn-sm btn-primary" onclick="batchApproveAll()">Aprovar filas pendentes</button>
-        <button class="btn btn-sm" onclick="batchPause()">Pausar selecionadas</button>
-        <button class="btn btn-sm btn-ghost" onclick="clearSelection()">Limpar</button>
-      </div>
-    ` : ''}
-  `;
-}
-
-function renderDetail(c) {
-  const meta = statusMeta(c);
-  const conn = getConnection(c.connectionId);
-  const s = c.stats;
-  const total = Math.max(s.total, 1);
-
-  const recCounts = {
-    all: c.recipients.length,
-    awaiting_review: s.awaitingReview,
-    pending: s.pending + s.sending,
-    sent: s.sent,
-    replied: s.replied,
-    issues: s.failed + s.skipped + s.rejected,
-  };
-
-  const recs = c.recipients.filter(r => {
-    if (state.recTab === 'awaiting_review' && r.status !== 'awaiting_review') return false;
-    if (state.recTab === 'pending' && !['pending', 'sending'].includes(r.status)) return false;
-    if (state.recTab === 'sent' && r.status !== 'sent') return false;
-    if (state.recTab === 'replied' && r.status !== 'replied') return false;
-    if (state.recTab === 'issues' && !['failed', 'skipped', 'rejected'].includes(r.status)) return false;
-    if (state.recSearch.trim()) {
-      const q = state.recSearch.toLowerCase();
-      if (!(r.context.nome || '').toLowerCase().includes(q) && !(r.context.empresa || '').toLowerCase().includes(q) && !r.phone.includes(q)) return false;
-    }
-    return true;
-  });
-
-  const approvedCount = s.total - s.awaitingReview - s.rejected;
-
-  return `
-    <div id="detail-morph-target">
-      <div class="detail-header-card">
-        <div class="detail-top">
-          <div>
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
-              <button class="btn btn-sm" onclick="goBack()">← Campanhas</button>
-              <span class="status-pill ${meta.pill}">${meta.label}</span>
-              <span class="mode-tag ${c.sendMode === 'ai' ? 'is-ai' : ''}">${c.sendMode === 'ai' ? 'IA Personalizada' : 'Template'}</span>
-            </div>
-            <h1 class="page-title">${esc(c.name)}</h1>
-            <p class="page-sub" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-              <span class="conn-dot" style="background:${conn.color}"></span>
-              <span>${esc(conn.name)}</span>
-              <span>·</span>
-              <span class="mono">Janela ${c.windowStartHour ?? 8}h–${c.windowEndHour ?? 18}h</span>
-              <span>·</span>
-              <span class="mono">Hoje: ${c.today.sent}/${c.dailyLimit}</span>
-              ${c.skipLandlines ? '<span>· Filtro fixos ativo</span>' : ''}
-            </p>
-          </div>
-          <div class="detail-actions">
-            ${s.awaitingReview > 0 && c.status !== 'finished' ? `<button class="btn btn-primary" onclick="approveAll('${c.id}')">Aprovar todas (${s.awaitingReview})</button>` : ''}
-            ${c.status !== 'finished' ? `<button class="btn" onclick="togglePause('${c.id}')">${c.status === 'paused' ? 'Retomar' : 'Pausar'}</button>` : ''}
-            <button class="btn" onclick="simulate429('${c.id}')" title="Testar comportamento de bloqueio Retry-After 429">Simular 429</button>
-            <button class="btn" onclick="toggleApiLog()">Log HTTP</button>
-          </div>
-        </div>
-      </div>
-
-      ${c.isBlocked ? `
-        <div class="alert-banner alert-danger">
-          <span><strong>Bloqueio temporário do canal (HTTP 429):</strong> retomada automática após ${new Date(c.blockedUntil).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}.</span>
-          <button class="btn btn-sm" onclick="clearBlock('${c.id}')">Liberar agora (simular)</button>
-        </div>
-      ` : ''}
-
-      ${c.sendMode === 'ai' && s.awaitingReview > 0 ? `
-        <div class="alert-banner alert-warning">
-          <span><strong>${s.awaitingReview} mensagem(ns) aguardando revisão humana.</strong> Nenhum disparo acontece para estes contatos até você aprovar ou editar.</span>
-          <button class="btn btn-sm btn-primary" onclick="approveAll('${c.id}')">Aprovar todas (${s.awaitingReview})</button>
-        </div>
-      ` : ''}
-
-      ${c.isGenerating ? `
-        <div class="alert-banner alert-info">
-          <span><strong>Worker de IA gerando mensagens em streaming:</strong> ${s.generated} de ${s.total} concluídas…</span>
-          <span class="mono">generating → ${c.reviewMode === 'required' ? 'awaiting_review' : 'running'}</span>
-        </div>
-      ` : ''}
-
-      <!-- Proportional Causal Funnel (IMG4-inspired) -->
-      <div class="funnel-card">
-        <div class="funnel-head">
-          <span style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:var(--fg-2)">Funil Proporcional em Tempo Real</span>
-          <span class="mono" style="font-size:11px;color:var(--muted)">Clique numa etapa para filtrar a fila abaixo</span>
-        </div>
-        <div class="funnel-stages">
-          ${[
-            ['all', '1. Público', s.total, '100%', 'var(--fg)'],
-            ['all', '2. Geradas', s.generated, Math.round((s.generated/total)*100) + '%', 'var(--info)'],
-            ['awaiting_review', '3. Em revisão', s.awaitingReview, Math.round((s.awaitingReview/total)*100) + '%', 'var(--warning)'],
-            ['sent', '4. Enviadas', s.sent + s.replied, Math.round(((s.sent+s.replied)/total)*100) + '%', 'var(--success)'],
-            ['replied', '5. Respostas', s.replied, Math.round((s.replied/Math.max(s.sent+s.replied,1))*100) + '% conv.', 'var(--accent)'],
-            ['issues', '6. Puladas/Err', s.skipped + s.failed, (s.skipped + s.failed) > 0 ? '422 / timeout' : '0 falhas', 'var(--danger)'],
-          ].map(([tab, lbl, val, pct, col]) => `
-            <div class="funnel-stage ${state.recTab === tab && lbl !== '2. Geradas' ? 'is-active' : ''}" onclick="setRecTab('${tab}')">
-              <div class="funnel-stage-label">${lbl}</div>
-              <div class="funnel-stage-val tabular" style="color:${col}">${val}</div>
-              <div class="funnel-stage-pct mono">${pct}</div>
-            </div>
-          `).join('')}
-        </div>
-        ${renderFunnelSvg(s)}
-      </div>
-
-      <!-- Recipient Toolbar -->
-      <div class="toolbar">
-        <div class="tabs">
-          ${[
-            ['all', 'Todos', recCounts.all],
-            ['awaiting_review', 'Revisão', recCounts.awaiting_review],
-            ['pending', 'Na fila', recCounts.pending],
-            ['sent', 'Enviadas', recCounts.sent],
-            ['replied', 'Responderam', recCounts.replied],
-            ...(recCounts.issues > 0 ? [['issues', 'Puladas/Falhas', recCounts.issues]] : [])
-          ].map(([k, lbl, cnt]) => `
-            <button class="tab ${state.recTab === k ? 'is-active' : ''}" onclick="setRecTab('${k}')">
-              ${lbl} <span class="tab-count mono">${cnt}</span>
-            </button>
-          `).join('')}
-        </div>
-        <input class="input input-search" placeholder="Filtrar contato ou telefone…" value="${esc(state.recSearch)}" oninput="setRecSearch(this.value)" />
-      </div>
-
-      <!-- Recipient Moderation Queue -->
-      <div class="rec-list">
-        ${recs.length === 0 ? `<div style="padding:28px;text-align:center;color:var(--muted)">Nenhum destinatário nesta aba.</div>` : recs.map(r => {
-          const isEditing = state.editingRecId === r.id;
-          const msg = r.aiMessage ?? r.renderedMessage ?? 'Aguardando geração da IA…';
-          const canReview = r.status === 'awaiting_review' && c.status !== 'finished';
-          return `
-            <div class="rec-item ${r.status === 'sending' ? 'is-sending' : ''}">
-              <div>
-                <div class="rec-contact-name">${esc(r.context.nome)}</div>
-                <div class="rec-contact-meta">${esc(r.context.empresa)}${r.context.cargo ? ' · ' + esc(r.context.cargo) : ''}</div>
-                <div class="rec-contact-meta mono">${esc(r.phone)}</div>
-                <div style="margin-top:6px">${recStatusBadge(r)}</div>
-              </div>
-              <div>
-                ${isEditing ? `
-                  <textarea class="rec-textarea" id="edit-area-${r.id}" oninput="state.editDraft = this.value" onkeydown="handleEditKey(event, '${c.id}', '${r.id}')">${esc(state.editDraft)}</textarea>
-                  <div style="display:flex;gap:8px;margin-top:8px;align-items:center">
-                    <button class="btn btn-sm btn-primary" onclick="saveEdit('${c.id}', '${r.id}')">Salvar e aprovar</button>
-                    <button class="btn btn-sm" onclick="cancelEdit()">Cancelar (Esc)</button>
-                    <span class="mono" style="font-size:11px;color:var(--muted)">Ctrl+Enter salva</span>
-                  </div>
-                ` : `
-                  <div class="rec-msg-box">${esc(msg)}</div>
-                  ${r.lastError ? `<div class="rec-error-note">⚠ ${esc(r.lastError)}</div>` : ''}
-                `}
-              </div>
-              <div class="rec-actions">
-                ${!isEditing ? `
-                  <div class="rec-btn-row">
-                    ${canReview ? `<button class="btn btn-sm btn-primary" onclick="reviewRec('${c.id}', '${r.id}', 'approve')">Aprovar</button>` : ''}
-                    ${c.status !== 'finished' && !['sent','sending','replied'].includes(r.status) ? `<button class="btn btn-sm" onclick="startEdit('${r.id}', ${JSON.stringify(msg).replace(/"/g, '&quot;')})">Editar</button>` : ''}
-                    ${canReview ? `<button class="btn btn-sm btn-danger" onclick="reviewRec('${c.id}', '${r.id}', 'reject')">Rejeitar</button>` : ''}
-                  </div>
-                  ${c.sendMode === 'ai' && !['sent','sending','replied'].includes(r.status) ? `
-                    <button class="btn btn-sm btn-ghost" onclick="regenRec('${c.id}', '${r.id}')">↻ Regerar IA</button>
-                  ` : ''}
-                ` : ''}
-                ${r.sentAt ? `<span class="mono" style="font-size:11px;color:var(--muted)">${new Date(r.sentAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span>` : ''}
-              </div>
-            </div>
-          `;
-        }).join('')}
-      </div>
-    </div>
-  `;
-}
-
-function renderDrawer() {
-  if (!state.drawerOpen) return '';
-  const w = state.wizard;
-  const sampleContact = backend.contacts[0];
-  const rawItems = w.sourceType === 'contacts'
-    ? backend.contacts.filter(ct => w.selectedContactIds.has(ct.id))
-    : w.csvRows;
-  const landlineFiltered = rawItems.filter(ct => {
-    const d = (ct.phone || ct.telefone || '').replace(/\D/g, '');
-    return w.skipLandlines && d.length >= 5 && d.slice(4, 5) === '3';
-  }).length;
-  const effectiveCount = Math.max(0, rawItems.length - landlineFiltered);
-  const estDays = Math.max(1, Math.ceil(effectiveCount / Math.max(1, Number(w.dailyLimit) || 20)));
-  const previewText = w.sendMode === 'ai'
-    ? `Olá ${sampleContact.nome}! [IA gera com base no briefing: "${w.aiBriefing.slice(0, 72)}…"]`
-    : w.templateText.replace(/\{\{nome\}\}/gi, sampleContact.nome).replace(/\{\{empresa\}\}/gi, sampleContact.empresa);
-
-  return `
-    <div class="sheet-backdrop" onclick="if(event.target===this) closeDrawer()">
-      <section class="sheet-panel" role="dialog" aria-modal="true" aria-label="Criar campanha">
-        <div class="sheet-head">
-          <div>
-            <div style="font-weight:700;font-size:15px">Nova Campanha</div>
-            <div style="font-size:11.5px;color:var(--muted)">Folha única contínua · validação em tempo real</div>
-          </div>
-          <button class="btn btn-sm" onclick="closeDrawer()">Fechar (Esc)</button>
-        </div>
-        <div class="sheet-body">
-          ${w.error ? `<div class="alert-banner alert-danger" style="margin:0">${esc(w.error)}</div>` : ''}
-
-          <div class="form-section">
-            <div class="section-title">1. Identificação &amp; Conexão</div>
-            <div class="field-grid-2">
-              <div class="field">
-                <label class="field-label">Nome da campanha</label>
-                <input class="input" placeholder="Ex: Outbound Maio — SaaS" value="${esc(w.name)}" oninput="state.wizard.name=this.value" />
-              </div>
-              <div class="field">
-                <label class="field-label">Instância WhatsApp</label>
-                <select class="select" onchange="state.wizard.connectionId=this.value">
-                  ${backend.connections.map(cn => `<option value="${cn.id}" ${w.connectionId === cn.id ? 'selected' : ''}>${esc(cn.name)} (${cn.status === 'connected' ? 'Online' : 'Offline'})</option>`).join('')}
-                </select>
-              </div>
-            </div>
-          </div>
-
-          <div class="form-section">
-            <div class="section-title">
-              <span>2. Público</span>
-              <span class="mono" style="font-size:11px;color:var(--accent)">${effectiveCount} válido(s) · ${landlineFiltered} fixo(s) filtrado(s)</span>
-            </div>
-            <div class="tabs" style="width:fit-content">
-              <button class="tab ${w.sourceType === 'contacts' ? 'is-active' : ''}" onclick="state.wizard.sourceType='contacts';render()">Contatos CRM (${backend.contacts.length})</button>
-              <button class="tab ${w.sourceType === 'csv' ? 'is-active' : ''}" onclick="state.wizard.sourceType='csv';render()">Upload CSV</button>
-            </div>
-            ${w.sourceType === 'contacts' ? `
-              <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;max-height:140px;overflow-y:auto">
-                ${backend.contacts.map(ct => `
-                  <label style="display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;cursor:pointer;font-size:12px">
-                    <input type="checkbox" ${w.selectedContactIds.has(ct.id) ? 'checked' : ''} onchange="toggleWizContact('${ct.id}', this.checked)" />
-                    <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(ct.nome)} · ${esc(ct.empresa)}</span>
-                  </label>
-                `).join('')}
-              </div>
-            ` : `
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px;border:1px dashed var(--border-strong);border-radius:6px">
-                <span style="font-size:12px;color:var(--muted)">${w.csvLoaded ? `CSV carregado: ${w.csvRows.length} linhas (coluna: ${w.phoneColumn})` : 'Simule POST /api/campaigns/csv-preview'}</span>
-                <button class="btn btn-sm" onclick="loadSampleCsv()">Carregar CSV de exemplo</button>
-              </div>
-            `}
-            <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--fg-2);cursor:pointer">
-              <input type="checkbox" ${w.skipLandlines ? 'checked' : ''} onchange="state.wizard.skipLandlines=this.checked;render()" />
-              Ignorar telefones fixos automaticamente (<code>skipLandlines</code>)
-            </label>
-          </div>
-
-          <div class="form-section">
-            <div class="section-title">3. Mensagem &amp; Revisão</div>
-            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between">
-              <div class="tabs">
-                <button class="tab ${w.sendMode === 'ai' ? 'is-active' : ''}" onclick="state.wizard.sendMode='ai';render()">IA Personalizada</button>
-                <button class="tab ${w.sendMode === 'template' ? 'is-active' : ''}" onclick="state.wizard.sendMode='template';render()">Template com variáveis</button>
-              </div>
-              <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer">
-                <input type="checkbox" ${w.reviewMode === 'required' ? 'checked' : ''} onchange="state.wizard.reviewMode=this.checked?'required':'auto';render()" />
-                Exigir revisão humana antes de enviar
-              </label>
-            </div>
-            ${w.sendMode === 'ai' ? `
-              <div class="field">
-                <label class="field-label">Briefing para o Agente (${esc(backend.agents.find(a=>a.id===w.aiAgentId)?.name || '')})</label>
-                <textarea class="rec-textarea" style="min-height:70px;border-color:var(--border-strong)" oninput="state.wizard.aiBriefing=this.value">${esc(w.aiBriefing)}</textarea>
-              </div>
-            ` : `
-              <div class="field">
-                <label class="field-label">Template (use {{nome}} e {{empresa}})</label>
-                <textarea class="rec-textarea" style="min-height:70px;border-color:var(--border-strong)" oninput="state.wizard.templateText=this.value">${esc(w.templateText)}</textarea>
-              </div>
-            `}
-            <div class="wa-preview">
-              <div style="font-size:10.5px;color:#8696A0;margin-bottom:6px">Preview WhatsApp · ${esc(sampleContact.nome)}</div>
-              <div class="wa-bubble">${esc(previewText)}</div>
-            </div>
-          </div>
-
-          <div class="form-section">
-            <div class="section-title">4. Cadência &amp; Janela</div>
-            <div class="field-grid-2">
-              <div class="field">
-                <label class="field-label">Limite diário</label>
-                <input type="number" min="1" max="500" class="input mono" value="${w.dailyLimit}" oninput="state.wizard.dailyLimit=this.value;render()" />
-              </div>
-              <div class="field">
-                <label class="field-label">Janela de envio (America/Sao_Paulo)</label>
-                <div style="display:flex;gap:6px;align-items:center">
-                  <input type="number" min="0" max="22" class="input mono" style="width:72px" value="${w.windowStartHour}" oninput="state.wizard.windowStartHour=this.value" />
-                  <span>às</span>
-                  <input type="number" min="1" max="23" class="input mono" style="width:72px" value="${w.windowEndHour}" oninput="state.wizard.windowEndHour=this.value" />
-                  <span class="field-hint">h</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div class="sheet-foot">
-          <div class="mono" style="font-size:11.5px;color:var(--muted)">Estimativa: ~${estDays} dia(s) · ${effectiveCount} envios</div>
-          <div style="display:flex;gap:8px">
-            <button class="btn" onclick="closeDrawer()">Cancelar</button>
-            <button class="btn btn-primary" onclick="submitCampaign()">${w.sendMode === 'ai' ? 'Criar e gerar com IA' : 'Criar e iniciar'}</button>
-          </div>
-        </div>
-      </section>
-    </div>
-  `;
-}
-
-function renderApiLog() {
-  if (!state.showApiLog) return '';
-  return `
-    <aside class="api-log-panel">
-      <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-bottom:1px solid var(--border)">
-        <span class="mono" style="font-weight:600;font-size:11.5px">Simulação Backend / Worker HTTP Log</span>
-        <button class="btn btn-sm btn-ghost" onclick="toggleApiLog()">✕</button>
-      </div>
-      <div class="api-log-list mono">
-        ${backend.apiLogs.length === 0 ? '<div style="color:var(--muted);padding:8px">Aguardando eventos…</div>' : backend.apiLogs.map(l => `
-          <div class="api-log-entry">
-            <span style="color:var(--muted)">${l.time}</span>
-            <span class="${l.status >= 500 ? 'code-5xx' : l.status >= 400 ? 'code-4xx' : 'code-2xx'}">${l.status}</span>
-            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(l.path)} — ${esc(l.note)}">${l.method} ${esc(l.path)} · ${esc(l.note)}</span>
-          </div>
-        `).join('')}
-      </div>
-    </aside>
-  `;
+  el.innerHTML = `<span style="color:var(--accent)">●</span> ${msg}`;
+  container.appendChild(el);
+  setTimeout(() => el.remove(), 4000);
 }
 
 function render() {
-  const campaigns = backend.getCampaigns();
-  const activeCamp = state.view === 'detail' ? backend.getCampaign(state.selectedCampaignId) : null;
-  if (state.view === 'detail' && !activeCamp) state.view = 'list';
+  const app = document.getElementById('app');
 
-  document.getElementById('app').innerHTML = `
+  if (state.view === 'detail') {
+    const cmp = state.campaigns.find(c => c.id === state.activeId);
+    if (!cmp) { state.view = 'list'; return render(); }
+
+    const pendingCount = cmp.recipients.filter(r => r.status === 'review').length;
+
+    app.innerHTML = `
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-logo">a</div>
+          <span>avantCRM</span>
+        </div>
+      </header>
+      <main class="canvas">
+        <div class="container">
+          <div class="detail-header">
+            <div>
+              <button class="btn btn-sm" onclick="state.view='list'; render();" style="margin-bottom: 12px">← Voltar para Campanhas</button>
+              <h1 class="page-title">${cmp.name}</h1>
+              <p class="page-subtitle">${cmp.connection} · ${cmp.recipients.length} contatos na fila</p>
+            </div>
+            <div>
+              ${pendingCount > 0 ? `<button class="btn btn-primary" onclick="approveAll('${cmp.id}')">Aprovar todas pendentes (${pendingCount})</button>` : ''}
+            </div>
+          </div>
+
+          <div class="recipient-list">
+            ${cmp.recipients.map(r => {
+              const isEditing = state.editingId === r.id;
+              return `
+                <div class="recipient-row">
+                  <div>
+                    <div style="font-weight: 700; color: var(--fg); font-size: 14px;">${r.name}</div>
+                    <div style="font-size: 12.5px; color: var(--fg-muted); margin-top: 2px;">${r.company}</div>
+                    <div class="mono" style="font-size: 12px; color: var(--fg-muted); margin-top: 6px;">${r.phone}</div>
+                    <div style="margin-top: 12px;">
+                      <span class="badge ${r.status === 'review' ? 'badge-review' : 'badge-running'}">
+                        ${r.status === 'review' ? '⚡ Aguardando Revisão' : '✓ Enviada'}
+                      </span>
+                    </div>
+                  </div>
+                  <div>
+                    ${isEditing ? `
+                      <textarea class="msg-textarea" id="edit-${r.id}" oninput="state.editBuffer=this.value">${state.editBuffer}</textarea>
+                      <div style="display: flex; gap: 8px; margin-top: 10px;">
+                        <button class="btn btn-sm btn-primary" onclick="saveEdit('${cmp.id}', '${r.id}')">Salvar e Aprovar</button>
+                        <button class="btn btn-sm" onclick="state.editingId=null; render();">Cancelar</button>
+                      </div>
+                    ` : `
+                      <div class="msg-bubble">${r.message}</div>
+                    `}
+                  </div>
+                  <div style="display: flex; flex-direction: column; gap: 8px; align-items: flex-end;">
+                    ${r.status === 'review' && !isEditing ? `
+                      <button class="btn btn-sm btn-primary" onclick="reviewOne('${cmp.id}', '${r.id}')" style="width: 100%;">Aprovar</button>
+                      <button class="btn btn-sm" onclick="startEdit('${r.id}', \`${r.message}\`)" style="width: 100%;">Editar</button>
+                    ` : ''}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      </main>
+    `;
+    return;
+  }
+
+  // List View
+  const totalReview = state.campaigns.reduce((acc, c) => acc + c.recipients.filter(r => r.status === 'review').length, 0);
+  
+  const filtered = state.campaigns.filter(c => {
+    if (state.filter === 'review' && !c.recipients.some(r => r.status === 'review')) return false;
+    if (state.search && !c.name.toLowerCase().includes(state.search.toLowerCase())) return false;
+    return true;
+  });
+
+  app.innerHTML = `
     <header class="topbar">
-      <div class="topbar-left">
-        <span class="brand-mark"><span class="brand-dot"></span> avantCRM</span>
-        <span class="crumb-sep">/</span>
-        <button class="crumb-btn" onclick="goBack()">Campanhas</button>
-        ${activeCamp ? `<span class="crumb-sep">/</span><span class="crumb-current">${esc(activeCamp.name)}</span>` : ''}
+      <div class="brand">
+        <div class="brand-logo">a</div>
+        <span>avantCRM</span>
       </div>
-      <div class="telemetry-strip">
-        <div class="worker-pill" title="Simulação em tempo real do Worker de Disparos e IA">
-          <span class="pulse-dot ${state.workerRunning ? 'is-running' : 'is-paused'}"></span>
-          <span>Worker ${state.workerRunning ? 'Ativo' : 'Pausado'}</span>
-          <button class="btn btn-sm btn-ghost" style="height:20px;padding:0 6px" onclick="toggleWorker()">${state.workerRunning ? 'Pausar' : 'Rodar'}</button>
+      <button class="btn btn-primary" onclick="newCampaign()">+ Nova Campanha</button>
+    </header>
+    <main class="canvas">
+      <div class="container">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Campanhas</h1>
+            <p class="page-subtitle">Disparos inteligentes no WhatsApp com curadoria de IA e Zero-Inbox.</p>
+          </div>
+        </div>
+
+        ${totalReview > 0 ? `
+          <div class="inbox-banner">
+            <div class="inbox-banner-left">
+              <div class="inbox-icon">⚡</div>
+              <div>
+                <div class="inbox-title">Há ${totalReview} mensagens geradas aguardando revisão</div>
+                <div class="inbox-desc">Valide as abordagens personalizadas para iniciar o motor de envio com segurança.</div>
+              </div>
+            </div>
+            <button class="btn btn-primary" onclick="goToReview()">Revisar pendências agora</button>
+          </div>
+        ` : ''}
+
+        <div class="ledger-card">
+          <div class="ledger-toolbar">
+            <div style="display: flex; gap: 8px;">
+              <button class="btn btn-sm ${state.filter === 'all' ? 'btn-primary' : ''}" onclick="state.filter='all'; render();">Todas as Campanhas</button>
+              <button class="btn btn-sm ${state.filter === 'review' ? 'btn-primary' : ''}" onclick="state.filter='review'; render();">Precisa de Ação</button>
+            </div>
+            <input class="search-input" placeholder="Buscar campanha…" value="${state.search}" oninput="state.search=this.value; render();" />
+          </div>
+
+          <div>
+            ${filtered.length === 0 ? `<div style="padding: 48px; text-align: center; color: var(--fg-muted);">Nenhuma campanha encontrada.</div>` : filtered.map(c => {
+              const pending = c.recipients.filter(r => r.status === 'review').length;
+              return `
+                <div class="row-item ledger-row" onclick="openCampaign('${c.id}')">
+                  <div>
+                    <div class="camp-name">${c.name}</div>
+                    <div class="camp-meta">
+                      <span style="color:var(--fg);">● ${c.connection}</span>
+                      <span>·</span>
+                      <span class="mono">${c.recipients.length} contatos</span>
+                    </div>
+                  </div>
+                  <div>
+                    <span class="badge ${pending > 0 ? 'badge-review' : 'badge-running'}">
+                      ${pending > 0 ? `⚡ ${pending} para revisar` : '✓ Em execução'}
+                    </span>
+                  </div>
+                  <div class="mono" style="font-size: 13px; color: var(--fg-muted);">${c.sentToday} / ${c.dailyLimit} hoje</div>
+                  <div class="mono" style="font-size: 13px; color: var(--fg-muted);">—</div>
+                  <div style="text-align: right;" onclick="event.stopPropagation()">
+                    ${pending > 0 ? `<button class="btn btn-sm btn-primary" onclick="openCampaign('${c.id}')">Revisar</button>` : `<button class="btn btn-sm" onclick="togglePause('${c.id}')">Pausar</button>`}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
         </div>
       </div>
-    </header>
-    <main class="canvas-scroll">
-      <div class="container">
-        ${state.view === 'detail' && activeCamp ? renderDetail(activeCamp) : renderList(campaigns)}
-      </div>
     </main>
-    ${renderDrawer()}
-    ${renderApiLog()}
   `;
 }
 
-// Actions
-window.setStatusTab = k => { state.statusTab = k; render(); };
-window.setRecTab = k => { state.recTab = k; render(); };
-window.setSearch = v => { state.search = v; render(); };
-window.setRecSearch = v => { state.recSearch = v; render(); };
-window.setConnFilter = v => { state.connFilter = v; render(); };
-window.goBack = () => { state.view = 'list'; state.selectedCampaignId = null; state.editingRecId = null; render(); };
-window.toggleWorker = () => { state.workerRunning = !state.workerRunning; render(); };
-window.toggleApiLog = () => { state.showApiLog = !state.showApiLog; render(); };
-window.openDrawer = () => { state.wizard.error = null; state.drawerOpen = true; render(); };
-window.closeDrawer = () => { state.drawerOpen = false; render(); };
-
-window.toggleSelect = (id, checked) => {
-  if (checked) state.selectedIds.add(id); else state.selectedIds.delete(id);
+window.openCampaign = id => { state.view = 'detail'; state.activeId = id; render(); };
+window.goToReview = () => {
+  const c = state.campaigns.find(x => x.recipients.some(r => r.status === 'review'));
+  if (c) openCampaign(c.id);
+};
+window.approveAll = cmpId => {
+  const c = state.campaigns.find(x => x.id === cmpId);
+  c.recipients.forEach(r => { if (r.status === 'review') r.status = 'sent'; });
+  toast('Todas as mensagens pendentes foram aprovadas com sucesso.');
   render();
 };
-window.toggleSelectAll = (checked, idsStr) => {
-  const ids = idsStr ? idsStr.split(',').filter(Boolean) : [];
-  for (const id of ids) { if (checked) state.selectedIds.add(id); else state.selectedIds.delete(id); }
+window.reviewOne = (cmpId, recId) => {
+  const c = state.campaigns.find(x => x.id === cmpId);
+  const r = c.recipients.find(x => x.id === recId);
+  r.status = 'sent';
+  toast('Mensagem aprovada e enfileirada para envio.');
   render();
 };
-window.clearSelection = () => { state.selectedIds.clear(); render(); };
-
-window.togglePause = id => {
-  const res = backend.togglePause(id);
-  if (!res.ok) toast(res.error);
-  else toast(res.campaign.status === 'paused' ? 'Campanha pausada.' : 'Campanha retomada.');
+window.startEdit = (recId, msg) => {
+  state.editingId = recId;
+  state.editBuffer = msg;
   render();
 };
-
-window.approveAll = id => {
-  const res = backend.approveAll(id);
-  if (!res.ok) toast(res.error);
-  else toast(`${res.approved} mensagem(ns) aprovada(s) e movida(s) para fila de envio.`);
+window.saveEdit = (cmpId, recId) => {
+  const c = state.campaigns.find(x => x.id === cmpId);
+  const r = c.recipients.find(x => x.id === recId);
+  r.message = state.editBuffer;
+  r.status = 'sent';
+  state.editingId = null;
+  toast('Mensagem editada e aprovada com sucesso.');
   render();
 };
-
-window.batchApproveAll = () => {
-  let total = 0;
-  for (const id of state.selectedIds) {
-    const res = backend.approveAll(id);
-    if (res.ok) total += res.approved;
-  }
-  state.selectedIds.clear();
-  toast(`${total} mensagem(ns) aprovada(s) em lote.`);
-  render();
+window.togglePause = cmpId => {
+  toast('Estado da campanha atualizado.');
 };
-
-window.batchPause = () => {
-  for (const id of state.selectedIds) {
-    const c = backend.getCampaign(id);
-    if (c && c.status !== 'paused' && c.status !== 'finished') backend.togglePause(id);
-  }
-  state.selectedIds.clear();
-  toast('Campanhas selecionadas pausadas.');
-  render();
+window.newCampaign = () => {
+  toast('Abertura do criador de campanhas guiado.');
 };
-
-window.reviewRec = (cid, rid, action) => {
-  const res = backend.reviewRecipient(cid, rid, action);
-  if (!res.ok) return toast(res.error);
-  toast(action === 'approve' ? 'Mensagem aprovada para disparo.' : 'Mensagem rejeitada.', () => {
-    Object.assign(res.recipient, res.prev);
-    backend._recompute(backend.getCampaign(cid));
-  });
-  render();
-};
-
-window.startEdit = (rid, msg) => {
-  state.editingRecId = rid;
-  state.editDraft = msg;
-  render();
-  setTimeout(() => document.getElementById(`edit-area-${rid}`)?.focus(), 0);
-};
-window.cancelEdit = () => { state.editingRecId = null; render(); };
-window.saveEdit = (cid, rid) => {
-  const res = backend.reviewRecipient(cid, rid, 'edit', state.editDraft);
-  if (!res.ok) return toast(res.error);
-  state.editingRecId = null;
-  toast('Mensagem editada e aprovada.');
-  render();
-};
-window.handleEditKey = (e, cid, rid) => {
-  if (e.key === 'Escape') { e.preventDefault(); cancelEdit(); }
-  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveEdit(cid, rid); }
-};
-
-window.regenRec = (cid, rid) => {
-  const res = backend.regenerateRecipient(cid, rid);
-  if (!res.ok) return toast(res.error);
-  toast('Nova mensagem gerada pela IA.');
-  render();
-};
-
-window.simulate429 = cid => {
-  backend.simulate429(cid);
-  toast('Simulado HTTP 429 (Retry-After: 60s) no canal.');
-  render();
-};
-
-window.clearBlock = cid => {
-  const c = backend.getCampaign(cid);
-  if (c) { c.blockedUntil = null; backend._recompute(c); }
-  toast('Bloqueio 429 liberado.');
-  render();
-};
-
-window.toggleWizContact = (id, checked) => {
-  if (checked) state.wizard.selectedContactIds.add(id); else state.wizard.selectedContactIds.delete(id);
-  render();
-};
-
-window.loadSampleCsv = () => {
-  state.wizard.csvLoaded = true;
-  state.wizard.csvHeaders = ['nome', 'empresa', 'telefone'];
-  state.wizard.csvRows = [
-    { nome: 'Juliana Campos', empresa: 'Inova Agro', telefone: '5511991002211' },
-    { nome: 'Marcos Viana', empresa: 'Sul Metais', telefone: '551132104400' },
-    { nome: 'Larissa Rocha', empresa: 'Aura Design', telefone: '5521982210099' },
-  ];
-  backend._log('POST', '/api/campaigns/csv-preview', 200, '3 linhas, coluna telefone detectada');
-  render();
-};
-
-window.submitCampaign = () => {
-  const w = state.wizard;
-  if (!w.name.trim()) { w.error = 'Informe o nome da campanha.'; return render(); }
-  if (w.sendMode === 'ai' && !w.aiBriefing.trim()) { w.error = 'Descreva o objetivo da mensagem para o modo IA.'; return render(); }
-  if (w.sendMode === 'template' && !w.templateText.trim()) { w.error = 'Informe ao menos uma variante de mensagem.'; return render(); }
-  if (Number(w.windowEndHour) <= Number(w.windowStartHour)) { w.error = 'Hora final da janela deve ser maior que a inicial.'; return render(); }
-
-  const items = w.sourceType === 'contacts'
-    ? backend.contacts.filter(ct => w.selectedContactIds.has(ct.id))
-    : w.csvRows;
-
-  const res = backend.createCampaign({
-    name: w.name,
-    connectionId: w.connectionId,
-    sourceType: w.sourceType,
-    items,
-    sendMode: w.sendMode,
-    reviewMode: w.reviewMode,
-    aiAgentId: w.aiAgentId,
-    aiBriefing: w.aiBriefing,
-    messageVariants: w.sendMode === 'template' ? [w.templateText] : [],
-    dailyLimit: w.dailyLimit,
-    windowStartHour: w.windowStartHour,
-    windowEndHour: w.windowEndHour,
-    skipLandlines: w.skipLandlines,
-  });
-
-  if (!res.ok) { w.error = res.error; return render(); }
-  state.drawerOpen = false;
-  w.name = '';
-  toast(`Campanha criada (${res.importSummary.created} contatos válidos, ${res.importSummary.invalid} fixos filtrados).`);
-  openCampaignWithMorph(res.campaign.id, null);
-};
-
-// Live Worker Loop (1.8s interval)
-setInterval(() => {
-  if (!state.workerRunning || state.editingRecId) return;
-  if (backend.tickWorker()) render();
-}, 1800);
-
-document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && state.drawerOpen) closeDrawer();
-});
 
 render();
 </script>
