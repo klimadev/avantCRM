@@ -70,11 +70,13 @@ export function CampaignSheet({
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end">
+    <div className="fixed inset-0 z-50 flex justify-end">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" aria-hidden="true" onClick={requestClose} />
       <section
         ref={panelRef}
-        className={`fixed bottom-0 left-0 right-0 z-50 bg-card border-t border-border rounded-t-2xl shadow-xl transition-transform duration-300 ease-out ${size === 'sm' ? 'max-h-[60vh]' : 'max-h-[80vh]'}`}
+        className={`fixed inset-y-0 right-0 z-50 bg-card border-l border-border shadow-2xl transition-transform duration-300 ease-out flex flex-col h-dvh ${
+          size === 'sm' ? 'w-full md:max-w-[440px]' : 'w-full md:max-w-[720px]'
+        }`}
         role="dialog"
         aria-modal="true"
         aria-labelledby={ariaLabel ? undefined : titleId}
