@@ -185,6 +185,7 @@ export function CampaignWizardSheet({
   onCreated,
 }: CampaignWizardSheetProps) {
   const [state, setState] = useState<WizardState>(() => initialWizard(connections, aiAgents));
+  const [regenerateLoading, setRegenerateLoading] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const nameInputRef = useRef<HTMLInputElement>(null);
@@ -835,8 +836,45 @@ export function CampaignWizardSheet({
   const activeVariant = state.messageVariants[state.activePreviewIdx] ?? state.messageVariants[0] ?? '';
   const selectedAgent = aiAgents.find((a) => a.id === state.aiAgentId);
 
+    const handleRegenerateAll = async () => {
+    if (regenerateLoading) return;
+    setRegenerateLoading(true);
+    try {
+      const res = await apiRequest<{ variants: string[] }>('/campaigns/ai/generate-variants', {
+        method: 'POST',
+        body: {
+          aiAgentId: state.aiAgentId,
+          prompt: 'Crie variantes de mensagens para prospecção comercial eficiente.',
+          count: 3,
+        },
+      });
+      if (res.variants && res.variants.length > 0) {
+        patch({ messageVariants: res.variants });
+      }
+    } catch (err: unknown) {
+      void err;
+    } finally {
+      setRegenerateLoading(false);
+    }
+  };
+
   const messageStep = (
     <>
+      <div className="flex items-center justify-between mb-3">
+        <span className="text-sm font-medium text-muted-foreground">Mensagens da campanha</span>
+        {state.sendMode === 'ai' && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleRegenerateAll}
+            disabled={regenerateLoading}
+          >
+            <Icon name='spark' size={14} className={regenerateLoading ? 'animate-spin mr-1' : 'mr-1'} />
+            Regerar para todos
+          </Button>
+        )}
+      </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <label
           className={cn(
