@@ -13,7 +13,7 @@
     "lint": "eslint . --cache --cache-location node_modules/.cache/.eslintcache",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test && pnpm vitest run scripts/release/build-feed.test.ts",
-    "test:e2e": "pnpm build && PLAYWRIGHT_BROWSERS_PATH=0 playwright test",
+    "start": "node apps/api/dist/main.js",
     "changelog:build": "tsx scripts/release/build-feed.ts",
     "release:version": "changeset version && pnpm changelog:build",
     "db:migrate": "pnpm --filter @avantcrm/api db:migrate",
