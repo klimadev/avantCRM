@@ -315,6 +315,7 @@ CREATE TABLE IF NOT EXISTS campaigns (
   window_end_hour INTEGER,
   blocked_until TEXT,
   skip_landlines INTEGER NOT NULL DEFAULT 0,
+  skip_already_messaged INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
@@ -513,6 +514,7 @@ const columnMigrations = [
   ['campaigns', 'window_end_hour', "ALTER TABLE campaigns ADD COLUMN window_end_hour INTEGER"],
   ['campaign_recipients', 'replied_at', "ALTER TABLE campaign_recipients ADD COLUMN replied_at TEXT"],
   ['campaigns', 'skip_landlines', "ALTER TABLE campaigns ADD COLUMN skip_landlines INTEGER NOT NULL DEFAULT 0"],
+  ['campaigns', 'skip_already_messaged', "ALTER TABLE campaigns ADD COLUMN skip_already_messaged INTEGER NOT NULL DEFAULT 0"],
   ['campaign_recipients', 'review_status', "ALTER TABLE campaign_recipients ADD COLUMN review_status TEXT NOT NULL DEFAULT 'none'"],
   ['campaign_recipients', 'ai_message', "ALTER TABLE campaign_recipients ADD COLUMN ai_message TEXT"],
   ['campaign_recipients', 'reviewed_at', "ALTER TABLE campaign_recipients ADD COLUMN reviewed_at TEXT"],
@@ -551,6 +553,7 @@ export function runCampaignStatusMigration(db: AppDatabase) {
           window_end_hour INTEGER,
           blocked_until TEXT,
           skip_landlines INTEGER NOT NULL DEFAULT 0,
+          skip_already_messaged INTEGER NOT NULL DEFAULT 0,
           created_at TEXT NOT NULL,
           updated_at TEXT NOT NULL
         );

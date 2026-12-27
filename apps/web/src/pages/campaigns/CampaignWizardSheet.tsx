@@ -64,6 +64,7 @@ interface WizardState {
   windowStartHour: number;
   windowEndHour: number;
   skipLandlines: boolean;
+  skipAlreadyMessaged: boolean;
   replyAiAgentId: string;
   confirmDiscard: boolean;
   variantUndo: { text: string; index: number } | null;
@@ -112,6 +113,7 @@ function initialWizard(connections: ChannelConnectionDto[], aiAgents: AiAgentDto
     windowStartHour: 8,
     windowEndHour: 18,
     skipLandlines: true,
+    skipAlreadyMessaged: false,
     replyAiAgentId: '',
     confirmDiscard: false,
     variantUndo: null,
@@ -435,6 +437,7 @@ export function CampaignWizardSheet({
         formData.append('windowStartHour', windowStartHour != null ? String(windowStartHour) : '');
         formData.append('windowEndHour', windowEndHour != null ? String(windowEndHour) : '');
         formData.append('skipLandlines', state.skipLandlines ? 'true' : 'false');
+        formData.append('skipAlreadyMessaged', state.skipAlreadyMessaged ? 'true' : 'false');
         formData.append('messageVariants', JSON.stringify(variants));
         formData.append('sendMode', state.sendMode);
         formData.append('reviewMode', state.reviewMode);
@@ -462,6 +465,7 @@ export function CampaignWizardSheet({
             windowStartHour,
             windowEndHour,
             skipLandlines: state.skipLandlines,
+            skipAlreadyMessaged: state.skipAlreadyMessaged,
           },
         });
       }
@@ -1156,6 +1160,18 @@ export function CampaignWizardSheet({
         </div>
       </label>
 
+      <label className={`choice-card${state.skipAlreadyMessaged ? ' is-selected' : ''}`}>
+        <input
+          type="checkbox"
+          checked={state.skipAlreadyMessaged}
+          onChange={(e) => patch({ skipAlreadyMessaged: e.target.checked })}
+        />
+        <div className="choice-body">
+          <strong>Ignorar contatos que já receberam mensagem</strong>
+          <span>Não envia para números que já possuem histórico de mensagens na Caixa de Entrada.</span>
+        </div>
+      </label>
+
       <div className="field">
         <label className="field-label" htmlFor="wz-reply-agent">Agente de IA para respostas (opcional)</label>
         <select
@@ -1219,6 +1235,7 @@ export function CampaignWizardSheet({
         </div>
         <div><dt>Início</dt><dd>{startsAtIso ? fmtDateTime(startsAtIso) : 'Imediato'}</dd></div>
         <div><dt>Telefones fixos</dt><dd>{state.skipLandlines ? 'Ignorar (iniciados em 3 após DDD)' : 'Incluir todos'}</dd></div>
+        <div><dt>Já contatados</dt><dd>{state.skipAlreadyMessaged ? 'Ignorar quem já possui mensagens' : 'Incluir todos'}</dd></div>
       </dl>
 
       <div className="consequence-box">

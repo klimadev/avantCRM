@@ -804,6 +804,7 @@ export class CampaignsService {
         windowEndHour: input.windowEndHour ?? null,
         blockedUntil: null,
         skipLandlines: input.skipLandlines ?? false,
+        skipAlreadyMessaged: input.skipAlreadyMessaged ?? false,
         createdAt: now,
         updatedAt: now,
       }).run();
@@ -907,6 +908,7 @@ export class CampaignsService {
       windowEndHour,
       blockedUntil: null,
       skipLandlines: input.skipLandlines ?? false,
+      skipAlreadyMessaged: input.skipAlreadyMessaged ?? false,
       createdAt: now,
       updatedAt: now,
     };

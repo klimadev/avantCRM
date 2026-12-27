@@ -1001,6 +1001,7 @@ export const createCampaignFromContactsSchema = z.object({
   windowStartHour: campaignHourInputSchema,
   windowEndHour: campaignHourInputSchema,
   skipLandlines: skipLandlinesInputSchema,
+  skipAlreadyMessaged: skipLandlinesInputSchema,
 }).superRefine((data, ctx) => {
   validateCampaignSchedule(data, ctx);
   if (data.sendMode === 'ai') {
@@ -1028,6 +1029,7 @@ export const createCampaignFromCsvSchema = z.object({
   windowStartHour: campaignHourInputSchema,
   windowEndHour: campaignHourInputSchema,
   skipLandlines: skipLandlinesInputSchema,
+  skipAlreadyMessaged: skipLandlinesInputSchema,
 }).superRefine((data, ctx) => {
   validateCampaignSchedule(data, ctx);
   if (data.sendMode === 'ai') {

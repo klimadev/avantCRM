@@ -394,6 +394,7 @@ export const campaigns = sqliteTable('campaigns', {
   windowEndHour: integer('window_end_hour'),
   blockedUntil: text('blocked_until'),
   skipLandlines: integer('skip_landlines', { mode: 'boolean' }).notNull().default(false),
+  skipAlreadyMessaged: integer('skip_already_messaged', { mode: 'boolean' }).notNull().default(false),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
 }, (table) => [
