@@ -1149,3 +1149,741 @@
 2026-12-22 12:06:32.922 -03:00: [Nest] 416779  - 12/22/2026, 12:06:29 PM   DEBUG [AiWorker] Recuperação falhou p/ chat 5551999309404@s.whatsapp.net: Baileygate indisponível. Tente novamente em instantes.
 2026-12-22 12:09:09.786 -03:00: [Nest] 416779  - 12/22/2026, 12:08:37 PM   DEBUG [AiWorker] Recuperação falhou p/ chat 5551999309404@s.whatsapp.net: Baileygate indisponível. Tente novamente em instantes.
 2026-12-22 12:12:46.951 -03:00: [Nest] 416779  - 12/22/2026, 12:12:31 PM   DEBUG [AiWorker] Recuperação falhou p/ chat 5551999309404@s.whatsapp.net: Baileygate indisponível. Tente novamente em instantes.
+2026-12-26 16:51:08.854 -03:00: [Nest] 938749  - 12/26/2026, 4:51:08 PM     LOG [NestFactory] Starting Nest application...
+2026-12-26 16:51:08.983 -03:00: [Nest] 938749  - 12/26/2026, 4:51:08 PM     LOG [InstanceLoader] DatabaseModule dependencies initialized +130ms
+2026-12-26 16:51:08.991 -03:00: [Nest] 938749  - 12/26/2026, 4:51:08 PM     LOG [InstanceLoader] ConfigHostModule dependencies initialized +8ms
+2026-12-26 16:51:08.991 -03:00: [Nest] 938749  - 12/26/2026, 4:51:08 PM     LOG [InstanceLoader] ThrottlerModule dependencies initialized +0ms
+2026-12-26 16:51:08.991 -03:00: [Nest] 938749  - 12/26/2026, 4:51:08 PM     LOG [InstanceLoader] CommonModule dependencies initialized +0ms
+2026-12-26 16:51:08.995 -03:00: [Nest] 938749  - 12/26/2026, 4:51:08 PM     LOG [InstanceLoader] ConfigModule dependencies initialized +3ms
+2026-12-26 16:51:08.995 -03:00: [Nest] 938749  - 12/26/2026, 4:51:08 PM     LOG [InstanceLoader] IntegrationsModule dependencies initialized +1ms
+2026-12-26 16:51:08.995 -03:00: [Nest] 938749  - 12/26/2026, 4:51:08 PM     LOG [InstanceLoader] AppModule dependencies initialized +0ms
+2026-12-26 16:51:08.999 -03:00: [Nest] 938749  - 12/26/2026, 4:51:08 PM     LOG [InstanceLoader] RegistrationModule dependencies initialized +3ms
+2026-12-26 16:51:08.999 -03:00: [Nest] 938749  - 12/26/2026, 4:51:08 PM     LOG [InstanceLoader] NotificationsModule dependencies initialized +1ms
+2026-12-26 16:51:09.001 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [InstanceLoader] ReleasesModule dependencies initialized +1ms
+2026-12-26 16:51:09.001 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [InstanceLoader] InboxModule dependencies initialized +1ms
+2026-12-26 16:51:09.001 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [InstanceLoader] DashboardModule dependencies initialized +0ms
+2026-12-26 16:51:09.001 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [InstanceLoader] EquipeModule dependencies initialized +0ms
+2026-12-26 16:51:09.001 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [InstanceLoader] BaseModule dependencies initialized +0ms
+2026-12-26 16:51:09.001 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [InstanceLoader] FinanceModule dependencies initialized +0ms
+2026-12-26 16:51:09.001 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [InstanceLoader] SearchModule dependencies initialized +0ms
+2026-12-26 16:51:09.001 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [InstanceLoader] OnboardingModule dependencies initialized +0ms
+2026-12-26 16:51:09.001 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [InstanceLoader] TasksModule dependencies initialized +0ms
+2026-12-26 16:51:09.002 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [InstanceLoader] AuthModule dependencies initialized +0ms
+2026-12-26 16:51:09.002 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [InstanceLoader] CampaignsModule dependencies initialized +1ms
+2026-12-26 16:51:09.002 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [InstanceLoader] PlatformModule dependencies initialized +0ms
+2026-12-26 16:51:09.003 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [InstanceLoader] CrmModule dependencies initialized +1ms
+2026-12-26 16:51:09.094 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [InstanceLoader] AiModule dependencies initialized +91ms
+2026-12-26 16:51:09.104 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RoutesResolver] AiController {/api}: +10ms
+2026-12-26 16:51:09.110 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/ai/baileygate, POST} route +5ms
+2026-12-26 16:51:09.113 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/ai/agents, GET} route +4ms
+2026-12-26 16:51:09.123 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/ai/agents, POST} route +10ms
+2026-12-26 16:51:09.125 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/ai/agents/:id, PATCH} route +1ms
+2026-12-26 16:51:09.129 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/ai/agents/:id, DELETE} route +4ms
+2026-12-26 16:51:09.129 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/ai/agents/:id/knowledge, POST} route +1ms
+2026-12-26 16:51:09.138 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/ai/agents/:id/knowledge, DELETE} route +1ms
+2026-12-26 16:51:09.140 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/ai/connections/:connectionId, PATCH} route +9ms
+2026-12-26 16:51:09.141 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/ai/chats/:connectionId/:chatId/state, GET} route +2ms
+2026-12-26 16:51:09.142 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/ai/chats/states, GET} route +0ms
+2026-12-26 16:51:09.142 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/ai/chats/:connectionId/:chatId/copilot, POST} route +1ms
+2026-12-26 16:51:09.143 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/ai/chats/:connectionId/:chatId/mode, PATCH} route +1ms
+2026-12-26 16:51:09.144 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/ai/chats/:connectionId/:chatId/contact, POST} route +1ms
+2026-12-26 16:51:09.144 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/ai/follow-ups, POST} route +0ms
+2026-12-26 16:51:09.145 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/ai/follow-ups, GET} route +1ms
+2026-12-26 16:51:09.150 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/ai/follow-ups/:id, DELETE} route +5ms
+2026-12-26 16:51:09.150 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/agenda, GET} route +0ms
+2026-12-26 16:51:09.151 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RoutesResolver] AuthController {/api/auth}: +1ms
+2026-12-26 16:51:09.151 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/auth/login, POST} route +0ms
+2026-12-26 16:51:09.151 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/auth/setup, GET} route +0ms
+2026-12-26 16:51:09.152 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/auth/setup, POST} route +1ms
+2026-12-26 16:51:09.152 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/auth/me, GET} route +0ms
+2026-12-26 16:51:09.152 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/auth/logout, POST} route +0ms
+2026-12-26 16:51:09.152 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RoutesResolver] ChecklistCatalogController {/api/checklist-catalog}: +0ms
+2026-12-26 16:51:09.159 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/checklist-catalog, GET} route +7ms
+2026-12-26 16:51:09.159 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/checklist-catalog, POST} route +0ms
+2026-12-26 16:51:09.160 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RoutesResolver] ContactsController {/api/contacts}: +1ms
+2026-12-26 16:51:09.160 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/contacts, GET} route +0ms
+2026-12-26 16:51:09.160 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/contacts, POST} route +0ms
+2026-12-26 16:51:09.162 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/contacts/:id, PATCH} route +1ms
+2026-12-26 16:51:09.162 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/contacts/:id, DELETE} route +1ms
+2026-12-26 16:51:09.165 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/contacts/:id, GET} route +3ms
+2026-12-26 16:51:09.166 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/contacts/:id/touches, POST} route +1ms
+2026-12-26 16:51:09.166 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RoutesResolver] DealsController {/api/deals}: +0ms
+2026-12-26 16:51:09.167 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/deals, GET} route +1ms
+2026-12-26 16:51:09.168 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/deals, POST} route +1ms
+2026-12-26 16:51:09.168 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/deals/:id/stage, PATCH} route +0ms
+2026-12-26 16:51:09.169 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/deals/:id/checklist/:key, PATCH} route +1ms
+2026-12-26 16:51:09.170 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/deals/:id/notes, POST} route +1ms
+2026-12-26 16:51:09.170 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/deals/:id/products, POST} route +0ms
+2026-12-26 16:51:09.170 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/deals/:id/outcome, POST} route +0ms
+2026-12-26 16:51:09.171 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RoutesResolver] FunnelsController {/api/funnels}: +0ms
+2026-12-26 16:51:09.171 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/funnels, GET} route +1ms
+2026-12-26 16:51:09.171 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/funnels/config, GET} route +0ms
+2026-12-26 16:51:09.171 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/funnels, POST} route +0ms
+2026-12-26 16:51:09.172 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/funnels/:id, PATCH} route +1ms
+2026-12-26 16:51:09.172 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/funnels/:id/stages, POST} route +0ms
+2026-12-26 16:51:09.172 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RoutesResolver] StagesController {/api/stages}: +0ms
+2026-12-26 16:51:09.173 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/stages/:id, PATCH} route +1ms
+2026-12-26 16:51:09.173 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RoutesResolver] CampaignsController {/api/campaigns}: +0ms
+2026-12-26 16:51:09.173 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/campaigns/csv-preview, POST} route +0ms
+2026-12-26 16:51:09.174 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/campaigns, POST} route +0ms
+2026-12-26 16:51:09.174 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/campaigns, GET} route +1ms
+2026-12-26 16:51:09.174 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/campaigns/:id, GET} route +0ms
+2026-12-26 16:51:09.174 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/campaigns/:id, PATCH} route +0ms
+2026-12-26 16:51:09.175 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/campaigns/:id, DELETE} route +1ms
+2026-12-26 16:51:09.175 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/campaigns/:id/pause, POST} route +0ms
+2026-12-26 16:51:09.175 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/campaigns/:id/resume, POST} route +0ms
+2026-12-26 16:51:09.176 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/campaigns/:id/recipients/:recipientId/generate, POST} route +1ms
+2026-12-26 16:51:09.177 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/campaigns/:id/generate-pending, POST} route +1ms
+2026-12-26 16:51:09.177 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/campaigns/:id/approve-all, POST} route +0ms
+2026-12-26 16:51:09.177 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/campaigns/:id/recipients/:recipientId/review, PATCH} route +0ms
+2026-12-26 16:51:09.178 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/campaigns/:id/recipients, GET} route +1ms
+2026-12-26 16:51:09.178 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/campaigns/:id/sync-replies, POST} route +0ms
+2026-12-26 16:51:09.179 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RoutesResolver] ChannelConnectionsController {/api/channel-connections}: +0ms
+2026-12-26 16:51:09.179 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/channel-connections, GET} route +1ms
+2026-12-26 16:51:09.179 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/channel-connections, POST} route +0ms
+2026-12-26 16:51:09.180 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RoutesResolver] ConexoesController {/api/conexoes}: +1ms
+2026-12-26 16:51:09.180 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/conexoes, GET} route +0ms
+2026-12-26 16:51:09.181 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/conexoes, POST} route +1ms
+2026-12-26 16:51:09.181 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/conexoes/:id, GET} route +0ms
+2026-12-26 16:51:09.182 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/conexoes/:id, PATCH} route +1ms
+2026-12-26 16:51:09.182 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/conexoes/:id, DELETE} route +0ms
+2026-12-26 16:51:09.182 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/conexoes/:id/restore, POST} route +0ms
+2026-12-26 16:51:09.183 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/conexoes/:id/sincronizar-telefone, POST} route +1ms
+2026-12-26 16:51:09.184 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/conexoes/:id/qr, POST} route +0ms
+2026-12-26 16:51:09.184 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/conexoes/:id/status, GET} route +1ms
+2026-12-26 16:51:09.184 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/conexoes/:id/pairing-code, POST} route +0ms
+2026-12-26 16:51:09.185 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RoutesResolver] InboxController {/api/inbox}: +0ms
+2026-12-26 16:51:09.185 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/inbox/connections, GET} route +1ms
+2026-12-26 16:51:09.186 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/inbox/conversations, GET} route +1ms
+2026-12-26 16:51:09.186 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/inbox/connections/:connectionId/chats, GET} route +0ms
+2026-12-26 16:51:09.187 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/inbox/connections/:connectionId/chats/:chatId/messages, GET} route +0ms
+2026-12-26 16:51:09.187 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/inbox/connections/:connectionId/chats/:chatId/messages, POST} route +1ms
+2026-12-26 16:51:09.187 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/inbox/connections/:connectionId/chats/:chatId/media, POST} route +0ms
+2026-12-26 16:51:09.188 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/inbox/connections/:connectionId/messages/:messageId/edit, POST} route +1ms
+2026-12-26 16:51:09.188 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/inbox/connections/:connectionId/messages/:messageId/delete, POST} route +0ms
+2026-12-26 16:51:09.188 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/inbox/unread, GET} route +0ms
+2026-12-26 16:51:09.189 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/inbox/connections/:connectionId/chats/:chatId/read, POST} route +1ms
+2026-12-26 16:51:09.190 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/inbox/connections/:connectionId/sync, GET} route +1ms
+2026-12-26 16:51:09.190 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/inbox/connections/:connectionId/chats/:chatId/picture, GET} route +0ms
+2026-12-26 16:51:09.191 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/inbox/connections/:connectionId/groups, GET} route +1ms
+2026-12-26 16:51:09.192 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/inbox/connections/:connectionId/media, GET} route +1ms
+2026-12-26 16:51:09.192 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RoutesResolver] TasksController {/api/tasks}: +0ms
+2026-12-26 16:51:09.192 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/tasks, GET} route +0ms
+2026-12-26 16:51:09.193 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/tasks/assignees, GET} route +1ms
+2026-12-26 16:51:09.193 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/tasks/:id, GET} route +0ms
+2026-12-26 16:51:09.193 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/tasks, POST} route +0ms
+2026-12-26 16:51:09.194 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/tasks/:id, PATCH} route +1ms
+2026-12-26 16:51:09.194 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/tasks/:id, DELETE} route +0ms
+2026-12-26 16:51:09.194 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/tasks/:id/timer, PATCH} route +0ms
+2026-12-26 16:51:09.195 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/tasks/:id/subtasks/:subtaskId, PATCH} route +1ms
+2026-12-26 16:51:09.196 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/tasks/:id/subtasks, POST} route +1ms
+2026-12-26 16:51:09.196 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RoutesResolver] DashboardController {/api/dashboard}: +0ms
+2026-12-26 16:51:09.196 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/dashboard, GET} route +0ms
+2026-12-26 16:51:09.196 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RoutesResolver] EquipeController {/api/equipe}: +0ms
+2026-12-26 16:51:09.197 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/equipe, GET} route +1ms
+2026-12-26 16:51:09.197 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/equipe/teams, POST} route +0ms
+2026-12-26 16:51:09.197 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/equipe/members/:id, PATCH} route +0ms
+2026-12-26 16:51:09.197 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/equipe/roles, GET} route +0ms
+2026-12-26 16:51:09.198 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/equipe/roles, POST} route +1ms
+2026-12-26 16:51:09.198 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/equipe/roles/:id, PATCH} route +0ms
+2026-12-26 16:51:09.199 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/equipe/invites, POST} route +1ms
+2026-12-26 16:51:09.200 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/equipe/invites, GET} route +0ms
+2026-12-26 16:51:09.200 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/equipe/invites/:id, DELETE} route +1ms
+2026-12-26 16:51:09.200 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RoutesResolver] BaseController {/api}: +0ms
+2026-12-26 16:51:09.201 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/companies, GET} route +0ms
+2026-12-26 16:51:09.201 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/companies, POST} route +1ms
+2026-12-26 16:51:09.201 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/companies/:id, PATCH} route +0ms
+2026-12-26 16:51:09.202 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/products, GET} route +1ms
+2026-12-26 16:51:09.202 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/products, POST} route +0ms
+2026-12-26 16:51:09.203 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/products/:id, PATCH} route +1ms
+2026-12-26 16:51:09.203 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/export/csv, GET} route +0ms
+2026-12-26 16:51:09.203 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RoutesResolver] FinanceController {/api/finance}: +0ms
+2026-12-26 16:51:09.204 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/finance/summary, GET} route +1ms
+2026-12-26 16:51:09.204 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RoutesResolver] PlatformController {/api/platform}: +0ms
+2026-12-26 16:51:09.205 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/platform/tenants, GET} route +1ms
+2026-12-26 16:51:09.205 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/platform/tenants/:id, PATCH} route +0ms
+2026-12-26 16:51:09.206 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/platform/finance, GET} route +0ms
+2026-12-26 16:51:09.206 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/platform/invoices, GET} route +1ms
+2026-12-26 16:51:09.206 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/platform/audit, GET} route +0ms
+2026-12-26 16:51:09.207 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/platform/invites, POST} route +0ms
+2026-12-26 16:51:09.207 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/platform/invites, GET} route +1ms
+2026-12-26 16:51:09.207 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/platform/impersonate, POST} route +0ms
+2026-12-26 16:51:09.208 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/platform/impersonate, DELETE} route +0ms
+2026-12-26 16:51:09.211 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/platform/users/:id/super-admin, PATCH} route +4ms
+2026-12-26 16:51:09.212 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RoutesResolver] RegistrationController {/api/registration}: +1ms
+2026-12-26 16:51:09.214 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/registration/:token, GET} route +2ms
+2026-12-26 16:51:09.215 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/registration/:token, POST} route +1ms
+2026-12-26 16:51:09.215 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RoutesResolver] InvitesController {/api/invites}: +0ms
+2026-12-26 16:51:09.216 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/invites/validate, GET} route +1ms
+2026-12-26 16:51:09.217 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/invites/accept, POST} route +0ms
+2026-12-26 16:51:09.217 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RoutesResolver] SearchController {/api/search}: +1ms
+2026-12-26 16:51:09.217 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/search, GET} route +0ms
+2026-12-26 16:51:09.217 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RoutesResolver] NotificationsController {/api/notifications}: +0ms
+2026-12-26 16:51:09.218 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/notifications, GET} route +1ms
+2026-12-26 16:51:09.218 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/notifications/unread-count, GET} route +0ms
+2026-12-26 16:51:09.219 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/notifications/read, POST} route +0ms
+2026-12-26 16:51:09.219 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RoutesResolver] CnpjIntegrationController {/api/integrations}: +1ms
+2026-12-26 16:51:09.220 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/integrations/cnpj/:cnpj, GET} route +1ms
+2026-12-26 16:51:09.220 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RoutesResolver] OnboardingController {/api/onboarding}: +0ms
+2026-12-26 16:51:09.220 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/onboarding/progress, GET} route +0ms
+2026-12-26 16:51:09.221 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RoutesResolver] ReleasesController {/api/releases}: +1ms
+2026-12-26 16:51:09.221 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/releases, GET} route +0ms
+2026-12-26 16:51:09.221 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/releases/:version/read, POST} route +0ms
+2026-12-26 16:51:09.221 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RoutesResolver] MetaController {/api/meta}: +0ms
+2026-12-26 16:51:09.222 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [RouterExplorer] Mapped {/api/meta, GET} route +0ms
+2026-12-26 16:51:09.223 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [CampaignsWorker] Starting campaigns worker
+2026-12-26 16:51:09.558 -03:00: [Nest] 938749  - 12/26/2026, 4:51:09 PM     LOG [NestApplication] Nest application successfully started +334ms
+2026-12-26 16:55:23.658 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [NestFactory] Starting Nest application...
+2026-12-26 16:55:23.769 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [InstanceLoader] DatabaseModule dependencies initialized +112ms
+2026-12-26 16:55:23.783 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [InstanceLoader] ConfigHostModule dependencies initialized +13ms
+2026-12-26 16:55:23.783 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [InstanceLoader] ThrottlerModule dependencies initialized +1ms
+2026-12-26 16:55:23.783 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [InstanceLoader] CommonModule dependencies initialized +0ms
+2026-12-26 16:55:23.792 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [InstanceLoader] ConfigModule dependencies initialized +9ms
+2026-12-26 16:55:23.792 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [InstanceLoader] IntegrationsModule dependencies initialized +0ms
+2026-12-26 16:55:23.792 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [InstanceLoader] AppModule dependencies initialized +0ms
+2026-12-26 16:55:23.800 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [InstanceLoader] RegistrationModule dependencies initialized +8ms
+2026-12-26 16:55:23.801 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [InstanceLoader] NotificationsModule dependencies initialized +1ms
+2026-12-26 16:55:23.802 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [InstanceLoader] ReleasesModule dependencies initialized +1ms
+2026-12-26 16:55:23.802 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [InstanceLoader] InboxModule dependencies initialized +0ms
+2026-12-26 16:55:23.802 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [InstanceLoader] DashboardModule dependencies initialized +0ms
+2026-12-26 16:55:23.802 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [InstanceLoader] EquipeModule dependencies initialized +0ms
+2026-12-26 16:55:23.802 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [InstanceLoader] BaseModule dependencies initialized +0ms
+2026-12-26 16:55:23.802 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [InstanceLoader] FinanceModule dependencies initialized +0ms
+2026-12-26 16:55:23.802 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [InstanceLoader] SearchModule dependencies initialized +0ms
+2026-12-26 16:55:23.802 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [InstanceLoader] OnboardingModule dependencies initialized +0ms
+2026-12-26 16:55:23.802 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [InstanceLoader] TasksModule dependencies initialized +0ms
+2026-12-26 16:55:23.803 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [InstanceLoader] AuthModule dependencies initialized +0ms
+2026-12-26 16:55:23.803 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [InstanceLoader] CampaignsModule dependencies initialized +1ms
+2026-12-26 16:55:23.803 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [InstanceLoader] PlatformModule dependencies initialized +0ms
+2026-12-26 16:55:23.808 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [InstanceLoader] CrmModule dependencies initialized +5ms
+2026-12-26 16:55:23.809 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [InstanceLoader] AiModule dependencies initialized +1ms
+2026-12-26 16:55:23.837 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RoutesResolver] AiController {/api}: +28ms
+2026-12-26 16:55:23.841 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/ai/baileygate, POST} route +4ms
+2026-12-26 16:55:23.842 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/ai/agents, GET} route +0ms
+2026-12-26 16:55:23.860 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/ai/agents, POST} route +18ms
+2026-12-26 16:55:23.861 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/ai/agents/:id, PATCH} route +2ms
+2026-12-26 16:55:23.872 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/ai/agents/:id, DELETE} route +10ms
+2026-12-26 16:55:23.872 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/ai/agents/:id/knowledge, POST} route +1ms
+2026-12-26 16:55:23.873 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/ai/agents/:id/knowledge, DELETE} route +1ms
+2026-12-26 16:55:23.873 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/ai/connections/:connectionId, PATCH} route +0ms
+2026-12-26 16:55:23.878 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/ai/chats/:connectionId/:chatId/state, GET} route +5ms
+2026-12-26 16:55:23.878 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/ai/chats/states, GET} route +0ms
+2026-12-26 16:55:23.879 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/ai/chats/:connectionId/:chatId/copilot, POST} route +1ms
+2026-12-26 16:55:23.879 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/ai/chats/:connectionId/:chatId/mode, PATCH} route +0ms
+2026-12-26 16:55:23.879 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/ai/chats/:connectionId/:chatId/contact, POST} route +0ms
+2026-12-26 16:55:23.879 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/ai/follow-ups, POST} route +0ms
+2026-12-26 16:55:23.880 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/ai/follow-ups, GET} route +0ms
+2026-12-26 16:55:23.880 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/ai/follow-ups/:id, DELETE} route +1ms
+2026-12-26 16:55:23.881 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/agenda, GET} route +0ms
+2026-12-26 16:55:23.881 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RoutesResolver] AuthController {/api/auth}: +0ms
+2026-12-26 16:55:23.881 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/auth/login, POST} route +0ms
+2026-12-26 16:55:23.881 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/auth/setup, GET} route +0ms
+2026-12-26 16:55:23.881 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/auth/setup, POST} route +0ms
+2026-12-26 16:55:23.881 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/auth/me, GET} route +1ms
+2026-12-26 16:55:23.881 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/auth/logout, POST} route +0ms
+2026-12-26 16:55:23.881 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RoutesResolver] ChecklistCatalogController {/api/checklist-catalog}: +0ms
+2026-12-26 16:55:23.885 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/checklist-catalog, GET} route +4ms
+2026-12-26 16:55:23.885 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/checklist-catalog, POST} route +0ms
+2026-12-26 16:55:23.885 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RoutesResolver] ContactsController {/api/contacts}: +0ms
+2026-12-26 16:55:23.885 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/contacts, GET} route +0ms
+2026-12-26 16:55:23.885 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/contacts, POST} route +0ms
+2026-12-26 16:55:23.886 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/contacts/:id, PATCH} route +1ms
+2026-12-26 16:55:23.886 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/contacts/:id, DELETE} route +0ms
+2026-12-26 16:55:23.896 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/contacts/:id, GET} route +10ms
+2026-12-26 16:55:23.897 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/contacts/:id/touches, POST} route +0ms
+2026-12-26 16:55:23.897 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RoutesResolver] DealsController {/api/deals}: +1ms
+2026-12-26 16:55:23.898 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/deals, GET} route +0ms
+2026-12-26 16:55:23.898 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/deals, POST} route +0ms
+2026-12-26 16:55:23.898 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/deals/:id/stage, PATCH} route +1ms
+2026-12-26 16:55:23.898 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/deals/:id/checklist/:key, PATCH} route +0ms
+2026-12-26 16:55:23.898 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/deals/:id/notes, POST} route +0ms
+2026-12-26 16:55:23.898 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/deals/:id/products, POST} route +0ms
+2026-12-26 16:55:23.914 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/deals/:id/outcome, POST} route +15ms
+2026-12-26 16:55:23.914 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RoutesResolver] FunnelsController {/api/funnels}: +1ms
+2026-12-26 16:55:23.914 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/funnels, GET} route +0ms
+2026-12-26 16:55:23.914 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/funnels/config, GET} route +0ms
+2026-12-26 16:55:23.914 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/funnels, POST} route +0ms
+2026-12-26 16:55:23.915 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/funnels/:id, PATCH} route +1ms
+2026-12-26 16:55:23.915 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/funnels/:id/stages, POST} route +0ms
+2026-12-26 16:55:23.915 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RoutesResolver] StagesController {/api/stages}: +0ms
+2026-12-26 16:55:23.915 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/stages/:id, PATCH} route +0ms
+2026-12-26 16:55:23.915 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RoutesResolver] CampaignsController {/api/campaigns}: +0ms
+2026-12-26 16:55:23.916 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/campaigns/csv-preview, POST} route +1ms
+2026-12-26 16:55:23.916 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/campaigns, POST} route +0ms
+2026-12-26 16:55:23.916 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/campaigns, GET} route +0ms
+2026-12-26 16:55:23.922 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/campaigns/:id, GET} route +6ms
+2026-12-26 16:55:23.922 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/campaigns/:id, PATCH} route +0ms
+2026-12-26 16:55:23.922 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/campaigns/:id, DELETE} route +0ms
+2026-12-26 16:55:23.923 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/campaigns/:id/pause, POST} route +0ms
+2026-12-26 16:55:23.923 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/campaigns/:id/resume, POST} route +1ms
+2026-12-26 16:55:23.923 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/campaigns/:id/recipients/:recipientId/generate, POST} route +0ms
+2026-12-26 16:55:23.923 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/campaigns/:id/generate-pending, POST} route +0ms
+2026-12-26 16:55:23.923 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/campaigns/:id/approve-all, POST} route +0ms
+2026-12-26 16:55:23.923 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/campaigns/:id/recipients/:recipientId/review, PATCH} route +0ms
+2026-12-26 16:55:23.923 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/campaigns/:id/recipients, GET} route +0ms
+2026-12-26 16:55:23.924 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/campaigns/:id/sync-replies, POST} route +1ms
+2026-12-26 16:55:23.924 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RoutesResolver] ChannelConnectionsController {/api/channel-connections}: +0ms
+2026-12-26 16:55:23.924 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/channel-connections, GET} route +0ms
+2026-12-26 16:55:23.924 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/channel-connections, POST} route +0ms
+2026-12-26 16:55:23.925 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RoutesResolver] ConexoesController {/api/conexoes}: +1ms
+2026-12-26 16:55:23.925 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/conexoes, GET} route +0ms
+2026-12-26 16:55:23.925 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/conexoes, POST} route +0ms
+2026-12-26 16:55:23.926 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/conexoes/:id, GET} route +0ms
+2026-12-26 16:55:23.926 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/conexoes/:id, PATCH} route +0ms
+2026-12-26 16:55:23.926 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/conexoes/:id, DELETE} route +0ms
+2026-12-26 16:55:23.926 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/conexoes/:id/restore, POST} route +0ms
+2026-12-26 16:55:23.926 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/conexoes/:id/sincronizar-telefone, POST} route +1ms
+2026-12-26 16:55:23.927 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/conexoes/:id/qr, POST} route +0ms
+2026-12-26 16:55:23.927 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/conexoes/:id/status, GET} route +0ms
+2026-12-26 16:55:23.927 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/conexoes/:id/pairing-code, POST} route +0ms
+2026-12-26 16:55:23.927 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RoutesResolver] InboxController {/api/inbox}: +0ms
+2026-12-26 16:55:23.927 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/inbox/connections, GET} route +0ms
+2026-12-26 16:55:23.927 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/inbox/conversations, GET} route +0ms
+2026-12-26 16:55:23.927 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/inbox/connections/:connectionId/chats, GET} route +1ms
+2026-12-26 16:55:23.927 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/inbox/connections/:connectionId/chats/:chatId/messages, GET} route +0ms
+2026-12-26 16:55:23.928 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/inbox/connections/:connectionId/chats/:chatId/messages, POST} route +0ms
+2026-12-26 16:55:23.928 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/inbox/connections/:connectionId/chats/:chatId/media, POST} route +0ms
+2026-12-26 16:55:23.931 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/inbox/connections/:connectionId/messages/:messageId/edit, POST} route +4ms
+2026-12-26 16:55:23.931 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/inbox/connections/:connectionId/messages/:messageId/delete, POST} route +0ms
+2026-12-26 16:55:23.931 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/inbox/unread, GET} route +0ms
+2026-12-26 16:55:23.931 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/inbox/connections/:connectionId/chats/:chatId/read, POST} route +0ms
+2026-12-26 16:55:23.931 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/inbox/connections/:connectionId/sync, GET} route +0ms
+2026-12-26 16:55:23.932 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/inbox/connections/:connectionId/chats/:chatId/picture, GET} route +1ms
+2026-12-26 16:55:23.932 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/inbox/connections/:connectionId/groups, GET} route +0ms
+2026-12-26 16:55:23.932 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/inbox/connections/:connectionId/media, GET} route +0ms
+2026-12-26 16:55:23.932 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RoutesResolver] TasksController {/api/tasks}: +0ms
+2026-12-26 16:55:23.932 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/tasks, GET} route +0ms
+2026-12-26 16:55:23.932 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/tasks/assignees, GET} route +0ms
+2026-12-26 16:55:23.932 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/tasks/:id, GET} route +0ms
+2026-12-26 16:55:23.933 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/tasks, POST} route +1ms
+2026-12-26 16:55:23.933 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/tasks/:id, PATCH} route +0ms
+2026-12-26 16:55:23.933 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/tasks/:id, DELETE} route +0ms
+2026-12-26 16:55:23.933 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/tasks/:id/timer, PATCH} route +0ms
+2026-12-26 16:55:23.933 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/tasks/:id/subtasks/:subtaskId, PATCH} route +0ms
+2026-12-26 16:55:23.933 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/tasks/:id/subtasks, POST} route +0ms
+2026-12-26 16:55:23.933 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RoutesResolver] DashboardController {/api/dashboard}: +0ms
+2026-12-26 16:55:23.933 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/dashboard, GET} route +0ms
+2026-12-26 16:55:23.934 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RoutesResolver] EquipeController {/api/equipe}: +0ms
+2026-12-26 16:55:23.934 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/equipe, GET} route +1ms
+2026-12-26 16:55:23.934 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/equipe/teams, POST} route +0ms
+2026-12-26 16:55:23.934 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/equipe/members/:id, PATCH} route +0ms
+2026-12-26 16:55:23.934 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/equipe/roles, GET} route +0ms
+2026-12-26 16:55:23.934 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/equipe/roles, POST} route +0ms
+2026-12-26 16:55:23.934 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/equipe/roles/:id, PATCH} route +0ms
+2026-12-26 16:55:23.952 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/equipe/invites, POST} route +16ms
+2026-12-26 16:55:23.952 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/equipe/invites, GET} route +0ms
+2026-12-26 16:55:23.952 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/equipe/invites/:id, DELETE} route +0ms
+2026-12-26 16:55:23.952 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RoutesResolver] BaseController {/api}: +0ms
+2026-12-26 16:55:23.952 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/companies, GET} route +1ms
+2026-12-26 16:55:23.952 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/companies, POST} route +0ms
+2026-12-26 16:55:23.952 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/companies/:id, PATCH} route +0ms
+2026-12-26 16:55:23.952 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/products, GET} route +0ms
+2026-12-26 16:55:23.952 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/products, POST} route +0ms
+2026-12-26 16:55:23.952 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/products/:id, PATCH} route +0ms
+2026-12-26 16:55:23.952 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/export/csv, GET} route +0ms
+2026-12-26 16:55:23.952 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RoutesResolver] FinanceController {/api/finance}: +0ms
+2026-12-26 16:55:23.952 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/finance/summary, GET} route +0ms
+2026-12-26 16:55:23.952 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RoutesResolver] PlatformController {/api/platform}: +0ms
+2026-12-26 16:55:23.952 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/platform/tenants, GET} route +1ms
+2026-12-26 16:55:23.952 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/platform/tenants/:id, PATCH} route +0ms
+2026-12-26 16:55:23.952 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/platform/finance, GET} route +0ms
+2026-12-26 16:55:23.953 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/platform/invoices, GET} route +0ms
+2026-12-26 16:55:23.953 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/platform/audit, GET} route +0ms
+2026-12-26 16:55:23.955 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/platform/invites, POST} route +2ms
+2026-12-26 16:55:23.955 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/platform/invites, GET} route +1ms
+2026-12-26 16:55:23.965 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/platform/impersonate, POST} route +10ms
+2026-12-26 16:55:23.965 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/platform/impersonate, DELETE} route +0ms
+2026-12-26 16:55:23.968 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/platform/users/:id/super-admin, PATCH} route +1ms
+2026-12-26 16:55:23.968 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RoutesResolver] RegistrationController {/api/registration}: +0ms
+2026-12-26 16:55:23.968 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/registration/:token, GET} route +1ms
+2026-12-26 16:55:23.968 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/registration/:token, POST} route +1ms
+2026-12-26 16:55:23.968 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RoutesResolver] InvitesController {/api/invites}: +0ms
+2026-12-26 16:55:23.969 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/invites/validate, GET} route +0ms
+2026-12-26 16:55:23.969 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/invites/accept, POST} route +1ms
+2026-12-26 16:55:23.969 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RoutesResolver] SearchController {/api/search}: +0ms
+2026-12-26 16:55:23.969 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/search, GET} route +0ms
+2026-12-26 16:55:23.969 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RoutesResolver] NotificationsController {/api/notifications}: +0ms
+2026-12-26 16:55:23.969 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/notifications, GET} route +0ms
+2026-12-26 16:55:23.977 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/notifications/unread-count, GET} route +7ms
+2026-12-26 16:55:23.977 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/notifications/read, POST} route +1ms
+2026-12-26 16:55:23.977 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RoutesResolver] CnpjIntegrationController {/api/integrations}: +0ms
+2026-12-26 16:55:23.978 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/integrations/cnpj/:cnpj, GET} route +0ms
+2026-12-26 16:55:23.978 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RoutesResolver] OnboardingController {/api/onboarding}: +0ms
+2026-12-26 16:55:23.978 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/onboarding/progress, GET} route +0ms
+2026-12-26 16:55:23.978 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RoutesResolver] ReleasesController {/api/releases}: +0ms
+2026-12-26 16:55:23.978 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/releases, GET} route +1ms
+2026-12-26 16:55:23.978 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/releases/:version/read, POST} route +0ms
+2026-12-26 16:55:23.978 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RoutesResolver] MetaController {/api/meta}: +0ms
+2026-12-26 16:55:23.978 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [RouterExplorer] Mapped {/api/meta, GET} route +0ms
+2026-12-26 16:55:23.985 -03:00: [Nest] 941841  - 12/26/2026, 4:55:23 PM     LOG [CampaignsWorker] Starting campaigns worker
+2026-12-26 16:55:24.325 -03:00: [Nest] 941841  - 12/26/2026, 4:55:24 PM     LOG [NestApplication] Nest application successfully started +341ms
+2026-12-26 16:55:24.389 -03:00: [Nest] 941841  - 12/26/2026, 4:55:24 PM   DEBUG [AiWorker] Recuperação falhou p/ chat 5551999309404@s.whatsapp.net: Baileygate indisponível. Tente novamente em instantes.
+2026-12-27 15:48:53.142 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [NestFactory] Starting Nest application...
+2026-12-27 15:48:53.229 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [InstanceLoader] DatabaseModule dependencies initialized +88ms
+2026-12-27 15:48:53.235 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [InstanceLoader] ConfigHostModule dependencies initialized +6ms
+2026-12-27 15:48:53.236 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [InstanceLoader] ThrottlerModule dependencies initialized +1ms
+2026-12-27 15:48:53.236 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [InstanceLoader] CommonModule dependencies initialized +0ms
+2026-12-27 15:48:53.239 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [InstanceLoader] ConfigModule dependencies initialized +3ms
+2026-12-27 15:48:53.239 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [InstanceLoader] IntegrationsModule dependencies initialized +0ms
+2026-12-27 15:48:53.239 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [InstanceLoader] AppModule dependencies initialized +0ms
+2026-12-27 15:48:53.244 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [InstanceLoader] RegistrationModule dependencies initialized +4ms
+2026-12-27 15:48:53.244 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [InstanceLoader] NotificationsModule dependencies initialized +1ms
+2026-12-27 15:48:53.245 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [InstanceLoader] ReleasesModule dependencies initialized +1ms
+2026-12-27 15:48:53.245 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [InstanceLoader] InboxModule dependencies initialized +0ms
+2026-12-27 15:48:53.245 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [InstanceLoader] DashboardModule dependencies initialized +0ms
+2026-12-27 15:48:53.246 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [InstanceLoader] EquipeModule dependencies initialized +0ms
+2026-12-27 15:48:53.246 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [InstanceLoader] BaseModule dependencies initialized +1ms
+2026-12-27 15:48:53.246 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [InstanceLoader] FinanceModule dependencies initialized +0ms
+2026-12-27 15:48:53.246 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [InstanceLoader] SearchModule dependencies initialized +0ms
+2026-12-27 15:48:53.246 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [InstanceLoader] OnboardingModule dependencies initialized +0ms
+2026-12-27 15:48:53.246 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [InstanceLoader] TasksModule dependencies initialized +0ms
+2026-12-27 15:48:53.246 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [InstanceLoader] AuthModule dependencies initialized +0ms
+2026-12-27 15:48:53.246 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [InstanceLoader] CampaignsModule dependencies initialized +0ms
+2026-12-27 15:48:53.246 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [InstanceLoader] PlatformModule dependencies initialized +0ms
+2026-12-27 15:48:53.247 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [InstanceLoader] CrmModule dependencies initialized +1ms
+2026-12-27 15:48:53.248 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [InstanceLoader] AiModule dependencies initialized +0ms
+2026-12-27 15:48:53.255 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RoutesResolver] AiController {/api}: +8ms
+2026-12-27 15:48:53.260 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/ai/baileygate, POST} route +4ms
+2026-12-27 15:48:53.261 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/ai/agents, GET} route +2ms
+2026-12-27 15:48:53.262 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/ai/agents, POST} route +1ms
+2026-12-27 15:48:53.263 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/ai/agents/:id, PATCH} route +1ms
+2026-12-27 15:48:53.264 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/ai/agents/:id, DELETE} route +1ms
+2026-12-27 15:48:53.264 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/ai/agents/:id/knowledge, POST} route +0ms
+2026-12-27 15:48:53.265 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/ai/agents/:id/knowledge, DELETE} route +1ms
+2026-12-27 15:48:53.266 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/ai/connections/:connectionId, PATCH} route +1ms
+2026-12-27 15:48:53.267 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/ai/chats/:connectionId/:chatId/state, GET} route +1ms
+2026-12-27 15:48:53.267 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/ai/chats/states, GET} route +0ms
+2026-12-27 15:48:53.268 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/ai/chats/:connectionId/:chatId/copilot, POST} route +1ms
+2026-12-27 15:48:53.268 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/ai/chats/:connectionId/:chatId/mode, PATCH} route +0ms
+2026-12-27 15:48:53.269 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/ai/chats/:connectionId/:chatId/contact, POST} route +0ms
+2026-12-27 15:48:53.269 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/ai/follow-ups, POST} route +1ms
+2026-12-27 15:48:53.270 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/ai/follow-ups, GET} route +1ms
+2026-12-27 15:48:53.270 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/ai/follow-ups/:id, DELETE} route +0ms
+2026-12-27 15:48:53.270 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/agenda, GET} route +0ms
+2026-12-27 15:48:53.270 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RoutesResolver] AuthController {/api/auth}: +0ms
+2026-12-27 15:48:53.271 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/auth/login, POST} route +1ms
+2026-12-27 15:48:53.271 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/auth/setup, GET} route +0ms
+2026-12-27 15:48:53.271 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/auth/setup, POST} route +0ms
+2026-12-27 15:48:53.271 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/auth/me, GET} route +0ms
+2026-12-27 15:48:53.271 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/auth/logout, POST} route +0ms
+2026-12-27 15:48:53.271 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RoutesResolver] ChecklistCatalogController {/api/checklist-catalog}: +0ms
+2026-12-27 15:48:53.272 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/checklist-catalog, GET} route +1ms
+2026-12-27 15:48:53.272 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/checklist-catalog, POST} route +0ms
+2026-12-27 15:48:53.272 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RoutesResolver] ContactsController {/api/contacts}: +0ms
+2026-12-27 15:48:53.272 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/contacts, GET} route +0ms
+2026-12-27 15:48:53.272 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/contacts, POST} route +0ms
+2026-12-27 15:48:53.273 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/contacts/:id, PATCH} route +1ms
+2026-12-27 15:48:53.273 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/contacts/:id, DELETE} route +0ms
+2026-12-27 15:48:53.273 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/contacts/:id, GET} route +0ms
+2026-12-27 15:48:53.273 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/contacts/:id/touches, POST} route +0ms
+2026-12-27 15:48:53.273 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RoutesResolver] DealsController {/api/deals}: +0ms
+2026-12-27 15:48:53.274 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/deals, GET} route +1ms
+2026-12-27 15:48:53.274 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/deals, POST} route +0ms
+2026-12-27 15:48:53.274 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/deals/:id/stage, PATCH} route +0ms
+2026-12-27 15:48:53.274 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/deals/:id/checklist/:key, PATCH} route +0ms
+2026-12-27 15:48:53.275 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/deals/:id/notes, POST} route +1ms
+2026-12-27 15:48:53.275 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/deals/:id/products, POST} route +0ms
+2026-12-27 15:48:53.275 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/deals/:id/outcome, POST} route +0ms
+2026-12-27 15:48:53.275 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RoutesResolver] FunnelsController {/api/funnels}: +0ms
+2026-12-27 15:48:53.276 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/funnels, GET} route +0ms
+2026-12-27 15:48:53.276 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/funnels/config, GET} route +1ms
+2026-12-27 15:48:53.276 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/funnels, POST} route +0ms
+2026-12-27 15:48:53.276 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/funnels/:id, PATCH} route +0ms
+2026-12-27 15:48:53.276 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/funnels/:id/stages, POST} route +0ms
+2026-12-27 15:48:53.276 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RoutesResolver] StagesController {/api/stages}: +0ms
+2026-12-27 15:48:53.276 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/stages/:id, PATCH} route +0ms
+2026-12-27 15:48:53.277 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RoutesResolver] CampaignsController {/api/campaigns}: +0ms
+2026-12-27 15:48:53.277 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/campaigns/csv-preview, POST} route +1ms
+2026-12-27 15:48:53.277 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/campaigns, POST} route +0ms
+2026-12-27 15:48:53.277 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/campaigns, GET} route +0ms
+2026-12-27 15:48:53.278 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/campaigns/:id, GET} route +1ms
+2026-12-27 15:48:53.278 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/campaigns/:id, PATCH} route +0ms
+2026-12-27 15:48:53.278 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/campaigns/:id, DELETE} route +0ms
+2026-12-27 15:48:53.278 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/campaigns/:id/pause, POST} route +0ms
+2026-12-27 15:48:53.278 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/campaigns/:id/resume, POST} route +0ms
+2026-12-27 15:48:53.279 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/campaigns/:id/recipients/:recipientId/generate, POST} route +1ms
+2026-12-27 15:48:53.279 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/campaigns/:id/generate-pending, POST} route +0ms
+2026-12-27 15:48:53.279 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/campaigns/:id/approve-all, POST} route +0ms
+2026-12-27 15:48:53.279 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/campaigns/:id/recipients/:recipientId/review, PATCH} route +0ms
+2026-12-27 15:48:53.279 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/campaigns/:id/recipients, GET} route +0ms
+2026-12-27 15:48:53.280 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/campaigns/:id/sync-replies, POST} route +1ms
+2026-12-27 15:48:53.280 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RoutesResolver] ChannelConnectionsController {/api/channel-connections}: +0ms
+2026-12-27 15:48:53.281 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/channel-connections, GET} route +0ms
+2026-12-27 15:48:53.281 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/channel-connections, POST} route +0ms
+2026-12-27 15:48:53.281 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RoutesResolver] ConexoesController {/api/conexoes}: +0ms
+2026-12-27 15:48:53.281 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/conexoes, GET} route +1ms
+2026-12-27 15:48:53.281 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/conexoes, POST} route +0ms
+2026-12-27 15:48:53.281 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/conexoes/:id, GET} route +0ms
+2026-12-27 15:48:53.281 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/conexoes/:id, PATCH} route +0ms
+2026-12-27 15:48:53.281 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/conexoes/:id, DELETE} route +0ms
+2026-12-27 15:48:53.282 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/conexoes/:id/restore, POST} route +0ms
+2026-12-27 15:48:53.282 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/conexoes/:id/sincronizar-telefone, POST} route +1ms
+2026-12-27 15:48:53.282 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/conexoes/:id/qr, POST} route +0ms
+2026-12-27 15:48:53.283 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/conexoes/:id/status, GET} route +1ms
+2026-12-27 15:48:53.283 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/conexoes/:id/pairing-code, POST} route +0ms
+2026-12-27 15:48:53.283 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RoutesResolver] InboxController {/api/inbox}: +0ms
+2026-12-27 15:48:53.284 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/inbox/connections, GET} route +0ms
+2026-12-27 15:48:53.284 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/inbox/conversations, GET} route +1ms
+2026-12-27 15:48:53.284 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/inbox/connections/:connectionId/chats, GET} route +0ms
+2026-12-27 15:48:53.285 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/inbox/connections/:connectionId/chats/:chatId/messages, GET} route +0ms
+2026-12-27 15:48:53.285 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/inbox/connections/:connectionId/chats/:chatId/messages, POST} route +1ms
+2026-12-27 15:48:53.285 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/inbox/connections/:connectionId/chats/:chatId/media, POST} route +0ms
+2026-12-27 15:48:53.285 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/inbox/connections/:connectionId/messages/:messageId/edit, POST} route +0ms
+2026-12-27 15:48:53.285 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/inbox/connections/:connectionId/messages/:messageId/delete, POST} route +0ms
+2026-12-27 15:48:53.285 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/inbox/unread, GET} route +0ms
+2026-12-27 15:48:53.286 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/inbox/connections/:connectionId/chats/:chatId/read, POST} route +1ms
+2026-12-27 15:48:53.286 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/inbox/connections/:connectionId/sync, GET} route +0ms
+2026-12-27 15:48:53.287 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/inbox/connections/:connectionId/chats/:chatId/picture, GET} route +0ms
+2026-12-27 15:48:53.287 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/inbox/connections/:connectionId/groups, GET} route +0ms
+2026-12-27 15:48:53.287 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/inbox/connections/:connectionId/media, GET} route +0ms
+2026-12-27 15:48:53.287 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RoutesResolver] TasksController {/api/tasks}: +0ms
+2026-12-27 15:48:53.287 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/tasks, GET} route +0ms
+2026-12-27 15:48:53.287 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/tasks/assignees, GET} route +1ms
+2026-12-27 15:48:53.287 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/tasks/:id, GET} route +0ms
+2026-12-27 15:48:53.287 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/tasks, POST} route +0ms
+2026-12-27 15:48:53.287 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/tasks/:id, PATCH} route +0ms
+2026-12-27 15:48:53.287 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/tasks/:id, DELETE} route +0ms
+2026-12-27 15:48:53.287 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/tasks/:id/timer, PATCH} route +0ms
+2026-12-27 15:48:53.288 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/tasks/:id/subtasks/:subtaskId, PATCH} route +1ms
+2026-12-27 15:48:53.288 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/tasks/:id/subtasks, POST} route +0ms
+2026-12-27 15:48:53.288 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RoutesResolver] DashboardController {/api/dashboard}: +0ms
+2026-12-27 15:48:53.288 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/dashboard, GET} route +0ms
+2026-12-27 15:48:53.288 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RoutesResolver] EquipeController {/api/equipe}: +0ms
+2026-12-27 15:48:53.288 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/equipe, GET} route +0ms
+2026-12-27 15:48:53.288 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/equipe/teams, POST} route +0ms
+2026-12-27 15:48:53.289 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/equipe/members/:id, PATCH} route +0ms
+2026-12-27 15:48:53.289 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/equipe/roles, GET} route +1ms
+2026-12-27 15:48:53.289 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/equipe/roles, POST} route +0ms
+2026-12-27 15:48:53.289 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/equipe/roles/:id, PATCH} route +0ms
+2026-12-27 15:48:53.290 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/equipe/invites, POST} route +0ms
+2026-12-27 15:48:53.290 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/equipe/invites, GET} route +1ms
+2026-12-27 15:48:53.290 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/equipe/invites/:id, DELETE} route +0ms
+2026-12-27 15:48:53.290 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RoutesResolver] BaseController {/api}: +0ms
+2026-12-27 15:48:53.290 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/companies, GET} route +0ms
+2026-12-27 15:48:53.290 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/companies, POST} route +0ms
+2026-12-27 15:48:53.290 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/companies/:id, PATCH} route +0ms
+2026-12-27 15:48:53.291 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/products, GET} route +1ms
+2026-12-27 15:48:53.291 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/products, POST} route +0ms
+2026-12-27 15:48:53.291 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/products/:id, PATCH} route +0ms
+2026-12-27 15:48:53.291 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/export/csv, GET} route +0ms
+2026-12-27 15:48:53.291 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RoutesResolver] FinanceController {/api/finance}: +0ms
+2026-12-27 15:48:53.291 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/finance/summary, GET} route +0ms
+2026-12-27 15:48:53.292 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RoutesResolver] PlatformController {/api/platform}: +0ms
+2026-12-27 15:48:53.292 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/platform/tenants, GET} route +1ms
+2026-12-27 15:48:53.292 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/platform/tenants/:id, PATCH} route +0ms
+2026-12-27 15:48:53.292 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/platform/finance, GET} route +0ms
+2026-12-27 15:48:53.292 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/platform/invoices, GET} route +0ms
+2026-12-27 15:48:53.292 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/platform/audit, GET} route +0ms
+2026-12-27 15:48:53.292 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/platform/invites, POST} route +0ms
+2026-12-27 15:48:53.293 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/platform/invites, GET} route +0ms
+2026-12-27 15:48:53.293 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/platform/impersonate, POST} route +1ms
+2026-12-27 15:48:53.293 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/platform/impersonate, DELETE} route +0ms
+2026-12-27 15:48:53.293 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/platform/users/:id/super-admin, PATCH} route +0ms
+2026-12-27 15:48:53.296 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RoutesResolver] RegistrationController {/api/registration}: +3ms
+2026-12-27 15:48:53.298 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/registration/:token, GET} route +0ms
+2026-12-27 15:48:53.298 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/registration/:token, POST} route +1ms
+2026-12-27 15:48:53.298 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RoutesResolver] InvitesController {/api/invites}: +0ms
+2026-12-27 15:48:53.298 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/invites/validate, GET} route +0ms
+2026-12-27 15:48:53.298 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/invites/accept, POST} route +0ms
+2026-12-27 15:48:53.298 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RoutesResolver] SearchController {/api/search}: +0ms
+2026-12-27 15:48:53.298 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/search, GET} route +0ms
+2026-12-27 15:48:53.298 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RoutesResolver] NotificationsController {/api/notifications}: +0ms
+2026-12-27 15:48:53.298 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/notifications, GET} route +0ms
+2026-12-27 15:48:53.298 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/notifications/unread-count, GET} route +0ms
+2026-12-27 15:48:53.298 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/notifications/read, POST} route +1ms
+2026-12-27 15:48:53.298 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RoutesResolver] CnpjIntegrationController {/api/integrations}: +0ms
+2026-12-27 15:48:53.298 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/integrations/cnpj/:cnpj, GET} route +0ms
+2026-12-27 15:48:53.298 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RoutesResolver] OnboardingController {/api/onboarding}: +0ms
+2026-12-27 15:48:53.298 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/onboarding/progress, GET} route +0ms
+2026-12-27 15:48:53.298 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RoutesResolver] ReleasesController {/api/releases}: +0ms
+2026-12-27 15:48:53.298 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/releases, GET} route +0ms
+2026-12-27 15:48:53.298 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/releases/:version/read, POST} route +0ms
+2026-12-27 15:48:53.298 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RoutesResolver] MetaController {/api/meta}: +0ms
+2026-12-27 15:48:53.298 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [RouterExplorer] Mapped {/api/meta, GET} route +0ms
+2026-12-27 15:48:53.300 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [CampaignsWorker] Starting campaigns worker
+2026-12-27 15:48:53.449 -03:00: [Nest] 1053222  - 12/27/2026, 3:48:53 PM     LOG [NestApplication] Nest application successfully started +149ms
+2026-12-27 17:08:20.515 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [NestFactory] Starting Nest application...
+2026-12-27 17:08:20.844 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [InstanceLoader] DatabaseModule dependencies initialized +330ms
+2026-12-27 17:08:20.852 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [InstanceLoader] ConfigHostModule dependencies initialized +7ms
+2026-12-27 17:08:20.852 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [InstanceLoader] ThrottlerModule dependencies initialized +0ms
+2026-12-27 17:08:20.852 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [InstanceLoader] CommonModule dependencies initialized +0ms
+2026-12-27 17:08:20.856 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [InstanceLoader] ConfigModule dependencies initialized +3ms
+2026-12-27 17:08:20.856 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [InstanceLoader] IntegrationsModule dependencies initialized +0ms
+2026-12-27 17:08:20.856 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [InstanceLoader] AppModule dependencies initialized +1ms
+2026-12-27 17:08:20.862 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [InstanceLoader] RegistrationModule dependencies initialized +6ms
+2026-12-27 17:08:20.864 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [InstanceLoader] NotificationsModule dependencies initialized +1ms
+2026-12-27 17:08:20.865 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [InstanceLoader] ReleasesModule dependencies initialized +2ms
+2026-12-27 17:08:20.865 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [InstanceLoader] InboxModule dependencies initialized +0ms
+2026-12-27 17:08:20.865 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [InstanceLoader] DashboardModule dependencies initialized +0ms
+2026-12-27 17:08:20.866 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [InstanceLoader] EquipeModule dependencies initialized +0ms
+2026-12-27 17:08:20.866 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [InstanceLoader] BaseModule dependencies initialized +0ms
+2026-12-27 17:08:20.866 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [InstanceLoader] FinanceModule dependencies initialized +0ms
+2026-12-27 17:08:20.866 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [InstanceLoader] SearchModule dependencies initialized +0ms
+2026-12-27 17:08:20.866 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [InstanceLoader] OnboardingModule dependencies initialized +0ms
+2026-12-27 17:08:20.866 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [InstanceLoader] TasksModule dependencies initialized +1ms
+2026-12-27 17:08:20.866 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [InstanceLoader] AuthModule dependencies initialized +0ms
+2026-12-27 17:08:20.866 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [InstanceLoader] CampaignsModule dependencies initialized +0ms
+2026-12-27 17:08:20.866 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [InstanceLoader] PlatformModule dependencies initialized +0ms
+2026-12-27 17:08:20.867 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [InstanceLoader] CrmModule dependencies initialized +1ms
+2026-12-27 17:08:20.867 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [InstanceLoader] AiModule dependencies initialized +0ms
+2026-12-27 17:08:20.878 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RoutesResolver] AiController {/api}: +11ms
+2026-12-27 17:08:20.882 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/ai/baileygate, POST} route +4ms
+2026-12-27 17:08:20.883 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/ai/agents, GET} route +1ms
+2026-12-27 17:08:20.884 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/ai/agents, POST} route +1ms
+2026-12-27 17:08:20.887 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/ai/agents/:id, PATCH} route +3ms
+2026-12-27 17:08:20.889 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/ai/agents/:id, DELETE} route +1ms
+2026-12-27 17:08:20.889 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/ai/agents/:id/knowledge, POST} route +1ms
+2026-12-27 17:08:20.890 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/ai/agents/:id/knowledge, DELETE} route +1ms
+2026-12-27 17:08:20.892 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/ai/connections/:connectionId, PATCH} route +1ms
+2026-12-27 17:08:20.897 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/ai/chats/:connectionId/:chatId/state, GET} route +2ms
+2026-12-27 17:08:20.897 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/ai/chats/states, GET} route +1ms
+2026-12-27 17:08:20.897 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/ai/chats/:connectionId/:chatId/copilot, POST} route +0ms
+2026-12-27 17:08:20.897 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/ai/chats/:connectionId/:chatId/mode, PATCH} route +0ms
+2026-12-27 17:08:20.897 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/ai/chats/:connectionId/:chatId/contact, POST} route +1ms
+2026-12-27 17:08:20.897 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/ai/follow-ups, POST} route +0ms
+2026-12-27 17:08:20.897 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/ai/follow-ups, GET} route +0ms
+2026-12-27 17:08:20.897 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/ai/follow-ups/:id, DELETE} route +0ms
+2026-12-27 17:08:20.897 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/agenda, GET} route +0ms
+2026-12-27 17:08:20.897 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RoutesResolver] AuthController {/api/auth}: +1ms
+2026-12-27 17:08:20.897 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/auth/login, POST} route +0ms
+2026-12-27 17:08:20.897 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/auth/setup, GET} route +0ms
+2026-12-27 17:08:20.897 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/auth/setup, POST} route +0ms
+2026-12-27 17:08:20.897 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/auth/me, GET} route +1ms
+2026-12-27 17:08:20.897 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/auth/logout, POST} route +0ms
+2026-12-27 17:08:20.897 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RoutesResolver] ChecklistCatalogController {/api/checklist-catalog}: +0ms
+2026-12-27 17:08:20.897 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/checklist-catalog, GET} route +0ms
+2026-12-27 17:08:20.897 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/checklist-catalog, POST} route +0ms
+2026-12-27 17:08:20.897 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RoutesResolver] ContactsController {/api/contacts}: +0ms
+2026-12-27 17:08:20.898 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/contacts, GET} route +1ms
+2026-12-27 17:08:20.899 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/contacts, POST} route +0ms
+2026-12-27 17:08:20.899 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/contacts/:id, PATCH} route +0ms
+2026-12-27 17:08:20.899 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/contacts/:id, DELETE} route +0ms
+2026-12-27 17:08:20.899 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/contacts/:id, GET} route +1ms
+2026-12-27 17:08:20.899 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/contacts/:id/touches, POST} route +0ms
+2026-12-27 17:08:20.899 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RoutesResolver] DealsController {/api/deals}: +0ms
+2026-12-27 17:08:20.899 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/deals, GET} route +0ms
+2026-12-27 17:08:20.900 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/deals, POST} route +0ms
+2026-12-27 17:08:20.900 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/deals/:id/stage, PATCH} route +1ms
+2026-12-27 17:08:20.906 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/deals/:id/checklist/:key, PATCH} route +0ms
+2026-12-27 17:08:20.906 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/deals/:id/notes, POST} route +0ms
+2026-12-27 17:08:20.906 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/deals/:id/products, POST} route +0ms
+2026-12-27 17:08:20.906 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/deals/:id/outcome, POST} route +2ms
+2026-12-27 17:08:20.906 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RoutesResolver] FunnelsController {/api/funnels}: +0ms
+2026-12-27 17:08:20.906 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/funnels, GET} route +0ms
+2026-12-27 17:08:20.906 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/funnels/config, GET} route +0ms
+2026-12-27 17:08:20.906 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/funnels, POST} route +0ms
+2026-12-27 17:08:20.906 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/funnels/:id, PATCH} route +1ms
+2026-12-27 17:08:20.906 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/funnels/:id/stages, POST} route +0ms
+2026-12-27 17:08:20.906 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RoutesResolver] StagesController {/api/stages}: +0ms
+2026-12-27 17:08:20.906 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/stages/:id, PATCH} route +2ms
+2026-12-27 17:08:20.906 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RoutesResolver] CampaignsController {/api/campaigns}: +0ms
+2026-12-27 17:08:20.906 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/campaigns/csv-preview, POST} route +0ms
+2026-12-27 17:08:20.906 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/campaigns, POST} route +0ms
+2026-12-27 17:08:20.906 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/campaigns, GET} route +1ms
+2026-12-27 17:08:20.906 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/campaigns/:id, GET} route +0ms
+2026-12-27 17:08:20.906 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/campaigns/:id, PATCH} route +0ms
+2026-12-27 17:08:20.907 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/campaigns/:id, DELETE} route +0ms
+2026-12-27 17:08:20.907 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/campaigns/:id/pause, POST} route +0ms
+2026-12-27 17:08:20.907 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/campaigns/:id/resume, POST} route +1ms
+2026-12-27 17:08:20.907 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/campaigns/:id/recipients/:recipientId/generate, POST} route +0ms
+2026-12-27 17:08:20.907 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/campaigns/:id/generate-pending, POST} route +0ms
+2026-12-27 17:08:20.907 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/campaigns/:id/approve-all, POST} route +0ms
+2026-12-27 17:08:20.907 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/campaigns/:id/recipients/:recipientId/review, PATCH} route +0ms
+2026-12-27 17:08:20.908 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/campaigns/:id/recipients, GET} route +1ms
+2026-12-27 17:08:20.908 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/campaigns/:id/sync-replies, POST} route +0ms
+2026-12-27 17:08:20.908 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RoutesResolver] ChannelConnectionsController {/api/channel-connections}: +0ms
+2026-12-27 17:08:20.908 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/channel-connections, GET} route +0ms
+2026-12-27 17:08:20.908 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/channel-connections, POST} route +0ms
+2026-12-27 17:08:20.908 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RoutesResolver] ConexoesController {/api/conexoes}: +0ms
+2026-12-27 17:08:20.909 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/conexoes, GET} route +1ms
+2026-12-27 17:08:20.909 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/conexoes, POST} route +0ms
+2026-12-27 17:08:20.909 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/conexoes/:id, GET} route +0ms
+2026-12-27 17:08:20.909 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/conexoes/:id, PATCH} route +0ms
+2026-12-27 17:08:20.910 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/conexoes/:id, DELETE} route +0ms
+2026-12-27 17:08:20.910 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/conexoes/:id/restore, POST} route +1ms
+2026-12-27 17:08:20.910 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/conexoes/:id/sincronizar-telefone, POST} route +0ms
+2026-12-27 17:08:20.910 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/conexoes/:id/qr, POST} route +0ms
+2026-12-27 17:08:20.912 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/conexoes/:id/status, GET} route +1ms
+2026-12-27 17:08:20.912 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/conexoes/:id/pairing-code, POST} route +0ms
+2026-12-27 17:08:20.912 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RoutesResolver] InboxController {/api/inbox}: +0ms
+2026-12-27 17:08:20.912 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/inbox/connections, GET} route +0ms
+2026-12-27 17:08:20.912 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/inbox/conversations, GET} route +1ms
+2026-12-27 17:08:20.912 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/inbox/connections/:connectionId/chats, GET} route +0ms
+2026-12-27 17:08:20.913 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/inbox/connections/:connectionId/chats/:chatId/messages, GET} route +0ms
+2026-12-27 17:08:20.913 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/inbox/connections/:connectionId/chats/:chatId/messages, POST} route +1ms
+2026-12-27 17:08:20.913 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/inbox/connections/:connectionId/chats/:chatId/media, POST} route +0ms
+2026-12-27 17:08:20.913 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/inbox/connections/:connectionId/messages/:messageId/edit, POST} route +0ms
+2026-12-27 17:08:20.913 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/inbox/connections/:connectionId/messages/:messageId/delete, POST} route +0ms
+2026-12-27 17:08:20.914 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/inbox/unread, GET} route +1ms
+2026-12-27 17:08:20.915 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/inbox/connections/:connectionId/chats/:chatId/read, POST} route +0ms
+2026-12-27 17:08:20.915 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/inbox/connections/:connectionId/sync, GET} route +0ms
+2026-12-27 17:08:20.915 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/inbox/connections/:connectionId/chats/:chatId/picture, GET} route +0ms
+2026-12-27 17:08:20.915 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/inbox/connections/:connectionId/groups, GET} route +0ms
+2026-12-27 17:08:20.915 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/inbox/connections/:connectionId/media, GET} route +0ms
+2026-12-27 17:08:20.915 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RoutesResolver] TasksController {/api/tasks}: +1ms
+2026-12-27 17:08:20.915 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/tasks, GET} route +0ms
+2026-12-27 17:08:20.915 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/tasks/assignees, GET} route +0ms
+2026-12-27 17:08:20.916 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/tasks/:id, GET} route +0ms
+2026-12-27 17:08:20.916 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/tasks, POST} route +0ms
+2026-12-27 17:08:20.916 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/tasks/:id, PATCH} route +1ms
+2026-12-27 17:08:20.916 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/tasks/:id, DELETE} route +0ms
+2026-12-27 17:08:20.916 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/tasks/:id/timer, PATCH} route +0ms
+2026-12-27 17:08:20.917 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/tasks/:id/subtasks/:subtaskId, PATCH} route +0ms
+2026-12-27 17:08:20.917 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/tasks/:id/subtasks, POST} route +0ms
+2026-12-27 17:08:20.917 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RoutesResolver] DashboardController {/api/dashboard}: +0ms
+2026-12-27 17:08:20.917 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/dashboard, GET} route +1ms
+2026-12-27 17:08:20.917 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RoutesResolver] EquipeController {/api/equipe}: +0ms
+2026-12-27 17:08:20.917 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/equipe, GET} route +0ms
+2026-12-27 17:08:20.919 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/equipe/teams, POST} route +0ms
+2026-12-27 17:08:20.919 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/equipe/members/:id, PATCH} route +1ms
+2026-12-27 17:08:20.919 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/equipe/roles, GET} route +0ms
+2026-12-27 17:08:20.919 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/equipe/roles, POST} route +1ms
+2026-12-27 17:08:20.919 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/equipe/roles/:id, PATCH} route +0ms
+2026-12-27 17:08:20.919 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/equipe/invites, POST} route +0ms
+2026-12-27 17:08:20.919 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/equipe/invites, GET} route +0ms
+2026-12-27 17:08:20.919 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/equipe/invites/:id, DELETE} route +0ms
+2026-12-27 17:08:20.919 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RoutesResolver] BaseController {/api}: +0ms
+2026-12-27 17:08:20.920 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/companies, GET} route +1ms
+2026-12-27 17:08:20.920 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/companies, POST} route +0ms
+2026-12-27 17:08:20.921 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/companies/:id, PATCH} route +0ms
+2026-12-27 17:08:20.921 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/products, GET} route +1ms
+2026-12-27 17:08:20.921 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/products, POST} route +0ms
+2026-12-27 17:08:20.921 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/products/:id, PATCH} route +0ms
+2026-12-27 17:08:20.921 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/export/csv, GET} route +0ms
+2026-12-27 17:08:20.921 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RoutesResolver] FinanceController {/api/finance}: +0ms
+2026-12-27 17:08:20.921 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/finance/summary, GET} route +0ms
+2026-12-27 17:08:20.922 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RoutesResolver] PlatformController {/api/platform}: +0ms
+2026-12-27 17:08:20.922 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/platform/tenants, GET} route +1ms
+2026-12-27 17:08:20.922 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/platform/tenants/:id, PATCH} route +0ms
+2026-12-27 17:08:20.922 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/platform/finance, GET} route +0ms
+2026-12-27 17:08:20.922 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/platform/invoices, GET} route +0ms
+2026-12-27 17:08:20.925 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/platform/audit, GET} route +2ms
+2026-12-27 17:08:20.925 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/platform/invites, POST} route +0ms
+2026-12-27 17:08:20.925 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/platform/invites, GET} route +0ms
+2026-12-27 17:08:20.925 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/platform/impersonate, POST} route +0ms
+2026-12-27 17:08:20.925 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/platform/impersonate, DELETE} route +1ms
+2026-12-27 17:08:20.925 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/platform/users/:id/super-admin, PATCH} route +0ms
+2026-12-27 17:08:20.925 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RoutesResolver] RegistrationController {/api/registration}: +0ms
+2026-12-27 17:08:20.933 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/registration/:token, GET} route +3ms
+2026-12-27 17:08:20.933 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/registration/:token, POST} route +0ms
+2026-12-27 17:08:20.933 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RoutesResolver] InvitesController {/api/invites}: +0ms
+2026-12-27 17:08:20.933 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/invites/validate, GET} route +1ms
+2026-12-27 17:08:20.933 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/invites/accept, POST} route +0ms
+2026-12-27 17:08:20.933 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RoutesResolver] SearchController {/api/search}: +0ms
+2026-12-27 17:08:20.933 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/search, GET} route +0ms
+2026-12-27 17:08:20.933 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RoutesResolver] NotificationsController {/api/notifications}: +0ms
+2026-12-27 17:08:20.933 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/notifications, GET} route +0ms
+2026-12-27 17:08:20.933 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/notifications/unread-count, GET} route +0ms
+2026-12-27 17:08:20.933 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/notifications/read, POST} route +0ms
+2026-12-27 17:08:20.933 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RoutesResolver] CnpjIntegrationController {/api/integrations}: +0ms
+2026-12-27 17:08:20.933 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/integrations/cnpj/:cnpj, GET} route +1ms
+2026-12-27 17:08:20.933 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RoutesResolver] OnboardingController {/api/onboarding}: +0ms
+2026-12-27 17:08:20.933 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/onboarding/progress, GET} route +0ms
+2026-12-27 17:08:20.933 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RoutesResolver] ReleasesController {/api/releases}: +0ms
+2026-12-27 17:08:20.933 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/releases, GET} route +0ms
+2026-12-27 17:08:20.933 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/releases/:version/read, POST} route +0ms
+2026-12-27 17:08:20.933 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RoutesResolver] MetaController {/api/meta}: +0ms
+2026-12-27 17:08:20.933 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [RouterExplorer] Mapped {/api/meta, GET} route +0ms
+2026-12-27 17:08:20.933 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:20 PM     LOG [CampaignsWorker] Starting campaigns worker
+2026-12-27 17:08:21.286 -03:00: [Nest] 1060176  - 12/27/2026, 5:08:21 PM     LOG [NestApplication] Nest application successfully started +354ms
+2026-12-27 17:27:56.749 -03:00: [Nest] 1060176  - 12/27/2026, 5:27:56 PM     LOG [CampaignsWorker] Campaign camp-d213c1fb83b8b230 transitioned from generating to awaiting_review

@@ -128,7 +128,7 @@ const mockAgent: AiAgentDto = {
   id: 'agent-1',
   userId: 'user-1',
   name: 'Luna SDR',
-  model: 'cinf/muse-ember-1.1',
+  model: 'gemini/gemini-3.5-flash-lite',
   instructions: 'Aborde de forma objetiva.',
   kbFileName: null,
   hasKnowledge: true,

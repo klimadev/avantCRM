@@ -4,8 +4,7 @@ import { apiRequest, errorMessage } from '../../lib/api';
 import { Icon } from '../Icon';
 import { Sheet } from '../Sheet';
 
-/** Único modelo disponível por enquanto (OmniRoute local). */
-const AI_MODELS = ['cinf/muse-ember-1.1'] as const;
+const AI_MODELS = ['gemini/gemini-3.5-flash-lite'] as const;
 const DEFAULT_AI_MODEL = AI_MODELS[0];
 
 /**
@@ -170,7 +169,7 @@ export function AiAgentModal({
                   </select>
                   <Icon name="chevron-down" size={14} aria-hidden="true" />
                 </span>
-                <span className="field-hint">Por enquanto só este modelo está disponível (provedor local).</span>
+                <span className="field-hint">Modelo Gemini Flash Lite via OmniRoute local.</span>
               </div>
               {/* Só na edição: na criação o POST ignora `enabled` — linha morta.
                   Linha inteira clicável (padrão .team-scope-option). */}

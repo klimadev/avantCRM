@@ -318,7 +318,7 @@ describe('InboxPage omnichannel delivery', () => {
 
   it('lists the shadow-owned agent for its human owner (ownerId, not userId)', async () => {
     const shadowAgent: AiAgentDto = {
-      id: 'aia-shadow', userId: 'user-shadow', name: 'Agente Sombra', model: 'cinf/muse-ember-1.1',
+      id: 'aia-shadow', userId: 'user-shadow', name: 'Agente Sombra', model: 'gemini/gemini-3.5-flash-lite',
       instructions: '', kbFileName: null, hasKnowledge: false, enabled: true, maxDealValueCents: 0,
       ownerId: user.id, createdAt: '2025-01-01', updatedAt: '2025-01-01',
     };

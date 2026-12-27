@@ -1,0 +1,21 @@
+2026-12-27 08:00:05.946 -03:00: [Nest] 941841  - 12/27/2026, 8:00:05 AM   ERROR [CampaignsWorker] Generating campaign camp-0c4aced3766bb40e failed
+2026-12-27 08:00:05.955 -03:00: [Nest] 941841  - 12/27/2026, 8:00:05 AM   ERROR [CampaignsWorker] SqliteError: CHECK constraint failed: status IN ('running', 'paused', 'finished')
+2026-12-27 08:00:05.955 -03:00:     at PreparedQuery.run (/var/www/avantCRM/node_modules/.pnpm/drizzle-orm@0.44.7_@types+better-sqlite3@7.6.13_better-sqlite3@12.11.1/node_modules/src/better-sqlite3/session.ts:132:20)
+2026-12-27 08:00:05.955 -03:00:     at QueryPromise.run (/var/www/avantCRM/node_modules/.pnpm/drizzle-orm@0.44.7_@types+better-sqlite3@7.6.13_better-sqlite3@12.11.1/node_modules/src/sqlite-core/query-builders/update.ts:443:26)
+2026-12-27 08:00:05.955 -03:00:     at CampaignsWorker.processGeneratingCampaigns (/var/www/avantCRM/apps/api/src/crm/campaigns.worker.ts:161:12)
+2026-12-27 08:00:05.955 -03:00:     at async CampaignsWorker.runOnce (/var/www/avantCRM/apps/api/src/crm/campaigns.worker.ts:47:7) {
+2026-12-27 08:00:05.955 -03:00:   code: 'SQLITE_CONSTRAINT_CHECK'
+2026-12-27 08:00:05.955 -03:00: }
+2026-12-27 15:48:53.221 -03:00: [Migrations] Erro ao atualizar CHECK constraint de campaigns: SqliteError: NOT NULL constraint failed: campaigns.timezone
+2026-12-27 15:48:53.221 -03:00:     at Database.exec (/var/www/avantCRM/node_modules/.pnpm/better-sqlite3@12.11.1/node_modules/better-sqlite3/lib/methods/wrappers.js:9:14)
+2026-12-27 15:48:53.221 -03:00:     at runCampaignStatusMigration (/var/www/avantCRM/apps/api/src/database/database.ts:528:18)
+2026-12-27 15:48:53.221 -03:00:     at migrateDatabase (/var/www/avantCRM/apps/api/src/database/database.ts:716:5)
+2026-12-27 15:48:53.221 -03:00:     at createDatabase (/var/www/avantCRM/apps/api/src/database/database.ts:761:3)
+2026-12-27 15:48:53.221 -03:00:     at InstanceWrapper.useFactory (/var/www/avantCRM/apps/api/src/database/database.module.ts:6:54)
+2026-12-27 15:48:53.221 -03:00:     at Injector.instantiateClass (/var/www/avantCRM/node_modules/.pnpm/@nestjs+core@11.2.11_@nestjs+common@11.2.11_reflect-metadata@0.2.2_rxjs@7.8.2_supports-_5e0939876b03e2d74c29cf6fd09ce9e3/node_modules/@nestjs/core/injector/injector.js:614:55)
+2026-12-27 15:48:53.221 -03:00:     at callback (/var/www/avantCRM/node_modules/.pnpm/@nestjs+core@11.2.11_@nestjs+common@11.2.11_reflect-metadata@0.2.2_rxjs@7.8.2_supports-_5e0939876b03e2d74c29cf6fd09ce9e3/node_modules/@nestjs/core/injector/injector.js:102:45)
+2026-12-27 15:48:53.221 -03:00:     at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+2026-12-27 15:48:53.221 -03:00:     at async Injector.resolveConstructorParams (/var/www/avantCRM/node_modules/.pnpm/@nestjs+core@11.2.11_@nestjs+common@11.2.11_reflect-metadata@0.2.2_rxjs@7.8.2_supports-_5e0939876b03e2d74c29cf6fd09ce9e3/node_modules/@nestjs/core/injector/injector.js:242:24)
+2026-12-27 15:48:53.221 -03:00:     at async Injector.loadInstance (/var/www/avantCRM/node_modules/.pnpm/@nestjs+core@11.2.11_@nestjs+common@11.2.11_reflect-metadata@0.2.2_rxjs@7.8.2_supports-_5e0939876b03e2d74c29cf6fd09ce9e3/node_modules/@nestjs/core/injector/injector.js:107:13) {
+2026-12-27 15:48:53.221 -03:00:   code: 'SQLITE_CONSTRAINT_NOTNULL'
+2026-12-27 15:48:53.221 -03:00: }
