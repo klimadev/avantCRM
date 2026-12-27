@@ -460,10 +460,10 @@ describe('AiRunnerService (cliente fake)', () => {
           return {
             choices: [{ finish_reason: 'length', message: { content: '', tool_calls: [] } }],
             usage: { prompt_tokens: 3775, completion_tokens: 2000, total_tokens: 5775 },
-            model: 'muse-ember-1.1',
+            model: 'gemini/gemini-3.5-flash-lite',
           };
         }
-        if (calls === 2) return { choices: [{ finish_reason: 'tool_calls', message: { content: null, tool_calls: [{ id: 'c1', type: 'function' as const, function: { name: 'send_text_message', arguments: JSON.stringify({ text: 'olá de novo' }) } }] } }], usage: { prompt_tokens: 3775, completion_tokens: 120, total_tokens: 3895 }, model: 'muse-ember-1.1' };
+        if (calls === 2) return { choices: [{ finish_reason: 'tool_calls', message: { content: null, tool_calls: [{ id: 'c1', type: 'function' as const, function: { name: 'send_text_message', arguments: JSON.stringify({ text: 'olá de novo' }) } }] } }], usage: { prompt_tokens: 3775, completion_tokens: 120, total_tokens: 3895 }, model: 'gemini/gemini-3.5-flash-lite' };
         return { choices: [{ finish_reason: 'stop', message: { content: 'ok', tool_calls: [] } }] };
       },
     };

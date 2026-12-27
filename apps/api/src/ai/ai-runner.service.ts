@@ -84,7 +84,7 @@ export async function createCopilotCompletion(
   return null;
 }
 /** Único modelo servido por enquanto (OmniRoute local); env AI_MODEL sobrescreve sem alterar agentes salvos. */
-export const DEFAULT_AI_MODEL = 'cinf/muse-ember-1.1';
+export const DEFAULT_AI_MODEL = 'gemini/gemini-3.5-flash-lite';
 
 export interface AiChatResponse {
   choices: Array<{
@@ -407,7 +407,7 @@ export class AiRunnerService {
 }
 
 /** Provedor padrão (OmniRoute local OpenAI-compatible); OPENAI_BASE_URL sobrescreve em produção. */
-export const DEFAULT_AI_BASE_URL = 'http://127.0.0.1:20128/v1';
+export const DEFAULT_AI_BASE_URL = 'http://127.0.0.1:3102/v1';
 /** Chave dummy: o provedor local aceita qualquer valor; produção real usa OPENAI_API_KEY. */
 export const DEFAULT_AI_API_KEY = 'avantcrm-local';
 
