@@ -3,7 +3,7 @@ module.exports = {
     name: 'avantcrm-api',
     cwd: __dirname,
     script: 'apps/api/dist/main.js',
-    node_args: '--env-file=.env',
+    node_args: '--max-old-space-size=256 --env-file=.env',
     out_file: './logs/avantcrm-api-out.log',
     error_file: './logs/avantcrm-api-error.log',
     merge_logs: true,

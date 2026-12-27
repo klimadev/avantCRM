@@ -520,6 +520,50 @@ const columnMigrations = [
   ['webhook_deliveries', 'provider_message_id', "ALTER TABLE webhook_deliveries ADD COLUMN provider_message_id TEXT"],
 ] as const;
 
+// Garante que o CHECK constraint de campaigns inclua 'awaiting_review' em bancos existentes criados anteriormente
+export function runCampaignStatusMigration(db: AppDatabase) {
+  try {
+    const tableSql = (db.$client.prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'campaigns'`).get() as { sql?: string } | undefined)?.sql ?? '';
+    if (tableSql && !tableSql.includes('awaiting_review')) {
+      db.$client.exec(`
+        PRAGMA foreign_keys=OFF;
+        CREATE TABLE campaigns_temp AS SELECT * FROM campaigns;
+        DROP TABLE campaigns;
+        CREATE TABLE campaigns (
+          id TEXT PRIMARY KEY,
+          tenant_id TEXT NOT NULL REFERENCES tenants(id),
+          team_id TEXT NOT NULL REFERENCES teams(id),
+          owner_id TEXT NOT NULL REFERENCES users(id),
+          connection_id TEXT NOT NULL REFERENCES channel_connections(id),
+          name TEXT NOT NULL,
+          status TEXT NOT NULL CHECK(status IN ('generating', 'awaiting_review', 'running', 'paused', 'finished')) DEFAULT 'generating',
+          source_type TEXT NOT NULL CHECK(source_type IN ('csv', 'contacts')),
+          daily_limit INTEGER NOT NULL DEFAULT 10,
+          timezone TEXT NOT NULL DEFAULT 'America/Sao_Paulo',
+          message_variants TEXT NOT NULL,
+          ai_agent_id TEXT REFERENCES ai_agents(id),
+          reply_ai_agent_id TEXT REFERENCES ai_agents(id),
+          send_mode TEXT NOT NULL DEFAULT 'template' CHECK(send_mode IN ('template', 'ai')),
+          review_mode TEXT NOT NULL DEFAULT 'required' CHECK(review_mode IN ('required', 'auto')),
+          ai_briefing TEXT,
+          starts_at TEXT,
+          window_start_hour INTEGER,
+          window_end_hour INTEGER,
+          blocked_until TEXT,
+          skip_landlines INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+        INSERT INTO campaigns SELECT * FROM campaigns_temp;
+        DROP TABLE campaigns_temp;
+        PRAGMA foreign_keys=ON;
+      `);
+    }
+  } catch (e) {
+    console.error('[Migrations] Erro ao atualizar CHECK constraint de campaigns:', e);
+  }
+}
+
 function columnIsNotNull(db: AppDatabase, table: string, column: string): boolean {
   const info = db.$client.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string; notnull: number }>;
   return info.some((row) => row.name === column && row.notnull === 1);
@@ -669,6 +713,7 @@ export function migrateDatabase(db: AppDatabase): void {
       )`, ['id', 'tenant_id', 'razao', 'document_type', 'cnpj', 'cpf', 'segment']);
       db.$client.exec('CREATE UNIQUE INDEX IF NOT EXISTS companies_tenant_document_unique ON companies(tenant_id, document_type, cnpj, cpf)');
     }
+    runCampaignStatusMigration(db);
     // campaign_recipients: aceitar novos status no CHECK quando o DDL antigo não os tem.
     const recipientsSql = (db.$client.prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'campaign_recipients'`).get() as { sql?: string } | undefined)?.sql ?? '';
     if (!recipientsSql.includes("'skipped'")) {
