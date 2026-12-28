@@ -24,7 +24,6 @@ export function mergeConversationPages(
  * página (o `q` do gate não casa o displayName do CRM). A restauração do
  * canal inicial (URL/localStorage) permanece na página/deep-link.
  */
-
 export interface UseInboxChatListDeps {
   activeConnectionId: string | null;
   searchQuery: string;
@@ -91,7 +90,11 @@ export function useInboxChatList(deps: UseInboxChatListDeps) {
         const data = await apiRequest<UnifiedConversationsPageDto>(`/api/inbox/conversations?${qs}`);
         if (!isCurrent()) return;
         if (data.syncByConnection) setSyncByConnection(data.syncByConnection);
-        setChats((prev) => mergeConversationPages(prev, data.conversations));
+        setChats((prev) => {
+          const next = mergeConversationPages(prev, data.conversations);
+          chatsLenRef.current = next.length;
+          return next;
+        });
         setChatsTotal(data.pagination.total);
       } catch (error) {
         if (!append && isCurrent()) setPageError(errorMessage(error));
@@ -112,7 +115,7 @@ export function useInboxChatList(deps: UseInboxChatListDeps) {
       );
       if (!isCurrent()) return;
       if (data.sync) setSyncByConnection((prev) => ({ ...prev, [connectionId]: data.sync! }));
-        const enriched: UnifiedConversationDto[] = data.chats.map((chat) => ({
+      const enriched: UnifiedConversationDto[] = data.chats.map((chat) => ({
         ...chat,
         connectionId,
         instanceColor: activeConnection?.color ?? 'var(--conn-fallback)',
@@ -120,7 +123,11 @@ export function useInboxChatList(deps: UseInboxChatListDeps) {
         instanceName: activeConnection?.name ?? 'WhatsApp',
         icon: 'whatsapp' as const,
       }));
-      setChats((prev) => mergeConversationPages(prev, enriched));
+      setChats((prev) => {
+        const next = mergeConversationPages(prev, enriched);
+        chatsLenRef.current = next.length;
+        return next;
+      });
       setChatsTotal(data.pagination.total);
     } catch (error) {
       if (!append && isCurrent()) setPageError(errorMessage(error));
@@ -135,9 +142,14 @@ export function useInboxChatList(deps: UseInboxChatListDeps) {
   }, [activeConnectionId]);
 
   const handleSearchChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    // Só o termo muda: a lista carregada fica intacta (contadores não zeram) e
-    // o filtro client-side em InboxPage reage na hora, sem request novo.
+    // Digitar/limpar busca reseta a lista carregada e re-fetch a página 1
+    // para que o filtro client-side nunca veja resíduo de outra página/
+    // conexão. O guard de sequência descarta respostas antigas.
     setSearchQuery(event.target.value);
+    setChats([]);
+    chatsLenRef.current = 0;
+    setChatsTotal(0);
+    void fetchChatsPage();
     if (event.target.value === '') {
       searchInputRef.current?.focus();
     }
@@ -145,6 +157,10 @@ export function useInboxChatList(deps: UseInboxChatListDeps) {
 
   const handleClearSearch = () => {
     setSearchQuery('');
+    setChats([]);
+    chatsLenRef.current = 0;
+    setChatsTotal(0);
+    void fetchChatsPage();
     searchInputRef.current?.focus();
   };
 

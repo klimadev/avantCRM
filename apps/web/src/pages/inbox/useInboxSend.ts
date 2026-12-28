@@ -33,6 +33,7 @@ export interface UseInboxSendDeps {
   filesByChatRef: MutableRefObject<Map<string, File[]>>;
   composerEmptyRef: RefObject<boolean>;
   textareaRef: RefObject<HTMLTextAreaElement | null>;
+  onMessageSent?: () => void;
 }
 
 export function useInboxSend(deps: UseInboxSendDeps) {
@@ -41,6 +42,7 @@ export function useInboxSend(deps: UseInboxSendDeps) {
     user, setMessages, setVisibleFrom, setSendError, setLiveAnnouncement,
     msgCacheRef, chatIdRef, activeConnRef, selectedChatRef,
     stickToBottomRef, filesByChatRef, composerEmptyRef, textareaRef,
+    onMessageSent,
   } = deps;
 
   const [outbox, setOutbox] = useState<Map<string, OutboxItem>>(new Map());
@@ -100,6 +102,9 @@ export function useInboxSend(deps: UseInboxSendDeps) {
       next.delete(item.tempId);
       return next;
     });
+    // INBOX-214: servidor confirmou a criação — inicia burst de polling para
+    // reconciliar sent → delivered o mais rápido possível.
+    onMessageSent?.();
     const itemKey = `${connectionId ?? ''}|${chatId}`;
     persistOutbox(itemKey, [...outboxRef.current.values()].filter((i) => i.chatId === chatId && i.tempId !== item.tempId));
     // INBOX-210/197: troca a otimista pela real JÁ na posição ordenada pelo
@@ -122,7 +127,7 @@ export function useInboxSend(deps: UseInboxSendDeps) {
     if (!isActive) {
       setLiveAnnouncement(`Mensagem enviada para ${item.chatName ?? 'conversa'}`);
     }
-  }, [persistOutbox]);
+  }, [persistOutbox, onMessageSent]);
 
   const handleRetry = useCallback(async (messageId: string) => {
     const item = outboxRef.current.get(messageId);
