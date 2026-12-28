@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AiAgentDto, ChannelConnectionDto, InboxMessageDto, UnifiedConversationDto, UserDto } from '@avantcrm/contracts';
@@ -431,5 +431,273 @@ describe('InboxPage omnichannel delivery', () => {
       expect(active?.textContent).toContain('Suporte Direto');
       expect(active?.textContent).not.toContain('Cliente Teste');
     });
+  });
+
+
+  describe('correção de consistência do inbox', () => {
+    beforeEach(() => {
+      mockInboxRequests();
+      Element.prototype.scrollIntoView = vi.fn();
+    });
+
+    afterEach(() => {
+      apiRequestMock.mockReset();
+    });
+
+    async function openChatByName(name: string | RegExp) {
+      render(<MemoryRouter><InboxPage /></MemoryRouter>);
+      fireEvent.click(await screen.findByRole('button', { name }));
+      return await screen.findByLabelText('Mensagem');
+    }
+
+    it('não mostra conversa do canal anterior após trocar de canal (isola conexão)', async () => {
+      const chatIdA = '5511999999991@s.whatsapp.net';
+      const chatIdB = '5511999999992@s.whatsapp.net';
+      const convA = { ...conversation, connectionId: 'conn-1', chatId: chatIdA, displayName: 'Cliente A' };
+      const convB = { ...conversation, connectionId: 'conn-2', chatId: chatIdB, displayName: 'Cliente B' };
+      const msgA = { ...incoming, id: 'msg-a', chatId: chatIdA, text: 'Mensagem A', instance: 'main' };
+      const msgB = { ...incoming, id: 'msg-b', chatId: chatIdB, text: 'Mensagem B', instance: 'support' };
+
+      apiRequestMock.mockImplementation(async (path, options) => {
+        if (path === '/api/conexoes') return [...connections];
+        if (path.startsWith('/api/ai/chats/states')) return { states: [] };
+        if (path.startsWith('/api/inbox/conversations')) {
+          return { conversations: [convA, convB], pagination: { limit: 25, offset: 0, total: 2 } };
+        }
+        if (path.includes('/api/inbox/connections/conn-1/chats') && path.includes('/messages') && options?.method !== 'POST') {
+          return { messages: [msgA] };
+        }
+        if (path.includes('/api/inbox/connections/conn-2/chats') && path.includes('/messages') && options?.method !== 'POST') {
+          return { messages: [msgB] };
+        }
+        if (path.endsWith('/read')) return { ok: true };
+        throw new Error(`Unexpected request: ${options?.method ?? 'GET'} ${path}`);
+      });
+
+      await openChatByName(/Cliente A/);
+      await screen.findByText('Mensagem A');
+
+      fireEvent.click(screen.getByRole('button', { name: /Cliente B/ }));
+      await waitFor(() => {
+        const active = document.querySelector('.inbox-chat.active');
+        expect(active?.textContent).toContain('Cliente B');
+        expect(active?.textContent).not.toContain('Cliente A');
+      });
+      expect(screen.queryByText('Mensagem A')).toBeNull();
+      await screen.findByText('Mensagem B');
+    });
+
+
+    it('trocar filtros rapidamente não deixa resultados anteriores visíveis', async () => {
+      const chatIdA = '5511999999991@s.whatsapp.net';
+      const chatIdB = '5511999999992@s.whatsapp.net';
+      const convA = { ...conversation, chatId: chatIdA, displayName: 'Cliente A', unreadCount: 1, connectionId: 'conn-1' };
+      const convB = { ...conversation, chatId: chatIdB, displayName: 'Cliente B', unreadCount: 0, connectionId: 'conn-1' };
+      const msgA = { ...incoming, id: 'msg-a', chatId: chatIdA, text: 'Mensagem A' };
+      const msgB = { ...incoming, id: 'msg-b', chatId: chatIdB, text: 'Mensagem B' };
+
+      apiRequestMock.mockImplementation(async (path, options) => {
+        if (path === '/api/conexoes') return [...connections];
+        if (path.startsWith('/api/ai/chats/states')) return { states: [] };
+        if (path.startsWith('/api/inbox/conversations')) {
+          return { conversations: [convA, convB], pagination: { limit: 25, offset: 0, total: 2 } };
+        }
+        if (path.includes('/messages') && options?.method !== 'POST') {
+          if (path.includes(chatIdA)) return { messages: [msgA] };
+          if (path.includes(chatIdB)) return { messages: [msgB] };
+          return { messages: [msgA] };
+        }
+        if (path.endsWith('/read')) return { ok: true };
+        throw new Error(`Unexpected request: ${options?.method ?? 'GET'} ${path}`);
+      });
+
+      await openChatByName(/Cliente A/);
+      await waitFor(() => screen.getByRole('button', { name: /Cliente B/ }));
+
+      fireEvent.click(screen.getByRole('tab', { name: /Não lidas/ }));
+      await waitFor(() => {
+        expect(screen.getAllByText('Cliente A').length).toBeGreaterThan(0);
+        expect(screen.queryAllByText('Cliente B')).toHaveLength(0);
+      });
+
+      fireEvent.click(within(screen.getByRole('tablist', { name: 'Filtrar conversas' })).getByRole('tab', { name: /Todas/ }));
+      await waitFor(() => {
+        expect(screen.getAllByText('Cliente A').length).toBeGreaterThan(0);
+        expect(screen.queryAllByText('Cliente B').length).toBeGreaterThan(0);
+      });
+
+    });
+
+    it('busca + filtro combinados mostra apenas o que bate em ambos', async () => {
+      const chatIdA = '5511999999991@s.whatsapp.net';
+      const chatIdB = '5511999999992@s.whatsapp.net';
+      const convA = { ...conversation, chatId: chatIdA, displayName: 'Fabiano Silva', unreadCount: 1, connectionId: 'conn-1' };
+      const convB = { ...conversation, chatId: chatIdB, displayName: 'Fabiano Costa', unreadCount: 0, connectionId: 'conn-1' };
+      const msgA = { ...incoming, id: 'msg-a', chatId: chatIdA, text: 'Mensagem A' };
+      const msgB = { ...incoming, id: 'msg-b', chatId: chatIdB, text: 'Mensagem B' };
+
+      apiRequestMock.mockImplementation(async (path, options) => {
+        if (path === '/api/conexoes') return [...connections];
+        if (path.startsWith('/api/ai/chats/states')) return { states: [] };
+        if (path.startsWith('/api/inbox/conversations')) {
+          return { conversations: [convA, convB], pagination: { limit: 25, offset: 0, total: 2 } };
+        }
+        if (path.includes('/messages') && options?.method !== 'POST') {
+          if (path.includes(chatIdA)) return { messages: [msgA] };
+          if (path.includes(chatIdB)) return { messages: [msgB] };
+          return { messages: [msgA] };
+        }
+        if (path.endsWith('/read')) return { ok: true };
+        throw new Error(`Unexpected request: ${options?.method ?? 'GET'} ${path}`);
+      });
+
+      await openChatByName(/Fabiano Silva/);
+      await waitFor(() => screen.getByRole('button', { name: /Fabiano Costa/ }));
+
+      const input = screen.getByLabelText('Buscar conversas');
+      fireEvent.change(input, { target: { value: 'Fabiano' } });
+      fireEvent.click(screen.getByRole('tab', { name: /Não lidas/ }));
+      await waitFor(() => {
+        expect(screen.queryByText('Fabiano Silva')).not.toBeNull();
+        expect(screen.queryByText('Fabiano Costa')).toBeNull();
+      });
+    });
+    it('conversa sem mensagens abre vazia (não mostra mensagem de outra conversa)', async () => {
+      const chatIdA = '5511999999991@s.whatsapp.net';
+      const chatIdB = '5511999999992@s.whatsapp.net';
+      const convA = { ...conversation, chatId: chatIdA, displayName: 'Cliente A', lastMessage: null };
+      const convB = { ...conversation, chatId: chatIdB, displayName: 'Cliente B' };
+      const msgB = { ...incoming, id: 'msg-b', chatId: chatIdB, text: 'Mensagem B' };
+
+      apiRequestMock.mockImplementation(async (path, options) => {
+        if (path === '/api/conexoes') return [...connections];
+        if (path.startsWith('/api/ai/chats/states')) return { states: [] };
+        if (path.startsWith('/api/inbox/conversations')) {
+          return { conversations: [convA, convB], pagination: { limit: 25, offset: 0, total: 2 } };
+        }
+        if (path.includes('/api/inbox/connections/conn-1/chats') && path.includes('/messages') && options?.method !== 'POST') {
+          return { messages: [] };
+        }
+        if (path.includes('/api/inbox/connections/conn-2/chats') && path.includes('/messages') && options?.method !== 'POST') {
+          return { messages: [msgB] };
+        }
+        if (path.endsWith('/read')) return { ok: true };
+        throw new Error(`Unexpected request: ${options?.method ?? 'GET'} ${path}`);
+      });
+
+      await openChatByName(/Cliente A/);
+      await waitFor(() => {
+        const active = document.querySelector('.inbox-chat.active');
+        expect(active?.textContent).toContain('Cliente A');
+      });
+      expect(screen.queryByText('Mensagem B')).toBeNull();
+      expect(screen.queryAllByRole('button', { name: /Mensagem B/ })).toHaveLength(0);
+    });
+
+    it('resposta atrasada fora de ordem não inverte a thread', async () => {
+      const chatId = '5511999999991@s.whatsapp.net';
+      const convA = { ...conversation, chatId };
+      const msgFast = { ...incoming, id: 'msg-fast', chatId, text: 'Rápido', timestamp: 100 };
+
+      apiRequestMock.mockImplementation(async (path, options) => {
+        if (path === '/api/conexoes') return [...connections];
+        if (path.startsWith('/api/ai/chats/states')) return { states: [] };
+        if (path.startsWith('/api/inbox/conversations')) {
+          return { conversations: [convA], pagination: { limit: 25, offset: 0, total: 1 } };
+        }
+        if (path.includes('/api/inbox/connections/conn-1/chats') && path.includes('/messages') && options?.method === 'POST') {
+          return new Promise<InboxMessageDto>((resolve) => {
+            setTimeout(() => resolve({ ...incoming, id: 'msg-slow', chatId, text: 'Devagar', fromMe: true, status: 'sent' }), 50);
+          });
+        }
+        if (path.includes('/messages') && options?.method !== 'POST') return { messages: [msgFast] };
+        if (path.endsWith('/read')) return { ok: true };
+        throw new Error(`Unexpected request: ${options?.method ?? 'GET'} ${path}`);
+      });
+
+      await openChatByName(/Cliente Teste/);
+      await screen.findByText('Rápido');
+
+      fireEvent.change(screen.getByLabelText('Mensagem'), { target: { value: 'Devagar' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Enviar mensagem' }));
+
+      await screen.findByText('Devagar');
+      const order = [...document.querySelectorAll('.inbox-message')].map((el) => el.textContent ?? '');
+      expect(order.findIndex((t) => t.includes('Rápido'))).toBeLessThan(order.findIndex((t) => t.includes('Devagar')));
+    });
+    it('trocar contato não vaza mensagem do contato anterior', async () => {
+      const chatIdA = '5511999999993@s.whatsapp.net';
+      const chatIdB = '5511999999994@s.whatsapp.net';
+      const convA = { ...conversation, connectionId: 'conn-1', chatId: chatIdA, displayName: 'Contato A' };
+      const convB = { ...conversation, connectionId: 'conn-2', chatId: chatIdB, displayName: 'Contato B' };
+      const msgA = { ...incoming, id: 'msg-a', chatId: chatIdA, text: 'Mensagem A', instance: 'main' };
+      const msgB = { ...incoming, id: 'msg-b', chatId: chatIdB, text: 'Mensagem B', instance: 'support' };
+
+      apiRequestMock.mockImplementation(async (path, options) => {
+        if (path === '/api/conexoes') return [...connections];
+        if (path.startsWith('/api/ai/chats/states')) return { states: [] };
+        if (path.startsWith('/api/inbox/conversations')) {
+          return { conversations: [convA, convB], pagination: { limit: 25, offset: 0, total: 2 } };
+        }
+        if (path.includes('/messages') && options?.method !== 'POST') {
+          const encodedA = encodeURIComponent(chatIdA);
+          const encodedB = encodeURIComponent(chatIdB);
+          if (path.includes(encodedA)) return { messages: [msgA] };
+          if (path.includes(encodedB)) return { messages: [msgB] };
+          return { messages: [] };
+        }
+        if (path.endsWith('/read')) return { ok: true };
+        throw new Error(`Unexpected request: ${options?.method ?? 'GET'} ${path}`);
+      });
+
+      render(<MemoryRouter><InboxPage /></MemoryRouter>);
+
+      fireEvent.click(await screen.findByRole('button', { name: /Contato A/ }));
+      await screen.findByText('Mensagem A');
+
+      fireEvent.click(await screen.findByRole('button', { name: /Contato B/ }));
+      await screen.findByText('Mensagem B');
+
+      await waitFor(() => expect(screen.queryByText('Mensagem A')).toBeNull());
+    });
+  it('reconcilia sent→entregue com burst de polling após envio bem-sucedido', async () => {
+    let resolveSent!: (value: InboxMessageDto) => void;
+    const sent = new Promise<InboxMessageDto>((resolve) => { resolveSent = resolve; });
+    let threadFetches = 0;
+    let delivered = false;
+    apiRequestMock.mockImplementation(async (path: string, options?: { method?: string }) => {
+      if (path === '/api/inbox/connections/conn-1/chats/5511999999999%40s.whatsapp.net/messages' && options?.method === 'POST') return sent;
+      if (path === '/api/conexoes') return connections;
+      if (path.startsWith('/api/ai/chats/states')) return { states: [] };
+      if (path.startsWith('/api/inbox/conversations')) return { conversations: [conversation], pagination: { limit: 25, offset: 0, total: 1 } };
+      if (path.includes('/messages') && options?.method !== 'POST') {
+        threadFetches++;
+        return { messages: delivered ? [{ ...incoming, id: 'message-sent', fromMe: true, text: 'Resposta teste', status: 'delivered' }] : [] };
+      }
+      if (path.endsWith('/read')) return { ok: true };
+      throw new Error(`Unexpected request: ${options?.method ?? 'GET'} ${path}`);
+    });
+    const textarea = await openChat();
+    fireEvent.change(textarea, { target: { value: 'Resposta teste' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar mensagem' }));
+
+    expect(await screen.findByText('Resposta teste')).toBeTruthy();
+    expect(screen.getByLabelText('Enviando')).toBeTruthy();
+
+    resolveSent({ ...incoming, id: 'message-sent', fromMe: true, text: 'Resposta teste', status: 'sent' });
+    delivered = true;
+    expect(await screen.findByLabelText('Enviado')).toBeTruthy();
+
+    const baseline = threadFetches;
+    // O primeiro poll após o envio já usa o burst (500 ms): o servidor devolve
+    // delivered e a bolha passa para 'Entregue' sem esperar o poll normal de 4 s.
+    await waitFor(() => {
+      const bubble = screen.getByText('Resposta teste').closest('.inbox-message')!;
+      expect(bubble.getAttribute('aria-label')!).toContain('Entregue');
+    }, { timeout: 8000 });
+    // O burst dispara vários ticks em sequência rápida (até 6, a cada 500 ms).
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    expect(threadFetches).toBeGreaterThan(baseline + 1);
+  }, 15000);
   });
 });

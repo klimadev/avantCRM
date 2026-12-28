@@ -245,7 +245,6 @@ export function UnifiedConversationList({
   const connectionMap = useMemo(() => new Map(connections.map((c) => [c.id, c])), [connections]);
 
   const [filter] = useState<ChatFilter>('all');
-  const [renderFilter, setRenderFilter] = useState<ChatFilter>('all');
   const [favorites, setFavorites] = useState<Set<string>>(() => loadFavorites());
 
   const toggleFavorite = useCallback((key: string) => {
@@ -271,21 +270,16 @@ export function UnifiedConversationList({
   const groupChats = useMemo(() => baseChats.filter((c) => c.isGroup || c.chatId.endsWith('@g.us')), [baseChats]);
   const individualChats = useMemo(
     () =>
-      renderFilter === 'unread'
+      filter === 'unread'
         ? unreadOnly
-        : renderFilter === 'favorites'
+        : filter === 'favorites'
           ? favoriteChats
-          : renderFilter === 'groups'
+          : filter === 'groups'
             ? groupChats
             : baseChats.filter((chat) => !chat.isGroup && !chat.chatId.endsWith('@g.us')),
-    [renderFilter, baseChats, unreadOnly, favoriteChats, groupChats],
+    [filter, baseChats, unreadOnly, favoriteChats, groupChats],
   );
 
-  // Troca de filtro: no mesmo clique, esvazia a área rolável e só então
-  // publica o novo filtro — sem fresta com lista antiga + empty juntos.
-  useEffect(() => {
-    setRenderFilter(filter);
-  }, [filter, chats]);
   const hasGroupsHidden = filter !== 'groups' && groupChats.length > 0;
   const emptyFilterLabel =
     filter === 'unread'

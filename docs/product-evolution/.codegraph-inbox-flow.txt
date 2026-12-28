@@ -1,0 +1,510 @@
+**Exploration: createContactFromChat aiChatState mode human handoff inbox conversations merge follow-ups scheduling**
+
+Found 55 symbols across 5 files.
+
+**Blast radius — what depends on these (update/verify before editing)**
+
+- `schedule` (apps/web/src/components/ParearConexaoSheet.tsx:417) — 1 caller in `apps/web/src/components/ParearConexaoSheet.tsx`; tested via callers: `apps/web/src/components/ParearConexaoSheet.test.tsx`
+- `AiChatStateDto` (packages/contracts/src/index.ts:1588) — 29 callers in `apps/api/src/ai/ai-chats.service.ts`, `apps/api/src/ai/ai.controller.ts`, `apps/web/src/components/UnifiedConversationList.tsx`, `apps/web/src/components/ai/AiChatControl.tsx` +2 more; tests: `apps/api/test/ai-states.test.ts`, `apps/web/src/components/UnifiedConversationList.test.tsx`
+- `aiChatState` (apps/api/src/database/schema.ts:453) — 6 callers in `apps/api/src/ai/ai-chats.service.ts`, `apps/api/src/ai/ai-tools.service.ts`, `apps/api/src/ai/ai.worker.ts`, `apps/api/src/ai/baileygate-webhook.service.ts`; tests: `apps/api/test/ai-states.test.ts`, `apps/api/test/ai.webhook.test.ts`
+- `FollowUpStatus` (packages/contracts/src/index.ts:1569) — 2 callers in `packages/contracts/src/index.ts`; tested via callers: `apps/api/test/ai-states.test.ts`, `apps/api/test/ai.webhook.test.ts`
+- `AiChatMode` (packages/contracts/src/index.ts:1566) — 3 callers in `apps/api/src/ai/ai-chats.service.ts`, `packages/contracts/src/index.ts`; tested via callers: `apps/api/test/ai-states.test.ts`, `apps/api/test/ai.webhook.test.ts`
+
+**Source Code**
+
+> The code below is the **verbatim, current on-disk source** of these files — re-read from disk on this call and line-numbered, byte-for-byte identical to what the Read tool returns. It is NOT a summary, outline, or stale cache. Treat each block as a Read you have already performed: do not Read a file shown here.
+
+**`apps/api/src/ai/ai-chats.service.ts`** — requirePermission(calls), calls(calls), newId(calls), ChatStateRow(references), resolveContactId(calls), requirePermission(imports), +55 more
+
+```typescript
+1	import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+2	import type {
+3	  AgendaItemDto,
+4	  AiChatMode,
+5	  AiChatStateDto,
+6	  CreateContactFromChatInput,
+7	  CreateFollowUpInput,
+8	  FollowUpDto,
+9	  TaskDto,
+10	  UserDto,
+11	} from '@avantcrm/contracts';
+12	import { and, asc, desc, eq, gte, inArray, lt } from 'drizzle-orm';
+
+... (gap) ...
+
+33	}
+34	type FollowUpRow = typeof followUps.$inferSelect;
+35	
+36	export function toAiChatStateDto(row: ChatStateRow, processing = false): AiChatStateDto {
+37	  return {
+38	    id: row.id,
+39	    connectionId: row.connectionId,
+40	    chatId: row.chatId,
+41	    contactId: row.contactId,
+42	    agentId: row.agentId,
+43	    agentName: row.agentName ?? null,
+44	    mode: row.mode,
+45	    handoffReason: row.handoffReason,
+46	    processing,
+47	    lastIncomingAt: row.lastIncomingAt,
+48	    updatedAt: row.updatedAt,
+49	  };
+50	}
+51	
+52	export function toFollowUpDto(row: FollowUpRow): FollowUpDto {
+53	  return {
+54	    id: row.id,
+55	    contactId: row.contactId,
+56	    connectionId: row.connectionId,
+57	    chatId: row.chatId,
+58	    message: row.message,
+59	    runAt: row.runAt,
+60	    status: row.status,
+61	    createdBy: row.createdBy,
+62	    createdAt: row.createdAt,
+63	  };
+64	}
+65	
+66	@Injectable()
+67	export class AiChatsService {
+
+... (gap) ...
+
+74	    private readonly tasksService: TasksService,
+75	  ) {}
+76	
+77	  getState(actor: UserDto, connectionId: string, chatId: string): AiChatStateDto {
+78	    requirePermission(actor, 'ia.use');
+79	    this.connectionOrThrow(actor, connectionId);
+80	    const row = this.stateRow(connectionId, chatId);
+81	    const processing = this.runner.isProcessing(connectionId, chatId);
+82	    if (!row) {
+83	      return {
+84	        id: '',
+85	        connectionId,
+86	        chatId,
+87	        contactId: null,
+88	        agentId: null,
+89	        agentName: null,
+90	        mode: 'off',
+91	        handoffReason: null,
+92	        processing,
+93	        lastIncomingAt: null,
+94	        updatedAt: new Date().toISOString(),
+95	      };
+96	    }
+97	    return toAiChatStateDto(row, processing);
+98	  }
+99	
+100	  setMode(actor: UserDto, connectionId: string, chatId: string, mode: AiChatMode, agentId?: string | null): AiChatStateDto {
+101	    requirePermission(actor, 'ia.manage');
+
+... (gap) ...
+
+135	    return toAiChatStateDto(this.stateRow(connectionId, chatId)!, this.runner.isProcessing(connectionId, chatId));
+136	  }
+137	
+138	  createContactFromChat(
+139	    actor: UserDto,
+140	    connectionId: string,
+141	    chatId: string,
+142	    input: CreateContactFromChatInput,
+143	  ): Promise<AiChatStateDto> {
+144	    requirePermission(actor, 'ia.use');
+145	    this.connectionOrThrow(actor, connectionId);
+146	    const phoneDigits = chatId.split('@')[0]?.replace(/\D/g, '') ?? '';
+147	    const phone = input.phone.trim() || phoneDigits;
+148	    return this.createAndLinkContact(actor, connectionId, chatId, {
+149	      name: input.name,
+150	      phone,
+151	      type: input.type,
+152	    });
+153	  }
+154	
+155	  private async createAndLinkContact(
+156	    actor: UserDto,
+
+... (gap) ...
+
+229	    return toFollowUpDto(row);
+230	  }
+231	
+232	  listFollowUps(actor: UserDto): FollowUpDto[] {
+233	    requirePermission(actor, 'ia.use');
+234	    const rows = this.db.select().from(followUps)
+235	      .where(eq(followUps.tenantId, actor.tenantId))
+236	      .orderBy(desc(followUps.runAt))
+237	      .limit(200)
+238	      .all();
+239	    return rows.map(toFollowUpDto).filter((dto) => this.actorsOfFollowUpVisible(actor, dto));
+240	  }
+241	
+242	  cancelFollowUp(actor: UserDto, id: string): FollowUpDto {
+243	    requirePermission(actor, 'ia.use');
+
+... (gap) ...
+
+310	    return new Map(taskIds.map((id) => [id, null] as const));
+311	  }
+312	
+313	  private actorsOfFollowUpVisible(actor: UserDto, dto: FollowUpDto): boolean {
+314	    const connVisible = this.db.select({ id: channelConnections.id }).from(channelConnections)
+315	      .where(and(eq(channelConnections.id, dto.connectionId), eq(channelConnections.tenantId, actor.tenantId), scopeCondition(actor, channelConnections.ownerId)))
+316	      .get();
+317	    return Boolean(connVisible);
+318	  }
+319	
+320	  private scopedFollowUp(actor: UserDto, id: string): FollowUpRow {
+321	    const row = this.db.select().from(followUps)
+
+... (gap) ...
+
+327	    return row;
+328	  }
+329	
+330	  private connectionOrThrow(actor: UserDto, connectionId: string) {
+331	    const row = this.db.select().from(channelConnections)
+332	      .where(and(
+333	        eq(channelConnections.id, connectionId),
+334	        eq(channelConnections.tenantId, actor.tenantId),
+335	        scopeCondition(actor, channelConnections.ownerId),
+336	      ))
+337	      .get();
+338	    if (!row) throw new NotFoundException({ statusCode: 404, message: 'Conexão não encontrada' });
+339	    return row;
+340	  }
+341	
+342	  private stateRow(connectionId: string, chatId: string): ChatStateRow | undefined {
+343	    const row = this.db.select({ state: aiChatState, agentName: aiAgents.name })
+
+... (gap) ...
+
+351	
+352	  /** Vários chats de uma conexão: uma query + join de agente (sem N+1).
+353	     Só chats já existentes em ai_chat_state; não cria estado. */
+354	  getStates(actor: UserDto, connectionId: string, chatIds: string[]): AiChatStateDto[] {
+355	    requirePermission(actor, 'ia.use');
+356	    this.connectionOrThrow(actor, connectionId);
+357	    const rows = this.db.select({ state: aiChatState, agentName: aiAgents.name })
+358	      .from(aiChatState)
+359	      .leftJoin(aiAgents, eq(aiChatState.agentId, aiAgents.id))
+360	      .where(
+361	        and(
+362	          eq(aiChatState.connectionId, connectionId),
+363	          eq(aiChatState.tenantId, actor.tenantId),
+364	          inArray(aiChatState.chatId, chatIds),
+365	        ),
+366	      )
+367	      .all();
+368	    const byChat = new Map<string, ChatStateRow>();
+369	    for (const row of rows) {
+370	      byChat.set(row.state.chatId, { ...row.state, agentName: row.agentName ?? null });
+371	    }
+372	    return chatIds.flatMap((chatId) => {
+373	      const row = byChat.get(chatId);
+374	      return row ? [toAiChatStateDto(row, this.runner.isProcessing(connectionId, chatId))] : [];
+375	    });
+376	  }
+377	
+378	  private resolveContactId(tenantId: string, chatId: string): string | null {
+379	    const phone = chatId.split('@')[0] ?? '';
+```
+
+**`apps/web/src/components/ai/aiApi.ts`** — setChatMode(function), cancelFollowUp(function), fetchPendingFollowUps(function), aiApi.ts(file), createContactFromChat(function)
+
+```typescript
+1	import type { AiAgentDto, AiChatStateDto, AiCopilotAction, AiCopilotResultDto, FollowUpDto } from '@avantcrm/contracts';
+2	import { apiRequest } from '../../lib/api';
+3	import '../../styles/ai.css';
+4	
+5	export const fetchAiAgents = () =>
+6	  apiRequest<AiAgentDto[]>('/api/ai/agents');
+7	
+8	export const fetchEquipeAgents = async (): Promise<AiAgentDto[]> => {
+9	  const overview = await apiRequest<{ agents?: AiAgentDto[] }>('/api/equipe');
+10	  return overview.agents ?? [];
+11	};
+12	
+13	export const fetchChatState = (connectionId: string, chatId: string) =>
+14	  apiRequest<AiChatStateDto>(`/api/ai/chats/${encodeURIComponent(connectionId)}/${encodeURIComponent(chatId)}/state`);
+15	
+16	/** GET /api/ai/chats/states?connectionId=&chatIds=a,b (CSV, max 200) -> { states: AiChatStateDto[] } */
+17	export const fetchChatStatesBatch = (connectionId: string, chatIds: string[]) => {
+18	  const qs = new URLSearchParams({ connectionId, chatIds: chatIds.join(',') });
+19	  return apiRequest<{ states: AiChatStateDto[] }>(`/api/ai/chats/states?${qs}`);
+20	};
+21	
+22	export const setChatMode = (connectionId: string, chatId: string, mode: AiChatStateDto['mode'], agentId?: string | null) =>
+23	  apiRequest<AiChatStateDto>(`/api/ai/chats/${encodeURIComponent(connectionId)}/${encodeURIComponent(chatId)}/mode`, {
+24	    method: 'PATCH',
+25	    body: agentId ? { mode, agentId } : { mode },
+26	  });
+27	
+28	/** Copilot: gera texto para o atendente revisar (suggest|analyze|rewrite) — nunca envia. */
+29	export const runCopilot = (
+30	  connectionId: string,
+31	  chatId: string,
+32	  action: AiCopilotAction,
+33	  draft?: string,
+34	  signal?: AbortSignal,
+35	) =>
+36	  apiRequest<AiCopilotResultDto>(`/api/ai/chats/${encodeURIComponent(connectionId)}/${encodeURIComponent(chatId)}/copilot`, {
+37	    method: 'POST',
+38	    body: draft ? { action, draft } : { action },
+39	    signal,
+40	  });
+41	
+42	export const createContactFromChat = (connectionId: string, chatId: string, input: { name: string; phone: string; type: 'Lead' | 'Cliente' }) =>
+43	  apiRequest<AiChatStateDto>(`/api/ai/chats/${encodeURIComponent(connectionId)}/${encodeURIComponent(chatId)}/contact`, {
+44	    method: 'POST',
+45	    body: input,
+46	  });
+47	
+48	/** GET /ai/follow-ups não aceita filtros (controller ignora query): filtra aqui. */
+49	export const fetchPendingFollowUps = async (match: (f: FollowUpDto) => boolean): Promise<FollowUpDto[]> => {
+50	  const all = await apiRequest<FollowUpDto[]>('/api/ai/follow-ups');
+51	  return all.filter((f) => f.status === 'pending' && match(f));
+52	};
+53	
+54	export const createFollowUp = (input: { connectionId: string; chatId: string; contactId?: string; message: string; runAt: string }) =>
+55	  apiRequest<FollowUpDto>('/api/ai/follow-ups', { method: 'POST', body: input });
+56	
+57	export const cancelFollowUp = (id: string) =>
+58	  apiRequest<FollowUpDto>(`/api/ai/follow-ups/${encodeURIComponent(id)}`, { method: 'DELETE' });
+59	
+60	/** datetime-local (hora local do navegador) → ISO com offset p/ z.iso.datetime. */
+61	export function localToIso(localValue: string): string {
+62	  const d = new Date(localValue);
+63	  return Number.isNaN(d.getTime()) ? localValue : d.toISOString();
+64	}
+65	
+66	export function defaultRunAtLocal(daysAhead: number, hour = 9): string {
+67	  const d = new Date();
+68	  d.setDate(d.getDate() + daysAhead);
+69	  d.setHours(hour, 0, 0, 0);
+70	  const pad = (n: number) => String(n).padStart(2, '0');
+71	  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+72	}
+```
+
+**`apps/api/src/ai/ai.controller.ts`** — UserDto(references), AiChatStateDto(references), RequirePermission(decorates), RequirePermission(calls), AgendaItemDto(imports), AgendaItemDto(references), +25 more
+
+```typescript
+171	  }
+172	
+173	  @Get('ai/chats/:connectionId/:chatId/state')
+174	  @RequirePermission('ia.use')
+175	  getChatState(
+176	    @CurrentUser() actor: UserDto,
+177	    @Param('connectionId') connectionId: string,
+178	    @Param('chatId') chatId: string,
+179	  ): AiChatStateDto {
+180	    return this.chats.getState(actor, connectionId, decodeURIComponent(chatId));
+181	  }
+182	
+183	  @Get('ai/chats/states')
+184	  @RequirePermission('ia.use')
+185	  listChatStates(
+186	    @CurrentUser() actor: UserDto,
+187	    @Query(new ZodValidationPipe(chatStatesQuerySchema)) query: ChatStatesQueryInput,
+188	  ): { states: AiChatStateDto[] } {
+189	    const states = this.chats.getStates(actor, query.connectionId, query.chatIds);
+190	    return { states };
+191	  }
+192	
+193	  @Post('ai/chats/:connectionId/:chatId/copilot')
+194	  @RequirePermission('ia.use')
+195	  @UseGuards(OriginGuard)
+196	  copilotChat(
+197	    @CurrentUser() actor: UserDto,
+
+... (gap) ...
+
+203	  }
+204	
+205	  @Patch('ai/chats/:connectionId/:chatId/mode')
+206	  @RequirePermission('ia.manage')
+207	  @UseGuards(OriginGuard)
+208	  setChatMode(
+209	    @CurrentUser() actor: UserDto,
+210	    @Param('connectionId') connectionId: string,
+211	    @Param('chatId') chatId: string,
+212	    @Body(new ZodValidationPipe(setAiChatModeSchema)) input: { mode: AiChatStateDto['mode']; agentId?: string | null },
+213	  ): AiChatStateDto {
+214	    return this.chats.setMode(actor, connectionId, decodeURIComponent(chatId), input.mode, input.agentId ?? null);
+215	  }
+216	
+217	  @Post('ai/chats/:connectionId/:chatId/contact')
+218	  @RequirePermission('ia.use')
+219	  @UseGuards(OriginGuard)
+220	  createContactFromChat(
+221	    @CurrentUser() actor: UserDto,
+222	    @Param('connectionId') connectionId: string,
+223	    @Param('chatId') chatId: string,
+224	    @Body(new ZodValidationPipe(createContactFromChatSchema)) input: { name: string; phone: string; type: 'Lead' | 'Cliente' },
+225	  ): Promise<AiChatStateDto> {
+226	    return this.chats.createContactFromChat(actor, connectionId, decodeURIComponent(chatId), input);
+227	  }
+228	
+229	  @Post('ai/follow-ups')
+230	  @RequirePermission('ia.use')
+231	  @UseGuards(OriginGuard)
+232	  createFollowUp(
+233	    @CurrentUser() actor: UserDto,
+
+... (gap) ...
+
+237	  }
+238	
+239	  @Get('ai/follow-ups')
+240	  @RequirePermission('ia.use')
+241	  listFollowUps(@CurrentUser() actor: UserDto): FollowUpDto[] {
+242	    return this.chats.listFollowUps(actor);
+243	  }
+244	
+245	  @Delete('ai/follow-ups/:id')
+246	  @RequirePermission('ia.use')
+247	  @UseGuards(OriginGuard)
+248	  cancelFollowUp(@CurrentUser() actor: UserDto, @Param('id') id: string): FollowUpDto {
+249	    return this.chats.cancelFollowUp(actor, id);
+250	  }
+251	
+252	  @Get('agenda')
+253	  @RequirePermission('ia.use')
+254	  agenda(
+255	    @CurrentUser() actor: UserDto,
+256	    @Query('date') date?: string,
+257	    @Query('month') month?: string,
+258	  ): AgendaItemDto[] {
+259	    if (!date && !month) throw new BadRequestException({ statusCode: 400, message: 'Informe date ou month' });
+260	    return this.chats.agenda(actor, date ?? '', month);
+261	  }
+262	}
+263	
+```
+
+**`apps/api/src/database/schema.ts`** — channelConnections(constant), campaigns(constant), aiAgents(constant), webhookDeliveries(constant), aiLlmCalls(constant), aiChatState(constant), +2 more
+
+```typescript
+450	  index('ai_agents_owner_idx').on(table.ownerId),
+451	]);
+452	
+453	export const aiChatState = sqliteTable('ai_chat_state', {
+454	  id: text('id').primaryKey(),
+455	  tenantId: text('tenant_id').notNull().references(() => tenants.id),
+456	  connectionId: text('connection_id').notNull().references(() => channelConnections.id),
+457	  chatId: text('chat_id').notNull(),
+458	  contactId: text('contact_id').references(() => contacts.id),
+459	  agentId: text('agent_id').references(() => aiAgents.id),
+460	  mode: text('mode', { enum: ['off', 'ai', 'human', 'handoff'] }).notNull().default('off'),
+461	  handoffReason: text('handoff_reason'),
+462	  lastSeenProviderMsgId: text('last_seen_provider_msg_id'),
+463	  lastIncomingAt: text('last_incoming_at'),
+464	  createdAt: text('created_at').notNull(),
+465	  updatedAt: text('updated_at').notNull(),
+466	}, (table) => [
+467	  uniqueIndex('ai_chat_state_connection_chat_unique').on(table.connectionId, table.chatId),
+468	  index('ai_chat_state_tenant_idx').on(table.tenantId),
+469	]);
+470	
+471	export const messageOrigins = sqliteTable('message_origins', {
+472	  id: text('id').primaryKey(),
+473	  tenantId: text('tenant_id').notNull().references(() => tenants.id),
+474	  connectionId: text('connection_id').notNull().references(() => channelConnections.id),
+475	  providerMessageId: text('provider_message_id').notNull(),
+476	  origin: text('origin', { enum: ['human', 'ai', 'campaign'] }).notNull(),
+477	  actorId: text('actor_id').references(() => users.id),
+478	  createdAt: text('created_at').notNull(),
+479	}, (table) => [
+480	  uniqueIndex('message_origins_connection_provider_unique').on(table.connectionId, table.providerMessageId),
+481	  index('message_origins_provider_idx').on(table.providerMessageId),
+482	]);
+483	
+484	export const followUps = sqliteTable('follow_ups', {
+485	  id: text('id').primaryKey(),
+```
+
+**`packages/contracts/src/index.ts`** — UserDto(interface), TaskDto(interface), AgendaItemDto(type_alias), AiChatMode(references), AiChatMode(type_alias), AiChatStateDto(interface), +6 more
+
+```typescript
+1563	
+1564	// IA no inbox (agente por usuário-sombra kind='ai'; actor RBAC = owner criador)
+1565	export const aiChatModes = ['off', 'ai', 'human', 'handoff'] as const;
+1566	export type AiChatMode = (typeof aiChatModes)[number];
+1567	
+1568	export const followUpStatuses = ['pending', 'sending', 'sent', 'cancelled', 'failed'] as const;
+1569	export type FollowUpStatus = (typeof followUpStatuses)[number];
+1570	
+1571	export interface AiAgentDto {
+1572	  id: string;
+
+... (gap: userId (packages/contracts/src/index.ts:1573), name (packages/contracts/src/index.ts:1574), model (packages/contracts/src/index.ts:1575), instructions (packages/contracts/src/index.ts:1576), kbFileName (packages/contracts/src/index.ts:1577), hasKnowledge (packages/contracts/src/index.ts:1578), +5 more) ...
+
+1585	  updatedAt: string;
+1586	}
+1587	
+1588	export interface AiChatStateDto {
+1589	  id: string;
+1590	  connectionId: string;
+1591	  chatId: string;
+1592	  contactId: string | null;
+1593	  agentId: string | null;
+1594	  /** Nome do agente vinculado (preenchido no join, sem N+1). */
+1595	  agentName: string | null;
+1596	  mode: AiChatMode;
+1597	  handoffReason: string | null;
+1598	  /** true enquanto o AiRunnerService tem execução atual para connectionId+chatId. */
+1599	  processing: boolean;
+1600	  lastIncomingAt: string | null;
+1601	  updatedAt: string;
+1602	}
+1603	
+1604	export const aiCopilotActions = ['suggest', 'analyze', 'rewrite'] as const;
+1605	export type AiCopilotAction = (typeof aiCopilotActions)[number];
+
+... (gap) ...
+
+1624	  nextStep?: string;
+1625	}
+1626	
+1627	export interface FollowUpDto {
+1628	  id: string;
+1629	  contactId: string | null;
+1630	  connectionId: string;
+1631	  chatId: string;
+1632	  message: string;
+1633	  runAt: string;
+1634	  status: FollowUpStatus;
+1635	  createdBy: string;
+1636	  createdAt: string;
+1637	}
+1638	
+1639	const aiAgentNameSchema = z.string().trim().min(1, 'Informe o nome do agente.').max(120);
+1640	const aiAgentModelSchema = z.string().trim().min(1, 'Informe o modelo.').max(120);
+
+... (gap) ...
+
+1704	export type SetConnectionAiAgentInput = z.infer<typeof setConnectionAiAgentSchema>;
+1705	export type SetAiChatModeInput = z.infer<typeof setAiChatModeSchema>;
+1706	export type CreateFollowUpInput = z.infer<typeof createFollowUpSchema>;
+1707	export type CreateContactFromChatInput = z.infer<typeof createContactFromChatSchema>;
+1708	
+1709	/** Retorno do upload de base de conhecimento (kb truncada = chars originais > limite guardado). */
+1710	export interface AiKnowledgeUploadResultDto {
+```
+
+**Not shown above — explore these names for their source**
+
+- apps/web/src/components/ParearConexaoSheet.tsx: schedule:417, ParearConexaoSheet:101, markConnected:169, POLL_MS:35, POLL_MAX_MS:36, handleRequestCode:469, +16 more
+- apps/web/src/components/InboxContactPanel.tsx: InboxContactPanelProps:10, InboxContactPanel:25, followUpsForChat:29, handleCopyPhone:32
+- apps/web/src/components/ai/AiChatControl.tsx: aiStateLabel:9, AiChatControl:32, apply:81, AiChatControl.tsx:1
+- apps/web/src/pages/InboxPage.tsx: InboxPage:34, handleAiStateChange:438, handleAiTakeOver:445, openFollowUpComposer:50, InboxPage.tsx:1
+- apps/web/src/components/UnifiedConversationList.test.tsx: aiState:19, renderList:25, UnifiedConversationList.test.tsx:1
+- apps/api/src/common/authorization.ts: requirePermission:4
+- apps/web/src/components/UnifiedConversationList.tsx: ChatPreview:65, UnifiedConversationList.tsx:1, aiState:62, aiStates:229
+- apps/api/test/ai-states.test.ts: insertState:129, services:146, ai-states.test.ts:1
+- apps/web/src/lib/format.ts: formatPhone:29, formatDateTime:56
+- apps/web/src/lib/api.ts: apiRequest:31, errorMessage:71
+- ... and 17 more files
+
+> Some file sections were trimmed for size. Elided symbols are named inside gap markers as `name (file:line)` and preferred in the file header — run another `codegraph_explore` (or `codegraph_node`) with those exact names for their source.

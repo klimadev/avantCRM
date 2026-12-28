@@ -160,14 +160,26 @@ export function InboxPage() {
 
 
 
+  const [loadingMessages, setLoadingMessages] = useState(false);
+
+  // Rodada 10: fetch/merge de mensagens extraído p/ useInboxMessages.
+  const { loadingOlder, hasOlder, fetchMessages, handleLoadOlder } = useInboxMessages({
+    setMessages, setPageError, setIsNewIds, setPollSummary, setLoadingMessages,
+    msgCacheRef, chatIdRef, chatKeyRef, activeConnRef, selectedChatRef,
+    readMarkedRef, stickToBottomRef, messagesContainerRef,
+  });
+
+  // Rodada 7: loops de polling (backoff/pausa + burst de entrega) extraídos p/ useInboxPolling.
+  const { startMessageBurst } = useInboxPolling({ fetchChatsPage, fetchMessages, chatIdRef });
+
   // Rodada 8: envio otimista + outbox extraídos p/ useInboxSend.
   const { sending, retryingId, setOutbox, handleSend, handleRetry } = useInboxSend({
     draft, setDraft, attachments, setAttachments, quotedReply, setQuotedReply,
     user, setMessages, setVisibleFrom, setSendError, setLiveAnnouncement,
     msgCacheRef, chatIdRef, activeConnRef, selectedChatRef,
     stickToBottomRef, filesByChatRef, composerEmptyRef, textareaRef,
+    onMessageSent: startMessageBurst,
   });
-  const [loadingMessages, setLoadingMessages] = useState(false);
   // Um lote por conexão presente na página (nunca um request por conversa).
   // No modo "Todos" os grupos mantêm seus estados; resposta antiga não sobrescreve nova.
   useEffect(() => {
@@ -222,16 +234,15 @@ export function InboxPage() {
     chatsLenRef.current = chats.length;
   }, [draft, attachments, quotedReply, activeConnectionId, chats.length, selectedChat]);
 
-  // Rodada 10: fetch/merge de mensagens extraído p/ useInboxMessages.
-  const { loadingOlder, hasOlder, fetchMessages, handleLoadOlder } = useInboxMessages({
-    setMessages, setPageError, setIsNewIds, setPollSummary, setLoadingMessages,
-    msgCacheRef, chatIdRef, chatKeyRef, activeConnRef, selectedChatRef,
-    readMarkedRef, stickToBottomRef, messagesContainerRef,
-  });
-
 
 
   const handleConnectionChange = useCallback((connectionId: string | null) => {
+    // Sincroniza o ref ANTES de setar o estado: fetchChatsPage (disparado pelo
+    // efeito de activeConnectionId definido em useInboxChatList e pelo polling)
+    // lê activeConnRef.current e não pode buscar conversas do canal anterior sob
+    // o canal novo. O efeito de render em InboxPage.tsx:217 mantém o ref em sincronia
+    // para fontes externas (deep-link/restauração).
+    activeConnRef.current = connectionId;
     setActiveConnectionId(connectionId);
     setChats([]);
     setChatsTotal(0);
@@ -314,8 +325,6 @@ export function InboxPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedChat?.chatId, selectedChat?.connectionId]);
 
-  // Rodada 7: loops de polling (backoff/pausa) extraídos p/ useInboxPolling.
-  useInboxPolling({ fetchChatsPage, fetchMessages, chatIdRef });
 
   // Rodada 13: composer/anexos/lightbox extraídos p/ useInboxComposer.
   const { attachWarning, lightbox, lightboxCloseRef, handleTextChange, handleComposerKeyDown, handleFiles, removeAttachment, restoreAttachment, clearQuotedReply, dismissAttachWarning, handleSendStable, handleZoom, closeLightbox } = useInboxComposer({
