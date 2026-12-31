@@ -5,22 +5,23 @@ import { BrandMark } from './components/Icon';
 import { ErrorState } from './components/Ui';
 import { AppLayout } from './components/Layout';
 import { CampaignsPage } from './pages/CampaignsPage';
+import { ComposerSandboxPage } from './pages/ComposerSandboxPage';
 import { ConexoesPage } from './pages/ConexoesPage';
 import { ContactsPage } from './pages/ContactsPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { FinancePage } from './pages/FinancePage';
 import { FunnelPage } from './pages/FunnelPage';
+import { InboxPage } from './pages/InboxPage';
 import { JoinPage } from './pages/JoinPage';
+import { LeadWorkspacePage } from './pages/LeadWorkspacePage';
 import { LoginPage } from './pages/LoginPage';
 import { PlatformConsolePage } from './pages/PlatformConsolePage';
-import { InboxPage } from './pages/InboxPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { ReleasesPage } from './pages/ReleasesPage';
 import { SetupPage } from './pages/SetupPage';
 import { AgendaPage } from './pages/AgendaPage';
-import { TasksPage } from './pages/TasksPage';
 import { TeamPage } from './pages/TeamPage';
-import { ComposerSandboxPage } from './pages/ComposerSandboxPage';
+import { TasksPage } from './pages/TasksPage';
 import { ReleasesProvider } from './releases/ReleasesContext';
 
 export default function App() {
@@ -64,8 +65,9 @@ function AppRoutes() {
           <Route path="/funnel" element={<FunnelPage />} />
           <Route path="/contacts" element={<ContactsPage />} />
           <Route path="/agenda" element={<AgendaPage />} />
-          <Route path="/tasks" element={<TasksPage />} />
+          <Route path="/leads/:contactId" element={<LeadWorkspacePage />} />
           <Route path="/team" element={<TeamPage />} />
+          <Route path="/tasks" element={<TasksPage />} />
           <Route path="/contatos" element={<Navigate to="/contacts" replace />} />
           <Route path="/base" element={<BaseRedirect />} />
 

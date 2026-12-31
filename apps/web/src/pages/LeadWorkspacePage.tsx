@@ -1,0 +1,458 @@
+import { useParams } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type {
+  ContactDto,
+  ContactCampaignEventDto,
+  ContactCampaignRecipientDto,
+  ContactEnrichmentDto,
+  ContactSignalDto,
+  ContactWorkspaceDto,
+  CompanyDto,
+  ContactProfileDto,
+} from '@avantcrm/contracts';
+import { Icon } from '../components/Icon';
+import { usePageHeader } from '../components/shell/page-header-context';
+import { apiRequest, errorMessage } from '../lib/api';
+import { LoadingSkeleton, ErrorState } from '../components/Ui';
+import { formatDocument } from '@avantcrm/contracts';
+import '../styles/workspace.css';
+
+type Section = 'perfilamento' | 'empresa' | 'atividade' | 'sinais' | 'enriquecimento' | 'notas' | 'detalhes';
+
+const SECTIONS: { key: Section; label: string }[] = [
+  { key: 'perfilamento', label: 'Perfilamento' },
+  { key: 'empresa', label: 'Empresa' },
+  { key: 'atividade', label: 'Atividade' },
+  { key: 'sinais', label: 'Sinais' },
+  { key: 'enriquecimento', label: 'Enriquecimento' },
+  { key: 'notas', label: 'Notas' },
+  { key: 'detalhes', label: 'Detalhes' },
+];
+
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return '?';
+  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
+  return `${parts[0]![0]}${parts[parts.length - 1]![0]}`.toUpperCase();
+}
+
+function fmtDate(iso: string | null): string {
+  if (!iso) return '—';
+  return new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+}
+
+function fmtDateTime(iso: string | null): string {
+  if (!iso) return '—';
+  return new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+function moneyCents(cents: number): string {
+  return (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
+}
+function docOf(contact: ContactDto): { type: string; formatted: string } | null {
+  if (contact.documentType === 'CNPJ' && contact.cnpj) {
+    return { type: 'CNPJ', formatted: formatDocument('CNPJ', contact.cnpj) };
+  }
+  if (contact.documentType === 'CPF' && contact.cpf) {
+    return { type: 'CPF', formatted: formatDocument('CPF', contact.cpf) };
+  }
+  return null;
+}
+
+function badgeClass(state: string): string {
+  const m: Record<string, string> = {
+    available: 'is-sent',
+    pending: 'is-pending',
+    sending: 'is-sending',
+    sent: 'is-sent',
+    delivered: 'is-sent',
+    viewed: 'is-replied',
+    replied: 'is-replied',
+    failed: 'is-failed',
+    rejected: 'is-rejected',
+    skipped: 'is-skipped',
+    awaiting_review: 'is-awaiting_review',
+    open: 'is-pending',
+    won: 'is-sent',
+    lost: 'is-failed',
+    archived: 'is-skipped',
+    unavailable: 'is-failed',
+  };
+  const mapped = m[state.toLowerCase()];
+  return mapped ? `badge ${mapped}` : 'badge';
+}
+
+function EmptyWorkspace() {
+  return (
+    <div className="ws-page ws-empty-page">
+      <p className="ws-empty">Lead não encontrado.</p>
+    </div>
+  );
+}
+
+export function LeadWorkspacePage() {
+  const { contactId } = useParams<{ contactId: string }>();
+  usePageHeader({ title: 'Workspace do lead', subtitle: 'Visão individual de perfil, empresa, atividade e sinais' });
+
+  const [workspace, setWorkspace] = useState<ContactWorkspaceDto | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [activeSection, setActiveSection] = useState<Section>('perfilamento');
+
+  const load = useCallback(() => {
+    if (!contactId) return;
+    setLoading(true);
+    setError(null);
+    apiRequest<ContactWorkspaceDto>(`/api/contacts/${encodeURIComponent(contactId)}/workspace`)
+      .then(setWorkspace)
+      .catch((err) => {
+        setError(errorMessage(err));
+      })
+      .finally(() => setLoading(false));
+  }, [contactId]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const contact = workspace?.contact;
+  const profile = workspace?.profile ?? null;
+  const company = contact?.company ?? null;
+  const recipients: ContactCampaignRecipientDto[] = workspace?.recipients ?? [];
+  const events: ContactCampaignEventDto[] = workspace?.events ?? [];
+  const signals: ContactSignalDto[] = workspace?.signals ?? [];
+  const enrichment: ContactEnrichmentDto[] = workspace?.enrichment ?? [];
+  const associatedContacts: ContactDto[] = workspace?.associatedContacts ?? [];
+
+  // Chronological activity timeline from campaign recipients/events + last touch
+  const timeline = useMemo(() => {
+    const items: { when: string; title: string; subtitle: string; kind: 'campaign' | 'touch' | 'event'; campaign?: string }[] = [];
+
+    recipients.forEach((r) => {
+      if (r.sentAt) items.push({ when: r.sentAt, title: `Mensagem enviada — ${r.campaignName || 'Campanha'}`, subtitle: 'Disparo de campanha', kind: 'campaign', campaign: r.campaignName });
+      if (r.deliveredAt) items.push({ when: r.deliveredAt, title: `Mensagem entregue — ${r.campaignName || 'Campanha'}`, subtitle: 'Entregue ao destinatário', kind: 'event', campaign: r.campaignName });
+      if (r.viewedAt) items.push({ when: r.viewedAt, title: `Mensagem lida — ${r.campaignName || 'Campanha'}`, subtitle: 'Visualizada pelo contato', kind: 'event', campaign: r.campaignName });
+      if (r.repliedAt) items.push({ when: r.repliedAt, title: `Resposta recebida — ${r.campaignName || 'Campanha'}`, subtitle: 'O contato respondeu', kind: 'event', campaign: r.campaignName });
+      const lastError = r.lastError;
+      if (r.sentAt && lastError) items.push({ when: r.sentAt, title: `Falha no envio — ${r.campaignName || 'Campanha'}`, subtitle: lastError, kind: 'campaign', campaign: r.campaignName });
+    });
+
+    events.forEach((e) => {
+      items.push({ when: e.occurredAt, title: e.event, subtitle: `Campanha ${e.campaignName || '—'} · ${e.source}`, kind: 'event', campaign: e.campaignName });
+    });
+
+    if (contact?.lastTouch) {
+      items.push({ when: contact.lastTouch.at, title: `Toque registrado — ${contact.lastTouch.channel}`, subtitle: contact.lastTouch.summary ?? 'Interação registrada', kind: 'touch' });
+    }
+
+    return items.sort((a, b) => (b.when > a.when ? 1 : b.when < a.when ? -1 : 0));
+  }, [recipients, events, contact]);
+
+  if (loading) return <LoadingSkeleton variant="page" />;
+  if (error) return <ErrorState message={error} onRetry={load} />;
+  if (!contact) return <EmptyWorkspace />;
+
+  return (
+    <div className="workspace-page">
+      <header className="ws-profile-header">
+        <div className="ws-avatar" aria-label="Avatar do contato">
+          <span className="ws-avatar-initials">{initials(contact.name)}</span>
+        </div>
+        <div className="ws-identity">
+          <h1 className="ws-name">{contact.name}</h1>
+          {contact.roleTitle && <p className="ws-role">{contact.roleTitle}</p>}
+          <div className="ws-meta">
+            {docOf(contact) && <span className="ws-meta-item">{docOf(contact)!.type} {docOf(contact)!.formatted}</span>}
+            {contact.origin && <span className="ws-meta-item">Origem: {contact.origin}</span>}
+            {contact.ownerName && <span className="ws-meta-item">Responsável: {contact.ownerName}</span>}
+          </div>
+        </div>
+        <div className="ws-actions">
+          <button className="btn btn-primary" aria-label="Enviar WhatsApp"><Icon name="whatsapp" size={14} /> WhatsApp</button>
+          <button className="btn btn-ghost" aria-label="Ligar"><Icon name="phone" size={14} /> Ligação</button>
+          <button className="btn btn-ghost" aria-label="E-mail"><Icon name="mail" size={14} /> E-mail</button>
+          <button className="btn btn-ghost" aria-label="Nova nota"><Icon name="file" size={14} /> Nota</button>
+        </div>
+      </header>
+
+      {/* Navegação entre seções */}
+      <nav className="ws-sections-nav">
+        {SECTIONS.map((s) => (
+          <button
+            key={s.key}
+            className={`ws-section-btn ${activeSection === s.key ? 'is-active' : ''}`}
+            onClick={() => setActiveSection(s.key)}
+            aria-pressed={activeSection === s.key}
+          >
+            <span className="ws-section-label">{s.label}</span>
+            {activeSection === s.key && <span className="ws-section-indicator" />}
+          </button>
+        ))}
+      </nav>
+
+      <main className="ws-content">
+        {activeSection === 'perfilamento' && <PerfilamentoSection contact={contact} company={company} />}
+        {activeSection === 'empresa' && <EmpresaSection company={company} associatedContacts={associatedContacts} />}
+        {activeSection === 'atividade' && <AtividadeSection timeline={timeline} recipients={recipients} />}
+        {activeSection === 'sinais' && <SinaisSection signals={signals} />}
+        {activeSection === 'enriquecimento' && <EnriquecimentoSection enrichment={enrichment} />}
+        {activeSection === 'notas' && <NotasSection profile={profile} />}
+        {activeSection === 'detalhes' && <DetalhesSection contact={contact} company={company} profile={profile} associatedContacts={associatedContacts} />}
+      </main>
+    </div>
+  );
+}
+
+/* ── Perfilamento ── */
+function PerfilamentoSection({ contact, company }: { contact: ContactDto; company: CompanyDto | null }) {
+  return (
+    <section className="ws-section">
+      <div className="ws-section-head">
+        <h2 className="ws-section-title">Perfilamento</h2>
+        <p className="ws-section-sub">Identificação e informações profissionais do contato.</p>
+      </div>
+      <div className="ws-grid ws-grid-2">
+        <div className="ws-card">
+          <h3 className="ws-card-title">Dados do contato</h3>
+          <dl className="ws-dl">
+            <dt>Nome</dt><dd>{contact.name}</dd>
+            {contact.roleTitle && <><dt>Cargo</dt><dd>{contact.roleTitle}</dd></>}
+            {contact.email && <><dt>E-mail</dt><dd>{contact.email}</dd></>}
+            {contact.phone && <><dt>Telefone</dt><dd>{contact.phone}</dd></>}
+            {contact.origin && <><dt>Origem</dt><dd>{contact.origin}</dd></>}
+            {contact.documentType && <><dt>Documento</dt><dd>{formatDocument(contact.documentType, contact.documentType === 'CNPJ' ? contact.cnpj! : contact.cpf!)}</dd></>}
+          </dl>
+        </div>
+        <div className="ws-card">
+          <h3 className="ws-card-title">Empresa associada</h3>
+          {company ? (
+            <dl className="ws-dl">
+              <dt>Razão social</dt><dd>{company.razao}</dd>
+              {company.segment && <><dt>Segmento</dt><dd>{company.segment}</dd></>}
+            </dl>
+          ) : (
+            <p className="ws-empty">Este contato não possui empresa associada.</p>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ── Empresa ── */
+function EmpresaSection({ company, associatedContacts }: { company: CompanyDto | null; associatedContacts: ContactDto[] }) {
+  return (
+    <section className="ws-section">
+      <div className="ws-section-head">
+        <h2 className="ws-section-title">Empresa</h2>
+        <p className="ws-section-sub">Informações empresariais e outros contatos da mesma organização.</p>
+      </div>
+      {company ? (
+        <>
+          <div className="ws-card">
+            <h3 className="ws-card-title">Dados empresariais</h3>
+            <dl className="ws-dl">
+              <dt>Nome</dt><dd>{company.razao}</dd>
+              <dt>Documento</dt><dd>{formatDocument(company.documentType, company.documentType === 'CNPJ' ? company.cnpj! : company.cpf!)}</dd>
+              {company.segment && <><dt>Segmento</dt><dd>{company.segment}</dd></>}
+            </dl>
+          </div>
+          <div className="ws-card">
+            <h3 className="ws-card-title">Contatos associados</h3>
+            {associatedContacts.length > 0 ? (
+              <ul className="ws-list">
+                {associatedContacts.map((c) => (
+                  <li key={c.id} className="ws-list-item">
+                    <span className="ws-list-name">{c.name}</span>
+                    {c.roleTitle && <span className="ws-list-sub">{c.roleTitle}</span>}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="ws-empty">Não há outros contatos cadastrados nesta empresa.</p>
+            )}
+          </div>
+        </>
+      ) : (
+        <div className="ws-card">
+          <h3 className="ws-card-title">Empresa</h3>
+          <p className="ws-empty">Este lead não possui empresa associada. É um contato independente (PF sem PJ vinculado).</p>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/* ── Atividade ── */
+function AtividadeSection({ timeline, recipients }: { timeline: { when: string; title: string; subtitle: string; kind: 'campaign' | 'touch' | 'event'; campaign?: string }[]; recipients: ContactCampaignRecipientDto[] }) {
+  return (
+    <section className="ws-section">
+      <div className="ws-section-head">
+        <h2 className="ws-section-title">Atividade</h2>
+        <p className="ws-section-sub">Mensagens, campanhas, interações e histórico cronológico do lead.</p>
+      </div>
+      {timeline.length === 0 ? (
+        <div className="ws-card ws-timeline-empty">
+          <p className="ws-empty">Sem atividade registrada para este lead.</p>
+        </div>
+      ) : (
+        <div className="ws-card">
+          <ul className="ws-timeline">
+            {timeline.map((item, i) => (
+              <li key={i} className={`ws-timeline-item ws-${item.kind}`}>
+                <time className="ws-timeline-time">{fmtDateTime(item.when)}</time>
+                <div className="ws-timeline-body">
+                  <strong className="ws-timeline-title">{item.title}</strong>
+                  <p className="ws-timeline-sub">{item.subtitle}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+)}
+{recipients.length > 0 && (
+        <div className="ws-card ws-mt">
+          <h3 className="ws-card-title">Campanhas do lead</h3>
+          <ul className="ws-list">
+            {recipients.map((r) => (
+              <li key={`${r.campaignId}-${r.status}`} className="ws-list-item">
+                <span className="ws-list-name">{r.campaignName || 'Campanha'}</span>
+                <span className={badgeClass(r.status)}>{r.status}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function SinaisSection({ signals }: { signals: ContactSignalDto[] }) {
+  return (
+    <section className="ws-section">
+      <div className="ws-section-head">
+        <h2 className="ws-section-title">Sinais</h2>
+        <p className="ws-section-sub">Sinais comerciais derivados de dados existentes do lead.</p>
+      </div>
+      {signals.length === 0 ? (
+        <div className="ws-card ws-signals-empty">
+          <p className="ws-empty">Sem sinais comerciais disponíveis para este lead.</p>
+        </div>
+      ) : (
+        <div className="ws-card">
+          <div className="ws-signals-grid">
+            {signals.map((s) => (
+              <div key={s.key} className={`ws-signal signal-${s.kind}`}>
+                <div className="ws-signal-value">{typeof s.value === 'number' && s.key === 'valor_pipeline' ? moneyCents(s.value) : s.value}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/* ── Enriquecimento ── */
+function EnriquecimentoSection({ enrichment }: { enrichment: ContactEnrichmentDto[] }) {
+  return (
+    <section className="ws-section">
+      <div className="ws-section-head">
+        <h2 className="ws-section-title">Enriquecimento</h2>
+        <p className="ws-section-sub">Dados adicionais existentes, fontes e estado de enriquecimento do lead.</p>
+      </div>
+      {enrichment.length === 0 ? (
+        <div className="ws-card ws-enrichment-empty">
+          <p className="ws-empty">Sem dados de enriquecimento disponíveis.</p>
+        </div>
+      ) : (
+        <div className="ws-card">
+          <ul className="ws-list">
+            {enrichment.map((e) => (
+              <li key={`${e.source}-${e.field}`} className="ws-list-item ws-enrichment-item">
+                <span className="ws-list-name">{e.field}</span>
+                <span className="ws-list-sub">{e.source}</span>
+                <span className={badgeClass(e.state)}>{e.state}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/* ── Notas ── */
+function NotasSection({ profile }: { profile: ContactProfileDto | null }) {
+  const deals = profile?.deals ?? [];
+  return (
+    <section className="ws-section">
+      <div className="ws-section-head">
+        <h2 className="ws-section-title">Notas</h2>
+        <p className="ws-section-sub">Anotações, observações comerciais e informações registradas pela equipe.</p>
+      </div>
+      <div className="ws-card">
+        {deals.length > 0 ? (
+          <>
+            <h3 className="ws-card-title">Negócios vinculados</h3>
+            <ul className="ws-list">
+              {deals.map((d) => (
+                <li key={d.id} className="ws-list-item">
+                  <span className="ws-list-name">{d.title}</span>
+                  <span className={badgeClass(d.status)}>{d.status}</span>
+                  <span className="ws-list-sub">{moneyCents(d.valueCents)}</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          <p className="ws-empty">Sem negócios vinculados a este lead.</p>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/* ── Detalhes ── */
+function DetalhesSection({ contact, company, profile, associatedContacts }: { contact: ContactDto; company: CompanyDto | null; profile: ContactProfileDto | null; associatedContacts: ContactDto[] }) {
+  const deals = profile?.deals ?? [];
+  return (
+    <section className="ws-section">
+      <div className="ws-section-head">
+        <h2 className="ws-section-title">Detalhes</h2>
+        <p className="ws-section-sub">Dados estruturados do lead, relacionamentos e informações complementares.</p>
+      </div>
+      <div className="ws-grid ws-grid-2">
+        <div className="ws-card">
+          <h3 className="ws-card-title">Dados do lead</h3>
+          <dl className="ws-dl">
+            <dt>ID</dt><dd>{contact.id}</dd>
+            <dt>Tipo</dt><dd>{contact.type}</dd>
+            {contact.origin && <><dt>Origem</dt><dd>{contact.origin}</dd></>}
+            {contact.ownerName && <><dt>Responsável</dt><dd>{contact.ownerName}</dd></>}
+            {contact.lastTouch && <><dt>Último toque</dt><dd>{contact.lastTouch.channel} · {fmtDate(contact.lastTouch.at)}</dd></>}
+            {contact.nextFollowUp && <><dt>Próximo follow-up</dt><dd>{fmtDate(contact.nextFollowUp.date)}</dd></>}
+          </dl>
+        </div>
+        <div className="ws-card">
+          <h3 className="ws-card-title">Relacionamentos</h3>
+          {company ? (
+            <dl className="ws-dl">
+              <dt>Empresa</dt><dd>{company.razao}</dd>
+              <dt>Contatos na empresa</dt><dd>{associatedContacts.length + 1}</dd>
+            </dl>
+          ) : (
+            <p className="ws-empty">Sem empresa associada.</p>
+          )}
+        </div>
+      </div>
+      {deals.length > 0 && (
+        <div className="ws-card ws-mt">
+          <h3 className="ws-card-title">Valor no pipeline</h3>
+          <div className="ws-big-value">{moneyCents(profile!.totalCents)}</div>
+          <p className="ws-subtle">{deals.length} negócio(s) vinculado(s)</p>
+        </div>
+      )}
+    </section>
+  );
+}
