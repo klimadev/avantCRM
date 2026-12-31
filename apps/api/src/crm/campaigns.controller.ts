@@ -7,10 +7,13 @@ import {
   createChannelConnectionSchema,
   generatePendingMessagesSchema,
   generateRecipientMessageSchema,
+  generateBulkMessagesSchema,
   reviewRecipientSchema,
   updateCampaignSchema,
   type ApproveAllRecipientsResult,
   type CampaignDto,
+  type GenerateBulkMessagesInput,
+  type GenerateBulkMessagesResult,
   type CampaignRecipientsQuery,
   type ChannelConnectionDto,
   type CreateCampaignResult,
@@ -22,13 +25,20 @@ import {
   type RecipientPage,
   type UpdateCampaignInput,
   type UserDto,
+  type CampaignEventDto,
+  type CampaignFunnelMetricsDto,
 } from '@avantcrm/contracts';
 import { AuthGuard } from '../auth/auth.guard.js';
 import { RequirePermission } from '../common/require-permission.decorator.js';
 import { RequirePermissionGuard } from '../common/require-permission.guard.js';
+import { z } from 'zod';
 import { CurrentUser } from '../auth/current-user.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { CampaignsService } from './campaigns.service.js';
+const campaignEventsQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(500).default(50),
+});
+
 
 @Controller('channel-connections')
 @UseGuards(AuthGuard, RequirePermissionGuard)
@@ -142,6 +152,30 @@ export class CampaignsController {
     return this.campaigns.generatePendingMessages(actor, id, input.aiAgentId, input.limit ?? 50);
   }
 
+  @Post(':id/generate-bulk')
+  @RequirePermission('campaigns.manage')
+  generateBulk(
+    @CurrentUser() actor: UserDto,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(generateBulkMessagesSchema)) input: GenerateBulkMessagesInput,
+  ): Promise<GenerateBulkMessagesResult> {
+    return this.campaigns.generateBulkRecipientMessages(actor, id, {
+      scope: input.scope,
+      aiAgentId: input.aiAgentId,
+      limit: input.limit,
+      concurrency: input.concurrency,
+    });
+  }
+
+  @Post(':id/generate-bulk/cancel')
+  @RequirePermission('campaigns.manage')
+  async cancelBulk(
+    @CurrentUser() actor: UserDto,
+    @Param('id') id: string,
+  ): Promise<{ aborted: boolean }> {
+    return this.campaigns.cancelBulkRecipientMessages(id, actor);
+  }
+
   @Post(':id/approve-all')
   @RequirePermission('campaigns.manage')
   approveAll(
@@ -179,5 +213,23 @@ export class CampaignsController {
     @Param('id') id: string,
   ): Promise<{ synced: number; updated: number }> {
     return this.campaigns.syncReplies(actor, id);
+  }
+  @Get(':id/events')
+  @RequirePermission('campaigns.view')
+  listEvents(
+    @CurrentUser() actor: UserDto,
+    @Param('id') id: string,
+    @Query(new ZodValidationPipe(campaignEventsQuerySchema)) query: { limit: number },
+  ): Promise<CampaignEventDto[]> {
+    return this.campaigns.listCampaignEvents(actor, id, query);
+  }
+
+  @Get(':id/funnel')
+  @RequirePermission('campaigns.view')
+  funnelMetrics(
+    @CurrentUser() actor: UserDto,
+    @Param('id') id: string,
+  ): Promise<CampaignFunnelMetricsDto> {
+    return this.campaigns.getFunnelMetrics(actor, id);
   }
 }

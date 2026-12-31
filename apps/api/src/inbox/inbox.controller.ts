@@ -38,6 +38,7 @@ const chatsQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(30),
   offset: z.coerce.number().int().min(0).max(10000).default(0),
   q: z.string().trim().max(128).optional(),
+  connectionId: z.string().trim().min(1).optional(),
 });
 
 const messagesQuerySchema = z.object({

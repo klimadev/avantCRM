@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { CommonModule } from '../common/common.module.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { CampaignsModule } from './campaigns.module.js';
 import { ChecklistCatalogController } from './checklist-catalog.controller.js';
@@ -11,7 +12,7 @@ import { FunnelsService } from './funnels.service.js';
 import { StagesController } from './stages.controller.js';
 
 @Module({
-  imports: [AuthModule, CampaignsModule],
+  imports: [AuthModule, CampaignsModule, CommonModule],
   controllers: [
     ChecklistCatalogController,
     ContactsController,
