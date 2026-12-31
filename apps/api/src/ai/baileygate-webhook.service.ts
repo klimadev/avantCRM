@@ -5,6 +5,7 @@ import { newId } from '../common/ids.js';
 import { DATABASE, type AppDatabase } from '../database/database.js';
 import {
   aiChatState,
+  campaignEvents,
   campaignRecipients,
   campaigns,
   channelConnections,
@@ -186,6 +187,18 @@ export class BaileygateWebhookService {
           .set({ status: 'replied', ...(sentRecipient.repliedAt === null ? { repliedAt: now } : {}) })
           .where(eq(campaignRecipients.id, sentRecipient.id))
           .run();
+        tx.insert(campaignEvents).values({
+          id: newId('cev'),
+          tenantId: conn.tenantId,
+          connectionId: conn.id,
+          campaignId: sentRecipient.campaignId,
+          recipientId: sentRecipient.id,
+          providerMessageId: data.id,
+          event: 'replied',
+          source: 'webhook',
+          occurredAt: now,
+          payload: null,
+        }).onConflictDoNothing().run();
         const campaign = tx.select().from(campaigns).where(eq(campaigns.id, sentRecipient.campaignId)).get();
         if (campaign?.replyAiAgentId) pinnedAgentId = campaign.replyAiAgentId;
       }

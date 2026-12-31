@@ -1,10 +1,10 @@
 import { BadRequestException, HttpStatus, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import type { ContactDto, ContactProfileDto, CreateContactInput, UpdateContactInput, UserDto } from '@avantcrm/contracts';
+import type { ContactDto, ContactProfileDto, ContactWorkspaceDto, ContactSignalDto, ContactEnrichmentDto, ContactCampaignRecipientDto, ContactCampaignEventDto, CreateContactInput, UpdateContactInput, UserDto } from '@avantcrm/contracts';
 import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { requirePermission } from '../common/authorization.js';
 import { newId } from '../common/ids.js';
 import { DATABASE, type AppDatabase } from '../database/database.js';
-import { campaignRecipients, companies, contactTouches, contacts, deals, tasks, users } from '../database/schema.js';
+import { campaignRecipients, campaigns, campaignEvents, companies, contactTouches, contacts, deals, tasks, users } from '../database/schema.js';
 import { toContactDto, type ContactFollowUpInfo, type ContactTouchInfo } from './contact.mapper.js';
 import { scopeCondition } from './data-scope.js';
 import { DealsService } from './deals.service.js';
@@ -293,4 +293,180 @@ export class ContactsService {
       .get();
     return owner?.name?.trim() ? owner.name.trim() : null;
   }
+  async workspace(actor: UserDto, id: string): Promise<ContactWorkspaceDto> {
+    const row = this.db.select({ contact: contacts, company: companies })
+      .from(contacts)
+      .leftJoin(companies, and(
+        eq(contacts.companyPjId, companies.id),
+        eq(contacts.tenantId, companies.tenantId),
+      ))
+      .where(and(
+        eq(contacts.id, id),
+        eq(contacts.tenantId, actor.tenantId),
+        scopeCondition(actor, contacts.ownerId),
+      ))
+      .get();
+    if (!row) throw new NotFoundException({ statusCode: 404, message: 'Contato não encontrado' });
+
+    const contact = toContactDto(
+      row.contact,
+      row.company ?? null,
+      this.ownerName(actor, row.contact.ownerId),
+      this.latestTouches(actor, [row.contact.id]).get(row.contact.id) ?? null,
+      this.nextFollowUps(actor, [row.contact.id]).get(row.contact.id) ?? null,
+    );
+    const profileData = await this.profile(actor, id);
+
+    const recipients = this.db.select()
+      .from(campaignRecipients)
+      .where(eq(campaignRecipients.contactId, id))
+      .all();
+
+    // Buscar campanhas para preencher campaignName
+    const campaignIds = [...new Set(recipients.map((r) => r.campaignId))];
+    const campaignRows = campaignIds.length
+      ? this.db.select({ id: campaigns.id, name: campaigns.name })
+          .from(campaigns)
+          .where(inArray(campaigns.id, campaignIds))
+          .all()
+      : [];
+    const campaignByName = new Map(campaignRows.map((c) => [c.id, c.name]));
+
+    const recipientDtos: ContactCampaignRecipientDto[] = recipients.map((r) => ({
+      campaignId: r.campaignId,
+      campaignName: campaignByName.get(r.campaignId) ?? '',
+      status: r.status as ContactCampaignRecipientDto['status'],
+      reviewStatus: r.reviewStatus as ContactCampaignRecipientDto['reviewStatus'],
+      sentAt: r.sentAt ?? null,
+      deliveredAt: r.deliveredAt ?? null,
+      viewedAt: r.viewedAt ?? null,
+      repliedAt: r.repliedAt ?? null,
+      lastError: r.lastError ?? null,
+    }));
+
+    // Eventos de campanha associados aos destinatários do contato
+    const recipientIds = recipients.map((r) => r.id);
+    const eventRows = recipientIds.length
+      ? this.db.select()
+          .from(campaignEvents)
+          .where(inArray(campaignEvents.recipientId, recipientIds))
+          .orderBy(desc(campaignEvents.occurredAt))
+          .all()
+      : [];
+    const eventDtos: ContactCampaignEventDto[] = eventRows.map((e) => ({
+      campaignId: e.campaignId,
+      campaignName: campaignByName.get(e.campaignId) ?? '',
+      event: e.event as ContactCampaignEventDto['event'],
+      occurredAt: e.occurredAt,
+      source: e.source as ContactCampaignEventDto['source'],
+    }));
+
+    // Sinais comerciais derivados de dados existentes (não mock)
+    const signals: ContactSignalDto[] = [];
+    if (profileData.deals.length > 0) {
+      const openDeals = profileData.deals.filter((d) => d.status === 'OPEN');
+      const wonDeals = profileData.deals.filter((d) => d.status === 'WON');
+      const totalValue = profileData.deals.reduce((sum, d) => sum + d.valueCents, 0);
+      signals.push({
+        key: 'negocios_abertos',
+        label: 'Negócios abertos',
+        value: openDeals.length,
+        kind: openDeals.length > 0 ? 'positive' : 'neutral',
+      });
+      if (wonDeals.length > 0) {
+        signals.push({
+          key: 'negocios_ganhos',
+          label: 'Negócios ganhos',
+          value: wonDeals.length,
+          kind: 'positive',
+        });
+      }
+      signals.push({
+        key: 'valor_pipeline',
+        label: 'Valor no pipeline',
+        value: totalValue,
+        kind: totalValue > 0 ? 'positive' : 'neutral',
+      });
+    }
+    if (contact.lastTouch) {
+      signals.push({
+        key: 'ultimo_toque',
+        label: 'Último toque',
+        value: contact.lastTouch.channel,
+        kind: 'neutral',
+      });
+    }
+    if (contact.nextFollowUp) {
+      signals.push({
+        key: 'proximo_followup',
+        label: 'Próximo follow-up',
+        value: contact.nextFollowUp.date,
+        kind: 'neutral',
+      });
+    }
+    const repliedRecipients = recipients.filter((r) => r.status === 'replied');
+    if (repliedRecipients.length > 0) {
+      signals.push({
+        key: 'respostas_campanha',
+        label: 'Respostas em campanhas',
+        value: repliedRecipients.length,
+        kind: 'positive',
+      });
+    }
+
+    // Enriquecimento: dados adicionais existentes (sem inventar campos)
+    const enrichment: ContactEnrichmentDto[] = [];
+    if (contact.email) enrichment.push({ source: 'CRM', field: 'E-mail', value: contact.email, state: 'available' });
+    if (contact.roleTitle) enrichment.push({ source: 'CRM', field: 'Cargo', value: contact.roleTitle, state: 'available' });
+    if (contact.origin && contact.origin !== 'Direto') enrichment.push({ source: 'CRM', field: 'Origem', value: contact.origin, state: 'available' });
+    if (contact.company) {
+      enrichment.push({ source: 'CRM', field: 'Empresa', value: contact.company.razao, state: 'available' });
+      if (contact.company.segment) enrichment.push({ source: 'CRM', field: 'Segmento', value: contact.company.segment, state: 'available' });
+      if (contact.company.documentType && (contact.company.cnpj ?? contact.company.cpf)) {
+        enrichment.push({ source: 'CRM', field: 'Documento empresa', value: contact.company.documentType === 'CNPJ' ? (contact.company.cnpj ?? '') : (contact.company.cpf ?? ''), state: 'available' });
+      }
+    }
+    if (!contact.email && !contact.roleTitle && !contact.company) {
+      enrichment.push({ source: 'CRM', field: 'Enriquecimento', value: 'Sem dados adicionais disponíveis', state: 'unavailable' });
+    }
+
+    // Contatos associados à mesma empresa (excluindo o próprio lead)
+    const associatedContacts: ContactDto[] = [];
+    if (contact.companyPjId) {
+      const siblings = this.db.select({ contact: contacts, company: companies })
+        .from(contacts)
+        .leftJoin(companies, and(
+          eq(contacts.companyPjId, companies.id),
+          eq(contacts.tenantId, companies.tenantId),
+        ))
+        .where(and(
+          eq(contacts.companyPjId, contact.companyPjId),
+          eq(contacts.tenantId, actor.tenantId),
+          scopeCondition(actor, contacts.ownerId),
+        ))
+        .all();
+      for (const sib of siblings) {
+        if (sib.contact.id === id) continue;
+        associatedContacts.push(toContactDto(
+          sib.contact,
+          sib.company ?? null,
+          this.ownerName(actor, sib.contact.ownerId),
+          null,
+          null,
+        ));
+      }
+    }
+
+    return {
+      contact,
+      profile: profileData,
+      recipients: recipientDtos,
+      events: eventDtos,
+      signals,
+      enrichment,
+      associatedContacts,
+    };
+  }
+
+
 }

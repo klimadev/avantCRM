@@ -65,6 +65,8 @@ export interface ChatsQuery {
   limit: number;
   offset: number;
   q?: string | undefined;
+  /** Quando informado, restringe a agregação a esta única conexão (isolamento por canal). */
+  connectionId?: string | undefined;
 }
 
 export interface MessagesQuery {
@@ -262,19 +264,22 @@ export class InboxService {
   }
 
   async listAllConversations(actor: UserDto, query: ChatsQuery): Promise<UnifiedConversationsPageDto> {
+    // Isolamento estrito por conexão: quando connectionId é informado (filtro de canal no Inbox),
+    // agregamos apenas essa conexão. Sem ele, agregamos as conexões do escopo do actor.
+    const connectionIds = query.connectionId ? [query.connectionId] : null;
+
     const connections = this.db
       .select()
       .from(channelConnections)
       .where(and(
         eq(channelConnections.tenantId, actor.tenantId),
         scopeCondition(actor, channelConnections.ownerId),
-        isNull(channelConnections.deletedAt),
+        connectionIds ? inArray(channelConnections.id, connectionIds) : isNull(channelConnections.deletedAt),
       ))
       .all();
 
     const allConversations: UnifiedConversationDto[] = [];
     const syncByConnection: Record<string, InboxSyncStateDto> = {};
-    let totalSum = 0;
 
     for (const conn of connections) {
       if (!conn.apiKeyEncrypted) continue;
@@ -294,8 +299,6 @@ export class InboxService {
           this.syncStateOf(conn),
         ]);
         if (sync) syncByConnection[conn.id] = sync;
-
-        totalSum += page.pagination.total;
 
         const contactsByPhone = this.contactMatcher(actor.tenantId, page.chats.map((chat) => chat.chatId));
 
@@ -343,12 +346,13 @@ export class InboxService {
       return timeB - timeA;
     });
 
-    // Apply pagination once after merging and sorting
+    // Apply pagination once after merging and sorting. total é o tamanho do
+    // conjunto ordenado (não a soma das páginas brutas de cada conexão).
     const paginated = allConversations.slice(query.offset, query.offset + query.limit);
 
     return {
       conversations: paginated,
-      pagination: { limit: query.limit, offset: query.offset, total: totalSum },
+      pagination: { limit: query.limit, offset: query.offset, total: allConversations.length },
       ...(Object.keys(syncByConnection).length ? { syncByConnection } : {}),
     };
   }
@@ -555,12 +559,26 @@ export class InboxService {
       .from(contacts)
       .where(eq(contacts.tenantId, tenantId))
       .all();
+    // Chave principal: telefone completo (digits). Isso evita a colisão tail-9
+    // (dois contatos com mesmo sufixo de 9 dígitos mas DDDs diferentes).
+    const byFullPhone = new Map<string, InboxContactMatchDto>();
     const byTail = new Map<string, InboxContactMatchDto>();
     for (const row of rows) {
+      const digits = digitsOf(row.phone);
+      if (digits.length >= 8 && !byFullPhone.has(digits)) byFullPhone.set(digits, { id: row.id, name: row.name });
       const tail = lastDigits(row.phone);
       if (tail.length >= 8 && !byTail.has(tail)) byTail.set(tail, { id: row.id, name: row.name });
     }
-    return (chatId) => byTail.get(lastDigits(chatId.split('@')[0] ?? '')) ?? null;
+    return (chatId) => {
+      const jidDigits = digitsOf(chatId.split('@')[0] ?? '');
+      // Tenta match exato pelo telefone completo primeiro.
+      if (jidDigits.length >= 8) {
+        const exact = byFullPhone.get(jidDigits);
+        if (exact) return exact;
+      }
+      // Fallback tail-9 apenas quando não há telefone completo disponível.
+      return byTail.get(lastDigits(chatId.split('@')[0] ?? '')) ?? null;
+    };
   }
 }
 

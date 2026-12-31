@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { DatabaseModule } from '../database/database.module.js';
+import { CommonModule } from '../common/common.module.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { CrmModule } from '../crm/crm.module.js';
 import { InboxModule } from '../inbox/inbox.module.js';
@@ -13,8 +15,7 @@ import { AiWorker } from './ai.worker.js';
 import { BaileygateWebhookService } from './baileygate-webhook.service.js';
 
 @Module({
-  imports: [AuthModule, CrmModule, InboxModule, TasksModule],
-  controllers: [AiController],
+  imports: [AuthModule, DatabaseModule, CrmModule, InboxModule, TasksModule, CommonModule],
   providers: [
     AiAgentsService,
     AiChatsService,
@@ -24,6 +25,7 @@ import { BaileygateWebhookService } from './baileygate-webhook.service.js';
     AiWorker,
     BaileygateWebhookService,
   ],
-  exports: [AiAgentsService],
+  controllers: [AiController],
+  exports: [AiAgentsService, AiRunnerService],
 })
 export class AiModule {}

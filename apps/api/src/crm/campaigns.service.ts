@@ -2,13 +2,19 @@ import { BadGatewayException, BadRequestException, ConflictException, Inject, In
 import { parse } from 'csv-parse/sync';
 import { and, count, desc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { DATABASE, type AppDatabase } from '../database/database.js';
-import { aiAgents, channelConnections, campaignDailyUsage, campaignRecipients, campaigns, companies, contacts } from '../database/schema.js';
+import { aiAgents, campaignEvents, channelConnections, campaignDailyUsage, campaignRecipients, campaigns, companies, contacts, messageOrigins } from '../database/schema.js';
 import { scopeCondition } from './data-scope.js';
+import { newId } from '../common/ids.js';
+import { decryptApiKey, encryptApiKey } from '../common/crypto.js';
+import { toContractingParty } from '@avantcrm/contracts';
 import type {
   ApproveAllRecipientsResult,
   CampaignDto,
+  CampaignEvent,
+  CampaignEventSource,
+  CampaignEventDto,
+  CampaignFunnelMetricsDto,
   CampaignRecipientDto,
-  CampaignRecipientsQuery,
   CampaignStatsDto,
   CampaignTodayDto,
   ChannelConnectionDto,
@@ -17,16 +23,15 @@ import type {
   CreateCampaignFromCsvInput,
   CreateCampaignResult,
   CreateChannelConnectionInput,
-  RecipientPage,
-  UpdateCampaignInput,
   PairingCodeDto,
   PairingQrDto,
   PairingStatusDto,
+  RecipientPage,
+  UpdateCampaignInput,
+  CampaignRecipientsQuery,
+  GenerateBulkMessagesResult,
   UserDto,
 } from '@avantcrm/contracts';
-import { toContractingParty } from '@avantcrm/contracts';
-import { newId } from '../common/ids.js';
-import { decryptApiKey, encryptApiKey } from '../common/crypto.js';
 import { createCopilotCompletion, createOpenAiClient, type AiChatClient } from '../ai/ai-runner.service.js';
 import {
   fetchPairingCode,
@@ -73,6 +78,79 @@ export function buildCampaignAiPrompt(briefing: string, context: Record<string, 
   parts.push(`Contexto completo do destinatário (todas as colunas/dados disponíveis):\n${lines.join('\n') || '(sem dados além do telefone)'}`);
   parts.push('Escreva UMA mensagem pronta para este destinatário, usando os dados acima quando forem relevantes.');
   return parts.join('\n\n---\n\n');
+}
+/** Tamanho do lote de geração IA por chamada ao provedor (reduz N requisições em ~1). */
+export const CAMPAIGN_BATCH_SIZE = 10;
+
+/**
+ * Monta um prompt que pede ao modelo UMA mensagem personalizada para cada destinatário,
+ * retornando um JSON array com { id, message }. Reduz de N chamadas ao provedor para 1 por lote.
+ */
+export function buildCampaignAiBatchPrompt(
+  briefing: string,
+  recipients: Array<{ id: string; context: Record<string, string> }>,
+  agent?: { instructions: string; kbText: string } | null,
+): string {
+  const parts = [
+    CAMPAIGN_AI_SYSTEM.replace('UM destinatário', 'VÁRIOS destinatários'),
+  ];
+  if (agent?.instructions.trim()) parts.push(`Instruções do agente:\n${agent.instructions.trim()}`);
+  if (agent?.kbText.trim()) parts.push(`Base de conhecimento:\n${agent.kbText.trim()}`);
+  parts.push(`Objetivo da campanha:\n${briefing.trim()}`);
+  parts.push('Gere UMA mensagem personalizada para cada destinatário abaixo, usando apenas o contexto de cada um.');
+  parts.push('Responda APENAS com um JSON array válido, sem texto antes nem depois.');
+  parts.push('Cada item deve ter exatamente: { "id": "<id do destinatário>", "message": "<texto da mensagem pronta para enviar>" }.');
+  parts.push('Não use placeholders como {{nome}}. Não invente preços, prazos ou fatos que não estejam no contexto.');
+  parts.push('Destinatários:');
+  for (const r of recipients) {
+    const lines = Object.entries(r.context).filter(([, v]) => v.trim()).map(([k, v]) => `  ${k}: ${v.trim()}`);
+    parts.push(`- id: ${r.id}\n${lines.join('\n') || '  (sem dados além do telefone)'}`);
+  }
+  return parts.join('\n\n---\n\n');
+}
+
+/**
+ * Extrai { id: message } da resposta do lote. Tenta JSON.parse primeiro; se falhar, faz extração tolerante.
+ */
+function parseBatchResponse(content: string, expectedIds: Set<string>): Map<string, string> | null {
+  const trimmed = content.trim();
+  try {
+    const parsed = JSON.parse(trimmed);
+    if (Array.isArray(parsed)) {
+      const map = new Map<string, string>();
+      for (const item of parsed) {
+        if (item && typeof item.id === 'string' && typeof item.message === 'string') {
+          map.set(item.id, item.message.trim());
+        }
+      }
+      if (map.size > 0) return map;
+    }
+  } catch { /* fallback abaixo */ }
+
+  // Extração tolerante: procura blocos "id": "...", "message": "..." soltos no texto.
+  const map = new Map<string, string>();
+  let id = '';
+  let message = '';
+  let inId = false;
+  let inMsg = false;
+  for (let i = 0; i < trimmed.length; i += 1) {
+    const ch = trimmed[i];
+    const slice = trimmed.slice(i);
+    if (slice.startsWith('"id"')) { inId = true; i += 4; continue; }
+    if (slice.startsWith('"message"')) { inMsg = true; i += 9; continue; }
+    if (inId && ch === '"') {
+      const end = trimmed.indexOf('"', i + 1);
+      if (end !== -1) { id = trimmed.slice(i + 1, end); i = end; inId = false; }
+    }
+    if (inMsg && ch === '"') {
+      const end = trimmed.indexOf('"', i + 1);
+      if (end !== -1) { message = trimmed.slice(i + 1, end); i = end; inMsg = false; if (id) { map.set(id, message); id = ''; message = ''; } }
+    }
+  }
+  for (const expected of expectedIds) {
+    if (!map.has(expected)) return null;
+  }
+  return map.size > 0 ? map : null;
 }
 
 function toCampaignDto(
@@ -125,7 +203,9 @@ function toRecipientDto(row: typeof campaignRecipients.$inferSelect): CampaignRe
     reviewStatus: row.reviewStatus,
     aiMessage: row.aiMessage ?? null,
     reviewedAt: row.reviewedAt ?? null,
-    repliedAt: row.repliedAt,
+    repliedAt: row.repliedAt ?? null,
+    deliveredAt: row.deliveredAt ?? null,
+    viewedAt: row.viewedAt ?? null,
   };
 }
 
@@ -210,6 +290,8 @@ export function isWithinSendSchedule(
 export class CampaignsService {
   private readonly logger = new Logger(CampaignsService.name);
   private readonly aiClient: AiChatClient | null = createOpenAiClient();
+  /** Bloqueia regenerações em massa concorrentes por campanha e permite cancelamento. */
+  private readonly bulkJobs = new Map<string, { controller: AbortController; signal: AbortSignal }>();
 
   constructor(@Inject(DATABASE) private readonly db: AppDatabase) {}
 
@@ -271,7 +353,7 @@ export class CampaignsService {
     /* O gate roda na MESMA VPS que o backend (PM2 :3000): loopback é a base
        padrão alcançável server-side. `api.baileygate.com` não resolve DNS
        neste host — nunca usar como default. Sobrescrevível por env. */
-    const baseUrl = input.baseUrl ?? (process.env.BAILEYGATE_BASE_URL ?? 'http://127.0.0.1:3000');
+    const baseUrl = input.baseUrl ?? (process.env.BAILEYGATE_BASE_URL ?? 'http://177.153.38.26:3000');
     /* Auto-configuração no primeiro uso: a chave do provedor vem da configuração
        do servidor (env ou chave já salva em qualquer conexão do mesmo provedor) —
        o cliente nunca precisa digitá-la. Uma apiKey explícita na criação vence. */
@@ -984,18 +1066,22 @@ export class CampaignsService {
       .where(eq(campaignRecipients.campaignId, campaignId))
       .groupBy(campaignRecipients.status)
       .all();
-
-    const stats: CampaignStatsDto = { total: 0, pending: 0, sending: 0, sent: 0, failed: 0, replied: 0, awaitingReview: 0, rejected: 0, skipped: 0 };
+    const reviewRows = this.db
+      .select({ reviewStatus: campaignRecipients.reviewStatus, count: count() })
+      .from(campaignRecipients)
+      .where(eq(campaignRecipients.campaignId, campaignId))
+      .groupBy(campaignRecipients.reviewStatus)
+      .all();
+    const stats: CampaignStatsDto = { total: 0, pending: 0, sending: 0, sent: 0, delivered: 0, viewed: 0, failed: 0, replied: 0, awaitingReview: 0, rejected: 0, reviewed: 0, skipped: 0 };
     for (const r of rows) {
       stats.total += r.count;
-      if (r.status === 'replied') stats.replied = r.count;
-      else if (r.status === 'awaiting_review') stats.awaitingReview = r.count;
+      if (r.status === 'awaiting_review') stats.awaitingReview = r.count;
       else if (r.status === 'rejected') stats.rejected = r.count;
-      else if (r.status in stats) stats[r.status as keyof CampaignStatsDto] = r.count;
+      else stats[r.status as keyof CampaignStatsDto] = (stats[r.status as keyof CampaignStatsDto] ?? 0) + r.count;
     }
+    stats.reviewed = reviewRows.find((r) => r.reviewStatus === 'approved')?.count ?? 0;
     return stats;
   }
-
   private async computeToday(campaignId: string, timezone: string, dailyLimit: number): Promise<CampaignTodayDto> {
     const today = getTodayInTimezone(timezone);
     const row = this.db
@@ -1132,16 +1218,25 @@ export class CampaignsService {
     const briefing = campaign.aiBriefing?.trim();
     if (!briefing) throw new BadRequestException({ statusCode: 400, message: 'Descreva o objetivo da mensagem.' });
     if (!this.aiClient) throw new BadGatewayException({ statusCode: 502, message: 'IA indisponível no momento. Tente de novo em instantes.' });
-    let text: string | null;
-    try {
-      text = await createCopilotCompletion(this.aiClient, [{ role: 'user', content: buildCampaignAiPrompt(briefing, recipient.context, agent) }]);
-    } catch (error) {
-      this.logger.warn(`Campanha IA falhou (${campaignId}:${recipientId}): ${error instanceof Error ? error.message : String(error)}`);
+    const text = await this.generateSingleText(briefing, recipient.context, agent);
+    if (!text) {
+      this.logger.warn(`Campanha IA falhou (${campaignId}:${recipientId}): resposta vazia ou erro no provedor`);
       throw new BadGatewayException({ statusCode: 502, message: 'IA indisponível no momento. Tente de novo em instantes.' });
     }
-    const clean = text?.trim();
-    if (!clean) throw new BadGatewayException({ statusCode: 502, message: 'IA indisponível no momento. Tente de novo em instantes.' });
     const now = new Date().toISOString();
+    const saved = this.saveGeneratedMessage(campaign, recipientId, text, now);
+    if (!saved) throw new BadGatewayException({ statusCode: 502, message: 'IA indisponível no momento. Tente de novo em instantes.' });
+    return toRecipientDto(this.scopedRecipient(campaignId, recipientId));
+  }
+  /** Grava o texto gerado em um destinatário, conforme reviewMode da campanha. Retorna false se o texto estiver vazio. */
+  private saveGeneratedMessage(
+    campaign: typeof campaigns.$inferSelect,
+    recipientId: string,
+    text: string,
+    now: string,
+  ): boolean {
+    const clean = text.trim();
+    if (!clean) return false;
     if (campaign.reviewMode === 'required') {
       this.db.update(campaignRecipients)
         .set({ aiMessage: clean, renderedMessage: clean, reviewStatus: 'awaiting', status: 'awaiting_review', lastError: null })
@@ -1151,7 +1246,69 @@ export class CampaignsService {
         .set({ aiMessage: clean, renderedMessage: clean, reviewStatus: 'approved', status: 'pending', reviewedAt: now, lastError: null })
         .where(eq(campaignRecipients.id, recipientId)).run();
     }
-    return toRecipientDto(this.scopedRecipient(campaignId, recipientId));
+    this.recordManualEvent(campaign, recipientId, 'generated', now, { reviewMode: campaign.reviewMode });
+    return true;
+  }
+
+  /** Chama o provedor de IA para UM destinatário. Retorna o texto limpo ou null em caso de falha/vazio (não lança). */
+  private async generateSingleText(
+    briefing: string,
+    context: Record<string, string>,
+    agent: typeof aiAgents.$inferSelect,
+  ): Promise<string | null> {
+    try {
+      const text = await createCopilotCompletion(this.aiClient, [{ role: 'user', content: buildCampaignAiPrompt(briefing, context, agent) }]);
+      const clean = text?.trim();
+      return clean || null;
+    } catch {
+      return null;
+    }
+  }
+  /**
+   * Gera mensagens IA em lote para uma lista de destinatários (1 chamada ao provedor por ~10 destinatários).
+   * Usado tanto pelo worker quanto pelo endpoint HTTP. Faz fallback 1-por-1 quando o lote falha.
+   */
+  private async generatePendingBatch(
+    campaign: typeof campaigns.$inferSelect,
+    agent: typeof aiAgents.$inferSelect | null,
+    rows: { id: string; context: Record<string, string> }[],
+  ): Promise<{ generated: number; failed: number }> {
+    const briefing = campaign.aiBriefing?.trim();
+    if (!briefing || !agent || !this.aiClient) return { generated: 0, failed: rows.length };
+    const now = new Date().toISOString();
+    let generated = 0; let failed = 0;
+
+    // Processa em lotes de CAMPAIGN_BATCH_SIZE: 1 chamada ao provedor por ~10 destinatários.
+    for (let offset = 0; offset < rows.length; offset += CAMPAIGN_BATCH_SIZE) {
+      const batch = rows.slice(offset, offset + CAMPAIGN_BATCH_SIZE);
+      const expectedIds = new Set(batch.map((r) => r.id));
+      try {
+        const prompt = buildCampaignAiBatchPrompt(briefing, batch.map((r) => ({ id: r.id, context: r.context })), agent);
+        const content = await createCopilotCompletion(this.aiClient, [{ role: 'user', content: prompt }]);
+        const clean = content?.trim();
+        if (!clean) { failed += batch.length; continue; }
+        const byId = parseBatchResponse(clean, expectedIds);
+        if (!byId) {
+          // Falha ao parsear o lote: tenta um por um dentro deste lote.
+          for (const row of batch) {
+            const text = await this.generateSingleText(briefing, row.context, agent);
+            if (text && this.saveGeneratedMessage(campaign, row.id, text, now)) generated++; else failed++;
+          }
+          continue;
+        }
+        for (const row of batch) {
+          const text = byId.get(row.id);
+          if (text && this.saveGeneratedMessage(campaign, row.id, text, now)) generated++; else failed++;
+        }
+      } catch {
+        // Erro no provedor para este lote: tenta um por um dentro deste lote.
+        for (const row of batch) {
+          const text = await this.generateSingleText(briefing, row.context, agent);
+          if (text && this.saveGeneratedMessage(campaign, row.id, text, now)) generated++; else failed++;
+        }
+      }
+    }
+    return { generated, failed };
   }
 
   /**
@@ -1160,7 +1317,7 @@ export class CampaignsService {
    */
   async generatePendingForWorker(campaignId: string, limit: number): Promise<{ generated: number; failed: number }> {
     const campaign = this.db.select().from(campaigns).where(eq(campaigns.id, campaignId)).get();
-    if (!campaign || campaign.sendMode !== 'ai') return { generated: 0, failed: 0 };
+    if (!campaign || campaign.sendMode !== 'ai' || campaign.status === 'finished') return { generated: 0, failed: 0 };
     const rows = this.db.select().from(campaignRecipients)
       .where(and(eq(campaignRecipients.campaignId, campaignId), eq(campaignRecipients.status, 'pending'), isNull(campaignRecipients.aiMessage)))
       .orderBy(campaignRecipients.id).limit(Math.min(Math.max(limit, 1), 200)).all();
@@ -1168,22 +1325,9 @@ export class CampaignsService {
     const agent = campaign.aiAgentId ? this.db.select().from(aiAgents).where(and(eq(aiAgents.id, campaign.aiAgentId), eq(aiAgents.enabled, true))).get() : null;
     const briefing = campaign.aiBriefing?.trim();
     if (!agent || !briefing || !this.aiClient) return { generated: 0, failed: rows.length };
-    let generated = 0; let failed = 0;
-    for (const row of rows) {
-      try {
-        const text = await createCopilotCompletion(this.aiClient, [{ role: 'user', content: buildCampaignAiPrompt(briefing, row.context, agent) }]);
-        const clean = text?.trim();
-        if (!clean) { failed++; continue; }
-        const now = new Date().toISOString();
-        if (campaign.reviewMode === 'required') {
-          this.db.update(campaignRecipients).set({ aiMessage: clean, renderedMessage: clean, reviewStatus: 'awaiting', status: 'awaiting_review', lastError: null }).where(eq(campaignRecipients.id, row.id)).run();
-        } else {
-          this.db.update(campaignRecipients).set({ aiMessage: clean, renderedMessage: clean, reviewStatus: 'approved', status: 'pending', reviewedAt: now, lastError: null }).where(eq(campaignRecipients.id, row.id)).run();
-        }
-        generated++;
-      } catch { failed++; }
-    }
-    return { generated, failed };
+
+    return this.generatePendingBatch(campaign, agent, rows);
+
   }
 
   /** Gera em lote os destinatários ainda não gerados (fila de revisão) ou pendentes sem mensagem (auto). */
@@ -1195,14 +1339,17 @@ export class CampaignsService {
     const rows = this.db.select().from(campaignRecipients)
       .where(and(eq(campaignRecipients.campaignId, campaignId), inArray(campaignRecipients.status, [...statuses])))
       .orderBy(campaignRecipients.id).limit(Math.min(Math.max(limit, 1), 200)).all();
-    let generated = 0; let failed = 0;
-    for (const row of rows) {
-      if (campaign.reviewMode === 'required' && row.status === 'awaiting_review' && row.aiMessage) continue;
-      if (campaign.reviewMode === 'auto' && row.aiMessage) continue;
-      try { await this.generateRecipientMessage(actor, campaignId, row.id, overrideAgentId); generated++; }
-      catch { failed++; }
-    }
-    return { generated, failed };
+    const agentId = overrideAgentId ?? campaign.aiAgentId;
+    if (!agentId) throw new BadRequestException({ statusCode: 400, message: 'Escolha o agente de IA.' });
+    this.validateAiAgent(actor, agentId);
+    const agent = this.db.select().from(aiAgents).where(eq(aiAgents.id, agentId)).get();
+    if (!agent) throw new BadRequestException({ statusCode: 400, message: 'Agente de IA inválido' });
+    const toGenerate = rows.filter((row) => {
+      if (campaign.reviewMode === 'auto' && row.aiMessage) return false;
+      if (campaign.reviewMode === 'required' && row.status === 'awaiting_review' && row.aiMessage) return false;
+      return true;
+    }).map((row) => ({ id: row.id, context: row.context }));
+    return this.generatePendingBatch(campaign, agent, toGenerate);
   }
 
   /** Aprova / edita / rejeita UMA mensagem gerada. */
@@ -1216,12 +1363,14 @@ export class CampaignsService {
       this.db.update(campaignRecipients)
         .set({ status: 'rejected', reviewStatus: 'rejected', reviewedAt: now })
         .where(eq(campaignRecipients.id, recipientId)).run();
+      this.recordManualEvent(campaign, recipientId, 'rejected', now);
     } else {
       const text = (input.action === 'edit' ? input.message?.trim() : recipient.renderedMessage ?? recipient.aiMessage)?.trim();
       if (!text) throw new BadRequestException({ statusCode: 400, message: 'Gere ou escreva a mensagem antes de aprovar.' });
       this.db.update(campaignRecipients)
         .set({ aiMessage: text, renderedMessage: text, reviewStatus: 'approved', status: 'pending', reviewedAt: now, lastError: null })
         .where(eq(campaignRecipients.id, recipientId)).run();
+      this.recordManualEvent(campaign, recipientId, 'reviewed', now, { action: input.action });
     }
     await this.checkAndUpdateCampaignStatus(campaignId);
     return toRecipientDto(this.scopedRecipient(campaignId, recipientId));
@@ -1244,6 +1393,20 @@ export class CampaignsService {
         ))
         .returning({ id: campaignRecipients.id })
         .all();
+      if (rows.length > 0) {
+        tx.insert(campaignEvents).values(rows.map((row) => ({
+          id: newId('cev'),
+          tenantId: campaign.tenantId,
+          connectionId: campaign.connectionId,
+          campaignId,
+          recipientId: row.id,
+          providerMessageId: null,
+          event: 'reviewed' as const,
+          source: 'manual' as const,
+          occurredAt: now,
+          payload: JSON.stringify({ action: 'approve_all' }),
+        }))).onConflictDoNothing().run();
+      }
       if (campaign.status === 'awaiting_review') {
         tx.update(campaigns)
           .set({ status: 'running', updatedAt: now })
@@ -1267,7 +1430,14 @@ export class CampaignsService {
       .get();
     if (!campaign) throw new NotFoundException({ statusCode: 404, message: 'Campanha não encontrada' });
     const conditions = [eq(campaignRecipients.campaignId, campaignId)];
-    if (query.status) conditions.push(eq(campaignRecipients.status, query.status));
+    if (query.status === 'reviewed') {
+      conditions.push(eq(campaignRecipients.reviewStatus, 'approved'));
+    } else if (query.status === 'sent') {
+      // A aba "Enviados" é cumulativa: enviado/entregue/visto/respondeu.
+      conditions.push(inArray(campaignRecipients.status, ['sent', 'delivered', 'viewed', 'replied']));
+    } else if (query.status) {
+      conditions.push(eq(campaignRecipients.status, query.status));
+    }
 
     const totalRow = this.db.select({ count: count() }).from(campaignRecipients).where(and(...conditions)).get();
     const total = totalRow?.count ?? 0;
@@ -1398,13 +1568,180 @@ export class CampaignsService {
     });
   }
 
-  async markSent(recipientId: string, providerMessageId: string | null, chosenVariant: string, renderedMessage: string): Promise<void> {
+  async markSent(
+    recipientId: string,
+    providerMessageId: string | null,
+    chosenVariant: string,
+    renderedMessage: string,
+    origin: 'human' | 'ai' | 'campaign' = 'campaign',
+  ): Promise<void> {
     const now = new Date().toISOString();
+    const link = this.db.select({
+      connectionId: campaigns.connectionId,
+      tenantId: channelConnections.tenantId,
+      id: campaignRecipients.id,
+      campaignId: campaignRecipients.campaignId,
+    })
+      .from(campaignRecipients)
+      .innerJoin(campaigns, eq(campaignRecipients.campaignId, campaigns.id))
+      .innerJoin(channelConnections, eq(campaigns.connectionId, channelConnections.id))
+      .where(eq(campaignRecipients.id, recipientId))
+      .get();
     this.db.update(campaignRecipients)
       .set({ status: 'sent', providerMessageId, chosenVariant, renderedMessage, sentAt: now, lastError: null })
       .where(and(eq(campaignRecipients.id, recipientId), eq(campaignRecipients.status, 'sending')))
       .run();
+    if (providerMessageId && link) {
+      this.db.insert(messageOrigins).values({
+        id: newId('mor'),
+        tenantId: link.tenantId,
+        connectionId: link.connectionId,
+        providerMessageId,
+        origin,
+        actorId: null,
+        createdAt: now,
+      }).onConflictDoNothing().run();
+      this.recordEvent(link.connectionId, link.campaignId, recipientId, providerMessageId, 'sent', 'worker', now, null);
+    }
   }
+
+  async recordEvent(
+    connectionId: string,
+    campaignId: string,
+    recipientId: string | null,
+    providerMessageId: string | null,
+    event: CampaignEvent,
+    source: CampaignEventSource,
+    occurredAt: string,
+    payload: Record<string, unknown> | null,
+  ): Promise<void> {
+    const row = this.db.select({ id: campaignRecipients.id, status: campaignRecipients.status })
+      .from(campaignRecipients)
+      .where(eq(campaignRecipients.id, recipientId ?? ''))
+      .get();
+    if (!row) return;
+    const recipientIdResolved = row.id;
+    const tenantRow = this.db.select({ tenantId: campaigns.tenantId })
+      .from(campaigns)
+      .where(eq(campaigns.id, campaignId))
+      .get();
+    const tenantId = tenantRow?.tenantId ?? '';
+    const eventId = newId('cev');
+    this.db.insert(campaignEvents).values({
+      id: eventId,
+      tenantId,
+      connectionId,
+      campaignId,
+      recipientId: recipientIdResolved,
+      providerMessageId,
+      event,
+      source,
+      occurredAt,
+      payload: payload ? JSON.stringify(payload) : null,
+    }).onConflictDoNothing().run();
+    const updates: Record<string, unknown> = {};
+    if (event === 'delivered') { updates.status = 'delivered'; updates.deliveredAt = occurredAt; }
+    else if (event === 'viewed') { updates.status = 'viewed'; updates.viewedAt = occurredAt; }
+    else if (event === 'replied') { updates.status = 'replied'; if (!row.status.includes('replied')) updates.repliedAt = occurredAt; }
+    else if (event === 'failed') { updates.status = 'failed'; updates.lastError = String(payload?.error ?? null); }
+    else if (event === 'skipped') { updates.status = 'skipped'; updates.lastError = String(payload?.reason ?? null); }
+    if (Object.keys(updates).length === 0) return;
+    this.db.update(campaignRecipients)
+      .set(updates)
+      .where(and(eq(campaignRecipients.id, recipientIdResolved), or(eq(campaignRecipients.status, 'sent'), eq(campaignRecipients.status, 'sending'), eq(campaignRecipients.status, 'delivered'))))
+      .run();
+  }
+
+  async listCampaignEvents(
+    actor: UserDto,
+    campaignId: string,
+    { limit = 50 }: { limit?: number } = {},
+  ): Promise<CampaignEventDto[]> {
+    this.scopedCampaign(actor, campaignId);
+    const rows = this.db
+      .select({
+        id: campaignEvents.id,
+        tenantId: campaignEvents.tenantId,
+        connectionId: campaignEvents.connectionId,
+        campaignId: campaignEvents.campaignId,
+        recipientId: campaignEvents.recipientId,
+        providerMessageId: campaignEvents.providerMessageId,
+        event: campaignEvents.event,
+        occurredAt: campaignEvents.occurredAt,
+        source: campaignEvents.source,
+        payload: campaignEvents.payload,
+      })
+      .from(campaignEvents)
+      .where(eq(campaignEvents.campaignId, campaignId))
+      .orderBy(desc(campaignEvents.occurredAt))
+      .limit(Math.min(Math.max(limit, 1), 500))
+      .all();
+    return rows.map((row) => ({
+      id: row.id,
+      tenantId: row.tenantId,
+      connectionId: row.connectionId,
+      campaignId: row.campaignId,
+      recipientId: row.recipientId,
+      providerMessageId: row.providerMessageId,
+      event: row.event,
+      occurredAt: row.occurredAt,
+      source: row.source,
+      payload: row.payload as Record<string, unknown> | null,
+    }));
+  }
+
+  async getFunnelMetrics(
+    actor: UserDto,
+    campaignId: string,
+  ): Promise<CampaignFunnelMetricsDto> {
+    this.scopedCampaign(actor, campaignId);
+    const rows = this.db
+      .select({ status: campaignRecipients.status, count: count() })
+      .from(campaignRecipients)
+      .where(eq(campaignRecipients.campaignId, campaignId))
+      .groupBy(campaignRecipients.status)
+      .all();
+    const byStatus: Record<string, number> = {};
+    for (const r of rows) {
+      byStatus[r.status] = r.count;
+    }
+    const generationRows = this.db
+      .select({ event: campaignEvents.event, count: count() })
+      .from(campaignEvents)
+      .where(eq(campaignEvents.campaignId, campaignId))
+      .groupBy(campaignEvents.event)
+      .all();
+    const generationTotal = generationRows.find((r) => r.event === 'generated')?.count ?? 0;
+    const reviewRows = this.db
+      .select({ reviewStatus: campaignRecipients.reviewStatus, count: count() })
+      .from(campaignRecipients)
+      .where(eq(campaignRecipients.campaignId, campaignId))
+      .groupBy(campaignRecipients.reviewStatus)
+      .all();
+    const reviewedTotal = reviewRows.find((r) => r.reviewStatus === 'approved')?.count ?? 0;
+    const sent = byStatus['sent'] ?? 0;
+    const delivered = byStatus['delivered'] ?? 0;
+    const viewed = byStatus['viewed'] ?? 0;
+    const replied = byStatus['replied'] ?? 0;
+    const reviewTotal = byStatus['awaiting_review'] ?? 0;
+    const sentTotal = sent + delivered + viewed + replied;
+    const deliveredTotal = delivered + viewed + replied;
+    const viewedTotal = viewed + replied;
+    const repliedTotal = replied;
+    return {
+      generationTotal,
+      reviewTotal,
+      reviewedTotal,
+      sentTotal,
+      deliveredTotal,
+      viewedTotal,
+      repliedTotal,
+      deliveryRate: sentTotal ? deliveredTotal / sentTotal : null,
+      viewRate: deliveredTotal ? viewedTotal / deliveredTotal : null,
+      responseRate: sentTotal ? repliedTotal / sentTotal : null,
+    };
+  }
+
 
   async markFailed(recipientId: string, error: string): Promise<void> {
     this.db.update(campaignRecipients)
@@ -1426,6 +1763,27 @@ export class CampaignsService {
       .set({ sent: sql`${campaignDailyUsage.sent} + 1` })
       .where(and(eq(campaignDailyUsage.campaignId, campaignId), eq(campaignDailyUsage.day, day)))
       .run();
+  }
+
+  private recordManualEvent(
+    campaign: Pick<typeof campaigns.$inferSelect, 'id' | 'tenantId' | 'connectionId'>,
+    recipientId: string,
+    event: CampaignEvent,
+    occurredAt: string,
+    payload: Record<string, unknown> | null = null,
+  ): void {
+    this.db.insert(campaignEvents).values({
+      id: newId('cev'),
+      tenantId: campaign.tenantId,
+      connectionId: campaign.connectionId,
+      campaignId: campaign.id,
+      recipientId,
+      providerMessageId: null,
+      event,
+      source: 'manual',
+      occurredAt,
+      payload: payload ? JSON.stringify(payload) : null,
+    }).onConflictDoNothing().run();
   }
 
   async checkAndUpdateCampaignStatus(campaignId: string): Promise<void> {
@@ -1497,6 +1855,7 @@ export class CampaignsService {
       // Check if there's an incoming message for this chatId from the connection
       const campaign = this.db.select({
         connectionId: campaigns.connectionId,
+        tenantId: campaigns.tenantId,
       }).from(campaigns).where(eq(campaigns.id, campaignId)).get();
       
       if (!campaign) continue;
@@ -1507,7 +1866,6 @@ export class CampaignsService {
         baseUrl: channelConnections.baseUrl,
         instance: channelConnections.instance,
       }).from(channelConnections).where(eq(channelConnections.id, campaign.connectionId)).get();
-      
       if (!connection || !connection.apiKeyEncrypted) continue;
       
       try {
@@ -1560,6 +1918,12 @@ export class CampaignsService {
             .set({ status: 'replied', repliedAt })
             .where(eq(campaignRecipients.id, recipient.id))
             .run();
+          this.recordManualEvent(
+            { id: campaignId, tenantId: campaign.tenantId, connectionId: campaign.connectionId },
+            recipient.id,
+            'replied',
+            repliedAt,
+          );
           
           updated++;
         }
@@ -1568,7 +1932,120 @@ export class CampaignsService {
         this.logger?.debug?.(`Sync replies failed for recipient ${recipient.id}: ${error instanceof Error ? error.message : String(error)}`);
       }
     }
-    
     return { synced: recipients.length, updated };
+  }
+
+  /** Regenera em lote mensagens IA de uma campanha: todas regeneráveis ou só pendentes/faltantes. */
+  async generateBulkRecipientMessages(
+    actor: UserDto,
+    campaignId: string,
+    input: { scope: 'all' | 'pending'; aiAgentId?: string | undefined; limit?: number; concurrency?: number },
+  ): Promise<GenerateBulkMessagesResult> {
+    const campaign = this.scopedCampaign(actor, campaignId);
+    if (campaign.status === 'finished') {
+      throw new ConflictException({ statusCode: 409, message: 'Campanha finalizada não pode gerar mensagens.' });
+    }
+    if (campaign.sendMode !== 'ai') {
+      throw new BadRequestException({ statusCode: 400, message: 'Esta campanha não usa o modo IA.' });
+    }
+    if (this.bulkJobs.has(campaignId)) {
+      throw new ConflictException({
+        statusCode: 409,
+        message: 'Já há uma regeneração em andamento para esta campanha.',
+      });
+    }
+    const briefing = campaign.aiBriefing?.trim();
+    if (!briefing) {
+      throw new BadRequestException({ statusCode: 400, message: 'Descreva o objetivo da mensagem.' });
+    }
+    if (!this.aiClient) {
+      throw new BadGatewayException({ statusCode: 502, message: 'IA indisponível no momento. Tente de novo em instantes.' });
+    }
+    const concurrency = Math.min(Math.max(input.concurrency ?? 4, 1), 8);
+    const limit = Math.min(Math.max(input.limit ?? 200, 1), 200);
+
+    const statuses = (input.scope === 'all' ? ['pending', 'failed', 'awaiting_review'] : ['pending']) as ('pending' | 'failed' | 'awaiting_review')[];
+    const rows = this.db
+      .select()
+      .from(campaignRecipients)
+      .where(and(eq(campaignRecipients.campaignId, campaignId), inArray(campaignRecipients.status, statuses)))
+      .orderBy(campaignRecipients.id)
+      .all();
+
+    // Idempotência e segurança: nunca sobrescreve aprovado/revisado manualmente nem mexe em envios em curso.
+    const candidates = rows.filter((row) => row.reviewStatus !== 'approved' && row.status !== 'sending');
+    const queued = candidates.slice(0, limit);
+    const skipped = candidates.length - queued.length;
+
+    const abort = new AbortController();
+    this.bulkJobs.set(campaignId, { controller: abort, signal: abort.signal });
+    let aborted = false;
+    let generated = 0;
+    let failed = 0;
+    const queue = [...queued];
+    const results: Array<{ recipientId: string; ok: boolean; error?: string }> = [];
+
+    async function worker(this: CampaignsService) {
+      const MAX_RETRIES = 2;
+      const RETRY_DELAY_MS = 300;
+      while (queue.length > 0) {
+        if (abort.signal.aborted) {
+          aborted = true;
+          return;
+        }
+        const row = queue.shift()!;
+        let lastError: unknown;
+        let ok = false;
+        for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+          if (abort.signal.aborted) {
+            aborted = true;
+            return;
+          }
+          try {
+            await this.generateRecipientMessage(actor, campaignId, row.id, input.aiAgentId);
+            generated += 1;
+            results.push({ recipientId: row.id, ok: true });
+            ok = true;
+            break;
+          } catch (error) {
+            lastError = error;
+            if (attempt < MAX_RETRIES) {
+              await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+            }
+          }
+        }
+        if (!ok) {
+          failed += 1;
+          results.push({
+            recipientId: row.id,
+            ok: false,
+            error: lastError instanceof Error ? lastError.message : String(lastError),
+          });
+        }
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(concurrency, queued.length) }, () => worker.call(this)));
+
+    this.bulkJobs.delete(campaignId);
+    return {
+      total: candidates.length,
+      queued: queued.length,
+      generated,
+      failed,
+      skipped,
+      aborted,
+      results,
+    };
+  }
+
+  /** Cancela a regeneração em massa em andamento da campanha (best effort). */
+  async cancelBulkRecipientMessages(campaignId: string, actor?: UserDto): Promise<{ aborted: boolean }> {
+    if (actor) {
+      this.scopedCampaign(actor, campaignId);
+    }
+    const job = this.bulkJobs.get(campaignId);
+    if (!job) return { aborted: false };
+    job.controller.abort();
+    return { aborted: true };
   }
 }
