@@ -412,7 +412,7 @@ export const campaignRecipients = sqliteTable('campaign_recipients', {
   phone: text('phone').notNull(),
   chatId: text('chat_id').notNull(),
   context: text('context', { mode: 'json' }).notNull().$type<Record<string, string>>(),
-  status: text('status', { enum: ['pending', 'sending', 'sent', 'failed', 'replied', 'awaiting_review', 'rejected', 'skipped'] }).notNull().default('pending'),
+  status: text('status', { enum: ['pending', 'sending', 'sent', 'delivered', 'viewed', 'failed', 'replied', 'awaiting_review', 'rejected', 'skipped'] }).notNull().default('pending'),
   attempts: integer('attempts').notNull().default(0),
   chosenVariant: text('chosen_variant'),
   renderedMessage: text('rendered_message'),
@@ -422,12 +422,32 @@ export const campaignRecipients = sqliteTable('campaign_recipients', {
   repliedAt: text('replied_at'),
   providerMessageId: text('provider_message_id'),
   sentAt: text('sent_at'),
+  deliveredAt: text('delivered_at'),
+  viewedAt: text('viewed_at'),
   lastError: text('last_error'),
 }, (table) => [
   index('campaign_recipients_campaign_idx').on(table.campaignId),
   index('campaign_recipients_status_idx').on(table.status),
   index('campaign_recipients_phone_idx').on(table.phone),
   uniqueIndex('campaign_recipients_campaign_phone_unique').on(table.campaignId, table.phone),
+]);
+
+export const campaignEvents = sqliteTable('campaign_events', {
+  id: text('id').primaryKey(),
+  tenantId: text('tenant_id').notNull().references(() => tenants.id),
+  connectionId: text('connection_id').notNull().references(() => channelConnections.id),
+  campaignId: text('campaign_id').notNull().references(() => campaigns.id, { onDelete: 'cascade' }),
+  recipientId: text('recipient_id').references(() => campaignRecipients.id, { onDelete: 'cascade' }),
+  providerMessageId: text('provider_message_id'),
+  event: text('event', { enum: ['generated', 'sent', 'delivered', 'viewed', 'replied', 'failed', 'skipped', 'reviewed', 'rejected'] }).notNull(),
+  source: text('source', { enum: ['webhook', 'worker', 'manual'] }).notNull(),
+  occurredAt: text('occurred_at').notNull(),
+  payload: text('payload', { mode: 'json' }),
+}, (table) => [
+  index('campaign_events_campaign_idx').on(table.campaignId),
+  index('campaign_events_occurred_idx').on(table.occurredAt),
+  index('campaign_events_provider_idx').on(table.providerMessageId),
+  uniqueIndex('campaign_events_conn_provider_event_unique').on(table.connectionId, table.providerMessageId, table.event).where(sql`${table.providerMessageId} IS NOT NULL`),
 ]);
 
 export const aiAgents = sqliteTable('ai_agents', {

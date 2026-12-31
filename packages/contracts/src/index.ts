@@ -473,6 +473,61 @@ export interface ContactProfileDto {
   deals: DealDto[];
   totalCents: number;
 }
+/**
+ * Workspace de lead: agrega dados existentes do perfil do contato,
+ * campanhas/destinatários, enriquecimento e sinais, sem inventar campos.
+ * Toda informação vem de tabelas existentes (contacts, companies, deals,
+ * contactTouches, campaignRecipients, campaignEvents).
+ */
+export interface ContactWorkspaceDto {
+  contact: ContactDto;
+  profile: ContactProfileDto;
+  /** Campanhas nas quais o contato é destinatário (dados do destinatário). */
+  recipients: ContactCampaignRecipientDto[];
+  /** Eventos de campanha associados aos destinatários do contato. */
+  events: ContactCampaignEventDto[];
+  /** Sinais comerciais derivados de dados existentes (não mock). */
+  signals: ContactSignalDto[];
+  /** Estado de enriquecimento do lead (dados adicionais disponíveis). */
+  enrichment: ContactEnrichmentDto[];
+  /** Contatos associados à mesma empresa (excluindo o próprio lead). */
+  associatedContacts: ContactDto[];
+}
+
+export interface ContactCampaignRecipientDto {
+  campaignId: string;
+  campaignName: string;
+  status: CampaignRecipientDto['status'];
+  reviewStatus: CampaignRecipientDto['reviewStatus'];
+  sentAt: string | null;
+  deliveredAt: string | null;
+  viewedAt: string | null;
+  repliedAt: string | null;
+  lastError: string | null;
+}
+
+export interface ContactCampaignEventDto {
+  campaignId: string;
+  campaignName: string;
+  event: CampaignEventDto['event'];
+  occurredAt: string;
+  source: CampaignEventDto['source'];
+}
+
+export interface ContactSignalDto {
+  key: string;
+  label: string;
+  value: string | number;
+  kind: 'positive' | 'neutral' | 'negative';
+}
+
+export interface ContactEnrichmentDto {
+  source: string;
+  field: string;
+  value: string;
+  state: 'available' | 'pending' | 'unavailable';
+}
+
 
 export interface FinanceSummaryDto {
   pipelineCents: number;
@@ -763,7 +818,7 @@ export function toContractingParty(contact: ContactDto): ContractingPartyDto {
 
 export const campaignStatuses = ['generating', 'awaiting_review', 'running', 'paused', 'finished'] as const;
 export const campaignSourceTypes = ['csv', 'contacts'] as const;
-export const recipientStatuses = ['pending', 'sending', 'sent', 'failed', 'replied', 'awaiting_review', 'rejected', 'skipped'] as const;
+export const recipientStatuses = ['pending', 'sending', 'sent', 'delivered', 'viewed', 'failed', 'replied', 'awaiting_review', 'rejected', 'skipped', 'reviewed'] as const;
 export const campaignSendModes = ['template', 'ai'] as const;
 export const campaignReviewModes = ['required', 'auto'] as const;
 export const recipientReviewStatuses = ['none', 'awaiting', 'approved', 'rejected'] as const;
@@ -836,11 +891,48 @@ export interface CampaignStatsDto {
   pending: number;
   sending: number;
   sent: number;
+  delivered: number;
+  viewed: number;
   failed: number;
   replied: number;
   awaitingReview?: number;
   rejected?: number;
+  /** Mensagens já aprovadas/revisadas (reviewStatus 'approved'). */
+  reviewed?: number;
   skipped: number;
+}
+export const campaignEventSources = ['webhook', 'worker', 'manual'] as const;
+export type CampaignEventSource = (typeof campaignEventSources)[number];
+export type CampaignEvent = 'generated' | 'sent' | 'delivered' | 'viewed' | 'replied' | 'failed' | 'skipped' | 'reviewed' | 'rejected';
+export interface CampaignEventDto {
+  id: string;
+  tenantId: string;
+  connectionId: string;
+  campaignId: string;
+  recipientId: string | null;
+  providerMessageId: string | null;
+  event: CampaignEvent;
+  occurredAt: string;
+  source: CampaignEventSource;
+  payload: Record<string, unknown> | null;
+}
+
+export interface CampaignFunnelMetricsDto {
+  generationTotal: number;
+  reviewTotal: number;
+  reviewedTotal: number;
+  sentTotal: number;
+  deliveredTotal: number;
+  viewedTotal: number;
+  repliedTotal: number;
+  deliveryRate: number | null;
+  viewRate: number | null;
+  responseRate: number | null;
+}
+
+export interface CampaignFunnelQuery {
+  from?: string | null;
+  to?: string | null;
 }
 
 export interface CampaignTodayDto {
@@ -896,6 +988,8 @@ export interface CampaignRecipientDto {
   renderedMessage: string | null;
   providerMessageId: string | null;
   sentAt: string | null;
+  deliveredAt: string | null;
+  viewedAt: string | null;
   lastError: string | null;
   reviewStatus: RecipientReviewStatus;
   aiMessage: string | null;
@@ -967,6 +1061,25 @@ export const generatePendingMessagesSchema = z.object({
 export type ReviewRecipientInput = z.infer<typeof reviewRecipientSchema>;
 export type GenerateRecipientMessageInput = z.infer<typeof generateRecipientMessageSchema>;
 export type GeneratePendingMessagesInput = z.infer<typeof generatePendingMessagesSchema>;
+export type CampaignBulkScope = 'all' | 'pending';
+
+export const generateBulkMessagesSchema = z.object({
+  scope: z.enum(['all', 'pending']),
+  aiAgentId: z.string().min(1).optional(),
+  limit: z.coerce.number().int().min(1).max(200).optional().default(200),
+  concurrency: z.coerce.number().int().min(1).max(8).optional().default(4),
+});
+export type GenerateBulkMessagesInput = z.infer<typeof generateBulkMessagesSchema>;
+
+export interface GenerateBulkMessagesResult {
+  total: number;
+  queued: number;
+  generated: number;
+  failed: number;
+  skipped: number;
+  aborted: boolean;
+  results: Array<{ recipientId: string; ok: boolean; error?: string | null }>;
+}
 const campaignTimezoneSchema = z.string().trim().min(1).max(80).default('America/Sao_Paulo');
 
 /** Booleano enviado como boolean (JSON) ou string (multipart/FormData). */

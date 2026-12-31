@@ -331,7 +331,7 @@ CREATE TABLE IF NOT EXISTS campaign_recipients (
   phone TEXT NOT NULL,
   chat_id TEXT NOT NULL,
   context TEXT NOT NULL,
-  status TEXT NOT NULL CHECK(status IN ('pending', 'sending', 'sent', 'failed', 'replied', 'awaiting_review', 'rejected', 'skipped')) DEFAULT 'pending',
+  status TEXT NOT NULL CHECK(status IN ('pending', 'sending', 'sent', 'delivered', 'viewed', 'failed', 'replied', 'awaiting_review', 'rejected', 'skipped')) DEFAULT 'pending',
   attempts INTEGER NOT NULL DEFAULT 0,
   chosen_variant TEXT,
   rendered_message TEXT,
@@ -341,8 +341,26 @@ CREATE TABLE IF NOT EXISTS campaign_recipients (
   replied_at TEXT,
   provider_message_id TEXT,
   sent_at TEXT,
+  delivered_at TEXT,
+  viewed_at TEXT,
   last_error TEXT
 );
+CREATE TABLE IF NOT EXISTS campaign_events (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL REFERENCES tenants(id),
+  connection_id TEXT NOT NULL REFERENCES channel_connections(id),
+  campaign_id TEXT NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+  recipient_id TEXT REFERENCES campaign_recipients(id) ON DELETE CASCADE,
+  provider_message_id TEXT,
+  event TEXT NOT NULL CHECK(event IN ('generated', 'sent', 'delivered', 'viewed', 'replied', 'failed', 'skipped', 'reviewed', 'rejected')),
+  source TEXT NOT NULL CHECK(source IN ('webhook', 'worker', 'manual')),
+  occurred_at TEXT NOT NULL,
+  payload TEXT
+);
+CREATE INDEX IF NOT EXISTS campaign_events_campaign_idx ON campaign_events(campaign_id);
+CREATE INDEX IF NOT EXISTS campaign_events_occurred_idx ON campaign_events(occurred_at);
+CREATE INDEX IF NOT EXISTS campaign_events_provider_idx ON campaign_events(provider_message_id);
+CREATE UNIQUE INDEX IF NOT EXISTS campaign_events_conn_provider_event_unique ON campaign_events(connection_id, provider_message_id, event) WHERE provider_message_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS campaign_recipients_campaign_idx ON campaign_recipients(campaign_id);
 CREATE INDEX IF NOT EXISTS campaign_recipients_status_idx ON campaign_recipients(status);
 CREATE INDEX IF NOT EXISTS campaign_recipients_phone_idx ON campaign_recipients(phone);
@@ -463,7 +481,7 @@ CREATE TABLE IF NOT EXISTS ai_llm_calls (
 CREATE INDEX IF NOT EXISTS ai_llm_calls_run_idx ON ai_llm_calls(run_id);
 CREATE INDEX IF NOT EXISTS ai_llm_calls_tenant_created_idx ON ai_llm_calls(tenant_id, created_at);
 CREATE INDEX IF NOT EXISTS ai_llm_calls_created_idx ON ai_llm_calls(created_at);
-PRAGMA user_version = 11;
+PRAGMA user_version = 12;
 `;
 
 const columnMigrations = [
@@ -513,6 +531,8 @@ const columnMigrations = [
   ['campaigns', 'window_start_hour', "ALTER TABLE campaigns ADD COLUMN window_start_hour INTEGER"],
   ['campaigns', 'window_end_hour', "ALTER TABLE campaigns ADD COLUMN window_end_hour INTEGER"],
   ['campaign_recipients', 'replied_at', "ALTER TABLE campaign_recipients ADD COLUMN replied_at TEXT"],
+  ['campaign_recipients', 'delivered_at', "ALTER TABLE campaign_recipients ADD COLUMN delivered_at TEXT"],
+  ['campaign_recipients', 'viewed_at', "ALTER TABLE campaign_recipients ADD COLUMN viewed_at TEXT"],
   ['campaigns', 'skip_landlines', "ALTER TABLE campaigns ADD COLUMN skip_landlines INTEGER NOT NULL DEFAULT 0"],
   ['campaigns', 'skip_already_messaged', "ALTER TABLE campaigns ADD COLUMN skip_already_messaged INTEGER NOT NULL DEFAULT 0"],
   ['campaign_recipients', 'review_status', "ALTER TABLE campaign_recipients ADD COLUMN review_status TEXT NOT NULL DEFAULT 'none'"],
@@ -520,6 +540,7 @@ const columnMigrations = [
   ['campaign_recipients', 'reviewed_at', "ALTER TABLE campaign_recipients ADD COLUMN reviewed_at TEXT"],
   ['ai_agents', 'max_deal_value_cents', "ALTER TABLE ai_agents ADD COLUMN max_deal_value_cents INTEGER NOT NULL DEFAULT 0"],
   ['webhook_deliveries', 'provider_message_id', "ALTER TABLE webhook_deliveries ADD COLUMN provider_message_id TEXT"],
+  ['campaign_events', 'tenant_id', "ALTER TABLE campaign_events ADD COLUMN tenant_id TEXT NOT NULL DEFAULT '' REFERENCES tenants(id)"],
 ] as const;
 
 // Garante que o CHECK constraint de campaigns inclua 'awaiting_review' em bancos existentes criados anteriormente
@@ -557,7 +578,8 @@ export function runCampaignStatusMigration(db: AppDatabase) {
           created_at TEXT NOT NULL,
           updated_at TEXT NOT NULL
         );
-        INSERT INTO campaigns SELECT * FROM campaigns_temp;
+        INSERT INTO campaigns (id, tenant_id, team_id, owner_id, connection_id, name, status, source_type, daily_limit, timezone, message_variants, ai_agent_id, reply_ai_agent_id, send_mode, review_mode, ai_briefing, starts_at, window_start_hour, window_end_hour, blocked_until, skip_landlines, skip_already_messaged, created_at, updated_at)
+        SELECT id, tenant_id, team_id, owner_id, connection_id, name, status, source_type, daily_limit, timezone, message_variants, ai_agent_id, reply_ai_agent_id, send_mode, review_mode, ai_briefing, starts_at, window_start_hour, window_end_hour, blocked_until, skip_landlines, skip_already_messaged, created_at, updated_at FROM campaigns_temp;
         DROP TABLE campaigns_temp;
         PRAGMA foreign_keys=ON;
       `);
@@ -717,10 +739,35 @@ export function migrateDatabase(db: AppDatabase): void {
       db.$client.exec('CREATE UNIQUE INDEX IF NOT EXISTS companies_tenant_document_unique ON companies(tenant_id, document_type, cnpj, cpf)');
     }
     runCampaignStatusMigration(db);
+    // campaign_events: aceitar 'generated' (geração de mensagens) em bancos antigos.
+    const eventsSql = (db.$client.prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'campaign_events'`).get() as { sql?: string } | undefined)?.sql ?? '';
+    if (eventsSql && !eventsSql.includes("'generated'")) {
+      db.$client.exec(`DROP TABLE IF EXISTS campaign_events_new`);
+      db.$client.exec(`CREATE TABLE campaign_events_new (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL REFERENCES tenants(id),
+        connection_id TEXT NOT NULL REFERENCES channel_connections(id),
+        campaign_id TEXT NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+        recipient_id TEXT REFERENCES campaign_recipients(id) ON DELETE CASCADE,
+        provider_message_id TEXT,
+        event TEXT NOT NULL CHECK(event IN ('generated', 'sent', 'delivered', 'viewed', 'replied', 'failed', 'skipped', 'reviewed', 'rejected')),
+        source TEXT NOT NULL CHECK(source IN ('webhook', 'worker', 'manual')),
+        occurred_at TEXT NOT NULL,
+        payload TEXT
+      )`);
+      db.$client.exec(`INSERT INTO campaign_events_new (id, tenant_id, connection_id, campaign_id, recipient_id, provider_message_id, event, source, occurred_at, payload)
+        SELECT id, tenant_id, connection_id, campaign_id, recipient_id, provider_message_id, event, source, occurred_at, payload FROM campaign_events`);
+      db.$client.exec(`DROP TABLE campaign_events`);
+      db.$client.exec(`ALTER TABLE campaign_events_new RENAME TO campaign_events`);
+      db.$client.exec(`CREATE INDEX IF NOT EXISTS campaign_events_campaign_idx ON campaign_events(campaign_id)`);
+      db.$client.exec(`CREATE INDEX IF NOT EXISTS campaign_events_occurred_idx ON campaign_events(occurred_at)`);
+      db.$client.exec(`CREATE INDEX IF NOT EXISTS campaign_events_provider_idx ON campaign_events(provider_message_id)`);
+      db.$client.exec(`CREATE UNIQUE INDEX IF NOT EXISTS campaign_events_conn_provider_event_unique ON campaign_events(connection_id, provider_message_id, event) WHERE provider_message_id IS NOT NULL`);
+    }
     // campaign_recipients: aceitar novos status no CHECK quando o DDL antigo não os tem.
     const recipientsSql = (db.$client.prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'campaign_recipients'`).get() as { sql?: string } | undefined)?.sql ?? '';
-    if (!recipientsSql.includes("'skipped'")) {
-      const recipientsCols = ['id', 'campaign_id', 'contact_id', 'phone', 'chat_id', 'context', 'status', 'attempts', 'chosen_variant', 'rendered_message', 'review_status', 'ai_message', 'reviewed_at', 'replied_at', 'provider_message_id', 'sent_at', 'last_error'];
+    if (!recipientsSql.includes("'viewed'")) {
+      const recipientsCols = ['id', 'campaign_id', 'contact_id', 'phone', 'chat_id', 'context', 'status', 'attempts', 'chosen_variant', 'rendered_message', 'review_status', 'ai_message', 'reviewed_at', 'replied_at', 'provider_message_id', 'sent_at', 'delivered_at', 'viewed_at', 'last_error'];
       relaxNotNull(db, 'campaign_recipients', `CREATE TABLE campaign_recipients_new (
         id TEXT PRIMARY KEY,
         campaign_id TEXT NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
@@ -728,7 +775,7 @@ export function migrateDatabase(db: AppDatabase): void {
         phone TEXT NOT NULL,
         chat_id TEXT NOT NULL,
         context TEXT NOT NULL,
-        status TEXT NOT NULL CHECK(status IN ('pending', 'sending', 'sent', 'failed', 'replied', 'awaiting_review', 'rejected', 'skipped')) DEFAULT 'pending',
+        status TEXT NOT NULL CHECK(status IN ('pending', 'sending', 'sent', 'delivered', 'viewed', 'failed', 'replied', 'awaiting_review', 'rejected', 'skipped')) DEFAULT 'pending',
         attempts INTEGER NOT NULL DEFAULT 0,
         chosen_variant TEXT,
         rendered_message TEXT,
@@ -738,12 +785,20 @@ export function migrateDatabase(db: AppDatabase): void {
         replied_at TEXT,
         provider_message_id TEXT,
         sent_at TEXT,
+        delivered_at TEXT,
+        viewed_at TEXT,
         last_error TEXT
       )`, recipientsCols);
       db.$client.exec('CREATE INDEX IF NOT EXISTS campaign_recipients_campaign_idx ON campaign_recipients(campaign_id)');
       db.$client.exec('CREATE INDEX IF NOT EXISTS campaign_recipients_status_idx ON campaign_recipients(status)');
       db.$client.exec('CREATE INDEX IF NOT EXISTS campaign_recipients_phone_idx ON campaign_recipients(phone)');
       db.$client.exec('CREATE UNIQUE INDEX IF NOT EXISTS campaign_recipients_campaign_phone_unique ON campaign_recipients(campaign_id, phone)');
+    }
+    // Adiciona colunas de carimbo a DBs que já têm o CHECK atualizado mas não as colunas.
+    for (const [table, column] of [['campaign_recipients', 'delivered_at'], ['campaign_recipients', 'viewed_at']]) {
+      const columns = db.$client.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>;
+      const justAdded = !columns.some((row) => row.name === column);
+      if (justAdded) db.$client.exec(`ALTER TABLE ${table} ADD COLUMN ${column} TEXT`);
     }
     db.$client.exec('COMMIT');
   } catch (error) {
