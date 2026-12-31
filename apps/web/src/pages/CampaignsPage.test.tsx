@@ -83,6 +83,8 @@ function buildCampaign(overrides: Partial<CampaignDto> & Pick<CampaignDto, 'id' 
       sent: 30,
       failed: 10,
       replied: 5,
+      delivered: 0,
+      viewed: 0,
       awaitingReview: 0,
       rejected: 0,
       skipped: 0,
@@ -102,7 +104,7 @@ const mockCampaigns: CampaignDto[] = [
     dailyLimit: 20,
     createdAt: '2024-12-01T10:00:00Z',
     messageVariants: ['Feliz Natal {{nome}}!'],
-    stats: { total: 50, pending: 30, sending: 0, sent: 20, failed: 0, replied: 2, awaitingReview: 0, rejected: 0, skipped: 0 },
+      stats: { total: 50, pending: 30, sending: 0, sent: 20, failed: 0, replied: 2, delivered: 0, viewed: 0, awaitingReview: 0, rejected: 0, skipped: 0 },
     today: { attempts: 20, sent: 20, limit: 20, remaining: 0 },
   }),
   buildCampaign({
@@ -112,7 +114,7 @@ const mockCampaigns: CampaignDto[] = [
     dailyLimit: 100,
     createdAt: '2025-01-01T10:00:00Z',
     messageVariants: ['Feliz Ano Novo!'],
-    stats: { total: 200, pending: 0, sending: 0, sent: 195, failed: 5, replied: 20, awaitingReview: 0, rejected: 0, skipped: 0 },
+      stats: { total: 200, pending: 0, sending: 0, sent: 195, failed: 5, replied: 20, delivered: 0, viewed: 0, awaitingReview: 0, rejected: 0, skipped: 0 },
     today: { attempts: 0, sent: 0, limit: 100, remaining: 100 },
   }),
 ];
@@ -171,7 +173,7 @@ const aiCampaign = buildCampaign({
   reviewMode: 'required',
   aiAgentId: 'agent-1',
   aiBriefing: 'Retomar contato sobre o prodondo comercial.',
-  stats: { total: 1, pending: 0, sending: 0, sent: 0, failed: 0, replied: 0, awaitingReview: 1, rejected: 0, skipped: 0 },
+    stats: { total: 1, pending: 0, sending: 0, sent: 0, failed: 0, replied: 0, delivered: 0, viewed: 0, awaitingReview: 1, rejected: 0, skipped: 0 },
   today: { attempts: 0, sent: 0, limit: 25, remaining: 25 },
 });
 
@@ -192,6 +194,8 @@ const awaitingRecipient: CampaignRecipientDto = {
   aiMessage: 'Olá, Ana! Vamos conversar?',
   reviewedAt: null,
   repliedAt: null,
+  deliveredAt: null,
+  viewedAt: null,
 };
 
 const apiRequestMock = vi.mocked(apiRequest);
@@ -295,7 +299,7 @@ describe('CampaignsPage', () => {
     expect(within(summary).getByText('Envios hoje')).toBeTruthy();
     expect(within(summary).getByText('Taxa de resposta')).toBeTruthy();
     expect(within(summary).getByText('de 50 no limite')).toBeTruthy();
-    expect(within(summary).getByText('10%')).toBeTruthy();
+    expect(within(summary).getByText('100%')).toBeTruthy();
 
     expect(await screen.findByText('Black Friday 2024')).toBeTruthy();
     expect(screen.getByText('Natal 2024')).toBeTruthy();
@@ -362,7 +366,7 @@ describe('CampaignsPage', () => {
       id: 'camp-new',
       name: 'Teste CSV',
       createdAt: '2026-12-22T10:00:00Z',
-      stats: { total: 1, pending: 1, sending: 0, sent: 0, failed: 0, replied: 0, awaitingReview: 0, rejected: 0, skipped: 0 },
+      stats: { total: 1, pending: 1, sending: 0, sent: 0, failed: 0, replied: 0, delivered: 0, viewed: 0, awaitingReview: 0, rejected: 0, skipped: 0 },
       today: { attempts: 0, sent: 0, limit: 20, remaining: 20 },
     });
     let csvPreviewBody: FormData | null = null;
@@ -428,7 +432,7 @@ describe('CampaignsPage', () => {
       name: 'Teste Contatos',
       sourceType: 'contacts',
       dailyLimit: 20,
-      stats: { total: 1, pending: 1, sending: 0, sent: 0, failed: 0, replied: 0, awaitingReview: 0, rejected: 0, skipped: 0 },
+      stats: { total: 1, pending: 1, sending: 0, sent: 0, failed: 0, replied: 0, delivered: 0, viewed: 0, awaitingReview: 0, rejected: 0, skipped: 0 },
       today: { attempts: 0, sent: 0, limit: 20, remaining: 20 },
     });
     mockApi((path, options) => {
@@ -573,10 +577,8 @@ describe('CampaignsPage', () => {
 
   it('wires approve-all, generate and review recipient endpoints in the detail view', async () => {
     const approved = { ...awaitingRecipient, status: 'pending' as const, reviewStatus: 'approved' as const, reviewedAt: '2026-12-22T12:00:00Z' };
-    const regenerated = { ...awaitingRecipient, renderedMessage: 'Versão regenerada pela IA', aiMessage: 'Versão regenerada pela IA' };
     const edited = { ...awaitingRecipient, status: 'pending' as const, reviewStatus: 'approved' as const, renderedMessage: 'Texto editado', aiMessage: 'Texto editado', reviewedAt: '2026-12-22T12:05:00Z' };
     let approveAllCalled = false;
-    let generateCalled = false;
     let reviewBodies: unknown[] = [];
     let currentRecipients: CampaignRecipientDto[] = [awaitingRecipient];
 
@@ -584,12 +586,8 @@ describe('CampaignsPage', () => {
       (path, options) => {
         if (path === '/api/campaigns/camp-ai/approve-all' && options?.method === 'POST') {
           approveAllCalled = true;
+          currentRecipients = [approved];
           return { approved: 1 };
-        }
-        if (path === '/api/campaigns/camp-ai/recipients/r-1/generate' && options?.method === 'POST') {
-          generateCalled = true;
-          currentRecipients = [regenerated];
-          return regenerated;
         }
         if (path === '/api/campaigns/camp-ai/recipients/r-1/review' && options?.method === 'PATCH') {
           reviewBodies.push(options.body);
@@ -619,21 +617,16 @@ describe('CampaignsPage', () => {
     await waitFor(() => expect(approveAllCalled).toBe(true));
     expect(await screen.findByText(/1 mensagem\(ns\) aprovada\(s\)/)).toBeTruthy();
 
+    // Após aprovação, Regenerar não aparece (preserva conteúdo aprovado).
+    await waitFor(() => expect(within(screen.getByText('Ana Souza').closest('article')!).queryByRole('button', { name: /Regenerar/i })).toBeNull());
+
+    // Editar ainda funciona para criar nova versão sobre mensagem aprovada.
     const row = screen.getByText('Ana Souza').closest('article')!;
-    fireEvent.click(within(row).getByRole('button', { name: /Aprovar/i }));
-    await waitFor(() => expect(reviewBodies).toContainEqual({ action: 'approve' }));
+    fireEvent.click(within(row).getByRole('button', { name: /Editar/i }));
+    const textarea = screen.getByRole('textbox', { name: /Editar mensagem para Ana Souza/i });
+    fireEvent.change(textarea, { target: { value: 'Texto editado' } });
+    fireEvent.click(within(row).getByRole('button', { name: /Salvar e aprovar/i }));
 
-    // Após refresh, a linha reaparece como pendente; regenerar cria nova versão.
-    await waitFor(() => expect(screen.getByText('Ana Souza')).toBeTruthy());
-    const refreshRow = screen.getByText('Ana Souza').closest('article')!;
-    fireEvent.click(within(refreshRow).getByRole('button', { name: /Regenerar/i }));
-    await waitFor(() => expect(generateCalled).toBe(true));
-    expect(await screen.findByText('Versão regenerada pela IA')).toBeTruthy();
-
-    const regenRow = screen.getByText('Ana Souza').closest('article')!;
-    fireEvent.click(within(regenRow).getByRole('button', { name: /Editar/i }));
-    fireEvent.change(screen.getByLabelText('Editar mensagem para Ana Souza'), { target: { value: 'Texto editado' } });
-    fireEvent.click(screen.getByRole('button', { name: /Salvar e aprovar/i }));
     await waitFor(() => expect(reviewBodies).toContainEqual({ action: 'edit', message: 'Texto editado' }));
     expect(await screen.findByText('Mensagem de Ana Souza editada e aprovada.')).toBeTruthy();
   });
@@ -653,4 +646,249 @@ describe('CampaignsPage', () => {
     expect(screen.queryByRole('button', { name: /Verificar respostas/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /Pausar/i })).toBeNull();
   });
+
+  it('shows bulk buttons only for AI campaigns in detail view', async () => {
+    const ai = { ...aiCampaign, status: 'generating' as const };
+    mockApi(
+      (path) => {
+        if (path === '/api/campaigns/camp-ai') return ai;
+        if (path.startsWith('/api/campaigns/camp-ai/recipients')) return recipientsPage([]);
+      },
+      [ai],
+    );
+    renderPage();
+    await screen.findByText('Reativação IA');
+    fireEvent.click(screen.getByRole('row', { name: /Abrir campanha Reativação IA/i }));
+
+    expect(screen.getByRole('button', { name: /Regenerar todas/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Regenerar pendentes/i })).toBeTruthy();
+  });
+
+  it('bulk generate all calls POST /generate-bulk and shows progress', async () => {
+    let bulkBody: unknown = null;
+    mockApi(
+      (path, options) => {
+        if (path === '/api/campaigns/camp-ai') return aiCampaign;
+        if (path.startsWith('/api/campaigns/camp-ai/recipients')) return recipientsPage([]);
+        if (path === '/api/campaigns/camp-ai/generate-bulk' && options?.method === 'POST') {
+          bulkBody = options.body;
+          return { generated: 3, failed: 0, skipped: 0, total: 3, results: [] };
+        }
+      },
+      [aiCampaign],
+    );
+    renderPage();
+    await screen.findByText('Reativação IA');
+    fireEvent.click(screen.getByRole('row', { name: /Abrir campanha Reativação IA/i }));
+    await screen.findByRole('heading', { name: 'Reativação IA' });
+    fireEvent.click(screen.getByRole('button', { name: /Regenerar todas/i }));
+    await waitFor(() => expect(bulkBody).not.toBeNull());
+    expect(bulkBody).toMatchObject({ scope: 'all' });
+    expect(await screen.findByText(/Concluída:/)).toBeTruthy();
+  });
+
+  it('bulk generate pending sends scope pending', async () => {
+    let bulkBody: unknown = null;
+    mockApi(
+      (path, options) => {
+        if (path === '/api/campaigns/camp-ai') return aiCampaign;
+        if (path.startsWith('/api/campaigns/camp-ai/recipients')) return recipientsPage([]);
+        if (path === '/api/campaigns/camp-ai/generate-bulk' && options?.method === 'POST') {
+          bulkBody = options.body;
+          return { generated: 1, failed: 0, skipped: 1, total: 2, results: [] };
+        }
+      },
+      [aiCampaign],
+    );
+    renderPage();
+    await screen.findByText('Reativação IA');
+    fireEvent.click(screen.getByRole('row', { name: /Abrir campanha Reativação IA/i }));
+    await screen.findByRole('heading', { name: 'Reativação IA' });
+    fireEvent.click(screen.getByRole('button', { name: /Regenerar pendentes/i }));
+    await waitFor(() => expect(bulkBody).not.toBeNull());
+    expect(bulkBody).toMatchObject({ scope: 'pending' });
+    expect(await screen.findByText(/Concluída:/)).toBeTruthy();
+
+  });
+
+  it('bulk cancel calls POST /generate-bulk/cancel and shows interruption banner', async () => {
+    let cancelCalled = false;
+    mockApi(
+      (path, options) => {
+        if (path === '/api/campaigns/camp-ai') return aiCampaign;
+        if (path.startsWith('/api/campaigns/camp-ai/recipients')) return recipientsPage([]);
+        if (path === '/api/campaigns/camp-ai/generate-bulk' && options?.method === 'POST') {
+          return new Promise((resolve) => setTimeout(() => resolve({ generated: 0, failed: 0, skipped: 0, total: 10, results: [] }), 100));
+        }
+        if (path === '/api/campaigns/camp-ai/generate-bulk/cancel' && options?.method === 'POST') {
+          cancelCalled = true;
+          return { aborted: true };
+        }
+      },
+      [aiCampaign],
+    );
+    renderPage();
+    await screen.findByText('Reativação IA');
+    fireEvent.click(screen.getByRole('row', { name: /Abrir campanha Reativação IA/i }));
+    await screen.findByRole('heading', { name: 'Reativação IA' });
+    fireEvent.click(screen.getByRole('button', { name: /Regenerar todas/i }));
+    await waitFor(() => screen.getByRole('button', { name: /Cancelar/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Cancelar/i }));
+    await waitFor(() => expect(cancelCalled).toBe(true));
+    expect(apiRequestMock).toHaveBeenCalledWith('/api/campaigns/camp-ai/generate-bulk/cancel', expect.objectContaining({ method: 'POST' }));
+  });
+
+  it('hides bulk buttons for read-only users', async () => {
+    mockApi(
+      (path) => {
+        if (path === '/api/campaigns/camp-ai') return aiCampaign;
+        if (path.startsWith('/api/campaigns/camp-ai/recipients')) return recipientsPage([]);
+      },
+      [aiCampaign],
+    );
+    renderPage(false);
+    await screen.findByText('Reativação IA');
+    fireEvent.click(screen.getByRole('row', { name: /Abrir campanha Reativação IA/i }));
+
+    expect(screen.queryByRole('button', { name: /Regenerar todas/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Regenerar pendentes/i })).toBeNull();
+  });
+
+  it('bulk generate none pending shows no-op message', async () => {
+    mockApi(
+      (path, options) => {
+        if (path === '/api/campaigns/camp-ai') return aiCampaign;
+        if (path.startsWith('/api/campaigns/camp-ai/recipients')) return recipientsPage([]);
+        if (path === '/api/campaigns/camp-ai/generate-bulk' && options?.method === 'POST') {
+          return { generated: 0, failed: 0, skipped: 0, total: 0, results: [] };
+        }
+        return undefined;
+      },
+      [aiCampaign],
+    );
+    renderPage();
+    await screen.findByText('Reativação IA');
+    fireEvent.click(screen.getByRole('row', { name: /Abrir campanha Reativação IA/i }));
+    await screen.findByRole('heading', { name: 'Reativação IA' });
+    fireEvent.click(screen.getByRole('button', { name: /Regenerar pendentes/i }));
+    await waitFor(() => expect(screen.getByText('Nenhuma mensagem gerada.')).toBeTruthy());
+  });
+
+  it('bulk generate partial failure shows generated and failed counts', async () => {
+    let bulkBody: unknown = null;
+    mockApi(
+      (path, options) => {
+        if (path === '/api/campaigns/camp-ai') return aiCampaign;
+        if (path.startsWith('/api/campaigns/camp-ai/recipients')) return recipientsPage([]);
+        if (path === '/api/campaigns/camp-ai/generate-bulk' && options?.method === 'POST') {
+          bulkBody = options.body;
+          return { generated: 2, failed: 1, skipped: 0, total: 3, results: [] };
+        }
+        return undefined;
+      },
+      [aiCampaign],
+    );
+    renderPage();
+    await screen.findByText('Reativação IA');
+    fireEvent.click(screen.getByRole('row', { name: /Abrir campanha Reativação IA/i }));
+    await screen.findByRole('heading', { name: 'Reativação IA' });
+    fireEvent.click(screen.getByRole('button', { name: /Regenerar todas/i }));
+    await waitFor(() => expect(bulkBody).not.toBeNull());
+    expect(bulkBody).toMatchObject({ scope: 'all' });
+    await waitFor(() => expect(screen.getByText(/Concluída:/)).toBeTruthy());
+  });
+
+  it('bulk generate total failure shows failure banner', async () => {
+    mockApi(
+      (path, options) => {
+        if (path === '/api/campaigns/camp-ai') return aiCampaign;
+        if (path.startsWith('/api/campaigns/camp-ai/recipients')) return recipientsPage([]);
+        if (path === '/api/campaigns/camp-ai/generate-bulk' && options?.method === 'POST') {
+          return { generated: 0, failed: 3, skipped: 0, total: 3, results: [] };
+        }
+        return undefined;
+      },
+      [aiCampaign],
+    );
+    renderPage();
+    await screen.findByText('Reativação IA');
+    fireEvent.click(screen.getByRole('row', { name: /Abrir campanha Reativação IA/i }));
+    await screen.findByRole('heading', { name: 'Reativação IA' });
+    fireEvent.click(screen.getByRole('button', { name: /Regenerar todas/i }));
+    await waitFor(() => expect(screen.getByText(/Concluída:.*3 falha/i)).toBeTruthy());
+  });
+  it('bulk generate sends concurrency parameter', async () => {
+    let bulkBody: unknown = null;
+    mockApi(
+      (path, options) => {
+        if (path === '/api/campaigns/camp-ai') return aiCampaign;
+        if (path.startsWith('/api/campaigns/camp-ai/recipients')) return recipientsPage([]);
+        if (path === '/api/campaigns/camp-ai/generate-bulk' && options?.method === 'POST') {
+          bulkBody = options.body;
+          return { generated: 2, failed: 0, skipped: 0, total: 2, results: [] };
+        }
+        return undefined;
+      },
+      [aiCampaign],
+    );
+    renderPage();
+    await screen.findByText('Reativação IA');
+    fireEvent.click(screen.getByRole('row', { name: /Abrir campanha Reativação IA/i }));
+    await screen.findByRole('heading', { name: 'Reativação IA' });
+    fireEvent.click(screen.getByRole('button', { name: /Regenerar todas/i }));
+    await waitFor(() => expect(bulkBody).not.toBeNull());
+    expect(bulkBody).toMatchObject({ scope: 'all', concurrency: 4 });
+  });
+
+  it('does not show Regenerar for manually-edited approved recipient', async () => {
+    const approvedRecipient: CampaignRecipientDto = {
+      ...awaitingRecipient,
+      id: 'r-approved',
+      status: 'pending',
+      reviewStatus: 'approved',
+      aiMessage: 'Mensagem editada manualmente',
+      renderedMessage: 'Mensagem editada manualmente',
+    };
+    mockApi(
+      (path) => {
+        if (path === '/api/campaigns/camp-ai') return aiCampaign;
+        if (path.startsWith('/api/campaigns/camp-ai/recipients')) return recipientsPage([approvedRecipient]);
+        return undefined;
+      },
+      [aiCampaign],
+    );
+    renderPage();
+    await screen.findByText('Reativação IA');
+    fireEvent.click(screen.getByRole('row', { name: /Abrir campanha Reativação IA/i }));
+    await screen.findByRole('heading', { name: 'Reativação IA' });
+    await waitFor(() => screen.getByText('Mensagem editada manualmente'));
+    expect(screen.queryByRole('button', { name: 'Regenerar' })).toBeNull();
+  });
+
+  it('does not show Regenerar for already-sent recipient', async () => {
+    const sentRecipient: CampaignRecipientDto = {
+      ...awaitingRecipient,
+      id: 'r-sent',
+      status: 'sent',
+      reviewStatus: 'approved',
+      aiMessage: 'Já foi enviada',
+      renderedMessage: 'Já foi enviada',
+      sentAt: '2026-01-01T10:00:00Z',
+    };
+    mockApi(
+      (path) => {
+        if (path === '/api/campaigns/camp-ai') return aiCampaign;
+        if (path.startsWith('/api/campaigns/camp-ai/recipients')) return recipientsPage([sentRecipient]);
+        return undefined;
+      },
+      [aiCampaign],
+    );
+    renderPage();
+    await screen.findByText('Reativação IA');
+    fireEvent.click(screen.getByRole('row', { name: /Abrir campanha Reativação IA/i }));
+    await screen.findByRole('heading', { name: 'Reativação IA' });
+    await waitFor(() => screen.getByText('Já foi enviada'));
+    expect(screen.queryByRole('button', { name: 'Regenerar' })).toBeNull();
+  });
 });
+

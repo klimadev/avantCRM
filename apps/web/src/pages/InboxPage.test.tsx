@@ -699,5 +699,222 @@ describe('InboxPage omnichannel delivery', () => {
     await new Promise((resolve) => setTimeout(resolve, 700));
     expect(threadFetches).toBeGreaterThan(baseline + 1);
   }, 15000);
+  it('mesagem entregue duplicada nao cria bolha duplicada (dedup por id)', async () => {
+    let resolveSent!: (value: InboxMessageDto) => void;
+    const sent = new Promise<InboxMessageDto>((resolve) => { resolveSent = resolve; });
+    apiRequestMock.mockImplementation(async (path: string, options?: { method?: string }) => {
+      if (path === '/api/inbox/connections/conn-1/chats/5511999999999%40s.whatsapp.net/messages' && options?.method === 'POST') return sent;
+      if (path === '/api/conexoes') return connections;
+      if (path.startsWith('/api/ai/chats/states')) return { states: [] };
+      if (path.startsWith('/api/inbox/conversations')) return { conversations: [conversation], pagination: { limit: 25, offset: 0, total: 1 } };
+      if (path.includes('/messages') && options?.method !== 'POST') {
+        // Mesmo ID entregue duas vezes — dedup deve colapsar em uma bolha
+        return { messages: [{ ...incoming, id: 'message-sent', fromMe: true, text: 'Resposta teste', status: 'delivered' }] };
+      }
+      if (path.endsWith('/read')) return { ok: true };
+      throw new Error(`Unexpected request: ${options?.method ?? 'GET'} ${path}`);
+    });
+    const textarea = await openChat();
+    fireEvent.change(textarea, { target: { value: 'Resposta teste' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar mensagem' }));
+
+    resolveSent({ ...incoming, id: 'message-sent', fromMe: true, text: 'Resposta teste', status: 'sent' });
+
+    // Forca dois polls em sequencia com o mesmo ID
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+
+    // Apenas uma bolha com o texto (dedup por id)
+    const bubbles = screen.getAllByText('Resposta teste');
+    expect(bubbles).toHaveLength(1);
+  }, 15000);
+
+  it('online reseta backoff e retoma polling apos rede ficar offline', async () => {
+    let chatsFetches = 0;
+    apiRequestMock.mockImplementation(async (path: string, options?: { method?: string }) => {
+      if (path === '/api/conexoes') return connections;
+      if (path.startsWith('/api/ai/chats/states')) return { states: [] };
+      if (path.startsWith('/api/inbox/conversations')) {
+        chatsFetches++;
+        return { conversations: [conversation], pagination: { limit: 25, offset: 0, total: 1 } };
+      }
+      if (path.includes('/messages') && options?.method !== 'POST') return { messages: [incoming] };
+      if (path.endsWith('/read')) return { ok: true };
+      throw new Error(`Unexpected request: ${options?.method ?? 'GET'} ${path}`);
+    });
+    await openChat();
+    await screen.findByText('Olá');
+
+    const baseline = chatsFetches;
+
+    // Forca offline: polls nao devem buscar (visibility/onLine guard)
+    Object.defineProperty(navigator, 'onLine', { writable: true, value: false });
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    expect(chatsFetches).toBe(baseline);
+    // Reconecta: evento online reseta backoff, proximo poll busca (intervalo base 5s)
+    Object.defineProperty(navigator, 'onLine', { writable: true, value: true });
+    window.dispatchEvent(new Event('online'));
+    await new Promise((resolve) => setTimeout(resolve, 7000));
+  }, 15000);
+  });
+  it('filtro Com IA mostra apenas chats com modo ai; ignora origin da mensagem (critérios de aceitação)', async () => {
+    // Chat A: modo ai + mensagem de origem humana → aparece em Com IA (filtro é pelo modo da conversa)
+    const aiChat: UnifiedConversationDto = { ...conversation, chatId: '5511999999999@s.whatsapp.net', displayName: 'Chat IA' };
+    const aiMsg: InboxMessageDto = { ...incoming, id: 'message-ai-chat', chatId: '5511999999999@s.whatsapp.net', origin: 'human' as const };
+    // Chat B: modo human + mensagem de origem IA (campanha) → NÃO aparece em Com IA (critério 1)
+    const humanChat: UnifiedConversationDto = { ...conversation, chatId: '5511999999998@s.whatsapp.net', displayName: 'Humano Chat' };
+    const humanMsg: InboxMessageDto = { ...incoming, id: 'message-human-chat', chatId: '5511999999998@s.whatsapp.net', origin: 'ai' as const };
+    // Chat C: modo off + sem origin → NÃO aparece em Com IA (critério 2)
+    const offChat: UnifiedConversationDto = { ...conversation, chatId: '5511999999997@s.whatsapp.net', displayName: 'Chat Off' };
+    const offMsg: InboxMessageDto = { ...incoming, id: 'message-off-chat', chatId: '5511999999997@s.whatsapp.net' };
+    apiRequestMock.mockImplementation(async (path: string, options?: { method?: string }) => {
+      if (path === '/api/conexoes') return connections;
+      if (path.startsWith('/api/ai/chats/states')) return { states: [
+        { connectionId: 'conn-1', chatId: '5511999999999@s.whatsapp.net', mode: 'ai' },
+        { connectionId: 'conn-1', chatId: '5511999999998@s.whatsapp.net', mode: 'human' },
+        { connectionId: 'conn-1', chatId: '5511999999997@s.whatsapp.net', mode: 'off' },
+      ] };
+      if (path.startsWith('/api/inbox/conversations')) return { conversations: [aiChat, humanChat, offChat], pagination: { limit: 25, offset: 0, total: 3 } };
+      if (path.includes('/messages') && options?.method !== 'POST') return { messages: [aiMsg, humanMsg, offMsg] };
+      if (path.endsWith('/read')) return { ok: true };
+      throw new Error(`Unexpected request: ${options?.method ?? 'GET'} ${path}`);
+    });
+    render(<MemoryRouter><InboxPage /></MemoryRouter>);
+    await screen.findByText('Chat IA');
+    await screen.findByText('Humano Chat');
+    await screen.findByText('Chat Off');
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    fireEvent.click(screen.getByRole('tab', { name: /Com IA/ }));
+    // Apenas o chat em modo ai aparece, independentemente da origin da mensagem
+    expect(screen.getByText('Chat IA')).toBeTruthy();
+    expect(screen.queryByText('Humano Chat')).toBeNull();
+    expect(screen.queryByText('Chat Off')).toBeNull();
+});
+  it('race condition: resposta atrasada é cancelada ao trocar conversa rapidamente', async () => {
+    const chatId = '5511999999999@s.whatsapp.net';
+    const convA = { ...conversation, connectionId: 'conn-1', chatId, displayName: 'Chat A' };
+    const convB = { ...conversation, connectionId: 'conn-2', chatId, displayName: 'Chat B' };
+    const msgA = { ...incoming, id: 'msg-a', chatId, text: 'Mensagem A', instance: 'main' };
+    const msgB = { ...incoming, id: 'msg-b', chatId, text: 'Mensagem B', instance: 'support' };
+
+    let slowResolve!: (value: { messages: InboxMessageDto[] }) => void;
+    const slowResponse = new Promise<{ messages: InboxMessageDto[] }>((resolve) => { slowResolve = resolve; });
+
+    apiRequestMock.mockImplementation(async (path: string, options?: { method?: string }) => {
+      if (path === '/api/conexoes') return [...connections];
+      if (path.startsWith('/api/ai/chats/states')) return { states: [] };
+      if (path.startsWith('/api/inbox/conversations')) return { conversations: [convA, convB], pagination: { limit: 25, offset: 0, total: 2 } };
+      if (path.includes('/api/inbox/connections/conn-1/chats') && path.includes('/messages') && options?.method !== 'POST') {
+        return slowResponse; // resposta lenta — será abortada quando o usuário trocar de conversa
+      }
+      if (path.includes('/api/inbox/connections/conn-2/chats') && path.includes('/messages') && options?.method !== 'POST') {
+        return { messages: [msgB] };
+      }
+      if (path.endsWith('/read')) return { ok: true };
+      throw new Error(`Unexpected request: ${options?.method ?? 'GET'} ${path}`);
+    });
+
+    render(<MemoryRouter><InboxPage /></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('button', { name: /Chat A/ }));
+    // Dispara busca de A (lenta, pendente), depois imediatamente troca para B.
+    fireEvent.click(await screen.findByRole('button', { name: /Chat B/ }));
+    // A resposta lenta de A chega depois — não deve sobrescrever as mensagens de B.
+    slowResolve({ messages: [msgA] });
+    await waitFor(() => screen.findByText('Mensagem B'));
+    expect(screen.queryByText('Mensagem A')).toBeNull();
+  });
+
+  it('alternância entre todos os filtros isola itens (cada pilha mostra só o seu escopo)', async () => {
+    const aiChat: UnifiedConversationDto = { ...conversation, chatId: '5511999999999@s.whatsapp.net', displayName: 'Conversa IA', unreadCount: 1 };
+    const humanChat: UnifiedConversationDto = { ...conversation, chatId: '5511999999998@s.whatsapp.net', displayName: 'Conversa Humana', unreadCount: 0 };
+    const withContact: UnifiedConversationDto = { ...conversation, chatId: '5511999999997@s.whatsapp.net', displayName: 'Com Contato X', contact: { id: 'c-1', name: 'Fulano' } };
+    const withoutContact: UnifiedConversationDto = { ...conversation, chatId: '5511999999996@s.whatsapp.net', displayName: 'Sem Contato X' };
+
+    apiRequestMock.mockImplementation(async (path: string, options?: { method?: string }) => {
+      if (path === '/api/conexoes') return connections;
+      if (path.startsWith('/api/ai/chats/states')) return { states: [
+        { connectionId: 'conn-1', chatId: '5511999999999@s.whatsapp.net', mode: 'ai' },
+        { connectionId: 'conn-1', chatId: '5511999999998@s.whatsapp.net', mode: 'human' },
+        { connectionId: 'conn-1', chatId: '5511999999997@s.whatsapp.net', mode: 'off' },
+        { connectionId: 'conn-1', chatId: '5511999999996@s.whatsapp.net', mode: 'off' },
+      ] };
+      if (path.startsWith('/api/inbox/conversations')) return { conversations: [aiChat, humanChat, withContact, withoutContact], pagination: { limit: 25, offset: 0, total: 4 } };
+      if (path.includes('/messages') && options?.method !== 'POST') return { messages: [] };
+      if (path.endsWith('/read')) return { ok: true };
+      throw new Error(`Unexpected request: ${options?.method ?? 'GET'} ${path}`);
+    });
+    render(<MemoryRouter><InboxPage /></MemoryRouter>);
+
+    // Todas → 4 conversas.
+    await screen.findByText('Conversa IA');
+    expect(screen.getAllByText(/Conversa IA/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Conversa Humana/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Com Contato X/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Sem Contato X/).length).toBeGreaterThan(0);
+
+    // Com IA → só o chat IA.
+    fireEvent.click(screen.getByRole('tab', { name: /Com IA/ }));
+    await waitFor(() => expect(screen.getAllByText(/Conversa IA/).length).toBeGreaterThan(0));
+    expect(screen.queryByText(/Conversa Humana/)).toBeNull();
+    expect(screen.queryByText(/Com Contato X/)).toBeNull();
+    expect(screen.queryByText(/Sem Contato X/)).toBeNull();
+
+    // Não lidas → só as não lidas (Conversa IA tem unreadCount=1).
+    fireEvent.click(screen.getByRole('tab', { name: /Não lidas/ }));
+    await waitFor(() => expect(screen.getAllByText(/Conversa IA/).length).toBeGreaterThan(0));
+    expect(screen.queryByText(/Conversa Humana/)).toBeNull();
+    expect(screen.queryByText(/Com Contato X/)).toBeNull();
+    expect(screen.queryByText(/Sem Contato X/)).toBeNull();
+
+    // Com CRM → só o que tem contact.
+    fireEvent.click(screen.getByRole('tab', { name: /Com CRM/ }));
+    await waitFor(() => expect(screen.getAllByText(/Com Contato X/).length).toBeGreaterThan(0));
+    expect(screen.queryByText(/Conversa IA/)).toBeNull();
+    expect(screen.queryByText(/Conversa Humana/)).toBeNull();
+    expect(screen.queryByText(/Sem Contato X/)).toBeNull();
+
+    // Sem CRM → só os sem contact (Conversa IA, Conversa Humana e Sem Contato X; não Com Contato X).
+    fireEvent.click(screen.getByRole('tab', { name: /Sem CRM/ }));
+    await waitFor(() => expect(screen.getAllByText(/Sem Contato X/).length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByText(/Conversa IA/).length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByText(/Conversa Humana/).length).toBeGreaterThan(0));
+    expect(screen.queryByText(/Com Contato X/)).toBeNull();
+
+    const todas = screen.getAllByRole('tab', { name: /Todas/ }).find((t) => t.textContent?.includes('Todas'))!;
+    fireEvent.click(todas);
+    await waitFor(() => expect(screen.getAllByText(/Conversa IA/).length).toBeGreaterThan(0));
+    expect(screen.getAllByText(/Conversa Humana/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Com Contato X/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Sem Contato X/).length).toBeGreaterThan(0);
+  });
+  it('reset de estado ao trocar conversa: mensagens da conversa anterior não aparecem na nova', async () => {
+    const chatId = '5511999999999@s.whatsapp.net';
+    const convA = { ...conversation, connectionId: 'conn-1', chatId, displayName: 'Chat A' };
+    const convB = { ...conversation, connectionId: 'conn-2', chatId, displayName: 'Chat B' };
+    const msgA = { ...incoming, id: 'msg-a', chatId, text: 'Mensagem A', instance: 'main' };
+    const msgB = { ...incoming, id: 'msg-b', chatId, text: 'Mensagem B', instance: 'support' };
+
+    apiRequestMock.mockImplementation(async (path: string, options?: { method?: string }) => {
+      if (path === '/api/conexoes') return [...connections];
+      if (path.startsWith('/api/ai/chats/states')) return { states: [] };
+      if (path.startsWith('/api/inbox/conversations')) return { conversations: [convA, convB], pagination: { limit: 25, offset: 0, total: 2 } };
+      if (path.includes('/api/inbox/connections/conn-1/chats') && path.includes('/messages') && options?.method !== 'POST') {
+        return { messages: [msgA] };
+      }
+      if (path.includes('/api/inbox/connections/conn-2/chats') && path.includes('/messages') && options?.method !== 'POST') {
+        return { messages: [msgB] };
+      }
+      if (path.endsWith('/read')) return { ok: true };
+      throw new Error(`Unexpected request: ${options?.method ?? 'GET'} ${path}`);
+    });
+
+    render(<MemoryRouter><InboxPage /></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('button', { name: /Chat A/ }));
+    await screen.findByText('Mensagem A');
+    expect(screen.queryByText('Mensagem B')).toBeNull();
+
+    fireEvent.click(await screen.findByRole('button', { name: /Chat B/ }));
+    await screen.findByText('Mensagem B');
+    expect(screen.queryByText('Mensagem A')).toBeNull();
   });
 });

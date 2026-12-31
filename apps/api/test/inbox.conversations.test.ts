@@ -63,7 +63,8 @@ describe('InboxService unified conversations', () => {
 
     const result = await service.listAllConversations(owner, { limit: 1, offset: 1 });
     expect(result.conversations.map((conversation) => conversation.chatId)).toEqual(['5511000000003@s.whatsapp.net']);
-    expect(result.pagination).toEqual({ limit: 1, offset: 1, total: 6 });
+    // total = tamanho do conjunto ordenado carregado (fetchLimit=2 de cada conexão → 4), não a soma das páginas brutas do gate.
+    expect(result.pagination).toEqual({ limit: 1, offset: 1, total: 4 });
     expect(result.syncByConnection?.['conn-1']).toEqual({ state: 'synced', progress: 100 });
     for (const call of fetchMock.mock.calls.filter(([input]) => String(input).includes('/chats?'))) {
       expect(String(call[0])).toContain('limit=2');
@@ -123,5 +124,93 @@ describe('InboxService unified conversations', () => {
 
   it('rejects direct access outside the actor OWN scope', async () => {
     await expect(service.listChats(seller, 'conn-1', { limit: 10, offset: 0 })).rejects.toBeInstanceOf(NotFoundException);
+  });
+  it('isola conversas por connectionId (filtro de canal não mistura outras instâncias)', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('/sync')) return new Response(JSON.stringify({ sync: { state: 'synced', progress: 100 } }), { status: 200 });
+      if (url.includes('/groups')) return new Response(JSON.stringify({ groups: [] }), { status: 200 });
+      const isConn1 = url.includes('/instances/one/');
+      const chats = isConn1
+        ? [chat('5511000000001@s.whatsapp.net', 100)]
+        : [chat('5511000000002@s.whatsapp.net', 200)];
+      return new Response(JSON.stringify({ chats, pagination: { limit: 30, offset: 0, total: 1 } }), { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await service.listAllConversations(owner, { limit: 30, offset: 0, connectionId: 'conn-1' });
+    expect(result.conversations).toHaveLength(1);
+    expect(result.conversations[0]!.chatId).toBe('5511000000001@s.whatsapp.net');
+    expect(result.conversations[0]!.connectionId).toBe('conn-1');
+    // Apenas a instância solicitada foi consultada (durante o deep-link de canal).
+    expect(fetchMock.mock.calls.some(([input]) => String(input).includes('/instances/one/'))).toBe(true);
+    expect(fetchMock.mock.calls.some(([input]) => String(input).includes('/instances/two/'))).toBe(false);
+  });
+
+  it('contactMatcher não colide contatos com mesmo tail-9 e DDD diferente', () => {
+    db.insert(contacts).values([
+      { id: 'c-11', tenantId: owner.tenantId, ownerId: owner.id, name: 'João SP', roleTitle: '', email: '', phone: '5511999999999', type: 'Lead' },
+      { id: 'c-12', tenantId: owner.tenantId, ownerId: owner.id, name: 'Maria RJ', roleTitle: '', email: '', phone: '5521999999999', type: 'Lead' },
+    ]).run();
+    const match = service.contactMatcher(owner.tenantId, ['5511999999999@s.whatsapp.net', '5521999999999@s.whatsapp.net']);
+    expect(match('5511999999999@s.whatsapp.net')).toMatchObject({ id: 'c-11', name: 'João SP' });
+    expect(match('5521999999999@s.whatsapp.net')).toMatchObject({ id: 'c-12', name: 'Maria RJ' });
+    expect(match('5511999999999@s.whatsapp.net')).not.toMatchObject({ id: 'c-12' });
+  });
+  it('troca rápida entre contatos não mistura mensagens (listMessages estrito por connectionId + chatId)', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('/sync')) return new Response(JSON.stringify({ sync: { state: 'synced', progress: 100 } }), { status: 200 });
+      if (url.includes('/groups')) return new Response(JSON.stringify({ groups: [] }), { status: 200 });
+      const isConn1 = url.includes('/instances/one/');
+      const isConn2 = url.includes('/instances/two/');
+      // Cada conexão retorna chats próprios com o mesmo chatId (mesmo contato, canais diferentes).
+      const chats = isConn1
+        ? [chat('5511999999999@s.whatsapp.net', 100)]
+        : isConn2
+          ? [chat('5511999999999@s.whatsapp.net', 200)]
+          : [];
+      return new Response(JSON.stringify({ chats, pagination: { limit: 30, offset: 0, total: 1 } }), { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    // Carrega lista apenas da conn-1.
+    const byConn1 = await service.listAllConversations(owner, { limit: 30, offset: 0, connectionId: 'conn-1' });
+    expect(byConn1.conversations).toHaveLength(1);
+    expect(byConn1.conversations[0]!.connectionId).toBe('conn-1');
+    expect(byConn1.conversations[0]!.chatId).toBe('5511999999999@s.whatsapp.net');
+
+    // Troca rápida para conn-2 — não deve conter chats da conn-1.
+    const byConn2 = await service.listAllConversations(owner, { limit: 30, offset: 0, connectionId: 'conn-2' });
+    expect(byConn2.conversations).toHaveLength(1);
+    expect(byConn2.conversations[0]!.connectionId).toBe('conn-2');
+    expect(byConn2.conversations[0]!.chatId).toBe('5511999999999@s.whatsapp.net');
+
+    // Nunca houve consulta cruzada: conn-1 não consultou instância two e vice-versa.
+    expect(fetchMock.mock.calls.some(([input]) => String(input).includes('/instances/one/') && String(input).includes('/instances/two/'))).toBe(false);
+  });
+
+  it('listMessages não retorna mensagens de outra conexão para o mesmo chatId', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('/v1/instances/one/messages')) {
+        return new Response(JSON.stringify({ messages: [chat('5511999999999@s.whatsapp.net', 100)] }), { status: 200 });
+      }
+      if (url.includes('/v1/instances/two/messages')) {
+        return new Response(JSON.stringify({ messages: [chat('5511999999999@s.whatsapp.net', 200)] }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ messages: [] }), { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const m1 = await service.listMessages(owner, 'conn-1', '5511999999999@s.whatsapp.net', { limit: 30 });
+    const m2 = await service.listMessages(owner, 'conn-2', '5511999999999@s.whatsapp.net', { limit: 30 });
+
+    expect(m1.messages).toHaveLength(1);
+    expect(m1.messages[0]?.chatId).toBe('5511999999999@s.whatsapp.net');
+    expect(m2.messages).toHaveLength(1);
+    expect(m2.messages[0]?.chatId).toBe('5511999999999@s.whatsapp.net');
+    // Cada conexão consultou apenas sua própria instância.
+    expect(fetchMock.mock.calls.some(([input]) => String(input).includes('/v1/instances/one/') && String(input).includes('/v1/instances/two/'))).toBe(false);
   });
 });

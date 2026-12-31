@@ -6,7 +6,7 @@ import { toUserDto } from '../src/auth/user-dto.js';
 import { newId } from '../src/common/ids.js';
 import { encryptApiKey } from '../src/common/crypto.js';
 import { createDatabase, type AppDatabase } from '../src/database/database.js';
-import { aiAgents, campaignDailyUsage, campaignRecipients, campaigns, channelConnections, contacts, roles, users } from '../src/database/schema.js';
+import { aiAgents, campaignDailyUsage, campaignRecipients, campaigns, channelConnections, contacts, messageOrigins, roles, users } from '../src/database/schema.js';
 import { seedDatabase } from '../src/database/seed.js';
 import { CampaignsService } from '../src/crm/campaigns.service.js';
 import { CampaignsWorker } from '../src/crm/campaigns.worker.js';
@@ -794,6 +794,24 @@ João,joao@test.com`;
       expect(fetchMock).toHaveBeenCalledTimes(2);
       recipients = await service.getRecipients(actor(owner), result.campaign.id, { page: 1, pageSize: 50 });
       expect(recipients.items.filter((recipient) => recipient.status === 'sent')).toHaveLength(2);
+    });
+    it('registra origin=campaign em message_origins ao enviar mensagem de campanha', async () => {
+      const result = await service.createFromContacts(actor(owner), {
+        connectionId, name: 'Campanha Origem', sourceType: 'contacts',
+        contactIds: [contactRows[0]!.id], dailyLimit: 10,
+        timezone: 'America/Sao_Paulo', messageVariants: ['Olá {{nome}}'],
+        sendMode: 'template', reviewMode: 'required',
+      });
+      const fetchMock = vi.fn<typeof fetch>().mockImplementation(async () => new Response(JSON.stringify({ message: { id: 'provider-msg-1' } }), { status: 201 }));
+      vi.stubGlobal('fetch', fetchMock);
+      await new CampaignsWorker(db, service).runOnce();
+      const recipients = await service.getRecipients(actor(owner), result.campaign.id, { page: 1, pageSize: 50 });
+      const sent = recipients.items.find((recipient) => recipient.status === 'sent')!;
+      expect(sent.providerMessageId).toBe('provider-msg-1');
+      const originRow = db.select().from(messageOrigins).where(eq(messageOrigins.providerMessageId, sent.providerMessageId!)).get();
+      expect(originRow).not.toBeNull();
+      expect(originRow!.origin).toBe('campaign');
+      expect(originRow!.connectionId).toBe(connectionId);
     });
 
     it('reserves recipients and daily capacity only once under concurrency', async () => {
