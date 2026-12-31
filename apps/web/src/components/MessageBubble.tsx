@@ -1,4 +1,4 @@
-import { memo, type CSSProperties } from 'react';
+import { memo, useState, type CSSProperties } from 'react';
 import type { InboxMessageDto } from '@avantcrm/contracts';
 import { Icon } from './Icon';
 import { formatDateTime, formatFileSize, formatTime } from '../lib/format';
@@ -38,25 +38,49 @@ export interface MessageBubbleProps {
   eager: boolean;
 }
 
+interface MediaRenderState {
+  loaded: boolean;
+  error: boolean;
+}
+
 function BubbleMedia({ message, connectionId, senderName, when, onZoom, eager }: { message: InboxMessageDto; connectionId: string | undefined; senderName: string; when: string; onZoom: MessageBubbleProps['onZoom']; eager: boolean }) {
   const remoteSrc = mediaUrl(connectionId, message.media!.path);
   const src = useCachedMediaUrl(remoteSrc);
   const kind = message.media!.kind;
+  const [state, setState] = useState<MediaRenderState>({ loaded: false, error: false });
+
+  const handleLoad = () => setState({ loaded: true, error: false });
+  const handleError = () => setState({ loaded: false, error: true });
+  const handleRetry = () => setState({ loaded: false, error: false });
+
   if (kind === 'image') {
     return (
-      <button type="button" className="inbox-media-zoom" aria-label={`Ampliar imagem de ${senderName}, ${when}`} onClick={(event) => onZoom({ src, kind: 'image', caption: `${senderName}, ${when}` }, event.currentTarget)}>
-        <img src={src} alt={message.text ?? `Imagem enviada por ${senderName}`} loading={eager ? 'eager' : 'lazy'} decoding="async" width={640} height={480} />
-      </button>
+      <div className="inbox-media">
+        <button type="button" className={`inbox-media-zoom${state.error || !state.loaded ? ' inbox-media-zoom--pending' : ''}`} aria-label={`Ampliar imagem de ${senderName}, ${when}`} onClick={(event) => state.loaded && !state.error ? onZoom({ src, kind: 'image', caption: `${senderName}, ${when}` }, event.currentTarget) : handleRetry()}>
+          {state.error ? (
+            <span className="inbox-media-error" role="alert" aria-live="polite">
+              <strong>Não foi possível carregar a imagem</strong>
+              <span>Verifique se o arquivo ainda está disponível no servidor.</span>
+              <button type="button" className="inbox-media-error-retry" onClick={handleRetry}>Tentar novamente</button>
+            </span>
+          ) : state.loaded ? (
+            <img src={src} alt={message.text ?? `Imagem enviada por ${senderName}`} loading={eager ? 'eager' : 'lazy'} decoding="async" width={640} height={480} onLoad={handleLoad} onError={handleError} />
+          ) : (
+            <div className="inbox-media-loading" aria-label="Carregando imagem…" />
+          )}
+        </button>
+        {message.text && <p className="inbox-media-caption">{message.text}</p>}
+      </div>
     );
   }
   if (kind === 'sticker') {
-    return <img className="inbox-sticker" src={src} alt={message.text ?? 'Figurinha'} loading={eager ? 'eager' : 'lazy'} decoding="async" width={180} height={180} />;
+    return <img className="inbox-sticker" src={src} alt={message.text ?? 'Figurinha'} loading={eager ? 'eager' : 'lazy'} decoding="async" width={180} height={180} onLoad={handleLoad} onError={handleError} />;
   }
   if (kind === 'video') {
     return (
       <div className="inbox-video">
-        <video src={src} controls preload="metadata" width={640} height={360} aria-label={`Vídeo de ${senderName}, ${when}`} />
-        <button type="button" className="inbox-media-zoom" aria-label={`Ampliar vídeo de ${senderName}, ${when}`} onClick={(event) => onZoom({ src, kind: 'video', caption: `${senderName}, ${when}` }, event.currentTarget)}>
+        <video src={src} controls preload="metadata" width={640} height={360} aria-label={`Vídeo de ${senderName}, ${when}`} onLoad={handleLoad} onError={handleError} />
+        <button type="button" className={`inbox-media-zoom${state.error || !state.loaded ? ' inbox-media-zoom--pending' : ''}`} aria-label={`Ampliar vídeo de ${senderName}, ${when}`} onClick={(event) => state.loaded && !state.error ? onZoom({ src, kind: 'video', caption: `${senderName}, ${when}` }, event.currentTarget) : handleRetry()}>
           <Icon name="external" size={14} aria-hidden="true" />
         </button>
       </div>
@@ -165,7 +189,6 @@ export const MessageBubble = memo(
                   </span>
                 )}
                 {message.media.path && <BubbleMedia message={message} connectionId={connectionId} senderName={senderName} when={when} onZoom={onZoom} eager={eager} />}
-                {message.text && message.media.kind !== 'audio' && <p style={{ margin: '8px 0 0' }}>{message.text}</p>}
               </div>
             ) : message.text ? (
               <p className="inbox-message-text">{message.origin === 'ai' && <span className="bubble-ai-mark" role="img" aria-label="Mensagem da IA" title="Mensagem da IA"><Icon name="spark" size={10} aria-hidden="true" /></span>}

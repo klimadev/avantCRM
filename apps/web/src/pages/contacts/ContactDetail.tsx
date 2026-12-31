@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { CompanyDto, ContactDto, ContactProfileDto, TouchChannel, UpdateContactInput } from '@avantcrm/contracts';
 import { contactOrigins, formatDocument } from '@avantcrm/contracts';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Icon } from '../../components/Icon';
 import { apiRequest, errorMessage, fieldErrorsOf } from '../../lib/api';
 import { updateContactSchema } from '@avantcrm/contracts';
@@ -45,6 +45,8 @@ export function ContactDetail({ contact, profile, profileError, companies, owner
   const deals = profile?.deals ?? [];
 
   const touch = (channel: TouchChannel) => { void onRecordTouch(contact, channel); };
+  const navigate = useNavigate();
+  const goWorkspace = () => navigate(`/leads/${encodeURIComponent(contact.id)}`);
 
   return (
     <aside className="contact-detail" aria-label={`Detalhe de ${contact.name}`}>
@@ -69,6 +71,7 @@ export function ContactDetail({ contact, profile, profileError, companies, owner
             <button type="button" className="act-circle" title="Nota" aria-label="Nota" onClick={() => touch('Nota')}><Icon name="file" size={18} /></button>
             <button type="button" className="act-circle" title="Agendar follow-up" aria-label="Agendar follow-up"
               onClick={() => { touch('Tarefa'); onToast('Follow-up agendado a partir da próxima tarefa do negócio.'); }}><Icon name="calendar" size={18} /></button>
+            <button type="button" className="act-circle" title="Ver workspace" aria-label="Ver workspace do lead" onClick={goWorkspace}><Icon name="analytics" size={18} /></button>
           </div>
         )}
       </div>

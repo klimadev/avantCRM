@@ -50,6 +50,10 @@ export function useInboxChatList(deps: UseInboxChatListDeps) {
   const [syncByConnection, setSyncByConnection] = useState<Record<string, InboxSyncStateDto>>({});
   const activeConnection = useMemo(() => connections.find((c) => c.id === activeConnectionId) ?? null, [connections, activeConnectionId]);
   const chatsInFlightRef = useRef(false);
+  // AbortController da busca de chats em voo — abortado sempre que uma nova
+  // busca começa (troca de canal/filtro, paginação, busca textual), para que
+  // respostas antigas nunca sobrescrevam a mais recente.
+  const chatsControllerRef = useRef<AbortController | null>(null);
   // Guarda de sequência: polling/load-more/busca concorrem; resposta antiga
   // nunca sobrescreve a mais nova (era fonte de lista/contadores oscilando).
   const chatsFetchSeqRef = useRef(0);
@@ -80,6 +84,11 @@ export function useInboxChatList(deps: UseInboxChatListDeps) {
     const connectionId = activeConnRef.current;
     const seq = ++chatsFetchSeqRef.current;
     const isCurrent = () => seq === chatsFetchSeqRef.current;
+    // Abort a busca anterior (troca de canal/filtro/paginação/busca): respostas
+    // antigas nunca escrevem sobre a mais recente.
+    chatsControllerRef.current?.abort();
+    const controller = new AbortController();
+    chatsControllerRef.current = controller;
     if (connectionId === null) {
       setLoadingChats(true);
       try {
@@ -87,7 +96,7 @@ export function useInboxChatList(deps: UseInboxChatListDeps) {
           limit: String(CHAT_LIMIT),
           offset: String(append ? chatsLenRef.current : 0),
         });
-        const data = await apiRequest<UnifiedConversationsPageDto>(`/api/inbox/conversations?${qs}`);
+        const data = await apiRequest<UnifiedConversationsPageDto>(`/api/inbox/conversations?${qs}`, { signal: controller.signal });
         if (!isCurrent()) return;
         if (data.syncByConnection) setSyncByConnection(data.syncByConnection);
         setChats((prev) => {
@@ -97,7 +106,7 @@ export function useInboxChatList(deps: UseInboxChatListDeps) {
         });
         setChatsTotal(data.pagination.total);
       } catch (error) {
-        if (!append && isCurrent()) setPageError(errorMessage(error));
+        if (!append && isCurrent() && !(error instanceof DOMException && error.name === 'AbortError')) setPageError(errorMessage(error));
       } finally {
         if (isCurrent()) setLoadingChats(false);
       }
@@ -112,6 +121,7 @@ export function useInboxChatList(deps: UseInboxChatListDeps) {
       });
       const data = await apiRequest<{ chats: InboxChatSummaryDto[]; pagination: { limit: number; offset: number; total: number }; sync?: InboxSyncStateDto }>(
         `/api/inbox/connections/${encodeURIComponent(connectionId)}/chats?${qs}`,
+        { signal: controller.signal },
       );
       if (!isCurrent()) return;
       if (data.sync) setSyncByConnection((prev) => ({ ...prev, [connectionId]: data.sync! }));
@@ -130,7 +140,7 @@ export function useInboxChatList(deps: UseInboxChatListDeps) {
       });
       setChatsTotal(data.pagination.total);
     } catch (error) {
-      if (!append && isCurrent()) setPageError(errorMessage(error));
+      if (!append && isCurrent() && !(error instanceof DOMException && error.name === 'AbortError')) setPageError(errorMessage(error));
     } finally {
       if (isCurrent()) setLoadingChats(false);
     }

@@ -5,6 +5,7 @@ import type {
   CampaignRecipientDto,
   ChannelConnectionDto,
   CreateCampaignResult,
+  GenerateBulkMessagesResult,
   RecipientPage,
 } from '@avantcrm/contracts';
 import { useAuth } from '../auth/auth-context';
@@ -13,6 +14,7 @@ import { fetchAiAgents, fetchEquipeAgents } from '../components/ai/aiApi';
 import { LoadingSkeleton, ErrorState } from '../components/Ui';
 import { usePageHeader } from '../components/shell/page-header-context';
 import { apiRequest, errorMessage } from '../lib/api';
+import { CampaignFunnel } from '../components/CampaignFunnel';
 import '../styles/campaigns.css';
 import {
   STATUS_LABELS,
@@ -21,11 +23,11 @@ import {
   fmtDate,
   fmtDateTime,
   fmtNum,
+  todaySent,
+  todayRemaining,
+  windowLabel,
   isCampaignBlocked,
   isCampaignScheduled,
-  todayRemaining,
-  todaySent,
-  windowLabel,
   type RecipientStatus,
 } from './campaigns/campaignUtils';
 import { CampaignSheet } from './campaigns/CampaignSheet';
@@ -72,7 +74,7 @@ export function CampaignsPage() {
   const [detailAttempt, setDetailAttempt] = useState(0);
 
   const [recipients, setRecipients] = useState<CampaignRecipientDto[]>([]);
-  const [recFilter, setRecFilter] = useState<RecipientStatus | 'all'>('all');
+  const [recFilter, setRecFilter] = useState<RecipientStatus | 'all' | 'reviewed'>('all');
   const [recSearch, setRecSearch] = useState('');
   const [recMeta, setRecMeta] = useState<RecipientMeta>({ page: 1, pageSize: RECIPIENT_PAGE_SIZE, total: 0, loading: false, error: null });
   const [recRefresh, setRecRefresh] = useState(0);
@@ -81,6 +83,7 @@ export function CampaignsPage() {
   const [syncingId, setSyncingId] = useState<string | null>(null);
   const [approvingAll, setApprovingAll] = useState(false);
   const [generatingPending, setGeneratingPending] = useState(false);
+  const [bulkJob, setBulkJob] = useState<{ id: string; scope: string; running: boolean; total: number; queued: number; generated: number; failed: number; skipped: number; aborted: boolean; results: Array<{ recipientId: string; ok: boolean; error?: string | null }> } | null>(null);
 
   const [toasts, setToasts] = useState<Array<{ id: number; message: string }>>([]);
   const toastSeq = useRef(0);
@@ -293,12 +296,53 @@ export function CampaignsPage() {
     }
   }, [generatingPending, notify, refreshDetailCampaign]);
 
+  const handleGenerateBulk = useCallback(async (id: string, scope: 'all' | 'pending') => {
+    if (bulkJob?.running && bulkJob.id === id) return;
+    setBulkJob({ id, scope, running: true, total: 0, queued: 0, generated: 0, failed: 0, skipped: 0, aborted: false, results: [] });
+    try {
+      const result = await apiRequest<GenerateBulkMessagesResult>(
+        `/api/campaigns/${id}/generate-bulk`,
+        { method: 'POST', body: { scope, limit: 200, concurrency: 4 } },
+      );
+      setBulkJob((prev) => prev && prev.id === id ? { ...prev, running: false, ...result } : prev);
+      const msg = result.aborted
+        ? `Regeneração interrompida: ${fmtNum(result.generated)} gerada(s), ${fmtNum(result.failed)} falha(s), ${fmtNum(result.skipped)} ignorada(s) de ${fmtNum(result.total)}.`
+        : result.generated > 0
+          ? `${fmtNum(result.generated)} mensagem(ns) gerada(s)${result.failed > 0 ? ` · ${fmtNum(result.failed)} falha(s)` : ''}${result.skipped > 0 ? ` · ${fmtNum(result.skipped)} ignorada(s)` : ''}.`
+          : 'Nenhuma mensagem gerada.';
+      notify(msg);
+      try { await refreshDetailCampaign(id); } catch { /* não bloqueia o aviso principal */ }
+      setRecRefresh((v) => v + 1);
+    } catch (e) {
+      notify(errorMessage(e));
+      setBulkJob((prev) => prev && prev.id === id ? { ...prev, running: false } : prev);
+    }
+  }, [bulkJob, notify, refreshDetailCampaign]);
+
+  const handleCancelBulk = useCallback(async (id: string) => {
+    try {
+      const result = await apiRequest<{ aborted: boolean }>(`/api/campaigns/${id}/generate-bulk/cancel`, { method: 'POST' });
+      if (result.aborted) notify('Regeneração em massa cancelada.');
+      setBulkJob((prev) => prev && prev.id === id ? { ...prev, running: false } : prev);
+    } catch (e) {
+      notify(errorMessage(e));
+    }
+  }, [notify]);
+
   const applyRecipientUpdate = useCallback((updated: CampaignRecipientDto) => {
-    if (recFilter !== 'all' && updated.status !== recFilter) {
+    const matches =
+      recFilter === 'all'
+        ? true
+        : recFilter === 'reviewed'
+          ? updated.reviewStatus === 'approved'
+          : recFilter === 'sent'
+            ? ['sent', 'delivered', 'viewed', 'replied'].includes(updated.status)
+            : updated.status === recFilter;
+    if (matches) {
+      setRecipients((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
+    } else {
       setRecipients((prev) => prev.filter((r) => r.id !== updated.id));
       setRecMeta((prev) => ({ ...prev, total: Math.max(0, prev.total - 1) }));
-    } else {
-      setRecipients((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
     }
   }, [recFilter]);
 
@@ -312,8 +356,9 @@ export function CampaignsPage() {
         { method: 'POST', body: {} },
       );
       applyRecipientUpdate(updated);
+      await refreshDetailCampaign(selectedId);
       notify(`Nova versão gerada para ${recipientName(updated)}.`);
-      try { await refreshDetailCampaign(selectedId); } catch { /* silencioso */ }
+      setRecRefresh((v) => v + 1);
     } catch (e) {
       notify(errorMessage(e));
       throw e;
@@ -332,11 +377,12 @@ export function CampaignsPage() {
         { method: 'PATCH', body: { action, ...(message !== undefined ? { message } : {}) } },
       );
       applyRecipientUpdate(updated);
+      await refreshDetailCampaign(selectedId);
       const name = recipientName(updated);
       if (action === 'reject') notify(`Mensagem para ${name} rejeitada.`);
       else if (action === 'edit') notify(`Mensagem de ${name} editada e aprovada.`);
       else notify(`Mensagem para ${name} aprovada.`);
-      try { await refreshDetailCampaign(selectedId); } catch { /* silencioso */ }
+      setRecRefresh((v) => v + 1);
     } catch (e) {
       notify(errorMessage(e));
       throw e;
@@ -539,7 +585,7 @@ export function CampaignsPage() {
       </>
     );
 
-    const recTabs: Array<{ key: RecipientStatus | 'all'; label: string; count: number }> = [
+    const recTabs: Array<{ key: RecipientStatus | 'all' | 'reviewed'; label: string; count: number }> = [
       { key: 'all', label: 'Todos', count: st.total },
     ];
     if (campaign.sendMode === 'ai' || st.awaiting_review > 0) {
@@ -548,12 +594,9 @@ export function CampaignsPage() {
     recTabs.push(
       { key: 'pending', label: 'Pendentes', count: st.pending },
       { key: 'sent', label: 'Enviados', count: st.sent },
+      { key: 'reviewed', label: 'Revisados', count: st.reviewed ?? 0 },
       { key: 'replied', label: 'Responderam', count: st.replied },
     );
-    if (st.failed > 0) recTabs.push({ key: 'failed', label: 'Falhou', count: st.failed });
-    if (st.skipped > 0) recTabs.push({ key: 'skipped', label: 'Ignorados', count: st.skipped });
-    if (st.rejected > 0) recTabs.push({ key: 'rejected', label: 'Rejeitados', count: st.rejected });
-
     const searchQuery = recSearch.trim().toLowerCase();
     const searchDigits = searchQuery.replace(/\D/g, '');
     const filteredRecipients = recipients.filter((r) => {
@@ -582,7 +625,7 @@ export function CampaignsPage() {
               </div>
               <div className="detail-meta-row">
                 <span className="conn-cell">
-                  <span className="conn-swatch" style={{ background: conn?.color || '#6B7280' }} aria-hidden="true" />
+                  <span className="conn-swatch" style={{ background: conn?.color || 'var(--ink-500)' }} aria-hidden="true" />
                   {conn?.name || '—'}
                 </span>
                 <span>·</span>
@@ -643,6 +686,37 @@ export function CampaignsPage() {
                     )}
                   </button>
                 )}
+                {campaign.sendMode === 'ai' && (
+                  <>
+                    {!bulkJob?.running && (
+                      <>
+                        <button
+                          type="button"
+                          className="btn btn-accent"
+                          onClick={() => { void handleGenerateBulk(campaign.id, 'all'); }}
+                        >
+                          <Icon name="spark" size={13} aria-hidden="true" />Regenerar todas
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          onClick={() => { void handleGenerateBulk(campaign.id, 'pending'); }}
+                        >
+                          <Icon name="refresh" size={13} aria-hidden="true" />Regenerar pendentes
+                        </button>
+                      </>
+                    )}
+                    {bulkJob?.running && bulkJob.id === campaign.id && (
+                      <button
+                        type="button"
+                        className="btn btn-danger btn-sm"
+                        onClick={() => { void handleCancelBulk(campaign.id); }}
+                      >
+                        <Icon name="close" size={13} aria-hidden="true" />Cancelar
+                      </button>
+                    )}
+                  </>
+                )}
                 {campaign.status === 'running' && (
                   <button type="button" className="btn btn-primary" onClick={() => { void handlePause(campaign.id); }}>
                     <Icon name="pause" size={14} aria-hidden="true" />Pausar
@@ -656,6 +730,28 @@ export function CampaignsPage() {
               </div>
             )}
           </div>
+          {bulkJob?.running && bulkJob.id === campaign.id && (
+            <div className="banner" role="status">
+              <div className="banner-text">
+                <span className="spinner" aria-hidden="true" />
+                <span>
+                  <strong>Regenerando em massa…</strong> {fmtNum(bulkJob.generated)} gerada(s) · {fmtNum(bulkJob.failed)} falha(s) · {fmtNum(bulkJob.skipped)} ignorada(s) de {fmtNum(bulkJob.total)}.
+                </span>
+              </div>
+            </div>
+          )}
+          {bulkJob?.id === campaign.id && !bulkJob.running && bulkJob.generated + bulkJob.failed + bulkJob.skipped > 0 && (
+            <div className="banner" role="status">
+              <div className="banner-text">
+                <Icon name={bulkJob.aborted ? 'warning' : 'check'} size={13} aria-hidden="true" />
+                <span>
+                  {bulkJob.aborted
+                    ? `Interrompida: ${fmtNum(bulkJob.generated)} gerada(s), ${fmtNum(bulkJob.failed)} falha(s), ${fmtNum(bulkJob.skipped)} ignorada(s) de ${fmtNum(bulkJob.total)}.`
+                    : `Concluída: ${fmtNum(bulkJob.generated)} gerada(s)${bulkJob.failed > 0 ? ` · ${fmtNum(bulkJob.failed)} falha(s)` : ''}${bulkJob.skipped > 0 ? ` · ${fmtNum(bulkJob.skipped)} ignorada(s)` : ''}.`}
+                </span>
+              </div>
+            </div>
+          )}
 
           <div className="detail-metrics">
             <div className="d-metric">
@@ -664,7 +760,7 @@ export function CampaignsPage() {
             </div>
             <div className="d-metric">
               <span>Enviados</span>
-              <strong>{fmtNum(st.delivered)}</strong>
+              <strong>{fmtNum(st.sent)}</strong>
               <small>{fmtNum(st.pending)} pendente{st.pending === 1 ? '' : 's'}</small>
             </div>
             <div className="d-metric">
@@ -693,6 +789,7 @@ export function CampaignsPage() {
           </div>
         </section>
 
+        <CampaignFunnel campaignId={campaign.id} refreshKey={recRefresh} showViewedInRecipients />
         {blocked && (
           <div className="banner is-danger" role="alert">
             <div className="banner-text">
@@ -798,6 +895,10 @@ export function CampaignsPage() {
             </div>
           ) : (
             <div className="recipient-list">
+              <div className="recipient-viewed-banner" role="status" aria-label="Visualizados">
+                <span className="recipient-viewed-label"><Icon name="eye" size={14} aria-hidden="true" /> Visualizados</span>
+                <strong className="recipient-viewed-count">{fmtNum(st.viewed)}</strong>
+              </div>
               {filteredRecipients.map((r) => (
                 <RecipientRow
                   key={r.id}
@@ -1053,7 +1154,7 @@ export function CampaignsPage() {
                         </td>
                         <td>
                           <span className="conn-cell">
-                            <span className="conn-swatch" style={{ background: conn?.color || '#6B7280' }} aria-hidden="true" />
+                            <span className="conn-swatch" style={{ background: conn?.color || 'var(--ink-500)' }} aria-hidden="true" />
                             {conn?.name || '—'}
                           </span>
                         </td>

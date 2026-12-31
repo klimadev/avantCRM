@@ -37,7 +37,10 @@ export function useInboxMessages(deps: UseInboxMessagesDeps) {
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [hasOlder, setHasOlder] = useState(false);
   const olderInFlightRef = useRef(false);
-
+  // AbortController da busca de mensagens em voo — abortado sempre que uma
+  // nova busca começa (troca de conversa, paginação, burst de polling), para
+  // que respostas antigas nunca sobrescrevam a thread da conversa ativa.
+  const messagesControllerRef = useRef<AbortController | null>(null);
   const fetchMessages = useCallback(
     async (older = false, before?: number, beforeId?: string) => {
       const selectedChatId = chatIdRef.current;
@@ -48,6 +51,11 @@ export function useInboxMessages(deps: UseInboxMessagesDeps) {
       // Chave composta: mesmo chatId em conexões diferentes não cruza cache.
       const cacheKey = `${connectionId}|${selectedChatId}`;
       if (chatKeyRef.current !== cacheKey) return;
+      // Abort a busca anterior (troca de conversa/paginação/polling): respostas
+      // antigas nunca escrevem sobre a thread ativa.
+      messagesControllerRef.current?.abort();
+      const controller = new AbortController();
+      messagesControllerRef.current = controller;
       const container = messagesContainerRef.current;
       const prevScrollHeight = container?.scrollHeight ?? 0;
       const prevScrollTop = container?.scrollTop ?? 0;
@@ -61,7 +69,7 @@ export function useInboxMessages(deps: UseInboxMessagesDeps) {
         if (before !== undefined) qs.set('before', String(before));
         if (beforeId) qs.set('beforeId', beforeId);
         const url = `/api/inbox/connections/${encodeURIComponent(connectionId)}/chats/${encodeURIComponent(selectedChatId)}/messages?${qs}`;
-        const data = await apiRequest<{ messages: InboxMessageDto[] }>(url);
+        const data = await apiRequest<{ messages: InboxMessageDto[] }>(url, { signal: controller.signal });
         // Descarte resposta que não corresponde mais à conversa ativa após o await.
         if (chatKeyRef.current !== cacheKey || chatIdRef.current !== selectedChatId) return;
         const next = data.messages;

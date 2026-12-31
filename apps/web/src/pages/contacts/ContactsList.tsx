@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ContactDto, DealDto, FunnelDto, TouchChannel } from '@avantcrm/contracts';
 import { formatDocument } from '@avantcrm/contracts';
 import { Icon } from '../../components/Icon';
-
+import { useNavigate } from 'react-router-dom';
 /* ── Lista fiel à imagem do protótipo Noite ───────────────────────────────
    Colunas: ☐ · CONTATO (avatar+nome+empresa) · ETAPA (select real do
    negócio aberto) · ÚLTIMO (há Xd · canal, do toque real) · FOLLOW-UP
@@ -121,6 +121,7 @@ export function ContactsList({ contacts, deals, funnels, currentUserId, canCreat
   const [moving, setMoving] = useState<string | null>(null);
   const [reassigning, setReassigning] = useState<string | null>(null);
   const [menuFor, setMenuFor] = useState<string | null>(null);
+  const navigate = useNavigate();
   const viewsRef = useRef<HTMLDivElement | null>(null);
   const btnRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const indRef = useRef<HTMLSpanElement | null>(null);
@@ -332,6 +333,9 @@ export function ContactsList({ contacts, deals, funnels, currentUserId, canCreat
                         <span className="row-menu" role="menu" aria-label={`Ações de ${contact.name}`} onClick={(e) => e.stopPropagation()}>
                           <button type="button" className="row-menu-item" role="menuitem" onClick={() => { setMenuFor(null); onSelect(contact); setExpandedId(contact.id); }}>
                             <Icon name="eye" size={14} /> Abrir detalhe
+                          </button>
+                          <button type="button" className="row-menu-item" role="menuitem" onClick={() => { setMenuFor(null); navigate(`/leads/${encodeURIComponent(contact.id)}`); }}>
+                            <Icon name="analytics" size={14} /> Ver workspace
                           </button>
                           {canEdit && (
                             <button type="button" className="row-menu-item" role="menuitem" onClick={() => { setMenuFor(null); onEdit(contact); }}>

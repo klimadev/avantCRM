@@ -32,6 +32,8 @@ export function useInboxComposer(deps: UseInboxComposerDeps) {
 
   const [attachWarning, setAttachWarning] = useState<string | null>(null);
   const [lightbox, setLightbox] = useState<LightboxMedia | null>(null);
+  const [lightboxError, setLightboxError] = useState<boolean>(false);
+  const [lightboxKey, setLightboxKey] = useState(0);
   const lightboxTriggerRef = useRef<HTMLElement | null>(null);
   const lightboxCloseRef = useRef<HTMLButtonElement>(null);
 
@@ -127,11 +129,18 @@ export function useInboxComposer(deps: UseInboxComposerDeps) {
   // INBOX-154/168: lightbox simples com restauração de foco à bolha de origem.
   const handleZoom = useCallback((media: LightboxMedia, trigger: HTMLElement) => {
     lightboxTriggerRef.current = trigger;
+    setLightboxError(false);
     setLightbox(media);
+  }, []);
+
+  const retryLightbox = useCallback(() => {
+    setLightboxError(false);
+    setLightboxKey((k) => k + 1);
   }, []);
 
   const closeLightbox = useCallback(() => {
     setLightbox(null);
+    setLightboxError(false);
     lightboxTriggerRef.current?.focus();
   }, []);
 
@@ -145,5 +154,5 @@ export function useInboxComposer(deps: UseInboxComposerDeps) {
     return () => window.removeEventListener('keydown', onKey);
   }, [lightbox, closeLightbox]);
 
-  return { attachWarning, setAttachWarning, lightbox, lightboxCloseRef, handleTextChange, handleComposerKeyDown, handleFiles, removeAttachment, restoreAttachment, clearQuotedReply, dismissAttachWarning, handleSendStable, handleZoom, closeLightbox };
+  return { attachWarning, setAttachWarning, lightbox, lightboxError, setLightboxError, lightboxKey, retryLightbox, lightboxCloseRef, handleTextChange, handleComposerKeyDown, handleFiles, removeAttachment, restoreAttachment, clearQuotedReply, dismissAttachWarning, handleSendStable, handleZoom, closeLightbox };
 }

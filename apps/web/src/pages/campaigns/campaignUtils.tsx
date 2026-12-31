@@ -22,11 +22,14 @@ const RECIPIENT_STATUS_LABELS: Record<RecipientStatus, string> = {
   pending: 'Pendente',
   sending: 'Enviando',
   sent: 'Enviado',
+  delivered: 'Entregue',
+  viewed: 'Visto',
   replied: 'Respondeu',
   failed: 'Falhou',
   awaiting_review: 'Aguardando revisão',
   rejected: 'Rejeitado',
   skipped: 'Ignorado',
+  reviewed: 'Revisados',
 };
 
 export interface CampaignComputedStats {
@@ -40,15 +43,21 @@ export interface CampaignComputedStats {
   rejected: number;
   awaiting_review: number;
   delivered: number;
+  viewed: number;
   replyRate: number;
+  reviewed: number;
 }
 
 /** Equivalentes reais de computeStats do protótipo, a partir de CampaignDto.stats. */
 export function computeCampaignStats(campaign: CampaignDto): CampaignComputedStats {
   const s = campaign.stats;
-  const sent = s.sent ?? 0;
+  const rawSent = s.sent ?? 0;
+  const rawDelivered = s.delivered ?? 0;
+  const rawViewed = s.viewed ?? 0;
   const replied = s.replied ?? 0;
-  const delivered = sent + replied;
+  const sent = rawSent + rawDelivered + rawViewed + replied;
+  const delivered = rawDelivered + rawViewed + replied;
+  const viewed = rawViewed + replied;
   return {
     total: s.total ?? 0,
     pending: s.pending ?? 0,
@@ -60,7 +69,9 @@ export function computeCampaignStats(campaign: CampaignDto): CampaignComputedSta
     rejected: s.rejected ?? 0,
     awaiting_review: s.awaitingReview ?? 0,
     delivered,
-    replyRate: delivered > 0 ? Math.round((replied / delivered) * 100) : 0,
+    viewed,
+    reviewed: s.reviewed ?? 0,
+    replyRate: sent > 0 ? Math.round((replied / sent) * 100) : 0,
   };
 }
 
@@ -258,17 +269,18 @@ export const RecipientRow = memo(function RecipientRow({
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [errorExpanded, setErrorExpanded] = useState(false);
-
+  const [msgExpanded, setMsgExpanded] = useState(false);
   const contextName = contextValue(recipient.context, ['nome', 'name']);
   const name = contextName || fmtPhone(recipient.phone);
   const avatarLabel = contextName ? initials(contextName) : (recipient.phone.replace(/\D/g, '').slice(-2) || '?');
   const company = contextValue(recipient.context, ['empresa', 'company']);
   const message = recipient.renderedMessage ?? recipient.chosenVariant ?? recipient.aiMessage ?? '';
+  const messageLongEnough = message.length > 150;
   const repliedIn = fmtDuration(recipient.sentAt, recipient.repliedAt);
-  const canAct = canManage
-    && isAiCampaign
-    && !campaignFinished
-    && !['sent', 'sending', 'replied', 'rejected'].includes(recipient.status);
+  const baseCanAct = canManage && isAiCampaign && !campaignFinished;
+  const nonSent = !['sent', 'sending', 'replied', 'rejected'].includes(recipient.status);
+  const canRegenerate = baseCanAct && recipient.reviewStatus !== 'approved' && nonSent;
+  const canEdit = baseCanAct && nonSent;
 
   async function run(fn: () => Promise<void>) {
     if (busy) return;
@@ -297,9 +309,8 @@ export const RecipientRow = memo(function RecipientRow({
       setBusy(false);
     }
   }
-
   return (
-    <article className={`recipient-row${recipient.status === 'awaiting_review' ? ' is-review' : ''}`}>
+    <article className={`recipient-row${recipient.status === 'awaiting_review' ? ' is-review' : ''}${recipient.status === 'failed' ? ' is-failed' : ''}`}>
       <div className="rec-person">
         <div className="rec-avatar" aria-hidden="true">{avatarLabel}</div>
         <div className="rec-info">
@@ -350,7 +361,19 @@ export const RecipientRow = memo(function RecipientRow({
             </div>
           </div>
         ) : message ? (
-          <p className="rec-msg">{message}</p>
+          <div className="rec-msg-wrap">
+            <p className={`rec-msg${msgExpanded ? '' : ' is-clamped'}`}>{message}</p>
+            {messageLongEnough && (
+              <button
+                type="button"
+                className="rec-msg-toggle"
+                aria-expanded={msgExpanded}
+                onClick={() => setMsgExpanded((v) => !v)}
+              >
+                {msgExpanded ? 'Ver menos' : 'Ver mais'}
+              </button>
+            )}
+          </div>
         ) : null}
 
         {recipient.lastError && (
@@ -372,30 +395,34 @@ export const RecipientRow = memo(function RecipientRow({
       </div>
 
       <div className="rec-actions">
-        {canAct && !editing && (
+        {(canRegenerate || canEdit) && !editing && (
           <>
-            <button
-              type="button"
-              className="btn btn-quiet btn-sm"
-              title="Gerar nova versão com IA"
-              disabled={busy}
-              onClick={() => { void run(() => onGenerate(recipient.id)); }}
-            >
-              {busy ? <span className="spinner" aria-hidden="true" /> : <Icon name="refresh" size={13} aria-hidden="true" />}
-              {busy ? 'Gerando…' : 'Regenerar'}
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              disabled={busy}
-              onClick={() => {
-                setDraft(message);
-                setEditing(true);
-              }}
-            >
-              <Icon name="edit" size={13} aria-hidden="true" />Editar
-            </button>
-            {recipient.status === 'awaiting_review' && (
+            {canRegenerate && (
+              <button
+                type="button"
+                className="btn btn-quiet btn-sm"
+                title="Gerar nova versão com IA"
+                disabled={busy}
+                onClick={() => { void run(() => onGenerate(recipient.id)); }}
+              >
+                {busy ? <span className="spinner" aria-hidden="true" /> : <Icon name="refresh" size={13} aria-hidden="true" />}
+                {busy ? 'Gerando…' : 'Regenerar'}
+              </button>
+            )}
+            {canEdit && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={busy}
+                onClick={() => {
+                  setDraft(message);
+                  setEditing(true);
+                }}
+              >
+                <Icon name="edit" size={13} aria-hidden="true" />Editar
+              </button>
+            )}
+            {canEdit && recipient.status === 'awaiting_review' && (
               <>
                 <button
                   type="button"

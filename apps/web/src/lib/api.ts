@@ -77,3 +77,9 @@ export function toggleSuperAdmin(memberId: string, isSuperAdmin: boolean): Promi
     body: { isSuperAdmin },
   });
 }
+
+import type { ContactWorkspaceDto } from '@avantcrm/contracts';
+
+export async function fetchContactWorkspace(id: string): Promise<ContactWorkspaceDto> {
+  return apiRequest<ContactWorkspaceDto>(`/api/contacts/${encodeURIComponent(id)}/workspace`);
+}

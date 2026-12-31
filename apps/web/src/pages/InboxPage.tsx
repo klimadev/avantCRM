@@ -53,7 +53,7 @@ export function InboxPage() {
 
   const [activeConnectionId, setActiveConnectionId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const [listFilter, setListFilter] = useState<'todas' | 'naoLidas' | 'comIA' | 'semCRM'>('todas');
+  const [listFilter, setListFilter] = useState<'todas' | 'naoLidas' | 'comIA' | 'humano' | 'comCRM' | 'semCRM'>('todas');
   const [isOnline, setIsOnline] = useState(() => typeof navigator === 'undefined' ? true : navigator.onLine);
 
   // Ctrl/Cmd+K é global do shell (AppLayout abre a paleta) — handler único lá.
@@ -138,17 +138,22 @@ export function InboxPage() {
   }, [chats, searchQuery]);
   // Contadores das pílulas descrevem a lista carregada, nunca a busca: uma
   // busca válida não zera "Todas/Não lidas/Com IA/Sem CRM".
-  const naoLidasCount = chats.filter((c) => (c.unreadCount ?? 0) > 0).length;
-  const comIACount = chats.filter((c) => aiStates.get(`${c.connectionId ?? ''}|${c.chatId}`)?.mode !== 'off').length;
-  const semCRMCount = chats.filter((c) => !c.contact).length;
   const filteredChats = useMemo(() => {
     switch (listFilter) {
       case 'naoLidas': return searchedChats.filter((c) => (c.unreadCount ?? 0) > 0);
-      case 'comIA': return searchedChats.filter((c) => aiStates.get(`${c.connectionId ?? ''}|${c.chatId}`)?.mode !== 'off');
+      case 'comIA': return searchedChats.filter((c) => aiStates.get(`${c.connectionId ?? ''}|${c.chatId}`)?.mode === 'ai');
+      case 'humano': return searchedChats.filter((c) => { const m = aiStates.get(`${c.connectionId ?? ''}|${c.chatId}`); return m && (m.mode === 'human' || m.mode === 'handoff'); });
+      case 'comCRM': return searchedChats.filter((c) => !!c.contact);
       case 'semCRM': return searchedChats.filter((c) => !c.contact);
       default: return searchedChats;
     }
   }, [searchedChats, listFilter, aiStates]);
+  const baseForCounts = listFilter === 'todas' ? chats : filteredChats;
+  const naoLidasCount = baseForCounts.filter((c) => (c.unreadCount ?? 0) > 0).length;
+  const comIACount = baseForCounts.filter((c) => aiStates.get(`${c.connectionId ?? ''}|${c.chatId}`)?.mode === 'ai').length;
+  const humanoCount = baseForCounts.filter((c) => { const m = aiStates.get(`${c.connectionId ?? ''}|${c.chatId}`); return m && (m.mode === 'human' || m.mode === 'handoff'); }).length;
+  const semCRMCount = baseForCounts.filter((c) => !c.contact).length;
+  const comCRMCount = baseForCounts.filter((c) => !!c.contact).length;
 
   const selectedChatConnection = useMemo(
     () => (selectedChatRef.current ? connections.find((c) => c.id === selectedChatRef.current!.connectionId) ?? null : null),
@@ -327,7 +332,7 @@ export function InboxPage() {
 
 
   // Rodada 13: composer/anexos/lightbox extraídos p/ useInboxComposer.
-  const { attachWarning, lightbox, lightboxCloseRef, handleTextChange, handleComposerKeyDown, handleFiles, removeAttachment, restoreAttachment, clearQuotedReply, dismissAttachWarning, handleSendStable, handleZoom, closeLightbox } = useInboxComposer({
+  const { attachWarning, lightbox, lightboxError, setLightboxError, retryLightbox, lightboxKey, lightboxCloseRef, handleTextChange, handleComposerKeyDown, handleFiles, removeAttachment, restoreAttachment, clearQuotedReply, dismissAttachWarning, handleSendStable, handleZoom, closeLightbox } = useInboxComposer({
     draft, setDraft, attachments, setAttachments, quotedReply, setQuotedReply,
     handleSend, setLiveAnnouncement, chatKeyRef, filesByChatRef,
   });
@@ -492,12 +497,18 @@ export function InboxPage() {
      sem perder a conversa. O Sheet já é o dialog (role/aria-modal/trap/foco);
      aria-label de ampliação vai no <figure>, nunca um segundo dialog aninhado. */
   const lightboxNode = lightbox ? (
-    <Sheet open onClose={closeLightbox} title={lightbox.caption} width="full">
+    <Sheet open={lightbox && !lightboxError} onClose={closeLightbox} title={lightbox.caption} width="full" key={String(lightboxKey ? lightboxKey : 0)}>
       <figure className="inbox-lightbox" aria-label={`Ampliar ${lightbox.kind === 'image' ? 'imagem' : 'vídeo'}: ${lightbox.caption}`}>
-        {lightbox.kind === 'image' ? (
-          <img src={lightbox.src} alt={`Imagem enviada por ${lightbox.caption}`} className="inbox-lightbox-media" />
+        {lightboxError ? (
+          <div className="inbox-lightbox-error" role="alert" aria-live="polite">
+            <strong>Não foi possível carregar a mídia</strong>
+            <span>Verifique se o arquivo ainda está disponível no servidor.</span>
+            <button type="button" className="button button-primary button-compact" onClick={() => void retryLightbox()}>Tentar novamente</button>
+          </div>
+        ) : lightbox.kind === 'image' ? (
+          <img src={lightbox.src} alt={`Imagem enviada por ${lightbox.caption}`} className="inbox-lightbox-media" onError={() => void setLightboxError(true)} />
         ) : (
-          <video src={lightbox.src} controls autoPlay className="inbox-lightbox-media" aria-label={`Vídeo: ${lightbox.caption}`} />
+          <video src={lightbox.src} controls autoPlay className="inbox-lightbox-media" aria-label={`Vídeo: ${lightbox.caption}`} onError={() => void setLightboxError(true)} />
         )}
         <button ref={lightboxCloseRef} type="button" className="button-quiet inbox-lightbox-close" onClick={closeLightbox} aria-label="Fechar">
           <Icon name="close" size={16} aria-hidden="true" />
@@ -584,10 +595,12 @@ export function InboxPage() {
                     { key: 'todas', label: 'Todas', count: chatsTotal },
                     { key: 'naoLidas', label: 'Não lidas', count: naoLidasCount },
                     { key: 'comIA', label: 'Com IA', count: comIACount },
+                    { key: 'humano', label: 'Humano', count: humanoCount },
+                    { key: 'comCRM', label: 'Com CRM', count: comCRMCount },
                     { key: 'semCRM', label: 'Sem CRM', count: semCRMCount },
                   ] as const).map((pill) => {
                     // Cada pilha só existe porque o DTO real sustenta o predicado:
-                    // unreadCount (Não lidas), aiStates em lote (Com IA), contact (Sem CRM).
+                    // unreadCount (Não lidas), aiStates em lote (Com IA/Humano), contact (Com CRM/Sem CRM).
                     return (
                       <button
                         key={pill.key}
