@@ -5,6 +5,24 @@ Todas as mudanças notáveis neste projeto serão documentadas neste arquivo.
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/),
 e este projeto adere a [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.5.0] - 2026-12-31
+
+### Novidade
+
+**Novidade** — Geração em massa de mensagens de campanha: gere mensagens para todos os destinatários pendentes de uma campanha em uma única chamada, com lote de IA, cancelamento e acompanhamento de eventos e métricas de funil.
+**Novidade** — Caixa de entrada isolada por conexão: filtre conversas por canal (conexão WhatsApp) com match de telefone completo, evitando colisões de sufixo.
+**Novidade** — Espaço de trabalho do lead: agrega perfil, campanhas, eventos, sinais e contatos associados em uma única tela.
+
+### Melhoria
+
+**Melhoria** — Contadores de pilha da inbox nunca zeram na busca: "Todas", "Não lidas", "Com IA", "Humano", "Com CRM" e "Sem CRM" descrevem a lista carregada.
+**Melhoria** — Lightbox de mídia com retry e tratamento de erro de carregamento.
+**Melhoria** — Abort de buscas em voo ao trocar canal, filtro ou paginação: respostas antigas nunca sobrescrevem a mais recente.
+
+### Correção
+
+**Correção** — Match de contato na inbox usa telefone completo (digits) primeiro, fallback tail-9 apenas quando não há telefone completo.
+
 ## [0.4.1] - 2026-12-14
 
 ### Melhoria
