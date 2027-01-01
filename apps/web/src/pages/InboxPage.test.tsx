@@ -388,6 +388,49 @@ describe('InboxPage omnichannel delivery', () => {
     await waitFor(() => expect(currentMode).toBe('human'));
   });
 
+  it('chat de teste: entra pelo botão, conversa como cliente e recebe a IA no chat sem enviar ao WhatsApp', async () => {
+    const agent: AiAgentDto = {
+      id: 'aia-test', userId: 'user-shadow', name: 'Agente Teste', model: 'm', instructions: '', kbFileName: null,
+      hasKnowledge: true, enabled: true, maxDealValueCents: 0, ownerId: user.id,
+      createdAt: '2025-01-01', updatedAt: '2025-01-01',
+    };
+    let sendCalls = 0;
+    apiRequestMock.mockImplementation(async (path: string, options?: { method?: string; body?: unknown }) => {
+      if (path === '/api/ai/agents') return [agent];
+      if (path === '/api/ai/simulate') {
+        const body = options?.body as { agentId: string; messages: Array<{ role: string; text: string }> };
+        expect(body.agentId).toBe('aia-test');
+        expect(body.messages).toEqual([{ role: 'customer', text: 'Quero um orçamento' }]);
+        return {
+          agentId: 'aia-test', agentName: 'Agente Teste',
+          replies: ['Claro! Pode me contar o que você procura?'],
+          actions: [{ tool: 'create_contact', summary: 'Criaria o contato "Cliente de teste" (Lead)' }],
+          handoffReason: null,
+        };
+      }
+      if (path === '/api/conexoes') return connections;
+      if (path.startsWith('/api/ai/chats/states')) return { states: [] };
+      if (path.startsWith('/api/inbox/conversations')) return { conversations: [conversation], pagination: { limit: 25, offset: 0, total: 1 } };
+      if (path.includes('/messages') && options?.method === 'POST') { sendCalls += 1; return incoming; }
+      if (path.includes('/messages')) return { messages: [incoming] };
+      if (path.endsWith('/read')) return { ok: true };
+      throw new Error(`Unexpected request: ${options?.method ?? 'GET'} ${path}`);
+    });
+    render(<MemoryRouter><InboxPage /></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('button', { name: /Testar IA/ }));
+    const textarea = await screen.findByLabelText('Mensagem de teste (como cliente)');
+    expect(screen.getByText('Chat de teste')).toBeTruthy();
+    fireEvent.change(textarea, { target: { value: 'Quero um orçamento' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar mensagem de teste' }));
+    expect(await screen.findByText('Quero um orçamento')).toBeTruthy();
+    expect(await screen.findByText('Claro! Pode me contar o que você procura?')).toBeTruthy();
+    expect(await screen.findByText(/Na conversa real: Criaria o contato/)).toBeTruthy();
+    expect(sendCalls).toBe(0);
+    // Sair do teste volta à thread real.
+    fireEvent.click(screen.getByRole('button', { name: 'Sair do teste' }));
+    await waitFor(() => expect(screen.queryByText('Chat de teste')).toBeNull());
+  });
+
   it('seleção recente via clique não é revertida por deep-link antigo (chat= da URL)', async () => {
     const chatIdA = '5511999999999@s.whatsapp.net';
     const chatIdB = '5511999999998@s.whatsapp.net';

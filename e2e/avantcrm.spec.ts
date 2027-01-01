@@ -327,22 +327,17 @@ test('dashboard termina após o conteúdo e mantém os KPIs na primeira dobra de
         bodyHeight: body.scrollHeight,
         mainHeight: main.scrollHeight,
         mainClientHeight: main.clientHeight,
-        maxScroll: main.scrollHeight - main.clientHeight,
+        maxScroll: root.scrollHeight - root.clientHeight,
         mainOverflowY: mainStyle.overflowY,
         contentHeight: dashboardRect.height + parseFloat(mainStyle.paddingTop) + parseFloat(mainStyle.paddingBottom),
-        documentContentEnd: dashboardRect.bottom + parseFloat(mainStyle.paddingBottom),
+        documentContentEnd: dashboardRect.bottom + window.scrollY + parseFloat(mainStyle.paddingBottom),
       };
     });
     expect(layout.rootWidth).toBeLessThanOrEqual(viewport.width + 1);
-    expect(layout.mainOverflowY).toBe(mobile ? 'visible' : 'auto');
-    if (mobile) {
-      expect(Math.abs(layout.rootHeight - layout.documentContentEnd)).toBeLessThanOrEqual(1);
-      expect(Math.abs(layout.bodyHeight - layout.documentContentEnd)).toBeLessThanOrEqual(1);
-    } else {
-      expect(layout.rootHeight).toBeLessThanOrEqual(viewport.height + 1);
-      expect(layout.bodyHeight).toBeLessThanOrEqual(viewport.height + 1);
-      expect(Math.abs(layout.mainHeight - Math.max(layout.mainClientHeight, layout.contentHeight))).toBeLessThanOrEqual(1);
-    }
+    expect(layout.mainOverflowY).toBe('visible');
+    expect(Math.abs(layout.rootHeight - Math.max(viewport.height, layout.documentContentEnd))).toBeLessThanOrEqual(1);
+    expect(Math.abs(layout.bodyHeight - Math.max(viewport.height, layout.documentContentEnd))).toBeLessThanOrEqual(1);
+    expect(Math.abs(layout.mainHeight - Math.max(layout.mainClientHeight, layout.contentHeight))).toBeLessThanOrEqual(1);
 
     const metrics = page.locator('.metric-card');
     await expect(metrics).toHaveCount(4);
@@ -360,18 +355,12 @@ test('dashboard termina após o conteúdo e mantém os KPIs na primeira dobra de
       fullPage: mobile,
       animations: 'disabled',
     });
-    if (mobile) {
-      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    } else {
-      await page.locator('.page-content').evaluate((main) => { main.scrollTop = main.scrollHeight; });
-    }
-    if (mobile || layout.maxScroll > 1) {
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    if (layout.maxScroll > 1) {
       const endGap = await page.locator('.analytics-secondary').evaluate((last) => {
         const main = document.querySelector<HTMLElement>('.page-content')!;
         const paddingBottom = parseFloat(getComputedStyle(main).paddingBottom);
-        return Math.abs(last.getBoundingClientRect().bottom + paddingBottom - (window.innerWidth <= 760
-          ? window.innerHeight
-          : main.getBoundingClientRect().bottom));
+        return Math.abs(last.getBoundingClientRect().bottom + paddingBottom - window.innerHeight);
       });
       expect(endGap, 'A última linha deve terminar somente com o padding previsto').toBeLessThanOrEqual(1);
     } else {

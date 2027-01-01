@@ -21,6 +21,8 @@ import type {
   AiChatStateDto,
   AiCopilotActionInput,
   AiCopilotResultDto,
+  AiSimulationInput,
+  AiSimulationResultDto,
   AiKnowledgeUploadResultDto,
   ChannelConnectionDto,
   ChatStatesQueryInput,
@@ -32,6 +34,7 @@ import type {
 import type { UserDto } from '@avantcrm/contracts';
 import {
   aiCopilotActionSchema,
+  aiSimulationSchema,
   chatStatesQuerySchema,
   createAiAgentSchema,
   createContactFromChatSchema,
@@ -52,6 +55,7 @@ import { AiAgentsService } from './ai-agents.service.js';
 import { AiCopilotService } from './ai-copilot.service.js';
 import { InboxService } from '../inbox/inbox.service.js';
 import { AiChatsService } from './ai-chats.service.js';
+import { AiSimulationService } from './ai-simulation.service.js';
 import { AiWorker } from './ai.worker.js';
 import { BaileygateWebhookService } from './baileygate-webhook.service.js';
 import { extractKnowledgeText } from './knowledge.js';
@@ -74,6 +78,7 @@ export class AiController {
     private readonly worker: AiWorker,
     private readonly inbox: InboxService,
     private readonly copilot: AiCopilotService,
+    private readonly simulation: AiSimulationService,
   ) {}
 
   @Post('ai/baileygate')
@@ -200,6 +205,17 @@ export class AiController {
     @Body(new ZodValidationPipe(aiCopilotActionSchema)) input: AiCopilotActionInput,
   ): Promise<AiCopilotResultDto> {
     return this.copilot.copilot(actor, connectionId, decodeURIComponent(chatId), input);
+  }
+
+  /** Teste da IA no inbox: conversa fictícia, sem WhatsApp/CRM — ver AiSimulationService. */
+  @Post('ai/simulate')
+  @RequirePermission('ia.use')
+  @UseGuards(OriginGuard)
+  simulateChat(
+    @CurrentUser() actor: UserDto,
+    @Body(new ZodValidationPipe(aiSimulationSchema)) input: AiSimulationInput,
+  ): Promise<AiSimulationResultDto> {
+    return this.simulation.simulate(actor, input);
   }
 
   @Patch('ai/chats/:connectionId/:chatId/mode')

@@ -24,6 +24,8 @@ export interface ToolContext {
   /** Última mensagem do cliente vista no histórico (evidência p/ mark_approved). */
   triggerText?: string | undefined;
   isCancelled: () => boolean;
+  /** Simulação de teste: sem envio ao WhatsApp, sem escrita no CRM e sem telemetria em ai_llm_calls. */
+  simulated?: boolean;
 }
 
 export const toolDefinitions = [

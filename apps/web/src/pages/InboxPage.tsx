@@ -8,6 +8,7 @@ import { InboxSyncBanner } from '../components/InboxSyncBanner';
 import { InboxContactPanel } from '../components/InboxContactPanel';
 import { InboxComposer, type ComposerQuotedReply } from '../components/InboxComposer';
 import { AiChatControl, aiStateLabel } from '../components/ai/AiChatControl';
+import { AiTestChat } from '../components/ai/AiTestChat';
 import { FollowUpForm } from '../components/ai/FollowUpForm';
 import { fetchEquipeAgents, fetchAiAgents, fetchChatStatesBatch, setChatMode } from '../components/ai/aiApi';
 import { MessageBubble } from '../components/MessageBubble';
@@ -46,6 +47,7 @@ export function InboxPage() {
     loadAgents.then((list) => { if (!cancelled && user) setAiAgents(list.filter((a) => canManageAi || a.ownerId === user.id)); }).catch(() => { if (!cancelled) setAiAgents([]); });
     return () => { cancelled = true; };
   }, [canUseAi, canManageAi, user?.id, user?.role.permissions]);
+  const [testMode, setTestMode] = useState(false);
   const [followUpComposerOpen, setFollowUpComposerOpen] = useState(false);
   const openFollowUpComposer = useCallback(() => setFollowUpComposerOpen(true), []);
   const [searchParams] = useSearchParams();
@@ -463,6 +465,12 @@ export function InboxPage() {
       .catch(() => undefined);
   }, [selectedChat, handleAiStateChange]);
 
+  // Abrir uma conversa real encerra o chat de teste (a thread volta ao WhatsApp).
+  const handleSelectChat = useCallback((chat: UnifiedConversationDto) => {
+    setTestMode(false);
+    selectChat(chat);
+  }, [selectChat]);
+
   const handleUseSuggestion = handleTextChange;
 
   const recentMedia = useMemo(() => {
@@ -533,7 +541,7 @@ export function InboxPage() {
   }
 
   return (
-    <section className={`inbox-page${isMobile && selectedChat ? ' sidebar-hidden' : ''}`} aria-label="Caixa de entrada">
+    <section className={`inbox-page${isMobile && (selectedChat || testMode) ? ' sidebar-hidden' : ''}`} aria-label="Caixa de entrada">
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
         {liveAnnouncement}
       </div>
@@ -623,6 +631,17 @@ export function InboxPage() {
                   onChange={handleConnectionChange}
                   chats={chats}
                 />
+                {canUseAi && (
+                  <button
+                    type="button"
+                    className="button button-secondary button-compact ai-test-entry"
+                    aria-pressed={testMode}
+                    onClick={() => setTestMode((v) => !v)}
+                  >
+                    <Icon name="spark" size={14} aria-hidden="true" />
+                    Testar IA
+                  </button>
+                )}
               </header>
               {!loadingConnections && connections.length > 0 && (
                 <>
@@ -632,7 +651,7 @@ export function InboxPage() {
                     activeConnectionId={activeConnectionId}
                     loading={loadingChats}
                     selectedChat={selectedChat}
-                    onSelectChat={selectChat}
+                    onSelectChat={handleSelectChat}
                     onLoadMore={handleLoadMoreChats}
                     hasMore={!searchQuery.trim() && chats.length < chatsTotal}
                     containerId={activeConnectionId ? `connection-${activeConnectionId}` : 'all'}
@@ -644,7 +663,13 @@ export function InboxPage() {
             </aside>
 
             <div className="inbox-thread">
-              {!selectedChat ? (
+              {testMode ? (
+                <AiTestChat
+                  agents={aiAgents}
+                  initialAgentId={selectedAiState?.agentId ?? null}
+                  onClose={() => setTestMode(false)}
+                />
+              ) : !selectedChat ? (
                 <div className="state-panel empty-state inbox-thread-empty">
                   <span className="state-icon"><Icon name="chat" size={22} /></span>
                   <h2>Selecione uma conversa</h2>
@@ -861,7 +886,7 @@ export function InboxPage() {
               )}
             </div>
 
-            {selectedChat && contactPanelOpen && !isMobile && (
+            {selectedChat && !testMode && contactPanelOpen && !isMobile && (
               <div className="inbox-panel">
                 <InboxContactPanel
                   chat={selectedChat}
@@ -875,7 +900,7 @@ export function InboxPage() {
             )}
         </div>
       )}
-      {selectedChat && contactPanelOpen && isMobile && (
+      {selectedChat && !testMode && contactPanelOpen && isMobile && (
         <Sheet open onClose={() => setContactPanelOpen(false)} title="Dados do contato">
           <InboxContactPanel
             chat={selectedChat}

@@ -1,7 +1,8 @@
 /* Meu Financeiro — reconstrução "Operate" (tokens de styles.css, nada novo).
-   Scroll NATIVO: nenhum container do módulo define height/max-height/overflow
-   de rolagem; .fin-shell flui no scroll do shell (.page-content) e header/rail
-   são sticky. A virtualização do extrato lê o rect do spacer — sem viewport interna. */
+   Scroll NATIVO no documento: nenhum container do módulo define
+   height/max-height/overflow de rolagem; .fin-shell flui no scroll do body e
+   header/rail são sticky abaixo da topbar. A virtualização do extrato lê o
+   rect do spacer — sem viewport interna. */
 .fin-shell {
   --fin-tone-orange: var(--orange-500);
   --fin-tone-jade: var(--success-dot);
@@ -17,15 +18,10 @@
      sobreposição, invisível sob o fundo opaco e o z-index maior da barra. */
   --fin-page-head-h: 49px;
   /* Offset de quem gruda logo abaixo da barra (.fin-statement-cols-head e
-     .fin-rail). É a ALTURA REAL da barra, sincronizada pelo FinanceWorkspace
-     via ResizeObserver — acompanha quebra em duas linhas, fonte, zoom e i18n.
-     Sem JS, cai no piso acima. */
+     .fin-rail): topbar + ALTURA REAL da barra. Só a altura da barra é
+     sincronizada pelo FinanceWorkspace via ResizeObserver — acompanha quebra
+     em duas linhas, fonte, zoom e i18n. Sem JS, cai no piso acima. */
   --fin-sticky-top: var(--fin-page-head-h);
-  /* padding-top do scroll container (.page-content). O sticky do browser
-     ancora na content box dele, então esse padding empurra a barra para baixo
-     e deixa a faixa do padding exposta ao conteúdo que rola. O FinanceWorkspace
-     lê o valor computado (muda em cada breakpoint) e cancela com ele. */
-  --fin-pad-top: 0px;
   display: grid;
   gap: 12px;
   min-height: auto;
@@ -33,10 +29,9 @@
 
 .fin-page-head {
   position: sticky;
-  /* Cancela o padding-top do .page-content para colar na borda visível do
-     scrollport, tapando a faixa onde o conteúdo passaria por cima do topbar. */
-  top: calc(-1 * var(--fin-pad-top));
-  z-index: 30;
+  /* Cola imediatamente abaixo da topbar sticky (scroll do documento). */
+  top: var(--topbar-h);
+  z-index: var(--z-page-head);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -157,7 +152,7 @@
 
 /* ── Grade inferior: extrato + rail ────────────────────────────────────── */
 .fin-lower-grid { display: grid; grid-template-columns: minmax(0, 1fr) 352px; gap: 12px; align-items: start; }
-.fin-rail { position: sticky; top: calc(var(--fin-sticky-top) - var(--fin-pad-top)); min-width: 0; }
+.fin-rail { position: sticky; top: calc(var(--topbar-h) + var(--fin-sticky-top)); min-width: 0; }
 .fin-rail-card {
   background: var(--bg-surface); border: 1px solid var(--border);
   border-radius: var(--radius-panel); box-shadow: var(--shadow-rest);
@@ -253,11 +248,10 @@
 }
 .fin-statement-cols-head {
   position: sticky;
-  /* Encaixa exatamente sob o .fin-page-head. Sem margem/padding extra e sem
-     border-top: só o border-bottom separa as linhas. O --fin-pad-top converte
-     a altura da barra para o mesmo referencial do sticky (content box). */
-  top: calc(var(--fin-sticky-top) - var(--fin-pad-top));
-  z-index: 20;
+  /* Encaixa exatamente sob o .fin-page-head, já deslocado pela topbar. Sem
+     margem/padding extra e sem border-top: só o border-bottom separa as linhas. */
+  top: calc(var(--topbar-h) + var(--fin-sticky-top));
+  z-index: var(--z-sticky);
   background: var(--bg-surface);
   border-bottom: 1px solid var(--border-hairline);
 }
@@ -361,7 +355,7 @@
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
-  z-index: 45;
+  z-index: var(--z-page-popover);
   display: grid;
   grid-template-columns: 148px minmax(0, 1fr);
   width: min(620px, calc(100vw - 48px));

@@ -26,29 +26,22 @@ export function FinanceWorkspace({ workspace, balanceCents }: FinanceWorkspacePr
   const headRef = useRef<HTMLElement | null>(null);
   const { view, setView, toast, hideToast, dataset, openNewSheet } = workspace;
 
-  /* O offset de quem gruda abaixo da barra (.fin-statement-cols-head e .fin-rail)
-     é a ALTURA REAL do .fin-page-head, e o sticky do browser ancora na CONTENT
-     BOX do scroll container — ou seja, o padding-top do .page-content empurra a
-     barra e deixa aquela faixa exposta ao conteúdo que rola. Medimos as duas
-     coisas no DOM em vez de chutar pixel: getComputedStyle devolve o padding já
-     resolvido em cada breakpoint, e o ResizeObserver mantém em dia (quebra em
-     duas linhas, fonte carregando, zoom, i18n, mudança de padding do shell).
-     O valor lido alimenta só os offsets, nunca o min-height da barra, então não
-     há laço de realimentação. */
+  /* Com o scroll no documento, o sticky ancora na viewport: a barra cola em
+     top: var(--topbar-h) e quem gruda abaixo dela (.fin-statement-cols-head e
+     .fin-rail) precisa de topbar + ALTURA REAL do .fin-page-head. O
+     ResizeObserver mantém a altura em dia (quebra em duas linhas, fonte
+     carregando, zoom, i18n). O valor lido alimenta só os offsets, nunca o
+     min-height da barra, então não há laço de realimentação. */
   useLayoutEffect(() => {
     const shell = shellRef.current;
     const head = headRef.current;
     if (!shell || !head || typeof ResizeObserver === 'undefined') return;
-    const scroller = shell.parentElement;
     const sync = () => {
-      const padTop = scroller ? parseFloat(getComputedStyle(scroller).paddingTop) || 0 : 0;
-      shell.style.setProperty('--fin-pad-top', `${padTop}px`);
       shell.style.setProperty('--fin-sticky-top', `${head.offsetHeight}px`);
     };
     sync();
     const observer = new ResizeObserver(sync);
     observer.observe(head);
-    if (scroller) observer.observe(scroller);
     return () => observer.disconnect();
   }, []);
 

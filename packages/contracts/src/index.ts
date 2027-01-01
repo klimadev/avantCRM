@@ -1915,6 +1915,40 @@ export const setConnectionAiAgentSchema = z.object({
   agentId: z.string().min(1).nullable(),
 });
 
+/** Simulação/teste da IA no inbox: histórico fictício enviado a cada turno; última mensagem é do cliente de teste. */
+export const aiSimulationRoles = ['customer', 'ai', 'human'] as const;
+export type AiSimulationRole = (typeof aiSimulationRoles)[number];
+
+export const aiSimulationMessageSchema = z.object({
+  role: z.enum(aiSimulationRoles),
+  text: z.string().trim().min(1, 'Mensagem vazia').max(4096),
+});
+
+export const aiSimulationSchema = z.object({
+  agentId: z.string().min(1, 'Informe o agente de IA.'),
+  messages: z.array(aiSimulationMessageSchema).min(1, 'Informe ao menos uma mensagem.').max(40),
+}).refine((data) => data.messages[data.messages.length - 1]?.role === 'customer', {
+  message: 'A última mensagem deve ser do cliente de teste.',
+  path: ['messages'],
+});
+export type AiSimulationInput = z.infer<typeof aiSimulationSchema>;
+
+/** Ação que a IA tentou executar na simulação (não executada de verdade). */
+export interface AiSimulationActionDto {
+  tool: string;
+  summary: string;
+}
+
+export interface AiSimulationResultDto {
+  agentId: string;
+  agentName: string;
+  /** Textos que a IA enviaria ao cliente via send_text_message (nunca enviados). */
+  replies: string[];
+  /** Tools de efeito (contato/deal/nota/aprovação/follow-up/handoff) simuladas. */
+  actions: AiSimulationActionDto[];
+  handoffReason: string | null;
+}
+
 export const setAiChatModeSchema = z.object({
   mode: z.enum(aiChatModes),
   agentId: z.string().min(1).nullable().optional(),

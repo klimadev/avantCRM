@@ -10,6 +10,7 @@ import { AiCopilotService } from './ai-copilot.service.js';
 import { AiChatsService } from './ai-chats.service.js';
 import { AiController } from './ai.controller.js';
 import { AiRunnerService } from './ai-runner.service.js';
+import { AiSimulationService } from './ai-simulation.service.js';
 import { AiToolsService } from './ai-tools.service.js';
 import { AiWorker } from './ai.worker.js';
 import { BaileygateWebhookService } from './baileygate-webhook.service.js';
@@ -21,6 +22,7 @@ import { BaileygateWebhookService } from './baileygate-webhook.service.js';
     AiChatsService,
     AiCopilotService,
     AiRunnerService,
+    AiSimulationService,
     AiToolsService,
     AiWorker,
     BaileygateWebhookService,

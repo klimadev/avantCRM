@@ -13,6 +13,7 @@ import type { AiWorker } from '../src/ai/ai.worker.js';
 import type { ContactsService } from '../src/crm/contacts.service.js';
 import type { TasksService } from '../src/tasks/tasks.service.js';
 import type { AiCopilotService } from '../src/ai/ai-copilot.service.js';
+import type { AiSimulationService } from '../src/ai/ai-simulation.service.js';
 import { createDatabase, type AppDatabase } from '../src/database/database.js';
 import { aiAgents, aiChatState, channelConnections, roles, teams, tenants, users } from '../src/database/schema.js';
 import type { AiChatStateDto, Permission } from '@avantcrm/contracts';
@@ -353,7 +354,8 @@ describe('GET /api/ai/chats/states (controller)', () => {
     const worker: AiWorker = {} as AiWorker;
     const controllerInbox: InboxService = {} as InboxService;
     const copilotService: AiCopilotService = {} as AiCopilotService;
-    const controller = new AiController(agentsService, chats, webhook, worker, controllerInbox, copilotService);
+    const simulationService: AiSimulationService = {} as AiSimulationService;
+    const controller = new AiController(agentsService, chats, webhook, worker, controllerInbox, copilotService, simulationService);
 
     const result = controller.listChatStates(owner, { connectionId: CONN, chatIds: [CHAT_A] });
 

@@ -60,3 +60,16 @@
 .copilot-analysis { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .copilot-chip { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; background: color-mix(in srgb, var(--night-accent) 16%, transparent); color: var(--night-accent-strong); }
 .copilot-next { margin: 0; flex-basis: 100%; font-size: 12.5px; color: var(--ink-700); }
+
+/* Chat de teste da IA: conversa fictícia no lugar da thread real do inbox. */
+.ai-test-chat { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.ai-test-entry { align-self: flex-start; }
+.ai-test-header { flex-wrap: wrap; }
+.ai-test-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+.ai-test-agent-select { height: 34px; padding: 0 8px; font-size: 12.5px; width: min(220px, 42vw); }
+.ai-test-hint-line { margin: 0; padding: 8px 16px 0; }
+.ai-test-messages { flex: 1; }
+.ai-test-note { align-self: center; max-width: min(640px, 92%); margin: 6px 0; padding: 6px 12px; border: 1px solid var(--night-line); border-radius: 10px; background: var(--bg-subtle); color: var(--ink-500); font-size: 12px; line-height: 1.45; text-align: center; overflow-wrap: anywhere; }
+.ai-test-typing { display: flex; align-items: center; gap: 8px; margin: 6px 0 6px 14px; color: var(--ink-500); font-size: 12.5px; }
+.ai-test-error { margin: 8px 16px 0; }
+.ai-test-hint { margin: 6px 2px 0; font-size: 11.5px; color: var(--ink-500); }

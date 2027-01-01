@@ -1,4 +1,4 @@
-import type { AiAgentDto, AiChatStateDto, AiCopilotAction, AiCopilotResultDto, FollowUpDto } from '@avantcrm/contracts';
+import type { AiAgentDto, AiChatStateDto, AiCopilotAction, AiCopilotResultDto, AiSimulationInput, AiSimulationResultDto, FollowUpDto } from '@avantcrm/contracts';
 import { apiRequest } from '../../lib/api';
 import '../../styles/ai.css';
 
@@ -38,6 +38,10 @@ export const runCopilot = (
     body: draft ? { action, draft } : { action },
     signal,
   });
+
+/** Chat de teste da IA: histórico fictício -> falas da IA + ações simuladas. Nunca envia/grava. */
+export const runSimulation = (input: AiSimulationInput, signal?: AbortSignal) =>
+  apiRequest<AiSimulationResultDto>('/api/ai/simulate', { method: 'POST', body: input, signal });
 
 export const createContactFromChat = (connectionId: string, chatId: string, input: { name: string; phone: string; type: 'Lead' | 'Cliente' }) =>
   apiRequest<AiChatStateDto>(`/api/ai/chats/${encodeURIComponent(connectionId)}/${encodeURIComponent(chatId)}/contact`, {

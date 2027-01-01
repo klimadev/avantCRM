@@ -29,10 +29,10 @@ interface VirtualRange {
 }
 
 /**
- * Virtualização sobre o scroll nativo: o spacer tem a altura total da lista e
- * só as linhas do viewport (+overscan) são renderizadas. O listener em captura
- * enxerga o scroll do documento e também o do container do shell (.page-content),
- * sem criar nenhuma área de rolagem interna.
+ * Virtualização sobre o scroll nativo do documento: o spacer tem a altura
+ * total da lista e só as linhas do viewport (+overscan) são renderizadas. O
+ * listener em captura enxerga o scroll do documento, sem criar nenhuma área de
+ * rolagem interna.
  */
 function useVirtualRange(count: number) {
   const spacerRef = useRef<HTMLDivElement | null>(null);
