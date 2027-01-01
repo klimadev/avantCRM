@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { ConflictException, Inject, Injectable, UnauthorizedException } from '@nestjs/common';
-import type { LoginInput, SetupInput, UserDto } from '@avantcrm/contracts';
+import { planDefaults, type LoginInput, type SetupInput, type UserDto } from '@avantcrm/contracts';
 import { ensureRolePresets } from '../database/role-presets.js';
 import { and, eq, gt } from 'drizzle-orm';
 import { AuditService } from '../common/audit.service.js';
@@ -99,10 +99,7 @@ export class AuthService {
         mrrCents: 0,
         status: 'EM DIA',
         trialDays: 0,
-        maxUsers: 25,
-        maxDeals: 500,
-        maxFunnels: 5,
-        maxApiCalls: 50_000,
+        ...planDefaults.Enterprise,
         modules: { financeiro: true, equipe: true, exportCsv: true },
         createdAt: iso,
       }).run();

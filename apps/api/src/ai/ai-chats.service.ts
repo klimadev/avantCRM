@@ -20,7 +20,9 @@ import {
   aiChatState,
   channelConnections,
   contacts,
+  deals,
   followUps,
+  tasks,
 } from '../database/schema.js';
 import { TasksService } from '../tasks/tasks.service.js';
 import { AiAgentsService } from './ai-agents.service.js';
@@ -306,8 +308,15 @@ export class AiChatsService {
   }
 
   private taskContactsByIds(tenantId: string, taskIds: string[]): Map<string, string | null> {
-    void tenantId;
-    return new Map(taskIds.map((id) => [id, null] as const));
+    const map = new Map<string, string | null>();
+    if (taskIds.length === 0) return map;
+    const rows = this.db.select({ taskId: tasks.id, contactId: deals.contactId })
+      .from(tasks)
+      .innerJoin(deals, and(eq(deals.id, tasks.dealId), eq(deals.tenantId, tasks.tenantId)))
+      .where(and(eq(tasks.tenantId, tenantId), inArray(tasks.id, taskIds)))
+      .all();
+    for (const row of rows) map.set(row.taskId, row.contactId);
+    return map;
   }
 
   private actorsOfFollowUpVisible(actor: UserDto, dto: FollowUpDto): boolean {

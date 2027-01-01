@@ -12,7 +12,7 @@ import {
   type UpdateTaskInput,
   type UserDto,
 } from '@avantcrm/contracts';
-import { and, asc, eq, gte, isNotNull, lte, or } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, isNotNull, lte, or } from 'drizzle-orm';
 import { NotificationService } from '../common/notification.service.js';
 import { newId } from '../common/ids.js';
 import { requirePermission } from '../common/authorization.js';
@@ -157,6 +157,24 @@ export class TasksService {
           .where(and(eq(tasks.id, id), eq(tasks.tenantId, actor.tenantId)))
           .run();
       }
+      if (input.assigneeId !== undefined && input.assigneeId !== current.task.assigneeId) {
+        this.notifications.notify({
+          tenantId: actor.tenantId,
+          userId: input.assigneeId,
+          type: 'TASK_ASSIGNED',
+          title: 'Tarefa atribuída a você',
+          body: `${actor.name} atribuiu “${changes.title ?? current.task.title}” para você.`,
+        });
+      }
+      if (input.done === true && !current.task.done) {
+        this.notifications.notify({
+          tenantId: actor.tenantId,
+          userId: current.task.assigneeId,
+          type: 'TASK_COMPLETED',
+          title: 'Tarefa concluída',
+          body: `${actor.name} concluiu “${changes.title ?? current.task.title}”.`,
+        });
+      }
     });
     return this.get(actor, id);
   }
@@ -292,7 +310,11 @@ export class TasksService {
 
   private hydrate(rows: TaskRow[]): TaskDto[] {
     if (!rows.length) return [];
+    // task_subtasks não tem tenantId: o filtro por taskIds já visíveis (tenant+escopo
+    // aplicados na seleção das tarefas) impede exposição cross-tenant.
+    const taskIds = [...new Set(rows.map((row) => row.task.id))];
     const subtaskRows = this.db.select().from(taskSubtasks)
+      .where(inArray(taskSubtasks.taskId, taskIds))
       .orderBy(asc(taskSubtasks.position), asc(taskSubtasks.id))
       .all();
     const subtasksByTask = new Map<string, TaskDto['subtasks']>();

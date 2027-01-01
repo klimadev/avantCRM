@@ -353,11 +353,14 @@ export class CampaignsService {
     /* O gate roda na MESMA VPS que o backend (PM2 :3000): loopback é a base
        padrão alcançável server-side. `api.baileygate.com` não resolve DNS
        neste host — nunca usar como default. Sobrescrevível por env. */
-    const baseUrl = input.baseUrl ?? (process.env.BAILEYGATE_BASE_URL ?? 'http://177.153.38.26:3000');
+    /* Gate server-side: env BAILEYGATE_BASE_URL (ou baseUrl explícita da conexão).
+       Sem configuração, o loopback do mesmo host é o último recurso — nunca um
+       IP público fixo embutido no código. */
+    const baseUrl = input.baseUrl ?? (process.env.BAILEYGATE_BASE_URL ?? 'http://127.0.0.1:3000');
     /* Auto-configuração no primeiro uso: a chave do provedor vem da configuração
-       do servidor (env ou chave já salva em qualquer conexão do mesmo provedor) —
+       do servidor (env ou chave já salva em conexão Baileygate do MESMO tenant) —
        o cliente nunca precisa digitá-la. Uma apiKey explícita na criação vence. */
-    const defaultApiKey = input.apiKey ?? this.serverBaileygateKey();
+    const defaultApiKey = input.apiKey ?? this.serverBaileygateKey(actor.tenantId);
     const apiKeyEncrypted = defaultApiKey ? encryptApiKey(defaultApiKey) : null;
     const color = this.corPorNome(input.name);
     const initialStatus = defaultApiKey ? 'connecting' : 'disconnected';
@@ -528,15 +531,16 @@ export class CampaignsService {
   }
 
   /** Chave Baileygate já configurada no servidor: env primeiro; senão, a chave
-      salva (criptografada) em qualquer conexão Baileygate existente — é a mesma
-      credencial do gate hoje. Retorna null quando nada foi configurado. */
-  private serverBaileygateKey(): string | null {
+      salva (criptografada) em conexão Baileygate do MESMO tenant. Retorna null
+      quando nada foi configurado. Nunca lê credencial de outro tenant. */
+  private serverBaileygateKey(tenantId: string): string | null {
     const fromEnv = process.env.BAILEYGATE_DEFAULT_API_KEY;
     if (fromEnv) return fromEnv;
     const rows = this.db
       .select({ apiKeyEncrypted: channelConnections.apiKeyEncrypted })
       .from(channelConnections)
       .where(and(
+        eq(channelConnections.tenantId, tenantId),
         eq(channelConnections.provider, 'baileygate'),
         isNotNull(channelConnections.apiKeyEncrypted),
       ))
@@ -550,13 +554,13 @@ export class CampaignsService {
 
   /** Resolve a chave efetiva da conexão. No primeiro uso de uma conexão sem
       credencial salva (legado ou criada antes da auto-configuração), copia a
-      chave do servidor para a própria linha — daí em diante ela se sustenta sozinha. */
+      chave do tenant para a própria linha — daí em diante ela se sustenta sozinha. */
   private resolveApiKey(conn: typeof channelConnections.$inferSelect): string | null {
     if (conn.apiKeyEncrypted) {
-      try { return decryptApiKey(conn.apiKeyEncrypted); } catch { return this.serverBaileygateKey(); }
+      try { return decryptApiKey(conn.apiKeyEncrypted); } catch { return this.serverBaileygateKey(conn.tenantId); }
     }
     if (conn.provider !== 'baileygate') return null;
-    const serverKey = this.serverBaileygateKey();
+    const serverKey = this.serverBaileygateKey(conn.tenantId);
     if (!serverKey) return null;
     try {
       this.db.update(channelConnections)
@@ -1257,7 +1261,7 @@ export class CampaignsService {
     agent: typeof aiAgents.$inferSelect,
   ): Promise<string | null> {
     try {
-      const text = await createCopilotCompletion(this.aiClient, [{ role: 'user', content: buildCampaignAiPrompt(briefing, context, agent) }]);
+      const text = await createCopilotCompletion(this.aiClient, [{ role: 'user', content: buildCampaignAiPrompt(briefing, context, agent) }], agent.model);
       const clean = text?.trim();
       return clean || null;
     } catch {
@@ -1284,7 +1288,7 @@ export class CampaignsService {
       const expectedIds = new Set(batch.map((r) => r.id));
       try {
         const prompt = buildCampaignAiBatchPrompt(briefing, batch.map((r) => ({ id: r.id, context: r.context })), agent);
-        const content = await createCopilotCompletion(this.aiClient, [{ role: 'user', content: prompt }]);
+        const content = await createCopilotCompletion(this.aiClient, [{ role: 'user', content: prompt }], agent.model);
         const clean = content?.trim();
         if (!clean) { failed += batch.length; continue; }
         const byId = parseBatchResponse(clean, expectedIds);

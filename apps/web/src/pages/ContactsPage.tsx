@@ -241,11 +241,16 @@ export function ContactsPage() {
 
   const recordTouch = useCallback(async (contact: ContactDto, channel: TouchChannel) => {
     try {
-      await apiRequest<void>(`/api/contacts/${encodeURIComponent(contact.id)}/touches`, { method: 'POST', body: { channel } });
-      const at = new Date().toISOString();
-      setContacts((prev) => prev?.map((c) => c.id === contact.id ? { ...c, lastTouch: { at, channel, summary: c.lastTouch?.summary ?? '' } } : c) ?? null);
-    } catch { /* toque é best-effort: nunca bloqueia a ação principal */ }
-  }, []);
+      const touch = await apiRequest<{ at: string; channel: string; summary: string }>(
+        `/api/contacts/${encodeURIComponent(contact.id)}/touches`,
+        { method: 'POST', body: { channel } },
+      );
+      // Último toque usa o timestamp/canal reais devolvidos pelo servidor.
+      setContacts((prev) => prev?.map((c) => c.id === contact.id ? { ...c, lastTouch: touch } : c) ?? null);
+    } catch (reason) {
+      showToast(errorMessage(reason));
+    }
+  }, [showToast]);
 
   const reassignContact = useCallback(async (contact: ContactDto, ownerId: string) => {
     const updated = await apiRequest<ContactDto>(`/api/contacts/${encodeURIComponent(contact.id)}`, { method: 'PATCH', body: { ownerId } });
@@ -346,6 +351,7 @@ export function ContactsPage() {
             onSelect={(c) => setDetailId(c.id)}
             onEdit={(c) => setDetailId(c.id)}
             onDelete={(c) => setConfirmDelete([c])}
+            onDeleteMany={(targets) => setConfirmDelete(targets)}
             onReassign={reassignContact}
             onOpenCreate={() => setCreateOpen(true)}
             onMoveDeal={moveDeal}

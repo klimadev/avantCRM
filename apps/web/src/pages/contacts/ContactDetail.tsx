@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { TaskDto } from '@avantcrm/contracts';
 import type { CompanyDto, ContactDto, ContactProfileDto, TouchChannel, UpdateContactInput } from '@avantcrm/contracts';
 import { contactOrigins, formatDocument } from '@avantcrm/contracts';
 import { Link, useNavigate } from 'react-router-dom';
@@ -39,6 +40,7 @@ export function ContactDetail({ contact, profile, profileError, companies, owner
   const { user } = useAuth();
   const canUseAi = user?.role.permissions.includes('ia.use') ?? false;
   const [editing, setEditing] = useState(false);
+  const [scheduling, setScheduling] = useState(false);
   const [calCursor, setCalCursor] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
   const doc = docOf(contact);
   const follow = followLabel(contact);
@@ -47,6 +49,55 @@ export function ContactDetail({ contact, profile, profileError, companies, owner
   const touch = (channel: TouchChannel) => { void onRecordTouch(contact, channel); };
   const navigate = useNavigate();
   const goWorkspace = () => navigate(`/leads/${encodeURIComponent(contact.id)}`);
+
+  async function addNote() {
+    const text = window.prompt('Nova nota sobre o contato:')?.trim();
+    if (!text) return;
+    try {
+      await apiRequest<void>(`/api/contacts/${encodeURIComponent(contact.id)}/touches`, {
+        method: 'POST',
+        body: { channel: 'Nota', summary: text.slice(0, 160) },
+      });
+      onToast('Nota registrada.');
+    } catch (reason) {
+      onToast(errorMessage(reason));
+    }
+  }
+
+  async function scheduleFollowUp() {
+    const openDeal = deals.find((deal) => deal.status === 'OPEN') ?? deals[0];
+    if (!openDeal) { onToast('Vincule um negócio ao contato para agendar um follow-up.'); return; }
+    if (!user) return;
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const defaultDate = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`;
+    const scheduledDate = window.prompt('Data do follow-up (AAAA-MM-DD):', defaultDate)?.trim();
+    if (!scheduledDate) return;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(scheduledDate)) { onToast('Data inválida. Use AAAA-MM-DD.'); return; }
+    setScheduling(true);
+    try {
+      await apiRequest<TaskDto>('/api/tasks', {
+        method: 'POST',
+        body: {
+          title: `Follow-up · ${contact.name}`.slice(0, 160),
+          assigneeId: user.id,
+          dealId: openDeal.id,
+          scheduledDate,
+          startHour: 9,
+          durationHours: 0.5,
+          group: 'Em Execução Hoje',
+          priority: 'Média',
+          notes: '',
+          subtasks: [],
+        },
+      });
+      onToast(`Follow-up agendado para ${scheduledDate}.`);
+    } catch (reason) {
+      onToast(errorMessage(reason));
+    } finally {
+      setScheduling(false);
+    }
+  }
 
   return (
     <aside className="contact-detail" aria-label={`Detalhe de ${contact.name}`}>
@@ -68,9 +119,9 @@ export function ContactDetail({ contact, profile, profileError, companies, owner
             ) : (
               <button type="button" className="act-circle" title="E-mail" aria-label="E-mail" onClick={() => onToast('Contato sem e-mail cadastrado.')}><Icon name="mail" size={18} /></button>
             )}
-            <button type="button" className="act-circle" title="Nota" aria-label="Nota" onClick={() => touch('Nota')}><Icon name="file" size={18} /></button>
-            <button type="button" className="act-circle" title="Agendar follow-up" aria-label="Agendar follow-up"
-              onClick={() => { touch('Tarefa'); onToast('Follow-up agendado a partir da próxima tarefa do negócio.'); }}><Icon name="calendar" size={18} /></button>
+            <button type="button" className="act-circle" title="Nota" aria-label="Nota" onClick={() => { void addNote(); }}><Icon name="file" size={18} /></button>
+            <button type="button" className="act-circle" title="Agendar follow-up" aria-label="Agendar follow-up" disabled={scheduling}
+              onClick={() => { void scheduleFollowUp(); }}><Icon name="calendar" size={18} /></button>
             <button type="button" className="act-circle" title="Ver workspace" aria-label="Ver workspace do lead" onClick={goWorkspace}><Icon name="analytics" size={18} /></button>
           </div>
         )}

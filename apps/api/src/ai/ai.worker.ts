@@ -6,7 +6,6 @@ import {
   aiChatState,
   channelConnections,
   followUps,
-  webhookDeliveries,
 } from '../database/schema.js';
 import { InboxService } from '../inbox/inbox.service.js';
 import { AiAgentsService } from './ai-agents.service.js';
@@ -133,13 +132,6 @@ export class AiWorker implements OnModuleInit, OnModuleDestroy {
   }
 
   private async recoverMissedMessages(): Promise<void> {
-    const failed = this.db.select().from(webhookDeliveries)
-      .where(eq(webhookDeliveries.status, 'failed'))
-      .orderBy(desc(webhookDeliveries.receivedAt))
-      .limit(20)
-      .all();
-    void failed;
-
     const states = this.db.select().from(aiChatState)
       .where(eq(aiChatState.mode, 'ai'))
       .orderBy(desc(aiChatState.updatedAt))

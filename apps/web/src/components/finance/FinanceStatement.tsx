@@ -164,7 +164,7 @@ export function FinanceStatement({ workspace, searchInputRef }: StatementProps) 
             ref={searchInputRef}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Pesquisar em 100.000+ lançamentos..."
+            placeholder="Pesquisar lançamentos..."
             aria-label="Buscar lançamentos"
           />
           <kbd className="fin-kbd" title="Atalho: /">/</kbd>

@@ -1,17 +1,46 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../Icon';
-import { buildMonthGrid, formatDateShort, WEEKDAY_HEADERS } from './data/financeFormat';
+import { addDaysIso, buildMonthGrid, formatDateShort, monthLabel, pad2, WEEKDAY_HEADERS } from './data/financeFormat';
 import { TODAY_ISO } from './data/financeData';
 import type { DateRange } from './hooks/useFinanceWorkspace';
 
-const PRESETS: { id: string; label: string; range: () => Omit<DateRange, 'preset'>; hint?: string }[] = [
-  { id: 'today', label: 'Hoje · 31 Dez', range: () => ({ start: TODAY_ISO, end: TODAY_ISO, label: 'Hoje · 31 Dez' }) },
-  { id: 'last7', label: 'Últimos 7 dias', range: () => ({ start: '2026-12-25', end: TODAY_ISO, label: 'Últimos 7 dias' }) },
-  { id: 'thisMonth', label: 'Dezembro 2026', range: () => ({ start: '2026-12-01', end: '2026-12-31', label: 'Dezembro 2026' }) },
-  { id: 'q4', label: '4º Trimestre', range: () => ({ start: '2026-10-01', end: '2026-12-31', label: '4º Trimestre 2026' }) },
-  { id: 'year2026', label: '2026', range: () => ({ start: '2026-01-01', end: '2026-12-31', label: 'Ano 2026' }) },
-  { id: 'all', label: 'Tudo', range: () => ({ start: null, end: null, label: 'Todo o período' }) },
-];
+interface Preset {
+  id: string;
+  label: string;
+  range: () => Omit<DateRange, 'preset'>;
+}
+
+function monthBounds(year: number, monthIndex: number): { start: string; end: string } {
+  const lastDay = new Date(year, monthIndex + 1, 0).getDate();
+  return {
+    start: `${year}-${pad2(monthIndex + 1)}-01`,
+    end: `${year}-${pad2(monthIndex + 1)}-${pad2(lastDay)}`,
+  };
+}
+
+/** Presets derivados da data corrente (nunca de um dezembro/2026 fixo). */
+export function buildPresets(now = new Date()): Preset[] {
+  const today = TODAY_ISO;
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  const todayShort = now.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '');
+  const thisMonth = monthBounds(year, month);
+  const monthText = monthLabel(year, month);
+  const quarter = Math.floor(month / 3);
+  const quarterStart = monthBounds(year, quarter * 3).start;
+  const quarterEnd = monthBounds(year, quarter * 3 + 2).end;
+  const quarterLabel = `${quarter + 1}º Trimestre ${year}`;
+  const yearStart = `${year}-01-01`;
+  const yearEnd = `${year}-12-31`;
+  return [
+    { id: 'today', label: `Hoje · ${todayShort}`, range: () => ({ start: today, end: today, label: `Hoje · ${todayShort}` }) },
+    { id: 'last7', label: 'Últimos 7 dias', range: () => ({ start: addDaysIso(today, -6), end: today, label: 'Últimos 7 dias' }) },
+    { id: 'thisMonth', label: monthText, range: () => ({ start: thisMonth.start, end: thisMonth.end, label: monthText }) },
+    { id: 'quarter', label: `${quarter + 1}º Trimestre`, range: () => ({ start: quarterStart, end: quarterEnd, label: quarterLabel }) },
+    { id: 'year', label: String(year), range: () => ({ start: yearStart, end: yearEnd, label: `Ano ${year}` }) },
+    { id: 'all', label: 'Tudo', range: () => ({ start: null, end: null, label: 'Todo o período' }) },
+  ];
+}
 
 interface CalendarDraft {
   start: string | null;
@@ -20,7 +49,11 @@ interface CalendarDraft {
 
 export function FinanceCalendar({ value, onChange }: { value: DateRange; onChange: (range: DateRange) => void }) {
   const [open, setOpen] = useState(false);
-  const [anchorMonth, setAnchorMonth] = useState(() => ({ year: 2026, month: 11 }));
+  const [anchorMonth, setAnchorMonth] = useState(() => {
+    const now = new Date();
+    return { year: now.getFullYear(), month: now.getMonth() };
+  });
+  const presets = useMemo(() => buildPresets(), []);
   const [draft, setDraft] = useState<CalendarDraft>({ start: value.start, end: value.end });
   const containerRef = useRef<HTMLDivElement | null>(null);
 
@@ -93,7 +126,7 @@ export function FinanceCalendar({ value, onChange }: { value: DateRange; onChang
         <div className="fin-calendar-popover" role="dialog" aria-label="Selecionar período">
           <div className="fin-calendar-presets">
             <span className="fin-calendar-presets-title">Período</span>
-            {PRESETS.map((preset) => {
+            {presets.map((preset) => {
               const candidate = preset.range();
               const active = value.preset === preset.id || (value.start === candidate.start && value.end === candidate.end && value.label === candidate.label);
               return (

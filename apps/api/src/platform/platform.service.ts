@@ -6,7 +6,9 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  defaultTrialDays,
   isPlan,
+  planDefaults,
   type CreateInviteInput,
   type InviteDto,
   type PlatformAuditPageDto,
@@ -114,6 +116,31 @@ export class PlatformService {
     if (Object.keys(changes).length) {
       this.db.update(tenants).set(changes).where(eq(tenants.id, id)).run();
     }
+    // Faturamento com lastro real: ao colocar/renovar um tenant como EM DIA
+    // com MRR > 0, emite a cobrança do mês corrente uma única vez.
+    const status = input.status ?? tenant.status;
+    const mrrCents = input.mrrCents ?? tenant.mrrCents;
+    if (status === 'EM DIA' && mrrCents > 0) {
+      const now = new Date();
+      const issuedAt = now.toISOString();
+      const month = issuedAt.slice(0, 7);
+      const existing = this.db.select({ id: platformInvoices.id, issuedAt: platformInvoices.issuedAt })
+        .from(platformInvoices)
+        .where(eq(platformInvoices.tenantId, id))
+        .all()
+        .find((invoice) => invoice.issuedAt.slice(0, 7) === month);
+      if (!existing) {
+        this.db.insert(platformInvoices).values({
+          id: newId('pinv'),
+          tenantId: id,
+          amountCents: mrrCents,
+          status: 'PENDENTE',
+          issuedAt,
+          dueAt: new Date(now.getTime() + 7 * 86_400_000).toISOString(),
+          paidAt: null,
+        }).run();
+      }
+    }
     this.audit.record({
       tenantId: id,
       actorId: actor.id,
@@ -214,7 +241,9 @@ export class PlatformService {
       throw new BadRequestException({ statusCode: 400, message: 'Plano inválido. Informe um plano válido.' });
     }
 
-    const trialDays = input.trialDays ?? 14;
+    const plan = input.plan ?? 'Starter';
+    const limits = planDefaults[plan];
+    const trialDays = input.trialDays ?? defaultTrialDays;
     const createdAt = new Date();
     const id = newId('inv');
     const email = input.email?.toLowerCase() ?? null;
@@ -239,10 +268,10 @@ export class PlatformService {
       email,
       roleId: null,
       teamId: null,
-      plan: input.plan ?? 'Starter',
-      maxUsers: input.maxUsers ?? 5,
-      maxDeals: input.maxDeals ?? 50,
-      maxFunnels: input.maxFunnels ?? 2,
+      plan,
+      maxUsers: input.maxUsers ?? limits.maxUsers,
+      maxDeals: input.maxDeals ?? limits.maxDeals,
+      maxFunnels: input.maxFunnels ?? limits.maxFunnels,
       trialDays,
       companyName: input.companyName,
       documentType,

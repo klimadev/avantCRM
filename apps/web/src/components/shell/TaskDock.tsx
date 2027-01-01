@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { TaskDto } from '@avantcrm/contracts';
 import { apiRequest, errorMessage } from '../../lib/api';
-import { elapsedSeconds, localDateInputValue, notifyTasksChanged, TASKS_CHANGED_EVENT } from '../tasks/task-utils';
+import { elapsedSeconds, formatDuration, localDateInputValue, notifyTasksChanged, TASKS_CHANGED_EVENT } from '../tasks/task-utils';
 import { Icon } from '../Icon';
 
 function formatHms(seconds: number): string {
@@ -22,7 +22,9 @@ export function TaskDock() {
   const active = tasks.find((task) => task.runningSince !== null) ?? tasks.find((task) => !task.done) ?? null;
   const running = active?.runningSince !== null && active !== null;
   const seconds = active ? elapsedSeconds(active, now) : 0;
-  const progress = Math.min(100, Math.round((seconds / 14_400) * 100));
+  // Meta real da tarefa: a duração planejada no cadastro (durationHours).
+  const targetSeconds = active ? Math.max(1, Math.round(active.durationHours * 3600)) : 1;
+  const progress = active ? Math.min(100, Math.round((seconds / targetSeconds) * 100)) : 0;
 
   const load = useCallback((clearError = true) => {
     Promise.all([
@@ -144,7 +146,7 @@ export function TaskDock() {
           {error && <p className="shell-popover-message shell-error" role="alert">{error}</p>}
           {active ? <>
             <header className="shell-task-current"><div><span>Tarefa atual</span><strong>{active.title}</strong></div><b>{formatHms(seconds)}</b></header>
-            <div className="shell-task-progress"><div><span>Limite diário de 4h</span><span>{progress}%</span></div><div><i style={{ width: `${progress}%` }} /></div></div>
+            <div className="shell-task-progress"><div><span>{`Meta da tarefa · ${formatDuration(active.durationHours)}`}</span><span>{progress}%</span></div><div><i style={{ width: `${progress}%` }} /></div></div>
             <div className="shell-task-actions"><button className="button button-primary button-compact" type="button" disabled={busy || active.done} onClick={() => { void toggleTimer(); }}><Icon name={running ? 'pause' : 'play'} size={13} />{running ? 'Pausar' : active.elapsedSeconds ? 'Retomar' : 'Iniciar'}</button><button className="button button-secondary button-compact" type="button" disabled={busy || active.done} onClick={() => { void completeActive(); }}><Icon name="check" size={13} />Concluir</button><button className="button button-quiet button-compact" type="button" onClick={() => { void navigate(`/tasks?task=${encodeURIComponent(active.id)}&date=${encodeURIComponent(active.scheduledDate)}`); setOpen(false); }}>Detalhes</button></div>
             {active.subtasks.length > 0 && <div className="shell-task-subtasks"><span>Subtarefas</span>{active.subtasks.map((subtask) => <label key={subtask.id}><input type="checkbox" checked={subtask.done} disabled={busy} onChange={() => { void toggleSubtask(subtask.id, !subtask.done); }} /><span className={subtask.done ? 'is-done' : ''}>{subtask.text}</span></label>)}</div>}
           </> : <p className="shell-popover-message">Nenhuma tarefa pendente hoje. Agende uma tarefa para iniciar o cronômetro.</p>}

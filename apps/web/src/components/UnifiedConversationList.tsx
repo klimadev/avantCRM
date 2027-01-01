@@ -244,7 +244,7 @@ export function UnifiedConversationList({
 }: UnifiedConversationListProps) {
   const connectionMap = useMemo(() => new Map(connections.map((c) => [c.id, c])), [connections]);
 
-  const [filter] = useState<ChatFilter>('all');
+  const [filter, setFilter] = useState<ChatFilter>('all');
   const [favorites, setFavorites] = useState<Set<string>>(() => loadFavorites());
 
   const toggleFavorite = useCallback((key: string) => {
@@ -406,9 +406,30 @@ export function UnifiedConversationList({
     );
   }
 
+  const filterOptions: Array<{ id: ChatFilter; label: string; count: number }> = [
+    { id: 'all', label: 'Tudo', count: baseChats.filter((chat) => !chat.isGroup && !chat.chatId.endsWith('@g.us')).length },
+    { id: 'unread', label: 'Não lidas', count: unreadOnly.length },
+    { id: 'favorites', label: 'Favoritas', count: favoriteChats.length },
+    { id: 'groups', label: 'Grupos', count: groupChats.length },
+  ];
+
   return (
     <div className="inbox-chats-panel" role="tabpanel" id="inbox-tabpanel" aria-labelledby={activeConnectionId === null ? 'inbox-tab-all' : `inbox-tab-${activeConnectionId}`}>
       <h2 className="sr-only">Conversas</h2>
+      <div className="inbox-channel-switcher" role="group" aria-label="Filtrar conversas" style={{ padding: '8px 12px 4px' }}>
+        {filterOptions.map((option) => (
+          <button
+            key={option.id}
+            type="button"
+            className={`inbox-chip${filter === option.id ? ' is-active' : ''}`}
+            aria-pressed={filter === option.id}
+            onClick={() => setFilter(option.id)}
+          >
+            <span className="inbox-chip-label">{option.label}</span>
+            {option.count > 0 && <span className="inbox-badge">{option.count > 99 ? '99+' : option.count}</span>}
+          </button>
+        ))}
+      </div>
       <div
         ref={scrollRef}
         className="inbox-chats"

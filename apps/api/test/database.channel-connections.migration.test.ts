@@ -42,7 +42,7 @@ describe('channel_connections legacy migration', () => {
         deletedAt: null,
         provider: 'baileygate',
       });
-      expect(sqlite.pragma('user_version', { simple: true })).toBe(12);
+      expect(sqlite.pragma('user_version', { simple: true })).toBe(13);
 
       db.insert(channelConnections).values({
         id: 'conn-without-key',

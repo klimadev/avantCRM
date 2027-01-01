@@ -19,7 +19,8 @@ export function friendlyIssueMessage(issue: { code: string; path: (string | numb
     replyAiAgentId: 'Agente de IA (respostas)', aiBriefing: 'Objetivo da mensagem',
     sendMode: 'Modo de mensagem', reviewMode: 'Revisão', connectionId: 'Conexão',
     timezone: 'Fuso horário', phoneColumn: 'Coluna de telefone', dailyLimit: 'Limite diário',
-    sourceType: 'Origem',
+    sourceType: 'Origem', amountCents: 'Valor', category: 'Categoria', notes: 'Observações',
+    modality: 'Modalidade', frequency: 'Frequência', installmentsTotal: 'Parcelas',
   };
   const name = label[field] ?? 'Campo';
   switch (issue.code) {
@@ -77,6 +78,25 @@ export const invoiceStatuses = ['PAGA', 'PENDENTE', 'ATRASADA'] as const;
 export const inviteKinds = ['INTERNAL', 'COMPANY'] as const;
 export const plans = ['Starter', 'Enterprise'] as const;
 export const planSchema = z.enum(plans, { message: 'Plano inválido. Informe um plano válido.' });
+/** Limites de recurso e carência padrão de cada plano (fonte única: cadastro,
+ *  convites e setup leem daqui em vez de repetir números soltos). */
+export const planDefaults: Record<(typeof plans)[number], {
+  maxUsers: number;
+  maxDeals: number;
+  maxFunnels: number;
+  maxApiCalls: number;
+}> = {
+  Starter: { maxUsers: 5, maxDeals: 50, maxFunnels: 2, maxApiCalls: 50_000 },
+  Enterprise: { maxUsers: 25, maxDeals: 500, maxFunnels: 5, maxApiCalls: 50_000 },
+};
+export const defaultTrialDays = 14;
+/** Estrutura inicial do "Funil padrão" criado sob demanda pelos drawers de
+ *  negócio/funil (nome, cor e etapas compartilhados — sem cópias soltas). */
+export const defaultFunnel = {
+  name: 'Funil padrão',
+  color: '#FF6A2B',
+  stages: ['Prospecção', 'Diagnóstico', 'Proposta Enviada', 'Fechamento'],
+} as const;
 export const memberStatuses = ['Online', 'Ativo', 'Em tarefa', 'Inativo'] as const;
 
 export type DataScope = (typeof dataScopes)[number];
@@ -492,6 +512,14 @@ export interface ContactWorkspaceDto {
   enrichment: ContactEnrichmentDto[];
   /** Contatos associados à mesma empresa (excluindo o próprio lead). */
   associatedContacts: ContactDto[];
+  /** Notas reais registradas no contato (toques com canal 'Nota'). */
+  notes: ContactNoteDto[];
+}
+
+export interface ContactNoteDto {
+  id: string;
+  text: string;
+  at: string;
 }
 
 export interface ContactCampaignRecipientDto {
@@ -540,6 +568,79 @@ export interface FinanceSummaryDto {
   readinessPct: number;
   stalledOver3: number;
   stageDistribution: Array<{ stageId: string; stageName: string; valueCents: number; count: number }>;
+}
+
+/** Meu Financeiro: lançamentos persistidos em `finance_entries` (por tenant). */
+export const financeEntryKinds = ['statement', 'scheduled', 'recurrence', 'installment'] as const;
+export type FinanceEntryKind = (typeof financeEntryKinds)[number];
+export const financeEntryTypes = ['in', 'out'] as const;
+export type FinanceEntryType = (typeof financeEntryTypes)[number];
+export const financeFrequencies = ['Semanal', 'Mensal', 'Anual', 'Personalizada'] as const;
+export type FinanceFrequency = (typeof financeFrequencies)[number];
+export const financeModalities = ['realized', 'scheduled', 'recurring', 'installment'] as const;
+export type FinanceModality = (typeof financeModalities)[number];
+export const financeInstallmentStatuses = ['open', 'paid'] as const;
+export type FinanceInstallmentStatus = (typeof financeInstallmentStatuses)[number];
+export const financeCategories = [
+  'Receita Recorrente', 'Serviços', 'Infraestrutura', 'Comissões', 'Software', 'Hardware', 'Pessoal', 'Marketing',
+] as const;
+export type FinanceCategory = (typeof financeCategories)[number];
+
+export interface FinanceBaseItemDto {
+  id: string;
+  title: string;
+  entity: string;
+  category: string;
+  tone: number;
+  type: FinanceEntryType;
+  amountCents: number;
+  date: string;
+  notes: string;
+}
+
+export interface FinanceStatementItemDto extends FinanceBaseItemDto {
+  origin: string;
+}
+
+export interface FinanceRecurrenceDto extends FinanceBaseItemDto {
+  frequency: FinanceFrequency;
+  /** Dias do intervalo quando frequency === 'Personalizada'. */
+  intervalDays: number | null;
+  active: boolean;
+  cycleCount: number;
+}
+
+export interface FinanceInstallmentDto extends FinanceBaseItemDto {
+  current: number;
+  total: number;
+  status: FinanceInstallmentStatus;
+}
+
+export type FinanceScheduledItemDto = FinanceBaseItemDto;
+
+export interface FinanceChartPointDto {
+  label: string;
+  incCents: number;
+  expCents: number;
+}
+
+export interface FinanceWorkspaceDto {
+  statement: FinanceStatementItemDto[];
+  recurrences: FinanceRecurrenceDto[];
+  installments: FinanceInstallmentDto[];
+  scheduled: FinanceScheduledItemDto[];
+  balanceCents: number;
+  charts: Record<'6m' | '12m', FinanceChartPointDto[]>;
+}
+
+export interface FinanceEntryDto extends FinanceBaseItemDto {
+  kind: FinanceEntryKind;
+}
+
+export interface FinanceActionResultDto {
+  ok: boolean;
+  /** Mensagem canônica do servidor sobre o efeito real da ação. */
+  message?: string;
 }
 
 export interface PlatformTenantDto {
@@ -1479,6 +1580,44 @@ export const addDealProductSchema = z.object({
 });
 export const addDealNoteSchema = z.object({ text: z.string().trim().min(1).max(2000) });
 
+const financeAmountSchema = z.number().int().positive().max(1_000_000_000_000);
+const financeDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Data inválida (use AAAA-MM-DD).');
+
+export const createFinanceEntrySchema = z.object({
+  type: z.enum(financeEntryTypes),
+  modality: z.enum(financeModalities),
+  title: z.string().trim().min(1).max(160),
+  entity: z.string().trim().max(160).default(''),
+  category: z.enum(financeCategories).default('Serviços'),
+  amountCents: financeAmountSchema,
+  date: financeDateSchema.optional(),
+  frequency: z.enum(financeFrequencies).default('Mensal'),
+  intervalDays: z.number().int().min(1).max(365).optional(),
+  installmentsTotal: z.number().int().min(2).max(48).default(6),
+  notes: z.string().trim().max(2000).default(''),
+});
+export type CreateFinanceEntryInput = z.infer<typeof createFinanceEntrySchema>;
+
+export const financeActionSchema = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('pay-recurrence'), id: z.string().min(1) }),
+  z.object({ action: z.literal('pay-installment'), id: z.string().min(1) }),
+  z.object({ action: z.literal('settle-scheduled'), id: z.string().min(1) }),
+  z.object({ action: z.literal('anticipate-installment'), id: z.string().min(1), discountPct: z.number().min(0).max(60) }),
+  z.object({ action: z.literal('toggle-recurrence'), id: z.string().min(1) }),
+  z.object({
+    action: z.literal('update'),
+    id: z.string().min(1),
+    title: z.string().trim().min(1).max(160).optional(),
+    entity: z.string().trim().max(160).optional(),
+    amountCents: financeAmountSchema.optional(),
+    date: financeDateSchema.optional(),
+    notes: z.string().trim().max(2000).optional(),
+    frequency: z.enum(financeFrequencies).optional(),
+    intervalDays: z.number().int().min(1).max(365).optional(),
+  }),
+]);
+export type FinanceActionInput = z.infer<typeof financeActionSchema>;
+
 export const createFunnelSchema = z.object({
   name: z.string().trim().min(2).max(80),
   dot: z.string().regex(/^#[0-9A-Fa-f]{6}$/).default('#FA541C'),
@@ -1758,7 +1897,8 @@ export const aiAgentMaxDealValueSchema = z.number().int().min(0).max(1_000_000_0
 
 export const createAiAgentSchema = z.object({
   name: aiAgentNameSchema,
-  model: aiAgentModelSchema,
+  /** Opcional: sem modelo explícito o servidor usa AI_MODEL (configuração de ambiente). */
+  model: aiAgentModelSchema.optional(),
   instructions: aiAgentInstructionsSchema.optional(),
   maxDealValueCents: aiAgentMaxDealValueSchema.optional(),
 });

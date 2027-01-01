@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { OnboardingProgressDto, UserDto } from '@avantcrm/contracts';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { scopeCondition } from '../crm/data-scope.js';
 import { DATABASE, type AppDatabase } from '../database/database.js';
 import {
@@ -11,6 +11,7 @@ import {
   deals,
   funnels,
   invites,
+  messageOrigins,
   users,
 } from '../database/schema.js';
 
@@ -61,13 +62,22 @@ export class OnboardingService {
         isNull(channelConnections.deletedAt),
         scopeCondition(actor, channelConnections.ownerId),
       )).get() !== undefined;
+    // Campanha só conta se já saiu do rascunho/geração: precisa ter sido disparada
+    // (running/paused/finished). Campanhas em generating/awaiting_review não valem.
     const hasCampaign = canWhatsApp && this.db.select({ id: campaigns.id }).from(campaigns)
       .where(and(
         eq(campaigns.tenantId, actor.tenantId),
+        inArray(campaigns.status, ['running', 'paused', 'finished']),
         scopeCondition(actor, campaigns.ownerId),
       )).get() !== undefined;
-    // Inbox: não há tabela de mensagens local (thread vem da Baileygate) — predicado
-    // derivado da conexão viva; sem conexão o inbox não tem para onde responder.
+    // Inbox: resposta real registrada em messageOrigins (origem humana ou IA),
+    // escopada ao tenant e ao ator via actorId. Envio de campanha não conta.
+    const hasInboxReply = this.db.select({ id: messageOrigins.id }).from(messageOrigins)
+      .where(and(
+        eq(messageOrigins.tenantId, actor.tenantId),
+        inArray(messageOrigins.origin, ['human', 'ai']),
+        scopeCondition(actor, messageOrigins.actorId),
+      )).get() !== undefined;
     return {
       hasFunnel,
       hasContact,
@@ -76,7 +86,7 @@ export class OnboardingService {
       teamInvited: hasTeammate || hasInvite,
       whatsappConnected,
       hasCampaign,
-      hasInboxReply: whatsappConnected,
+      hasInboxReply,
     };
   }
 

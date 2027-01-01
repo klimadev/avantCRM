@@ -26,7 +26,6 @@ const pageTitles: Record<string, string> = {
   '/inbox': 'Caixa de entrada',
   '/novidades': 'Novidades',
   '/platform': 'Console SaaS',
-  '/sandbox/composer': 'Composer (sandbox)',
 };
 
 const pageSubtitles: Record<string, string> = {
@@ -42,7 +41,6 @@ const pageSubtitles: Record<string, string> = {
   '/inbox': 'Conversas e atendimento pelo WhatsApp',
   '/novidades': 'Atualizações e novidades do produto',
   '/platform': 'Administração de tenants e planos',
-  '/sandbox/composer': 'Componente isolado do InboxComposer',
 };
 
 const scopeTooltips: Record<string, string> = {
@@ -168,6 +166,28 @@ export function AppLayout() {
               </div>
             </div>
             <div className="topbar-right">
+              {canTasks && <TaskDock />}
+              <NotificationsBell />
+              <span className="shell-popover-anchor" data-testid="account-menu-anchor">
+                <button className="shell-user-trigger" type="button" aria-expanded={userOpen} onClick={() => setUserOpen((open) => !open)}>
+                  <span className="avatar avatar-small" style={{ backgroundColor: user.color }}>{user.initials}</span>
+                  <span>{user.name.split(' ')[0]}</span>
+                  <Icon name="chevron-down" size={12} />
+                </button>
+                {userOpen && (
+                  <>
+                    <button className="shell-popover-scrim" type="button" aria-label="Fechar menu da conta" onClick={() => setUserOpen(false)} />
+                    <section className="shell-popover shell-user-menu">
+                      <div>
+                        <strong>{user.name}</strong>
+                        <span>{user.email}</span>
+                        <small>{user.role.name} · {formatDataScope(user.role.dataScope)}</small>
+                        <small className="shell-user-version">{releasesLoading ? 'Verificando versão…' : releaseFeed ? `Versão ${releaseFeed.currentVersion}` : 'Versão indisponível'}</small>
+                      </div>
+                    </section>
+                  </>
+                )}
+              </span>
               <span
                 className="scope-pill"
                 title={scopeTooltips[user.role.dataScope]}
@@ -179,32 +199,6 @@ export function AppLayout() {
               {pageAction}
             </div>
           </header>
-          {/* Utilidades fora do protótipo (timer/sino/conta): montadas
-              mas fora da vista — a função continua viva. */}
-          <div className="shell-utilities-hidden" aria-hidden="true">
-            {canTasks && <TaskDock />}
-            <NotificationsBell />
-            <span data-testid="account-menu-anchor">
-              <button className="shell-user-trigger" type="button" aria-expanded={userOpen} onClick={() => setUserOpen((open) => !open)}>
-                <span className="avatar avatar-small" style={{ backgroundColor: user.color }}>{user.initials}</span>
-                <span>{user.name.split(' ')[0]}</span>
-                <Icon name="chevron-down" size={12} />
-              </button>
-              {userOpen && (
-                <>
-                  <button className="shell-popover-scrim" type="button" aria-label="Fechar menu da conta" onClick={() => setUserOpen(false)} />
-                  <section className="shell-popover shell-user-menu">
-                    <div>
-                      <strong>{user.name}</strong>
-                      <span>{user.email}</span>
-                      <small>{user.role.name} · {formatDataScope(user.role.dataScope)}</small>
-                      <small className="shell-user-version">{releasesLoading ? 'Verificando versão…' : releaseFeed ? `Versão ${releaseFeed.currentVersion}` : 'Versão indisponível'}</small>
-                    </div>
-                  </section>
-                </>
-              )}
-            </span>
-          </div>
           {logoutError && <p className="shell-error-banner" role="alert">{logoutError}</p>}
           {user.impersonatedTenantId && (
             <section className="shell-impersonation" aria-label="Impersonação ativa">

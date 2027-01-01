@@ -4,6 +4,7 @@ import {
   HttpException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
@@ -104,6 +105,8 @@ function digitsOfJid(jid: string | undefined): string | undefined {
 
 @Injectable()
 export class InboxService {
+  private readonly logger = new Logger(InboxService.name);
+
   constructor(@Inject(DATABASE) private readonly db: AppDatabase) {}
 
   /** Fixa/desfixa o agente padrão da conexão (pin) + garante webhook no worker. */
@@ -165,7 +168,8 @@ export class InboxService {
         ...(hasBody ? { body: JSON.stringify(init.body) } : {}),
         signal: AbortSignal.timeout(BAILEYGATE_TIMEOUT_MS),
       });
-    } catch {
+    } catch (error) {
+      this.logger.warn(`Baileygate indisponível (${conn.id} ${path}): ${error instanceof Error ? error.message : String(error)}`);
       throw new BadGatewayException({ statusCode: 502, message: 'Baileygate indisponível. Tente novamente em instantes.' });
     }
     if (!response.ok) {
@@ -190,7 +194,8 @@ export class InboxService {
         `/v1/instances/${encodeURIComponent(conn.instance)}/sync`,
       );
       return data.sync;
-    } catch {
+    } catch (error) {
+      this.logger.warn(`Sync state indisponível (${conn.id}): ${error instanceof Error ? error.message : String(error)}`);
       return undefined;
     }
   }
@@ -207,7 +212,8 @@ export class InboxService {
         conn,
         `/v1/instances/${encodeURIComponent(conn.instance)}/contacts/${encodeURIComponent(jid)}/picture`,
       );
-    } catch {
+    } catch (error) {
+      this.logger.debug(`Avatar indisponível (${conn.id}/${jid}): ${error instanceof Error ? error.message : String(error)}`);
       return { avatarUrl: null };
     }
   }
@@ -333,8 +339,9 @@ export class InboxService {
             ...(typeof chat.unreadCount === 'number' ? { unreadCount: chat.unreadCount } : {}),
           });
         }
-      } catch {
-        // Skip connections that fail - don't break the whole aggregation
+      } catch (error) {
+        // Conexão com falha é registrada e não derruba a agregação das demais.
+        this.logger.warn(`Conexão ${conn.id} ignorada na agregação: ${error instanceof Error ? error.message : String(error)}`);
         continue;
       }
     }
@@ -490,8 +497,9 @@ export class InboxService {
         );
         unread += data.unread ?? 0;
         chats += data.chats ?? 0;
-      } catch {
-        // Conexão indisponível não zera o contador das demais.
+      } catch (error) {
+        // Conexão indisponível não zera o contador das demais, mas fica registrada.
+        this.logger.warn(`Resumo de não lidas indisponível (${conn.id}): ${error instanceof Error ? error.message : String(error)}`);
       }
     }
     return { unread, chats };
@@ -545,7 +553,8 @@ export class InboxService {
         `/v1/instances/${encodeURIComponent(conn.instance)}/groups?limit=500`,
       );
       return new Map((data.groups ?? []).map((group) => [group.jid, group.subject ?? 'Grupo'] as const));
-    } catch {
+    } catch (error) {
+      this.logger.warn(`Assuntos de grupos indisponíveis (${conn.id}): ${error instanceof Error ? error.message : String(error)}`);
       return new Map();
     }
   }

@@ -206,10 +206,6 @@ body { background: var(--bg-canvas); }
 .page-content:has(> .inbox-page) > .inbox-page { flex: 1; min-height: 0; height: auto; max-height: none; }
 .page-content:has(> .contacts-page) > .contacts-page { flex: 1; min-height: 0; }
 
-/* Utilidades fora do protótipo: montadas (timer/sino/conta seguem vivos)
-   mas fora da vista e fora do fluxo de teclado/leitura de tela. */
-.shell-utilities-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-
 /* ── Responsivo ─────────────────────────────────────────────────────────── */
 @media (max-width: 1100px) { .page-content { padding: 16px 20px 24px; } }
 @media (max-width: 900px) {

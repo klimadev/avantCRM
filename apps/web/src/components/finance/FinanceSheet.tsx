@@ -3,7 +3,7 @@ import { Icon } from '../Icon';
 import { Sheet } from '../Sheet';
 import { EntryIcon } from './FinancePrimitives';
 import { formatBrl, formatDateShort, formatDecimal, installmentLabel, parseAmountToCents } from './data/financeFormat';
-import { FINANCE_CATEGORIES, FREQUENCIES, FREQUENCY_DAYS, type EntryModality, type EntryType, type FinanceDataset, type Frequency } from './data/financeData';
+import { FINANCE_CATEGORIES, FREQUENCIES, frequencyHint, type EntryModality, type EntryType, type FinanceDataset, type Frequency } from './data/financeData';
 import type { DraftEdits, FinanceWorkspace, NewDraft } from './hooks/useFinanceWorkspace';
 
 interface FinanceSheetProps {
@@ -104,7 +104,7 @@ function NewEntryBody({ draft, setDraft }: { draft: NewDraft; setDraft: (draft: 
             <span className="field-label">Frequência</span>
             <select className="text-input" value={draft.frequency} onChange={(event) => patch({ frequency: event.target.value as Frequency })}>
               {FREQUENCIES.map((frequency) => (
-                <option key={frequency} value={frequency}>{frequency} (a cada {FREQUENCY_DAYS[frequency]} dias)</option>
+                <option key={frequency} value={frequency}>{frequency} ({frequencyHint(frequency, draft.intervalDays)})</option>
               ))}
             </select>
           </label>
@@ -113,6 +113,20 @@ function NewEntryBody({ draft, setDraft }: { draft: NewDraft; setDraft: (draft: 
             <input type="date" className="text-input" value={draft.date} onChange={(event) => patch({ date: event.target.value })} />
           </label>
         </div>
+      ) : null}
+
+      {draft.modality === 'recurring' && draft.frequency === 'Personalizada' ? (
+        <label className="fin-sheet-field">
+          <span className="field-label">Intervalo personalizado (dias)</span>
+          <input
+            type="number"
+            min={1}
+            max={365}
+            className="text-input"
+            value={draft.intervalDays}
+            onChange={(event) => patch({ intervalDays: Math.max(1, Math.min(365, Math.trunc(Number(event.target.value)) || 1)) })}
+          />
+        </label>
       ) : null}
 
       {draft.modality === 'installment' ? (
@@ -205,6 +219,7 @@ function initialEdits(target: InspectTarget): DraftEdits {
     date: item.date,
     notes: item.notes,
     frequency: target.kind === 'recurrence' ? target.item.frequency : undefined,
+    intervalDays: target.kind === 'recurrence' ? (target.item.intervalDays ?? undefined) : undefined,
   };
 }
 
@@ -238,7 +253,7 @@ function InspectBody({
           <span className="fin-inspect-amount fin-money">{formatBrl(item.amountCents, item.type)}</span>
           <span className="fin-inspect-sub">
             {installmentInfo}
-            {rec ? `${rec.frequency} · Ciclo #${rec.cycleCount}` : null}
+            {rec ? `${rec.frequency} (${frequencyHint(rec.frequency, rec.intervalDays)}) · Ciclo #${rec.cycleCount}` : null}
             {target.kind === 'scheduled' ? `Agendado para ${formatDateShort(item.date)}` : null}
             {target.kind === 'statement' ? `${item.entity} · ${item.category}` : null}
           </span>
@@ -353,7 +368,7 @@ export function FinanceSheet({ dataset, workspace }: FinanceSheetProps) {
         footer={(
           <>
             <button type="button" className="button button-quiet" onClick={closeSheet}>Cancelar</button>
-            <button type="button" className="button button-primary" disabled={!valid} onClick={() => submitNewEntry()}>Confirmar</button>
+            <button type="button" className="button button-primary" disabled={!valid} onClick={() => { void submitNewEntry(); }}>Confirmar</button>
           </>
         )}
       >

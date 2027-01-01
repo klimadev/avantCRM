@@ -52,24 +52,33 @@ function DoneButton({ task, busy, onToggleDone }: Pick<TaskViewProps, 'busy' | '
 }
 
 export function TasksGantt({ tasks, now, busy, canEdit, onOpen, onToggleDone, onToggleTimer }: TaskViewProps) {
+  // Janela do Gantt derivada das próprias tarefas (hora cheia que cobre o menor
+  // início e o maior término). Sem tarefas não há grade fixa de horário.
+  const starts = tasks.map((task) => task.startHour);
+  const ends = tasks.map((task) => task.startHour + Math.max(task.durationHours, 0));
+  const rangeStart = starts.length ? Math.floor(Math.min(...starts)) : 0;
+  const rangeEnd = ends.length ? Math.max(Math.ceil(Math.max(...ends)), rangeStart + 1) : 0;
+  const span = Math.max(1, rangeEnd - rangeStart);
+  const hours = Array.from({ length: span }, (_, index) => rangeStart + index);
+  const gridStyle = { gridTemplateColumns: `repeat(${span}, minmax(0, 1fr))` };
   return (
-    <section className="tasks-gantt" aria-label="Cronograma de tarefas das 08h às 20h">
+    <section className="tasks-gantt" aria-label={tasks.length ? `Cronograma de tarefas das ${formatHour(rangeStart)} às ${formatHour(rangeEnd)}` : 'Cronograma de tarefas'}>
       <div className="gantt-scroll">
         <div className="gantt-inner">
           <div className="gantt-header">
             <div className="gantt-task-heading">Tarefa, responsável e negócio</div>
-            <div className="gantt-hours" aria-hidden="true">
-              {Array.from({ length: 12 }, (_, index) => <span key={index}>{String(index + 8).padStart(2, '0')}h</span>)}
-              <span className="gantt-last-hour">20h</span>
+            <div className="gantt-hours" aria-hidden="true" style={gridStyle}>
+              {hours.map((hour) => <span key={hour}>{String(hour).padStart(2, '0')}h</span>)}
+              <span className="gantt-last-hour">{String(rangeEnd).padStart(2, '0')}h</span>
             </div>
           </div>
           <div className="gantt-rows">
             {tasks.map((task) => {
-              const visibleStart = Math.max(8, task.startHour);
-              const visibleEnd = Math.min(20, task.startHour + task.durationHours);
-              const outside = visibleEnd <= 8 || visibleStart >= 20;
-              const left = Math.max(0, Math.min(100, ((visibleStart - 8) / 12) * 100));
-              const width = Math.max(0, Math.min(100 - left, ((visibleEnd - visibleStart) / 12) * 100));
+              const visibleStart = Math.max(rangeStart, task.startHour);
+              const visibleEnd = Math.min(rangeEnd, task.startHour + task.durationHours);
+              const outside = visibleEnd <= rangeStart || visibleStart >= rangeEnd;
+              const left = Math.max(0, Math.min(100, ((visibleStart - rangeStart) / span) * 100));
+              const width = Math.max(0, Math.min(100 - left, ((visibleEnd - visibleStart) / span) * 100));
               const running = task.runningSince !== null;
               const editable = canEdit(task);
               const barStyle = {
@@ -88,7 +97,7 @@ export function TasksGantt({ tasks, now, busy, canEdit, onOpen, onToggleDone, on
                     {editable && !outside && <div className="gantt-task-actions"><TaskTimerButton task={task} busy={busy} onToggle={onToggleTimer} /><DoneButton task={task} busy={busy} onToggleDone={onToggleDone} /></div>}
                   </div>
                   <div className="gantt-track">
-                    <div className="gantt-track-grid" aria-hidden="true">{Array.from({ length: 12 }, (_, index) => <span key={index} />)}</div>
+                    <div className="gantt-track-grid" aria-hidden="true" style={gridStyle}>{hours.map((hour) => <span key={hour} />)}</div>
                     {outside ? (
                       <button className="gantt-outside" type="button" onClick={() => onOpen(task.id)}>
                         {formatHour(task.startHour)}–{formatHour(task.startHour + task.durationHours)} · fora da grade

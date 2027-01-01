@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type {
   AiAgentDto,
@@ -72,10 +72,22 @@ export class AiAgentsService {
 
   create(actor: UserDto, input: CreateAiAgentInput): AiAgentDto {
     requirePermission(actor, 'ia.manage');
+    // Modelo: explícito no agente ou a configuração do servidor (AI_MODEL).
+    // Sem nenhum dos dois não há modelo real para persistir — erro claro.
+    const model = input.model?.trim() || process.env.AI_MODEL?.trim();
+    if (!model) {
+      throw new BadRequestException({
+        statusCode: 400,
+        message: 'Nenhum modelo de IA configurado no servidor (AI_MODEL).',
+      });
+    }
     const now = new Date().toISOString();
     const agentId = newId('aia');
     const userId = newId('user');
-    const email = `ai-${randomUUID()}@avantcrm.local`;
+    // Identificador sintético de login bloqueado, no domínio real do tenant
+    // (derivado do e-mail do dono) e único pelo id do usuário-sombra.
+    const domain = actor.email.split('@')[1]?.trim() || 'localhost';
+    const email = `ai-${userId}@${domain}`;
     this.db.transaction((tx) => {
       tx.insert(users).values({
         id: userId,
@@ -99,7 +111,7 @@ export class AiAgentsService {
         userId,
         ownerId: actor.id,
         name: input.name,
-        model: input.model,
+        model,
         instructions: input.instructions ?? '',
         kbText: '',
         kbFileName: null,

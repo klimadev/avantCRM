@@ -313,11 +313,17 @@ export class AiToolsService {
       ctx.contactId = existing.id;
       return { alreadyLinked: true, contactId: existing.id };
     }
+    if (!phone) {
+      throw new BadRequestException({
+        statusCode: 400,
+        message: 'Não foi possível extrair o telefone desta conversa para cadastrar o contato',
+      });
+    }
     const contact = await this.contactsService.create(ctx.actor, {
       name: args.name,
       roleTitle: 'Cliente WhatsApp',
       email: '',
-      phone: phone || '11 90000-0000',
+      phone,
       type: args.type ?? 'Lead',
       origin: 'Orgânico',
     });
@@ -347,8 +353,12 @@ export class AiToolsService {
       .limit(1)
       .get();
     if (existingDeal) return { created: false, existing: true, dealId: existingDeal.id };
+    // Funil do negócio: usa o funil vinculado a um deal existente do contato, ou
+    // o primeiro funil visível ao ator no tenant (ordenado por criação). Não há
+    // coluna "padrão" na tabela funnels; a escolha é determinística pelo funil
+    // mais antigo acessível no escopo do ator.
     const funnel = this.db.select({ id: funnels.id }).from(funnels)
-      .where(eq(funnels.tenantId, ctx.actor.tenantId))
+      .where(and(eq(funnels.tenantId, ctx.actor.tenantId), scopeCondition(ctx.actor, funnels.id)))
       .orderBy(asc(funnels.id))
       .limit(1)
       .get();
@@ -356,8 +366,9 @@ export class AiToolsService {
     const contact = this.db.select({ name: contacts.name }).from(contacts)
       .where(and(eq(contacts.id, ctx.contactId), eq(contacts.tenantId, ctx.actor.tenantId)))
       .get();
+    if (!contact) throw new BadRequestException({ statusCode: 400, message: 'Contato vinculado não encontrado' });
     const deal = this.dealsService.create(ctx.actor, {
-      title: args.title ?? `Conversa WhatsApp — ${contact?.name ?? 'cliente'}`,
+      title: args.title ?? `Conversa WhatsApp — ${contact.name}`,
       valueCents,
       contactId: ctx.contactId,
       funnelId: funnel.id,

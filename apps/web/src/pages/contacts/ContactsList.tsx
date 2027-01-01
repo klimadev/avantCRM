@@ -55,7 +55,8 @@ export function isHot(contact: ContactDto, deals: DealDto[]): boolean {
 }
 
 export function isStale(contact: ContactDto, now = Date.now()): boolean {
-  if (!contact.lastTouch) return false;
+  // Nunca tocado também é "sem retorno": não há interação registrada com o contato.
+  if (!contact.lastTouch) return true;
   return now - Date.parse(contact.lastTouch.at) >= STALE_MS;
 }
 
@@ -100,6 +101,7 @@ export interface ContactsListProps {
   onSelect: (contact: ContactDto) => void;
   onEdit: (contact: ContactDto) => void;
   onDelete: (contact: ContactDto) => void;
+  onDeleteMany?: (contacts: ContactDto[]) => void;
   onReassign: (contact: ContactDto, ownerId: string) => Promise<void>;
   onOpenCreate: () => void;
   onMoveDeal: (deal: DealDto, targetStageId: string) => Promise<void>;
@@ -111,7 +113,7 @@ export interface ContactsListProps {
   detailSlot?: React.ReactNode;
 }
 
-export function ContactsList({ contacts, deals, funnels, currentUserId, canCreate, canEdit = false, canDelete = false, ownerOptions = [], onSelect, onOpenCreate, onMoveDeal, onRecordTouch, onToast, onEdit, onDelete, onReassign, toolbarSlot, detailSlot }: ContactsListProps) {
+export function ContactsList({ contacts, deals, funnels, currentUserId, canCreate, canEdit = false, canDelete = false, ownerOptions = [], onSelect, onOpenCreate, onMoveDeal, onRecordTouch, onToast, onEdit, onDelete, onDeleteMany, onReassign, toolbarSlot, detailSlot }: ContactsListProps) {
   const [view, setView] = useState<ContactsView>('todos');
   const [pageSize, setPageSize] = useState(25);
   const [page, setPage] = useState(0);
@@ -229,6 +231,15 @@ export function ContactsList({ contacts, deals, funnels, currentUserId, canCreat
         </button>
         <span className="result-count tabular-nums" aria-live="polite">{items.length} contato{items.length === 1 ? '' : 's'}</span>
         {selected.size > 0 && <span className="bulk-count tabular-nums">{selected.size} selecionado{selected.size === 1 ? '' : 's'}</span>}
+        {selected.size > 0 && canDelete && onDeleteMany && (
+          <button type="button" className="btn btn-danger-ghost btn-sm" onClick={() => {
+            const targets = contacts.filter((c) => selected.has(c.id));
+            setSelected(new Set());
+            onDeleteMany(targets);
+          }}>
+            <Icon name="trash" size={14} /> Excluir selecionados
+          </button>
+        )}
       </div>
 
       <div className={`contacts-split${detailSlot ? ' has-detail' : ''}`}>
@@ -362,7 +373,7 @@ export function ContactsList({ contacts, deals, funnels, currentUserId, canCreat
                         </div>
                         <div>
                           <div className="xlabel">Último contato</div>
-                          <p className="xnote"><b>{lastTouchLabel(contact)}</b><br />{contact.lastTouch?.summary || 'Toque registrado pelo detalhe do contato.'}</p>
+                          <p className="xnote"><b>{lastTouchLabel(contact)}</b>{contact.lastTouch?.summary ? <><br />{contact.lastTouch.summary}</> : null}</p>
                         </div>
                         <div>
                           <div className="xlabel">Próxima ação</div>

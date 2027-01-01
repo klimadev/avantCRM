@@ -21,6 +21,8 @@ const mutationActions: Record<string, string> = {
   'EquipeController.updateRole': 'TEAM_ROLE_UPDATED',
   'EquipeController.createInvite': 'TEAM_INVITE_CREATED',
   'EquipeController.deleteInvite': 'TEAM_INVITE_DELETED',
+  'FinanceController.create': 'FINANCE_ENTRY_CREATED',
+  'FinanceController.action': 'FINANCE_ENTRY_UPDATED',
   'FunnelsController.create': 'FUNNEL_CREATED',
   'FunnelsController.update': 'FUNNEL_UPDATED',
   'FunnelsController.createStage': 'STAGE_CREATED',
@@ -34,14 +36,36 @@ const mutationActions: Record<string, string> = {
   'TasksController.addSubtask': 'TASK_SUBTASK_CREATED',
 };
 
+function toSnakeUpper(value: string): string {
+  return value
+    .replace(/Controller$/, '')
+    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+    .replace(/[^A-Za-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .toUpperCase();
+}
+
+function deriveAction(controllerName: string, handlerName: string): string | null {
+  const controller = toSnakeUpper(controllerName);
+  const handler = toSnakeUpper(handlerName);
+  if (!controller || !handler) return null;
+  return `${controller}_${handler}`;
+}
+
 @Injectable()
 export class AuditInterceptor implements NestInterceptor {
   constructor(private readonly audit: AuditService) {}
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
-    const action = mutationActions[`${context.getClass().name}.${context.getHandler().name}`];
-    if (!action || !['POST', 'PATCH', 'PUT', 'DELETE'].includes(request.method)) {
+    if (!['POST', 'PATCH', 'PUT', 'DELETE'].includes(request.method)) {
+      return next.handle();
+    }
+    const key = `${context.getClass().name}.${context.getHandler().name}`;
+    // Mutações sem entrada explícita também são auditadas: action derivada
+    // deterministicamente do controller+método (ex.: CAMPAIGNS_CREATE_CAMPAIGN).
+    const action = mutationActions[key] ?? deriveAction(context.getClass().name, context.getHandler().name);
+    if (!action) {
       return next.handle();
     }
 

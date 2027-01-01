@@ -59,6 +59,14 @@ function docOf(contact: ContactDto): { type: string; formatted: string } | null 
   return null;
 }
 
+function phoneDigits(phone: string): string {
+  return phone.replace(/\D/g, '');
+}
+function waHref(phone: string): string {
+  const d = phoneDigits(phone);
+  return `https://wa.me/${d.startsWith('55') && d.length > 11 ? d : `55${d}`}`;
+}
+
 function badgeClass(state: string): string {
   const m: Record<string, string> = {
     available: 'is-sent',
@@ -115,8 +123,23 @@ export function LeadWorkspacePage() {
     load();
   }, [load]);
 
+  const recordTouch = useCallback((channel: 'WhatsApp' | 'Ligação' | 'E-mail' | 'Nota', summary?: string) => {
+    if (!contactId) return;
+    void apiRequest<void>(`/api/contacts/${encodeURIComponent(contactId)}/touches`, {
+      method: 'POST',
+      body: { channel, ...(summary ? { summary } : {}) },
+    }).then(() => load()).catch(() => { /* toque best-effort */ });
+  }, [contactId, load]);
+
+  const addNote = useCallback(() => {
+    const text = window.prompt('Nova nota sobre o lead:')?.trim();
+    if (!text) return;
+    recordTouch('Nota', text.slice(0, 160));
+  }, [recordTouch]);
+
   const contact = workspace?.contact;
   const profile = workspace?.profile ?? null;
+  const notes = workspace?.notes ?? [];
   const company = contact?.company ?? null;
   const recipients: ContactCampaignRecipientDto[] = workspace?.recipients ?? [];
   const events: ContactCampaignEventDto[] = workspace?.events ?? [];
@@ -168,10 +191,20 @@ export function LeadWorkspacePage() {
           </div>
         </div>
         <div className="ws-actions">
-          <button className="btn btn-primary" aria-label="Enviar WhatsApp"><Icon name="whatsapp" size={14} /> WhatsApp</button>
-          <button className="btn btn-ghost" aria-label="Ligar"><Icon name="phone" size={14} /> Ligação</button>
-          <button className="btn btn-ghost" aria-label="E-mail"><Icon name="mail" size={14} /> E-mail</button>
-          <button className="btn btn-ghost" aria-label="Nova nota"><Icon name="file" size={14} /> Nota</button>
+          {contact.phone ? (
+            <>
+              <a className="btn btn-primary" aria-label="Enviar WhatsApp" href={waHref(contact.phone)} target="_blank" rel="noreferrer" onClick={() => recordTouch('WhatsApp')}><Icon name="whatsapp" size={14} /> WhatsApp</a>
+              <a className="btn btn-ghost" aria-label="Ligar" href={`tel:${phoneDigits(contact.phone)}`} onClick={() => recordTouch('Ligação')}><Icon name="phone" size={14} /> Ligação</a>
+            </>
+          ) : (
+            <button className="btn btn-ghost" type="button" disabled title="Contato sem telefone cadastrado"><Icon name="phone" size={14} /> Sem telefone</button>
+          )}
+          {contact.email ? (
+            <a className="btn btn-ghost" aria-label="E-mail" href={`mailto:${contact.email}`} onClick={() => recordTouch('E-mail')}><Icon name="mail" size={14} /> E-mail</a>
+          ) : (
+            <button className="btn btn-ghost" type="button" disabled title="Contato sem e-mail cadastrado"><Icon name="mail" size={14} /> Sem e-mail</button>
+          )}
+          <button className="btn btn-ghost" type="button" aria-label="Nova nota" onClick={addNote}><Icon name="file" size={14} /> Nota</button>
         </div>
       </header>
 
@@ -196,7 +229,7 @@ export function LeadWorkspacePage() {
         {activeSection === 'atividade' && <AtividadeSection timeline={timeline} recipients={recipients} />}
         {activeSection === 'sinais' && <SinaisSection signals={signals} />}
         {activeSection === 'enriquecimento' && <EnriquecimentoSection enrichment={enrichment} />}
-        {activeSection === 'notas' && <NotasSection profile={profile} />}
+        {activeSection === 'notas' && <NotasSection notes={notes} onAddNote={addNote} />}
         {activeSection === 'detalhes' && <DetalhesSection contact={contact} company={company} profile={profile} associatedContacts={associatedContacts} />}
       </main>
     </div>
@@ -383,30 +416,28 @@ function EnriquecimentoSection({ enrichment }: { enrichment: ContactEnrichmentDt
 }
 
 /* ── Notas ── */
-function NotasSection({ profile }: { profile: ContactProfileDto | null }) {
-  const deals = profile?.deals ?? [];
+function NotasSection({ notes, onAddNote }: { notes: ContactWorkspaceDto['notes']; onAddNote: () => void }) {
   return (
     <section className="ws-section">
       <div className="ws-section-head">
         <h2 className="ws-section-title">Notas</h2>
-        <p className="ws-section-sub">Anotações, observações comerciais e informações registradas pela equipe.</p>
+        <p className="ws-section-sub">Anotações registradas pela equipe para este lead.</p>
       </div>
       <div className="ws-card">
-        {deals.length > 0 ? (
-          <>
-            <h3 className="ws-card-title">Negócios vinculados</h3>
-            <ul className="ws-list">
-              {deals.map((d) => (
-                <li key={d.id} className="ws-list-item">
-                  <span className="ws-list-name">{d.title}</span>
-                  <span className={badgeClass(d.status)}>{d.status}</span>
-                  <span className="ws-list-sub">{moneyCents(d.valueCents)}</span>
-                </li>
-              ))}
-            </ul>
-          </>
+        <div className="ws-section-head">
+          <button type="button" className="btn btn-primary" onClick={onAddNote}><Icon name="plus" size={14} /> Nova nota</button>
+        </div>
+        {notes.length > 0 ? (
+          <ul className="ws-list">
+            {notes.map((note) => (
+              <li key={note.id} className="ws-list-item">
+                <span className="ws-list-name">{note.text}</span>
+                <span className="ws-list-sub">{fmtDateTime(note.at)}</span>
+              </li>
+            ))}
+          </ul>
         ) : (
-          <p className="ws-empty">Sem negócios vinculados a este lead.</p>
+          <p className="ws-empty">Nenhuma nota registrada para este lead.</p>
         )}
       </div>
     </section>

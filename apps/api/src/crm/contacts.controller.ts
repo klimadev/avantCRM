@@ -61,12 +61,11 @@ export class ContactsController {
    *  Sem isto, ÚLTIMO e "Sem retorno há 7d" seriam mock — proibido. */
   @Post(':id/touches')
   @UseGuards(OriginGuard)
-  @HttpCode(204)
   async touch(
     @CurrentUser() actor: UserDto,
     @Param('id') id: string,
     @Body(new ZodValidationPipe(z.object({ channel: z.enum(touchChannels), summary: z.string().trim().max(160).optional() }))) input: { channel: (typeof touchChannels)[number]; summary?: string },
-  ): Promise<void> {
-    this.contacts.recordTouch(actor, id, input.channel, input.summary ?? '');
+  ): Promise<{ at: string; channel: string; summary: string }> {
+    return this.contacts.recordTouch(actor, id, input.channel, input.summary ?? '');
   }
 }

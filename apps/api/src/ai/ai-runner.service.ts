@@ -61,11 +61,13 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
 export async function createCopilotCompletion(
   client: AiChatClient | null,
   messages: ChatCompletionMessageParam[],
+  agentModel?: string | null,
 ): Promise<string | null> {
   if (!client) return null;
   const baseMaxTokens = envPositiveInt('AI_MAX_TOKENS', 2000);
   const maxAttempts = envPositiveInt('AI_LLM_MAX_ATTEMPTS', LLM_MAX_ATTEMPTS);
-  const model = process.env.AI_MODEL?.trim() || DEFAULT_AI_MODEL;
+  const model = resolveAiModel(agentModel);
+  if (!model) return null;
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
     try {
       const response = await client.create({
@@ -83,8 +85,11 @@ export async function createCopilotCompletion(
   }
   return null;
 }
-/** Único modelo servido por enquanto (OmniRoute local); env AI_MODEL sobrescreve sem alterar agentes salvos. */
-export const DEFAULT_AI_MODEL = 'gemini/gemini-3.5-flash-lite';
+/** Modelo efetivo: env AI_MODEL é a configuração do servidor; sem ela, usa o
+    modelo persistido no agente. Não há modelo embutido no código. */
+export function resolveAiModel(agentModel?: string | null): string | null {
+  return process.env.AI_MODEL?.trim() || agentModel?.trim() || null;
+}
 
 export interface AiChatResponse {
   choices: Array<{
@@ -207,7 +212,11 @@ export class AiRunnerService {
     if (!client) return null;
     const baseMaxTokens = envPositiveInt('AI_MAX_TOKENS', 2000);
     const maxAttempts = envPositiveInt('AI_LLM_MAX_ATTEMPTS', LLM_MAX_ATTEMPTS);
-    const model = process.env.AI_MODEL?.trim() || DEFAULT_AI_MODEL;
+    const model = resolveAiModel(ctx.agent.model);
+    if (!model) {
+      this.logger.warn(`Agente ${ctx.agent.id} sem modelo configurado (AI_MODEL ou agent.model): execução interrompida.`);
+      return null;
+    }
     for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
       const maxCompletionTokens = baseMaxTokens * 2 ** attempt;
       const startedAt = Date.now();
@@ -391,9 +400,12 @@ export class AiRunnerService {
         seq += 1;
         try {
           const result = await this.tools.execute(ctx, name, call.function.arguments, seq);
+          if (result === undefined) {
+            throw new Error(`Ferramenta ${name} não retornou resultado`);
+          }
           if (name === 'send_text_message') sent = true;
           if (name === 'request_handoff') handedOff = true;
-          messages.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(result ?? { ok: true }) });
+          messages.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(result) });
         } catch (error) {
           if (!isCurrent()) return;
           const message = error instanceof Error ? error.message : 'erro';
@@ -406,14 +418,13 @@ export class AiRunnerService {
   }
 }
 
-/** Provedor padrão (OmniRoute local OpenAI-compatible); OPENAI_BASE_URL sobrescreve em produção. */
-export const DEFAULT_AI_BASE_URL = 'http://127.0.0.1:3102/v1';
-/** Chave dummy: o provedor local aceita qualquer valor; produção real usa OPENAI_API_KEY. */
-export const DEFAULT_AI_API_KEY = 'avantcrm-local';
-
+/** Cliente OpenAI-compatible configurado por ambiente (OPENAI_API_KEY +
+    OPENAI_BASE_URL). Sem ambos, não há provedor: retorna null (nada de
+    endpoint/chave embutidos). */
 export function createOpenAiClient(): AiChatClient | null {
-  const apiKey = process.env.OPENAI_API_KEY?.trim() || DEFAULT_AI_API_KEY;
-  const baseURL = process.env.OPENAI_BASE_URL?.trim() || DEFAULT_AI_BASE_URL;
+  const apiKey = process.env.OPENAI_API_KEY?.trim();
+  const baseURL = process.env.OPENAI_BASE_URL?.trim();
+  if (!apiKey || !baseURL) return null;
   const client = new OpenAI({ apiKey, baseURL });
   return {
     async create(body, signal) {

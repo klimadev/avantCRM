@@ -11,6 +11,7 @@ interface CompanyFormModalProps {
 }
 
 interface BrasilApiCompany {
+  razao_social?: string | null;
   nome?: string | null;
   cnae_fiscal_descricao?: string | null;
 }
@@ -63,7 +64,8 @@ export function CompanyFormModal({ onClose, onSaved }: CompanyFormModalProps) {
       const response = await fetch(BRASIL_API_CNPJ(digits));
       if (!response.ok) throw new Error('Não foi possível consultar o CNPJ. Preencha os campos manualmente.');
       const payload = (await response.json()) as BrasilApiCompany;
-      if (payload.nome) setRazao(payload.nome.trim());
+      const legalName = payload.razao_social ?? payload.nome;
+      if (legalName) setRazao(legalName.trim());
       if (payload.cnae_fiscal_descricao) setSegment(payload.cnae_fiscal_descricao.trim());
     } catch {
       // Consulta externa falhou: não bloqueia o cadastro, deixa preenchimento manual livre.

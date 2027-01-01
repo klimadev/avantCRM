@@ -24,7 +24,7 @@ export function FinanceWorkspace({ workspace, balanceCents }: FinanceWorkspacePr
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const shellRef = useRef<HTMLDivElement | null>(null);
   const headRef = useRef<HTMLElement | null>(null);
-  const { view, setView, toast, undoLast, hideToast, dataset, openNewSheet } = workspace;
+  const { view, setView, toast, hideToast, dataset, openNewSheet } = workspace;
 
   /* O offset de quem gruda abaixo da barra (.fin-statement-cols-head e .fin-rail)
      é a ALTURA REAL do .fin-page-head, e o sticky do browser ancora na CONTENT
@@ -110,7 +110,7 @@ export function FinanceWorkspace({ workspace, balanceCents }: FinanceWorkspacePr
       )}
 
       <FinanceSheet dataset={dataset} workspace={workspace} />
-      <FinanceToast toast={toast} onUndo={undoLast} onDismiss={hideToast} />
+      <FinanceToast toast={toast} onDismiss={hideToast} />
     </div>
   );
 }

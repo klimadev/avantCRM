@@ -79,17 +79,23 @@ export class ContactsService {
 
   /** Registra um toque real (WhatsApp/ligação/e-mail/nota/tarefa). Chamado
    *  pelas ações do detalhe; mantém ÚLTIMO e a view "Sem retorno" honestos. */
-  recordTouch(actor: UserDto, contactId: string, channel: string, summary = ''): void {
+  recordTouch(actor: UserDto, contactId: string, channel: string, summary = ''): ContactTouchInfo {
     const contact = this.getContactRow(actor, contactId);
+    const touch: ContactTouchInfo = {
+      at: new Date().toISOString(),
+      channel,
+      summary: summary.slice(0, 160),
+    };
     this.db.insert(contactTouches).values({
       id: newId('touch'),
       tenantId: actor.tenantId,
       contactId: contact.id,
-      channel,
-      summary: summary.slice(0, 160),
-      at: new Date().toISOString(),
+      channel: touch.channel,
+      summary: touch.summary,
+      at: touch.at,
       actorId: actor.id,
     }).run();
+    return touch;
   }
 
   async create(actor: UserDto, input: CreateContactInput): Promise<ContactDto> {
@@ -457,6 +463,18 @@ export class ContactsService {
       }
     }
 
+    const noteRows = this.db.select().from(contactTouches)
+      .where(and(
+        eq(contactTouches.tenantId, actor.tenantId),
+        eq(contactTouches.contactId, id),
+        eq(contactTouches.channel, 'Nota'),
+      ))
+      .orderBy(desc(contactTouches.at), desc(contactTouches.id))
+      .all();
+    const notes = noteRows
+      .filter((note) => note.summary.trim().length > 0)
+      .map((note) => ({ id: note.id, text: note.summary, at: note.at }));
+
     return {
       contact,
       profile: profileData,
@@ -465,6 +483,7 @@ export class ContactsService {
       signals,
       enrichment,
       associatedContacts,
+      notes,
     };
   }
 

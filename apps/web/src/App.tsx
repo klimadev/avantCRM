@@ -5,7 +5,6 @@ import { BrandMark } from './components/Icon';
 import { ErrorState } from './components/Ui';
 import { AppLayout } from './components/Layout';
 import { CampaignsPage } from './pages/CampaignsPage';
-import { ComposerSandboxPage } from './pages/ComposerSandboxPage';
 import { ConexoesPage } from './pages/ConexoesPage';
 import { ContactsPage } from './pages/ContactsPage';
 import { DashboardPage } from './pages/DashboardPage';
@@ -76,7 +75,6 @@ function AppRoutes() {
           <Route path="/conexoes" element={<ConexoesPage />} />
           <Route path="/novidades" element={<ReleasesPage />} />
           <Route path="/platform" element={<PlatformConsolePage />} />
-          <Route path="/sandbox/composer" element={<ComposerSandboxPage />} />
           <Route path="/inbox" element={<InboxPage />} />
         </Route>
       </Route>

@@ -10,7 +10,7 @@ import type {
   FunnelDto,
   StageDto,
 } from '@avantcrm/contracts';
-import { dealChannels } from '@avantcrm/contracts';
+import { dealChannels, defaultFunnel } from '@avantcrm/contracts';
 import { apiRequest, errorMessage } from '../lib/api';
 import { formatCurrency, parseCurrencyToCents } from '../lib/format';
 import '../styles/create-deal.css';
@@ -298,13 +298,13 @@ export function CreateDealDrawer({
     try {
       let created = defaultFunnelDraft ?? await apiRequest<FunnelDto>('/api/funnels', {
         method: 'POST',
-        body: { name: 'Funil padrão', dot: '#FF6A2B' },
+        body: { name: defaultFunnel.name, dot: defaultFunnel.color },
       });
       if (!defaultFunnelDraft) {
         setDefaultFunnelDraftId(created.id);
         saveFunnel(created);
       }
-      const names = ['Prospecção', 'Diagnóstico', 'Proposta Enviada', 'Fechamento'];
+      const names = defaultFunnel.stages;
       for (let index = created.stages.length; index < names.length; index++) {
         const stage = await apiRequest<StageDto>(`/api/funnels/${encodeURIComponent(created.id)}/stages`, {
           method: 'POST',

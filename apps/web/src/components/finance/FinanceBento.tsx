@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
+import type { FinanceChartPointDto } from '@avantcrm/contracts';
 import { Icon } from '../Icon';
-import { CHART_SERIES, FALLBACK_BALANCE_CENTS, type ChartRange, type FinanceDataset, type FinanceView } from './data/financeData';
+import type { ChartRange, FinanceDataset, FinanceView } from './data/financeData';
 import { formatCompactBrl, formatDecimal } from './data/financeFormat';
 
 interface BentoProps {
@@ -41,12 +42,11 @@ function splitBrlParts(cents: number): { intPart: string; decPart: string } {
   return { intPart: intPart ?? '0', decPart: decPart ?? '00' };
 }
 
-function ChartBody({ range, balanceCents }: { range: ChartRange; balanceCents: number }) {
-  const series = CHART_SERIES[range];
+function ChartBody({ range, balanceCents, series }: { range: ChartRange; balanceCents: number; series: FinanceChartPointDto[] }) {
   const defaultIdx = Math.min(3, Math.max(0, series.length - 1));
   const [hovered, setHovered] = useState<number | null>(null);
   const maxValue = useMemo(
-    () => Math.max(...series.map((point) => Math.max(point.incCents, point.expCents))) * 1.12,
+    () => Math.max(1, ...series.map((point) => Math.max(point.incCents, point.expCents))) * 1.12,
     [series],
   );
   const innerW = CHART_W - PAD_X * 2;
@@ -164,15 +164,30 @@ function SegmentedCommitmentsGauge({ percent }: { percent: number }) {
         {Array.from({ length: segments }, (_, i) => {
           const from = startDeg - i * (segDeg + gapDeg);
           const to = from - segDeg;
+          // Preenchimento proporcional: cada arco acende conforme o percentual real avança.
+          const segmentStartPct = (i / segments) * 100;
+          const segmentEndPct = ((i + 1) / segments) * 100;
+          const fraction = Math.max(0, Math.min(1, (clamped - segmentStartPct) / (segmentEndPct - segmentStartPct)));
+          const fillTo = from - segDeg * fraction;
           return (
-            <path
-              key={i}
-              d={arcPath(from, to)}
-              fill="none"
-              style={{ stroke: fills[i] }}
-              strokeWidth="12"
-              strokeLinecap="butt"
-            />
+            <g key={i}>
+              <path
+                d={arcPath(from, to)}
+                fill="none"
+                style={{ stroke: 'var(--fin-gauge-track, rgba(17, 24, 39, 0.08))' }}
+                strokeWidth="12"
+                strokeLinecap="butt"
+              />
+              {fraction > 0 ? (
+                <path
+                  d={arcPath(from, fillTo)}
+                  fill="none"
+                  style={{ stroke: fills[i] }}
+                  strokeWidth="12"
+                  strokeLinecap="butt"
+                />
+              ) : null}
+            </g>
           );
         })}
       </svg>
@@ -184,15 +199,30 @@ function SegmentedCommitmentsGauge({ percent }: { percent: number }) {
   );
 }
 
+/** Variação percentual real do resultado líquido (entradas − saídas) entre os 2 últimos meses. */
+function netGrowthPct(series: FinanceChartPointDto[]): number | null {
+  if (series.length < 2) return null;
+  const current = series[series.length - 1]!;
+  const previous = series[series.length - 2]!;
+  const currentNet = current.incCents - current.expCents;
+  const previousNet = previous.incCents - previous.expCents;
+  if (previousNet === 0) return null;
+  return ((currentNet - previousNet) / Math.abs(previousNet)) * 100;
+}
+
 export function FinanceBento(props: BentoProps) {
   const { chartRange, setChartRange, monthlyCommitments, dataset, setView, balanceCents } = props;
   const { toPay, toReceive } = monthlyCommitments;
-  const openRecurrences = dataset.recurrences.length;
-  const openInstallments = dataset.installments.length;
-  const displayedBalance = balanceCents ?? FALLBACK_BALANCE_CENTS;
+  const openRecurrences = dataset.recurrences.filter((rec) => rec.active).length;
+  const openInstallments = dataset.installments.filter((inst) => inst.status !== 'paid').length;
+  const displayedBalance = balanceCents ?? dataset.balanceCents;
   const balanceParts = splitBrlParts(displayedBalance);
   const commitmentsParts = splitBrlParts(toPay);
-  const commitmentRatio = displayedBalance > 0 ? Math.min(99, Math.round((toPay / displayedBalance) * 100)) : 34;
+  const commitmentRatio = displayedBalance > 0 ? Math.min(100, Math.round((toPay / displayedBalance) * 100)) : 0;
+  const growthPct = netGrowthPct(dataset.charts[chartRange]);
+  const growthLabel = growthPct === null
+    ? null
+    : `${growthPct >= 0 ? '+' : '−'}${Math.abs(growthPct).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 
   return (
     <div className="fin-bento-top">
@@ -205,9 +235,11 @@ export function FinanceBento(props: BentoProps) {
                 R$ {balanceParts.intPart}
                 <span className="fin-value-decimals">,{balanceParts.decPart}</span>
               </strong>
-              <span className="fin-balance-growth">
-                <Icon name="arrow-right" size={12} className="fin-trend-icon" aria-hidden="true" /> +18,4%
-              </span>
+              {growthLabel ? (
+                <span className="fin-balance-growth" title="Variação do resultado líquido vs mês anterior">
+                  <Icon name="arrow-right" size={12} className="fin-trend-icon" aria-hidden="true" /> {growthLabel}
+                </span>
+              ) : null}
             </div>
           </div>
           <div className="fin-chart-controls">
@@ -235,7 +267,7 @@ export function FinanceBento(props: BentoProps) {
             </div>
           </div>
         </div>
-        <ChartBody key={chartRange} range={chartRange} balanceCents={displayedBalance} />
+        <ChartBody key={chartRange} range={chartRange} balanceCents={displayedBalance} series={dataset.charts[chartRange]} />
       </section>
 
       <section className="fin-bento-card fin-bento-commitments" aria-label="Compromissos Previstos do Mês">

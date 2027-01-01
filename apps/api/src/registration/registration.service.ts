@@ -7,7 +7,9 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  defaultTrialDays,
   isPlan,
+  planDefaults,
   type AcceptInviteInput,
   type InvitePreviewDto,
   type InviteValidationDto,
@@ -157,7 +159,9 @@ export class RegistrationService {
     };
     const userId = newId('user');
     const now = new Date().toISOString();
-    const trialDays = invite.trialDays ?? 14;
+    const trialDays = invite.trialDays ?? defaultTrialDays;
+    const plan = isPlan(invite.plan) ? invite.plan : 'Starter';
+    const limits = planDefaults[plan];
     const email = input.email;
 
     this.db.transaction((tx) => {
@@ -186,15 +190,15 @@ export class RegistrationService {
         cnpj,
         cpf,
         ownerName: input.name,
-        plan: isPlan(invite.plan) ? invite.plan : 'Starter',
+        plan,
         mrrCents: 0,
         status: 'TRIAL',
         trialDays,
         trialEndsAt: new Date(Date.parse(now) + trialDays * 86_400_000).toISOString(),
-        maxUsers: invite.maxUsers ?? 5,
-        maxDeals: invite.maxDeals ?? 50,
-        maxFunnels: invite.maxFunnels ?? 2,
-        maxApiCalls: 50_000,
+        maxUsers: invite.maxUsers ?? limits.maxUsers,
+        maxDeals: invite.maxDeals ?? limits.maxDeals,
+        maxFunnels: invite.maxFunnels ?? limits.maxFunnels,
+        maxApiCalls: limits.maxApiCalls,
         modules: { financeiro: true, equipe: true, exportCsv: true },
         createdAt: now,
       }).run();

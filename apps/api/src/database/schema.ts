@@ -1,4 +1,14 @@
-import type { DataScope, DealStatus, FinancialStatus, Permission, Plan } from '@avantcrm/contracts';
+import type {
+  DataScope,
+  DealStatus,
+  FinanceEntryKind,
+  FinanceEntryType,
+  FinanceFrequency,
+  FinanceInstallmentStatus,
+  FinancialStatus,
+  Permission,
+  Plan,
+} from '@avantcrm/contracts';
 import { relations, sql } from 'drizzle-orm';
 import {
   index,
@@ -574,6 +584,34 @@ export const campaignDailyUsage = sqliteTable('campaign_daily_usage', {
   primaryKey({ columns: [table.campaignId, table.day] }),
 ]);
 
+/** Lançamentos do Meu Financeiro (extrato, agendados, recorrências e parcelamentos). */
+export const financeEntries = sqliteTable('finance_entries', {
+  id: text('id').primaryKey(),
+  tenantId: text('tenant_id').notNull().references(() => tenants.id),
+  kind: text('kind').$type<FinanceEntryKind>().notNull(),
+  title: text('title').notNull(),
+  entity: text('entity').notNull().default(''),
+  category: text('category').notNull().default('Serviços'),
+  tone: integer('tone').notNull().default(0),
+  type: text('type').$type<FinanceEntryType>().notNull(),
+  amountCents: integer('amount_cents').notNull(),
+  date: text('date').notNull(),
+  notes: text('notes').notNull().default(''),
+  origin: text('origin').notNull().default('À vista'),
+  frequency: text('frequency').$type<FinanceFrequency>(),
+  intervalDays: integer('interval_days'),
+  active: integer('active', { mode: 'boolean' }).notNull().default(true),
+  cycleCount: integer('cycle_count').notNull().default(0),
+  current: integer('current'),
+  total: integer('total'),
+  status: text('status').$type<FinanceInstallmentStatus>(),
+  createdById: text('created_by_id').notNull().references(() => users.id),
+  createdAt: text('created_at').notNull(),
+}, (table) => [
+  index('finance_entries_tenant_kind_idx').on(table.tenantId, table.kind),
+  index('finance_entries_tenant_date_idx').on(table.tenantId, table.date),
+]);
+
 export const dealRelations = relations(deals, ({ one, many }) => ({
   contact: one(contacts, { fields: [deals.contactId], references: [contacts.id] }),
   owner: one(users, { fields: [deals.ownerId], references: [users.id] }),
@@ -618,4 +656,5 @@ export const schema = {
   followUps,
   webhookDeliveries,
   aiLlmCalls,
+  financeEntries,
 };

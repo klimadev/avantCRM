@@ -1,13 +1,17 @@
 import { useAuth } from '../auth/auth-context';
-import { EmptyState } from '../components/Ui';
+import { EmptyState, ErrorState, LoadingSkeleton } from '../components/Ui';
 import { FinanceWorkspace } from '../components/finance/FinanceWorkspace';
 import { useFinanceWorkspace } from '../components/finance/hooks/useFinanceWorkspace';
+import { errorMessage } from '../lib/api';
 import '../styles/finance.css';
 
 function FinancePageContent() {
   const workspace = useFinanceWorkspace();
-  // Dataset-protótipo em memória (sem API nesta reconstrução); saldo real entra via prop quando a API voltar.
-  return <FinanceWorkspace workspace={workspace} balanceCents={null} />;
+  if (workspace.isLoading) return <LoadingSkeleton />;
+  if (workspace.error) {
+    return <ErrorState message={errorMessage(workspace.error)} onRetry={workspace.reload} />;
+  }
+  return <FinanceWorkspace workspace={workspace} balanceCents={workspace.dataset.balanceCents} />;
 }
 
 export function FinancePage() {

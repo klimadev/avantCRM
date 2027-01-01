@@ -481,7 +481,32 @@ CREATE TABLE IF NOT EXISTS ai_llm_calls (
 CREATE INDEX IF NOT EXISTS ai_llm_calls_run_idx ON ai_llm_calls(run_id);
 CREATE INDEX IF NOT EXISTS ai_llm_calls_tenant_created_idx ON ai_llm_calls(tenant_id, created_at);
 CREATE INDEX IF NOT EXISTS ai_llm_calls_created_idx ON ai_llm_calls(created_at);
-PRAGMA user_version = 12;
+CREATE TABLE IF NOT EXISTS finance_entries (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL REFERENCES tenants(id),
+  kind TEXT NOT NULL CHECK(kind IN ('statement', 'scheduled', 'recurrence', 'installment')),
+  title TEXT NOT NULL,
+  entity TEXT NOT NULL DEFAULT '',
+  category TEXT NOT NULL DEFAULT 'Serviços',
+  tone INTEGER NOT NULL DEFAULT 0,
+  type TEXT NOT NULL CHECK(type IN ('in', 'out')),
+  amount_cents INTEGER NOT NULL CHECK(amount_cents > 0),
+  date TEXT NOT NULL,
+  notes TEXT NOT NULL DEFAULT '',
+  origin TEXT NOT NULL DEFAULT 'À vista',
+  frequency TEXT,
+  interval_days INTEGER,
+  active INTEGER NOT NULL DEFAULT 1,
+  cycle_count INTEGER NOT NULL DEFAULT 0,
+  current INTEGER,
+  total INTEGER,
+  status TEXT,
+  created_by_id TEXT NOT NULL REFERENCES users(id),
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS finance_entries_tenant_kind_idx ON finance_entries(tenant_id, kind);
+CREATE INDEX IF NOT EXISTS finance_entries_tenant_date_idx ON finance_entries(tenant_id, date);
+PRAGMA user_version = 13;
 `;
 
 const columnMigrations = [
@@ -541,6 +566,7 @@ const columnMigrations = [
   ['ai_agents', 'max_deal_value_cents', "ALTER TABLE ai_agents ADD COLUMN max_deal_value_cents INTEGER NOT NULL DEFAULT 0"],
   ['webhook_deliveries', 'provider_message_id', "ALTER TABLE webhook_deliveries ADD COLUMN provider_message_id TEXT"],
   ['campaign_events', 'tenant_id', "ALTER TABLE campaign_events ADD COLUMN tenant_id TEXT NOT NULL DEFAULT '' REFERENCES tenants(id)"],
+  ['finance_entries', 'interval_days', "ALTER TABLE finance_entries ADD COLUMN interval_days INTEGER"],
 ] as const;
 
 // Garante que o CHECK constraint de campaigns inclua 'awaiting_review' em bancos existentes criados anteriormente

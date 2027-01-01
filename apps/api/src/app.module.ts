@@ -11,6 +11,7 @@ import { CrmModule } from './crm/crm.module.js';
 import { DashboardModule } from './dashboard/dashboard.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { EquipeModule } from './equipe/equipe.module.js';
+import { FinanceModule } from './finance/finance.module.js';
 import { PlatformModule } from './platform/platform.module.js';
 import { RegistrationModule } from './registration/registration.module.js';
 import { ReleasesModule } from './releases/releases.module.js';
@@ -31,6 +32,7 @@ import { OnboardingModule } from './onboarding/onboarding.module.js';
     CrmModule,
     DashboardModule,
     EquipeModule,
+    FinanceModule,
     BaseModule,
     PlatformModule,
     RegistrationModule,

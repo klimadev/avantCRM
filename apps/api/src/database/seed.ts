@@ -696,6 +696,11 @@ function demoPassword(): string {
 }
 
 export async function seedDatabase(db: AppDatabase): Promise<void> {
+  // Seed é ferramenta de desenvolvimento/demonstração: nunca roda em produção
+  // por acidente (exige autorização explícita para ambientes de demo).
+  if (process.env.NODE_ENV === 'production' && process.env.SEED_ALLOW_PRODUCTION !== 'true') {
+    throw new Error('Seed de demonstração bloqueado em produção (defina SEED_ALLOW_PRODUCTION=true para autorizar).');
+  }
   const passwordHash = await hashPassword(demoPassword());
   const now = new Date();
   const userRows: (typeof users.$inferInsert)[] = [

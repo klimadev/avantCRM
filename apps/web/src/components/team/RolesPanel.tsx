@@ -22,6 +22,14 @@ const permissionGroups: Array<{ domain: string; items: Array<{ key: Permission; 
     { key: 'equipe.view', label: 'Visualizar equipe' },
     { key: 'equipe.manage', label: 'Gerenciar equipe e convites' },
   ] },
+  { domain: 'Campanhas', items: [
+    { key: 'campaigns.view', label: 'Visualizar campanhas' },
+    { key: 'campaigns.manage', label: 'Gerenciar campanhas' },
+  ] },
+  { domain: 'IA', items: [
+    { key: 'ia.manage', label: 'Gerenciar agentes de IA' },
+    { key: 'ia.use', label: 'Usar IA nas conversas' },
+  ] },
   { domain: 'Financeiro', items: [
     { key: 'financeiro.view', label: 'Visualizar financeiro' },
   ] },

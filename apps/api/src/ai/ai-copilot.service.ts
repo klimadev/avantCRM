@@ -119,7 +119,7 @@ export class AiCopilotService {
     const messages: ChatCompletionMessageParam[] = [{ role: 'user', content: parts.join('\n\n---\n\n') }];
     let content: string | null;
     try {
-      content = await createCopilotCompletion(this.client, messages);
+      content = await createCopilotCompletion(this.client, messages, agent?.model);
     } catch (error) {
       this.logger.warn(`Copilot falhou (${input.action} ${connectionId}:${chatId}): ${error instanceof Error ? error.message : String(error)}`);
       throw new BadGatewayException({ statusCode: 502, message: UNAVAILABLE });

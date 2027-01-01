@@ -4,9 +4,6 @@ import { apiRequest, errorMessage } from '../../lib/api';
 import { Icon } from '../Icon';
 import { Sheet } from '../Sheet';
 
-const AI_MODELS = ['gemini/gemini-3.5-flash-lite'] as const;
-const DEFAULT_AI_MODEL = AI_MODELS[0];
-
 /**
  * Criar/editar agente de IA (Sheet md, padrão TeamModals).
  * KB: POST/DELETE /api/ai/agents/:id/knowledge (multipart, ≤15MB) — após
@@ -28,7 +25,6 @@ export function AiAgentModal({
   const fileRef = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState<'geral' | 'avancado'>('geral');
   const [name, setName] = useState(agent?.name ?? '');
-  const [model, setModel] = useState(agent?.model ?? DEFAULT_AI_MODEL);
   const [enabled, setEnabled] = useState(agent?.enabled ?? true);
   const [instructions, setInstructions] = useState(agent?.instructions ?? '');
   const [submitting, setSubmitting] = useState(false);
@@ -45,10 +41,10 @@ export function AiAgentModal({
     setSubmitting(true);
     setError(null);
     try {
-      const body = { name: name.trim(), model: model.trim(), instructions: instructions.trim(), enabled };
+      const body = { name: name.trim(), instructions: instructions.trim(), enabled };
       const saved = agentId
         ? await apiRequest<AiAgentDto>(`/api/ai/agents/${encodeURIComponent(agentId)}`, { method: 'PATCH', body })
-        : await apiRequest<AiAgentDto>('/api/ai/agents', { method: 'POST', body: { name: body.name, model: body.model, instructions: body.instructions } });
+        : await apiRequest<AiAgentDto>('/api/ai/agents', { method: 'POST', body: { name: body.name, instructions: body.instructions } });
       setAgentId(saved.id);
       setKbFileName(saved.kbFileName);
       setHasKnowledge(saved.hasKnowledge);
@@ -128,7 +124,7 @@ export function AiAgentModal({
       dismissDisabled={busy}
       footer={<>
         <button type="button" className="button button-secondary" onClick={onClose} disabled={busy}>Cancelar</button>
-        <button type="submit" form={formId} className="button button-primary" disabled={busy || name.trim().length < 1 || model.trim().length < 1}>
+        <button type="submit" form={formId} className="button button-primary" disabled={busy || name.trim().length < 1}>
           {submitting ? <><span className="button-spinner" aria-hidden="true" />Salvando…</> : <><Icon name="check" size={15} aria-hidden="true" />Salvar agente</>}
         </button>
       </>}
@@ -161,15 +157,9 @@ export function AiAgentModal({
                 <input id={`${formId}-name`} className="text-input" value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} disabled={busy} autoComplete="off" placeholder="Ex.: Atendimento" />
               </div>
               <div className="field">
-                <label className="field-label" htmlFor={`${formId}-model`}>Modelo</label>
-                <span className="select-field">
-                  <select id={`${formId}-model`} value={model} onChange={(e) => setModel(e.target.value)} required disabled={busy}>
-                    {AI_MODELS.map((m) => <option key={m} value={m}>{m}</option>)}
-                    {!AI_MODELS.includes(model as (typeof AI_MODELS)[number]) && <option value={model}>{model}</option>}
-                  </select>
-                  <Icon name="chevron-down" size={14} aria-hidden="true" />
-                </span>
-                <span className="field-hint">Modelo Gemini Flash Lite via OmniRoute local.</span>
+                <span className="field-label">Modelo</span>
+                <p className="plain-note">{agent?.model ?? 'Definido pelo servidor (AI_MODEL).'}</p>
+                <span className="field-hint">Configurado no ambiente do servidor; não editável aqui.</span>
               </div>
               {/* Só na edição: na criação o POST ignora `enabled` — linha morta.
                   Linha inteira clicável (padrão .team-scope-option). */}
