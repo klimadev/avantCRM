@@ -1,10 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Icon } from '../Icon';
 import { Sheet } from '../Sheet';
 import { EntryIcon } from './FinancePrimitives';
-import { formatBrl, formatDateShort, installmentLabel } from './financeFormat';
-import { FREQUENCIES, FREQUENCY_DAYS, type EntryModality, type EntryType, type FinanceDataset, type Frequency } from './financeData';
-import type { DraftEdits, FinanceWorkspace, NewDraft } from './useFinanceWorkspace';
+import { formatBrl, formatDateShort, formatDecimal, installmentLabel, parseAmountToCents } from './data/financeFormat';
+import { FINANCE_CATEGORIES, FREQUENCIES, FREQUENCY_DAYS, type EntryModality, type EntryType, type FinanceDataset, type Frequency } from './data/financeData';
+import type { DraftEdits, FinanceWorkspace, NewDraft } from './hooks/useFinanceWorkspace';
 
 interface FinanceSheetProps {
   dataset: FinanceDataset;
@@ -30,12 +30,6 @@ const MODALITY_OPTIONS: { id: EntryModality; label: string; hint: string; icon: 
   { id: 'installment', label: 'Parcelado', hint: 'Divide em N parcelas', icon: 'layers' },
 ];
 
-function toCents(raw: string): number | null {
-  const normalized = raw.trim().replace(/\s/g, '').replace(',', '.');
-  if (!/^\d+(\.\d{1,2})?$/.test(normalized)) return null;
-  return Math.round(Number(normalized) * 100);
-}
-
 function TypeToggle({ value, onChange }: { value: EntryType; onChange: (type: EntryType) => void }) {
   return (
     <div className="fin-type-toggle" role="group" aria-label="Tipo do lançamento">
@@ -55,10 +49,10 @@ function TypeToggle({ value, onChange }: { value: EntryType; onChange: (type: En
   );
 }
 
-function NewEntryBody({ draft, setDraft, dataset }: { draft: NewDraft; setDraft: (draft: NewDraft) => void; dataset: FinanceDataset }) {
+function NewEntryBody({ draft, setDraft }: { draft: NewDraft; setDraft: (draft: NewDraft) => void }) {
   const patch = (partial: Partial<NewDraft>) => setDraft({ ...draft, ...partial });
-  const amountCents = toCents(draft.amount);
-  const categoryOptions = useMemo(() => Array.from(new Set(dataset.statement.slice(0, 60).map((item) => item.category))).sort(), [dataset.statement]);
+  const amountCents = parseAmountToCents(draft.amount);
+  const categoryOptions = FINANCE_CATEGORIES;
   const previewPer = amountCents && draft.installmentsTotal > 0 ? Math.round(amountCents / draft.installmentsTotal) : null;
 
   return (
@@ -137,7 +131,7 @@ function NewEntryBody({ draft, setDraft, dataset }: { draft: NewDraft; setDraft:
           <div className="fin-sheet-field fin-installment-preview">
             <span className="field-label">Prévia</span>
             <span className="fin-installment-preview-value fin-money">
-              {previewPer ? `→ ${draft.installmentsTotal}x de ${formatBrl(previewPer)}` : 'Informe o valor total'}
+              {previewPer ? `${draft.installmentsTotal}x de ${formatBrl(previewPer)}` : 'Informe o valor total'}
             </span>
           </div>
         </div>
@@ -207,7 +201,7 @@ function initialEdits(target: InspectTarget): DraftEdits {
   return {
     title: item.title,
     entity: item.entity,
-    amount: (item.amountCents / 100).toFixed(2),
+    amount: formatDecimal(item.amountCents),
     date: item.date,
     notes: item.notes,
     frequency: target.kind === 'recurrence' ? target.item.frequency : undefined,
@@ -319,7 +313,7 @@ function InspectBody({
           <span className="fin-amount-prefix">R$</span>
           <input className="text-input fin-amount-input" inputMode="decimal" value={edits.amount} onChange={(event) => onPatch({ amount: event.target.value })} />
         </div>
-        {toCents(edits.amount) === null ? <span className="field-hint fin-field-error">Informe um valor válido.</span> : null}
+        {parseAmountToCents(edits.amount) === null ? <span className="field-hint fin-field-error">Informe um valor válido.</span> : null}
       </label>
 
       <label className="fin-sheet-field">
@@ -347,7 +341,7 @@ export function FinanceSheet({ dataset, workspace }: FinanceSheetProps) {
   };
 
   if (sheet.kind === 'new') {
-    const valid = newDraft.title.trim().length > 0 && toCents(newDraft.amount) !== null;
+    const valid = newDraft.title.trim().length > 0 && parseAmountToCents(newDraft.amount) !== null;
     return (
       <Sheet
         open
@@ -363,7 +357,7 @@ export function FinanceSheet({ dataset, workspace }: FinanceSheetProps) {
           </>
         )}
       >
-        <NewEntryBody draft={newDraft} setDraft={setNewDraft} dataset={dataset} />
+        <NewEntryBody draft={newDraft} setDraft={setNewDraft} />
       </Sheet>
     );
   }
@@ -387,7 +381,7 @@ export function FinanceSheet({ dataset, workspace }: FinanceSheetProps) {
       footer={(
         <>
           <button type="button" className="button button-quiet" onClick={closeSheet}>Fechar</button>
-          <button type="button" className="button button-primary" disabled={toCents(editing.amount) === null} onClick={() => saveSheetEdits(editing)}>Salvar</button>
+          <button type="button" className="button button-primary" disabled={parseAmountToCents(editing.amount) === null} onClick={() => saveSheetEdits(editing)}>Salvar</button>
         </>
       )}
     >

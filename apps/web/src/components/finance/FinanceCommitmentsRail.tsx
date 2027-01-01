@@ -1,9 +1,9 @@
 import { useMemo } from 'react';
 import { Icon } from '../Icon';
 import { PayButton } from './FinancePrimitives';
-import { formatBrl, formatDateCompact, installmentLabel, searchBlob } from './financeFormat';
-import { TODAY_ISO, type EntryType, type FinanceDataset, type RailLens } from './financeData';
-import type { FinanceWorkspace } from './useFinanceWorkspace';
+import { formatBrl, formatDateCompact, installmentLabel, searchBlob } from './data/financeFormat';
+import { TODAY_ISO, type EntryType, type FinanceDataset, type RailLens } from './data/financeData';
+import type { FinanceWorkspace } from './hooks/useFinanceWorkspace';
 
 interface RailRow {
   id: string;
@@ -51,7 +51,7 @@ function buildRailRows(dataset: FinanceDataset, lens: RailLens): RailRow[] {
         id: rec.id,
         kind: 'recurrence',
         title: rec.title,
-        meta: `↻ ${rec.frequency} · ${formatBrl(rec.amountCents)}`,
+        meta: `${rec.frequency} · ${formatBrl(rec.amountCents)}`,
         amountCents: rec.amountCents,
         type: rec.type,
         tone: rec.tone,
@@ -67,7 +67,7 @@ function buildRailRows(dataset: FinanceDataset, lens: RailLens): RailRow[] {
         id: inst.id,
         kind: 'installment',
         title: inst.title,
-        meta: `▤ ${installmentLabel(inst.current, inst.total)} · ${formatBrl(inst.amountCents)}`,
+        meta: `Parcela ${installmentLabel(inst.current, inst.total)} · ${formatBrl(inst.amountCents)}`,
         amountCents: inst.amountCents,
         type: inst.type,
         tone: inst.tone,
@@ -82,7 +82,7 @@ function buildRailRows(dataset: FinanceDataset, lens: RailLens): RailRow[] {
         id: sch.id,
         kind: 'scheduled',
         title: sch.title,
-        meta: `◷ ${formatDateCompact(sch.date, TODAY_ISO)} · ${formatBrl(sch.amountCents)}`,
+        meta: `${formatDateCompact(sch.date, TODAY_ISO)} · ${formatBrl(sch.amountCents)}`,
         amountCents: sch.amountCents,
         type: sch.type,
         tone: sch.tone,

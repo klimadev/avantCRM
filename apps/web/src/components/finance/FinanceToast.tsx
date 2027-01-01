@@ -1,5 +1,5 @@
 import { Icon } from '../Icon';
-import type { ToastState } from './useFinanceWorkspace';
+import type { ToastState } from './hooks/useFinanceWorkspace';
 
 export function FinanceToast({ toast, onUndo, onDismiss }: { toast: ToastState | null; onUndo: () => void; onDismiss: () => void }) {
   if (!toast) return null;

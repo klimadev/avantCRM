@@ -60,7 +60,8 @@ export const FREQUENCY_DAYS: Record<Frequency, number> = { Semanal: 7, Mensal: 3
 
 const TONES = 7;
 const ENTITIES = ['Grupo Alfa Ltda', 'Vértice Engenharia', 'Amazon Web Services', 'TechSul Distribuidora', 'Nexus Logística', 'Construtora Horizonte', 'Atlas Mobilidade', 'Estúdio Nuvem', 'Solaris Energia', 'Mercado Pago', 'Stripe Brasil', 'Figma Inc.'];
-const CATEGORIES = ['Receita Recorrente', 'Serviços', 'Infraestrutura', 'Comissões', 'Software', 'Hardware', 'Pessoal', 'Marketing'];
+export const FINANCE_CATEGORIES = ['Receita Recorrente', 'Serviços', 'Infraestrutura', 'Comissões', 'Software', 'Hardware', 'Pessoal', 'Marketing'] as const;
+const CATEGORIES: string[] = [...FINANCE_CATEGORIES];
 const TITLES_IN = ['Assinatura Enterprise', 'Parcela Implantação CRM', 'Consultoria Growth B2B', 'Setup API Fiscal', 'Licença Anual Workspace', 'Mensalidade Plano Pro', 'Fatura SaaS Corporativo'];
 const TITLES_OUT = ['AWS Cloud & Postgres', 'Comissão Squad Comercial', 'Licença Design & IA', 'Folha & Pró-labore', 'Tráfego Pago Performance', 'Infraestrutura Kubernetes', 'Aquisição Hardware'];
 const ORIGINS = ['À vista', 'Assinatura', 'Parcela', 'PIX Automático'];

@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../Icon';
-import { buildMonthGrid, formatDateShort, WEEKDAY_HEADERS } from './financeFormat';
-import { TODAY_ISO } from './financeData';
-import type { DateRange } from './useFinanceWorkspace';
+import { buildMonthGrid, formatDateShort, WEEKDAY_HEADERS } from './data/financeFormat';
+import { TODAY_ISO } from './data/financeData';
+import type { DateRange } from './hooks/useFinanceWorkspace';
 
 const PRESETS: { id: string; label: string; range: () => Omit<DateRange, 'preset'>; hint?: string }[] = [
   { id: 'today', label: 'Hoje · 31 Dez', range: () => ({ start: TODAY_ISO, end: TODAY_ISO, label: 'Hoje · 31 Dez' }) },
@@ -34,8 +34,15 @@ export function FinanceCalendar({ value, onChange }: { value: DateRange; onChang
     const onPointerDown = (event: PointerEvent) => {
       if (containerRef.current && !containerRef.current.contains(event.target as Node)) setOpen(false);
     };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
     document.addEventListener('pointerdown', onPointerDown);
-    return () => document.removeEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
   }, [open]);
 
   const shiftMonths = (delta: number) => {

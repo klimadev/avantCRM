@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Icon } from '../Icon';
-import { CHART_SERIES, FALLBACK_BALANCE_CENTS, type ChartRange, type FinanceDataset, type FinanceView } from './financeData';
-import { formatCompactBrl, formatDecimal } from './financeFormat';
+import { CHART_SERIES, FALLBACK_BALANCE_CENTS, type ChartRange, type FinanceDataset, type FinanceView } from './data/financeData';
+import { formatCompactBrl, formatDecimal } from './data/financeFormat';
 
 interface BentoProps {
   chartRange: ChartRange;
@@ -156,7 +156,7 @@ function SegmentedCommitmentsGauge({ percent }: { percent: number }) {
     return `M ${s.x.toFixed(2)} ${s.y.toFixed(2)} A ${r} ${r} 0 0 1 ${e.x.toFixed(2)} ${e.y.toFixed(2)}`;
   };
 
-  const fills = ['#FFEEE4', '#FFC4A6', '#FF8F66', 'var(--orange-500)'];
+  const fills = ['var(--orange-100)', 'var(--orange-200)', 'var(--orange-300)', 'var(--orange-500)'];
 
   return (
     <div className="fin-seg-gauge" role="img" aria-label={`${clamped}% do caixa comprometido`}>
@@ -169,7 +169,7 @@ function SegmentedCommitmentsGauge({ percent }: { percent: number }) {
               key={i}
               d={arcPath(from, to)}
               fill="none"
-              stroke={fills[i]}
+              style={{ stroke: fills[i] }}
               strokeWidth="12"
               strokeLinecap="butt"
             />
@@ -206,7 +206,7 @@ export function FinanceBento(props: BentoProps) {
                 <span className="fin-value-decimals">,{balanceParts.decPart}</span>
               </strong>
               <span className="fin-balance-growth">
-                <span aria-hidden="true">↗</span> +18,4%
+                <Icon name="arrow-right" size={12} className="fin-trend-icon" aria-hidden="true" /> +18,4%
               </span>
             </div>
           </div>
@@ -259,7 +259,7 @@ export function FinanceBento(props: BentoProps) {
               <span className="fin-mini-manage-icon is-orange" aria-hidden="true">
                 <Icon name="refresh" size={16} />
               </span>
-              <span className="fin-mini-manage-cta">Gerenciar ↗</span>
+              <span className="fin-mini-manage-cta">Gerenciar <Icon name="arrow-right" size={12} className="fin-trend-icon" aria-hidden="true" /></span>
             </div>
             <strong className="fin-mini-manage-title">Recorrências ({openRecurrences})</strong>
             <span className="fin-mini-manage-sub">Assinaturas &amp; fixos</span>
@@ -270,7 +270,7 @@ export function FinanceBento(props: BentoProps) {
               <span className="fin-mini-manage-icon is-blue" aria-hidden="true">
                 <Icon name="layers" size={16} />
               </span>
-              <span className="fin-mini-manage-cta">Gerenciar ↗</span>
+              <span className="fin-mini-manage-cta">Gerenciar <Icon name="arrow-right" size={12} className="fin-trend-icon" aria-hidden="true" /></span>
             </div>
             <strong className="fin-mini-manage-title">Parcelamentos ({openInstallments})</strong>
             <span className="fin-mini-manage-sub">Baixar &amp; antecipar</span>

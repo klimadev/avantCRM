@@ -11,6 +11,7 @@
     "dev": "pnpm --filter @avantcrm/contracts build && pnpm --parallel --reporter-hide-prefix=false --filter @avantcrm/api --filter @avantcrm/web dev",
     "build": "pnpm -r build",
     "lint": "eslint . --cache --cache-location node_modules/.cache/.eslintcache",
+    "lint:fast": "eslint apps/web/src --cache --cache-location node_modules/.cache/.eslintcache-fast",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test && pnpm vitest run scripts/release/build-feed.test.ts",
     "test:e2e": "pnpm build && PLAYWRIGHT_BROWSERS_PATH=0 playwright test",

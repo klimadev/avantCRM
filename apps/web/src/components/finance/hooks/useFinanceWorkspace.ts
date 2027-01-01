@@ -1,11 +1,12 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   addDaysIso,
   formatBrl,
   installmentLabel,
   pad2,
+  parseAmountToCents,
   searchBlob,
-} from './financeFormat';
+} from '../data/financeFormat';
 import {
   buildFinanceDataset,
   FREQUENCY_DAYS,
@@ -24,7 +25,7 @@ import {
   type ScheduledItem,
   type SortOrder,
   type StatementItem,
-} from './financeData';
+} from '../data/financeData';
 
 export interface DateRange {
   start: string | null;
@@ -68,7 +69,10 @@ export type SheetState =
   | { kind: 'inspectRecurrence'; id: string }
   | { kind: 'inspectInstallment'; id: string };
 
-export type Snapshot = Pick<FinanceDataset, 'recurrences' | 'installments' | 'scheduled'>;
+export interface Snapshot extends Pick<FinanceDataset, 'recurrences' | 'installments' | 'scheduled'> {
+  /** Lançamentos prependados são removidos pelo delta deste tamanho no UNDO. */
+  statementLength: number;
+}
 
 export interface StatementAggregate {
   count: number;
@@ -88,19 +92,17 @@ const EMPTY_NEW_DRAFT: Omit<NewDraft, 'modality'> = {
   notes: '',
 };
 
-/** Converte o texto do campo de valor (reais, vírgula ou ponto) em centavos. */
-function parseAmountCents(raw: string): number | null {
-  const normalized = raw.trim().replace(/\s/g, '').replace(',', '.');
-  if (!/^\d+(\.\d{1,2})?$/.test(normalized)) return null;
-  const value = Number(normalized);
-  if (!Number.isFinite(value) || value <= 0) return null;
-  return Math.round(value * 100);
-}
-
 export function useFinanceWorkspace() {
   const [dataset, setDataset] = useState<FinanceDataset>(buildFinanceDataset);
   const snapshotRef = useRef<Snapshot | null>(null);
   const toastTimerRef = useRef<number | undefined>(undefined);
+  const pendingTimersRef = useRef<Set<number>>(new Set());
+
+  useEffect(() => () => {
+    window.clearTimeout(toastTimerRef.current);
+    pendingTimersRef.current.forEach((timer) => window.clearTimeout(timer));
+    pendingTimersRef.current.clear();
+  }, []);
 
   const [view, setView] = useState<FinanceView>('workspace');
   const [search, setSearch] = useState('');
@@ -133,6 +135,7 @@ export function useFinanceWorkspace() {
   /** Salva o que uma mutação pode desfazer (arrays substituídos por cópia). */
   const saveSnapshot = useCallback(() => {
     snapshotRef.current = {
+      statementLength: dataset.statement.length,
       recurrences: dataset.recurrences.map((item) => ({ ...item })),
       installments: dataset.installments.map((item) => ({ ...item })),
       scheduled: dataset.scheduled.map((item) => ({ ...item })),
@@ -143,19 +146,23 @@ export function useFinanceWorkspace() {
     const snapshot = snapshotRef.current;
     if (!snapshot) return;
     snapshotRef.current = null;
-    setDataset((prev) => ({
-      statement: prev.statement.slice(prev.statement.length - dataset.statement.length),
-      recurrences: snapshot.recurrences,
-      installments: snapshot.installments,
-      scheduled: snapshot.scheduled,
-    }));
+    setDataset((prev) => {
+      const prepended = prev.statement.length - snapshot.statementLength;
+      return {
+        statement: prepended > 0 ? prev.statement.slice(prepended) : prev.statement,
+        recurrences: snapshot.recurrences,
+        installments: snapshot.installments,
+        scheduled: snapshot.scheduled,
+      };
+    });
     hideToast();
-  }, [dataset.statement.length, hideToast]);
+  }, [hideToast]);
 
   /** Executa uma mutação após a animação de 460ms do botão "pago". */
   const animateAndThen = useCallback((id: string, apply: () => void) => {
     setAnimatingIds((prev) => new Set(prev).add(id));
-    window.setTimeout(() => {
+    const timer = window.setTimeout(() => {
+      pendingTimersRef.current.delete(timer);
       setAnimatingIds((prev) => {
         const next = new Set(prev);
         next.delete(id);
@@ -163,6 +170,7 @@ export function useFinanceWorkspace() {
       });
       apply();
     }, 460);
+    pendingTimersRef.current.add(timer);
   }, []);
 
   const filteredStatement = useMemo(() => {
@@ -318,7 +326,7 @@ export function useFinanceWorkspace() {
   const closeSheet = useCallback(() => setSheet(null), []);
 
   const submitNewEntry = useCallback(() => {
-    const amountCents = parseAmountCents(newDraft.amount);
+    const amountCents = parseAmountToCents(newDraft.amount);
     const title = newDraft.title.trim();
     if (!title || amountCents === null) return false;
     saveSnapshot();
@@ -357,7 +365,7 @@ export function useFinanceWorkspace() {
     if (!sheet || sheet.kind === 'new') return;
     const { kind, id } = sheet;
     saveSnapshot();
-    const amountCents = parseAmountCents(edits.amount);
+    const amountCents = parseAmountToCents(edits.amount);
     const patch = <T extends { title: string; entity: string; amountCents: number; date: string; notes: string }>(item: T): T => ({
       ...item,
       title: edits.title.trim() || item.title,

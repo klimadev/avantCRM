@@ -1,9 +1,9 @@
 import { useMemo } from 'react';
 import { Icon } from '../Icon';
 import { EntryIcon, PayButton, SignedAmount } from './FinancePrimitives';
-import { formatCompactBrl, formatDateCompact, formatDateShort, installmentLabel } from './financeFormat';
-import { TODAY_ISO } from './financeData';
-import type { FinanceWorkspace } from './useFinanceWorkspace';
+import { formatCompactBrl, formatDateCompact, formatDateShort, installmentLabel } from './data/financeFormat';
+import { TODAY_ISO } from './data/financeData';
+import type { FinanceWorkspace } from './hooks/useFinanceWorkspace';
 
 interface ManagementListProps {
   workspace: Pick<
@@ -64,10 +64,10 @@ export function FinanceRecurrencesView({ workspace }: ManagementListProps) {
           <span className="fin-align-right">Ação</span>
         </div>
         <ul className="fin-list-scroll">
-          {filteredRecurrences.slice(0, 200).map((rec) => {
+          {filteredRecurrences.map((rec) => {
             const busy = statusOf(rec.id);
             return (
-              <li key={rec.id} className={`fin-list-row ${rec.active ? '' : 'is-paused'}`.trim()}>
+              <li key={rec.id} className={`fin-list-row fin-list-row-rec ${rec.active ? '' : 'is-paused'}`.trim()}>
                 <button type="button" className="fin-list-main" onClick={() => inspect('inspectRecurrence', rec.id)}>
                   <EntryIcon item={rec} icon="refresh" />
                   <span className="fin-list-copy">
@@ -94,7 +94,6 @@ export function FinanceRecurrencesView({ workspace }: ManagementListProps) {
             );
           })}
         </ul>
-        {filteredRecurrences.length > 200 ? <p className="fin-list-footnote">Exibindo 200 de {filteredRecurrences.length.toLocaleString('pt-BR')} · refine com a busca global.</p> : null}
       </section>
     </div>
   );
@@ -132,12 +131,12 @@ export function FinanceInstallmentsView({ workspace }: ManagementListProps) {
           <span className="fin-align-right">Ação</span>
         </div>
         <ul className="fin-list-scroll">
-          {filteredInstallments.slice(0, 200).map((inst) => {
+          {filteredInstallments.map((inst) => {
             const busy = statusOf(inst.id);
             const paid = inst.status === 'paid';
             const progress = Math.round((inst.current / inst.total) * 100);
             return (
-              <li key={inst.id} className={`fin-list-row ${paid ? 'is-paid' : ''}`.trim()}>
+              <li key={inst.id} className={`fin-list-row fin-list-row-inst ${paid ? 'is-paid' : ''}`.trim()}>
                 <button type="button" className="fin-list-main" onClick={() => inspect('inspectInstallment', inst.id)}>
                   <EntryIcon item={inst} icon="layers" />
                   <span className="fin-list-copy">
@@ -163,7 +162,6 @@ export function FinanceInstallmentsView({ workspace }: ManagementListProps) {
             );
           })}
         </ul>
-        {filteredInstallments.length > 200 ? <p className="fin-list-footnote">Exibindo 200 de {filteredInstallments.length.toLocaleString('pt-BR')} · refine com a busca global.</p> : null}
       </section>
     </div>
   );

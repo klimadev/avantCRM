@@ -1,12 +1,12 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { Icon, type IconName } from '../Icon';
-import { formatBrl } from './financeFormat';
-import type { FinanceItem } from './financeData';
+import { formatBrl } from './data/financeFormat';
+import type { FinanceItem } from './data/financeData';
 
-/** Paleta curada dos ícones squircle (índice em FinanceItem.tone). */
-export const TONE_CLASSES = ['tone-orange', 'tone-jade', 'tone-cobalt', 'tone-violet', 'tone-coral', 'tone-amber', 'tone-obsidian'];
+/** Paleta curada dos ícones squircle (índice em FinanceItem.tone). Vars --fin-tone-* em styles/finance.css. */
+const TONE_CLASSES = ['tone-orange', 'tone-jade', 'tone-cobalt', 'tone-violet', 'tone-coral', 'tone-amber', 'tone-obsidian'];
 
-export function toneStyle(tone: number, opacity = 1): CSSProperties {
+function toneStyle(tone: number, opacity = 1): CSSProperties {
   return { '--tone': `var(--fin-${TONE_CLASSES[tone % TONE_CLASSES.length]})`, opacity } as CSSProperties;
 }
 

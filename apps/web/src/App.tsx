@@ -9,6 +9,7 @@ import { ComposerSandboxPage } from './pages/ComposerSandboxPage';
 import { ConexoesPage } from './pages/ConexoesPage';
 import { ContactsPage } from './pages/ContactsPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { FinancePage } from './pages/FinancePage';
 import { FunnelPage } from './pages/FunnelPage';
 import { InboxPage } from './pages/InboxPage';
 import { JoinPage } from './pages/JoinPage';
@@ -62,6 +63,7 @@ function AppRoutes() {
         <Route element={<ReleasesProvider key={`${user?.tenantId ?? ''}:${user?.id ?? ''}`}><AppLayout /></ReleasesProvider>}>
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/funnel" element={<FunnelPage />} />
+          <Route path="/finance" element={<FinancePage />} />
           <Route path="/contacts" element={<ContactsPage />} />
           <Route path="/agenda" element={<AgendaPage />} />
           <Route path="/leads/:contactId" element={<LeadWorkspacePage />} />

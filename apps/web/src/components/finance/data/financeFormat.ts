@@ -17,10 +17,22 @@ export function absCents(cents: number): number {
   return Math.abs(cents);
 }
 
-/** "1.234,56" a partir de centavos. */
+/** "1.234,56" a partir de centavos — aritmética inteira, sem float. */
 export function formatDecimal(cents: number): string {
-  const [intPart, decPart] = (Math.abs(cents) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).split(',');
-  return `${intPart},${decPart ?? '00'}`;
+  const abs = Math.abs(Math.trunc(cents));
+  const intPart = Math.floor(abs / 100).toLocaleString('pt-BR');
+  return `${intPart},${String(abs % 100).padStart(2, '0')}`;
+}
+
+/** Converte o texto digitado (reais, vírgula ou ponto) em centavos; null se inválido. */
+export function parseAmountToCents(raw: string): number | null {
+  const compact = raw.trim().replace(/\s/g, '');
+  // "1.234,56": ponto é milhar quando há vírgula; senão, ponto é o decimal.
+  const normalized = compact.includes(',') ? compact.replace(/\./g, '').replace(',', '.') : compact;
+  if (!/^\d+(\.\d{1,2})?$/.test(normalized)) return null;
+  const value = Number(normalized);
+  if (!Number.isFinite(value) || value <= 0) return null;
+  return Math.round(value * 100);
 }
 
 /** "R$ 1.234,56" — sinal opcional para entradas/saídas. */
