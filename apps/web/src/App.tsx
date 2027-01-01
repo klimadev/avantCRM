@@ -9,7 +9,6 @@ import { ComposerSandboxPage } from './pages/ComposerSandboxPage';
 import { ConexoesPage } from './pages/ConexoesPage';
 import { ContactsPage } from './pages/ContactsPage';
 import { DashboardPage } from './pages/DashboardPage';
-import { FinancePage } from './pages/FinancePage';
 import { FunnelPage } from './pages/FunnelPage';
 import { InboxPage } from './pages/InboxPage';
 import { JoinPage } from './pages/JoinPage';
@@ -71,7 +70,6 @@ function AppRoutes() {
           <Route path="/contatos" element={<Navigate to="/contacts" replace />} />
           <Route path="/base" element={<BaseRedirect />} />
 
-          <Route path="/finance" element={<FinancePage />} />
           <Route path="/campanhas" element={<CampaignsPage />} />
           <Route path="/conexoes" element={<ConexoesPage />} />
           <Route path="/novidades" element={<ReleasesPage />} />
