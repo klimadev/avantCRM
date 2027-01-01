@@ -71,8 +71,7 @@
   --bubble-out-meta: var(--ds-on-surface-variant);
   --bubble-meta: var(--ds-on-surface-variant);
   --bubble-read: #1E40AF;
-  --focus-ring: 0 0 0 3px rgba(250, 84, 28, 0.22);
-  --focus-outline: 3px solid var(--ds-primary-container);
+  /* foco clean: sem tokens de anel (ver styles.css / DESIGN.md) */
   --shadow-rest: none;
 }
 
@@ -227,7 +226,6 @@ html, body, #root { height: 100%; margin: 0; }
 .inbox-search input::placeholder { color: var(--ink-500); opacity: 1; }
 .inbox-search input:focus {
   border-color: var(--ds-primary-container);
-  box-shadow: var(--focus-ring);
 }
 .inbox-search::before {
   content: "";
@@ -304,7 +302,7 @@ html, body, #root { height: 100%; margin: 0; }
   transition: background var(--ds-motion-state), border-color var(--ds-motion-state), color var(--ds-motion-state);
 }
 .inbox-chip:hover { color: var(--ds-on-surface); border-color: var(--ds-outline); }
-.inbox-chip:focus-visible { outline: 2px solid var(--ds-primary-container); outline-offset: 2px; }
+.inbox-chip:focus-visible { outline: none; background: var(--ds-surface-high); }
 .inbox-chip.is-active {
   background: var(--ds-primary-container);
   color: var(--ds-on-primary-container);
@@ -362,7 +360,7 @@ html, body, #root { height: 100%; margin: 0; }
   transition: background var(--ds-motion-state);
   outline: none;
 }
-.inbox-chat:focus-visible { outline: 2px solid var(--ds-primary-container); outline-offset: -2px; background: var(--ds-surface-high); }
+.inbox-chat:focus-visible { outline: none; background: var(--ds-surface-high); }
 .inbox-chat.active {
   background: var(--ds-surface-high);
   border-color: var(--ds-primary-container);
@@ -377,6 +375,18 @@ html, body, #root { height: 100%; margin: 0; }
   font-weight: 700;
   color: var(--ds-on-surface);
   font-family: var(--ds-font-body);
+}
+.inbox-chat-test-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--ds-primary-container);
+  color: var(--ds-on-primary-container);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  vertical-align: 1px;
 }
 .inbox-chat-meta {
   display: flex;
@@ -552,7 +562,7 @@ html, body, #root { height: 100%; margin: 0; }
   cursor: pointer;
   outline: none;
 }
-.inbox-back:focus-visible { outline: 2px solid var(--ds-primary-container); outline-offset: 2px; }
+.inbox-back:focus-visible { outline: none; background: var(--ds-surface-high); }
 .inbox-flex-center {
   display: flex;
   align-items: center;
@@ -603,7 +613,7 @@ html, body, #root { height: 100%; margin: 0; }
   cursor: pointer;
   outline: none;
 }
-.inbox-contact-toggle:focus-visible { outline: 2px solid var(--ds-primary-container); outline-offset: 2px; }
+.inbox-contact-toggle:focus-visible { outline: none; background: var(--ds-surface-high); }
 .inbox-vincular-crm {
   display: inline-flex;
   align-items: center;
@@ -620,7 +630,7 @@ html, body, #root { height: 100%; margin: 0; }
   outline: none;
 }
 .inbox-vincular-crm:hover { background: var(--ds-surface-high); color: var(--ds-on-surface); }
-.inbox-vincular-crm:focus-visible { outline: 2px solid var(--ds-primary-container); outline-offset: 2px; }
+.inbox-vincular-crm:focus-visible { outline: none; background: var(--ds-surface-high); }
 .inbox-synced-badge {
   display: inline-flex;
   align-items: center;
@@ -665,6 +675,10 @@ html, body, #root { height: 100%; margin: 0; }
   gap: 14px;
   background: var(--ds-bg);
 }
+/* A região rolável NÃO é focável: clique/teclado focando nela fazia o outline
+   inset de 3px virar uma moldura laranja cortada atravessando a conversa
+   (thread real e chat de teste). A rolagem por teclado continua acessível via
+   composer/botões; sem tabIndex, nenhum foco cai na região. */
 .inbox-scroll-sentinel { height: 1px; flex: 0 0 1px; pointer-events: none; }
 .inbox-older-hint {
   flex: 0 0 auto;
@@ -835,7 +849,7 @@ html, body, #root { height: 100%; margin: 0; }
   outline: none;
 }
 .inbox-bubble-action:hover:not(:disabled) { background: var(--ds-surface-container); color: var(--ds-on-surface); }
-.inbox-bubble-action:focus-visible { outline: 2px solid var(--ds-primary-container); outline-offset: 2px; }
+.inbox-bubble-action:focus-visible { outline: none; background: var(--ds-surface-high); }
 .inbox-bubble-action:disabled { opacity: 0.55; cursor: not-allowed; }
 
 .inbox-retry {
@@ -852,7 +866,7 @@ html, body, #root { height: 100%; margin: 0; }
   cursor: pointer;
   outline: none;
 }
-.inbox-retry:focus-visible { outline: 2px solid var(--ds-primary-container); outline-offset: 2px; }
+.inbox-retry:focus-visible { outline: none; background: var(--ds-surface-high); }
 .inbox-retry:disabled { opacity: 0.55; cursor: not-allowed; }
 
 .inbox-edit-box { display: grid; gap: 8px; min-width: min(320px, 72vw); }
@@ -870,7 +884,7 @@ html, body, #root { height: 100%; margin: 0; }
   resize: vertical;
   outline: none;
 }
-.inbox-edit-input:focus-visible { outline: 2px solid var(--ds-primary-container); outline-offset: 2px; }
+.inbox-edit-input:focus-visible { outline: none; background: var(--ds-surface-high); }
 .inbox-edit-buttons { display: flex; justify-content: flex-end; gap: 8px; }
 
 .inbox-media {
@@ -908,7 +922,7 @@ html, body, #root { height: 100%; margin: 0; }
   cursor: zoom-in;
   outline: none;
 }
-.inbox-media-zoom:focus-visible { outline: 2px solid var(--ds-primary-container); outline-offset: 2px; }
+.inbox-media-zoom:focus-visible { outline: none; background: var(--ds-surface-high); }
 .inbox-media-zoom--pending { display: none; }
 .inbox-media-loading {
   position: absolute;
@@ -958,7 +972,7 @@ html, body, #root { height: 100%; margin: 0; }
   cursor: pointer;
 }
 .inbox-media-error-retry:hover { background: var(--ds-surface-container-hover); }
-.inbox-media-error-retry:focus-visible { outline: 2px solid var(--ds-primary-container); outline-offset: 2px; }
+.inbox-media-error-retry:focus-visible { outline: none; background: var(--ds-surface-high); }
 .inbox-media-caption {
   margin: 0;
   padding: 6px 8px 2px;
@@ -968,7 +982,6 @@ html, body, #root { height: 100%; margin: 0; }
   word-break: break-word;
 }
 @keyframes inbox-media-spin { to { transform: rotate(360deg); } }
-.
 .inbox-video { position: relative; background: var(--ds-surface-low); border-radius: var(--ds-radius-12); overflow: hidden; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .inbox-video video { width: 100%; max-width: 520px; max-height: 340px; border-radius: var(--ds-radius-12); display: block; }
 .inbox-media-zoom {
@@ -986,7 +999,7 @@ html, body, #root { height: 100%; margin: 0; }
   cursor: zoom-in;
   outline: none;
 }
-.inbox-media-zoom:focus-visible { outline: 2px solid var(--ds-primary-container); outline-offset: 2px; }
+.inbox-media-zoom:focus-visible { outline: none; background: var(--ds-surface-high); }
 .inbox-audio { display: flex; flex-direction: column; gap: 6px; min-width: 220px; }
 .inbox-audio audio { width: 100%; height: 40px; min-height: 40px; color-scheme: light; }
 .inbox-audio-label { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink-700); }
@@ -1003,7 +1016,7 @@ html, body, #root { height: 100%; margin: 0; }
   text-decoration: none;
   outline: none;
 }
-.inbox-document:focus-visible { outline: 2px solid var(--ds-primary-container); outline-offset: 2px; }
+.inbox-document:focus-visible { outline: none; background: var(--ds-surface-high); }
 .inbox-document svg { flex: 0 0 auto; color: var(--ink-500); }
 .inbox-document > div { min-width: 0; }
 .inbox-document strong {
@@ -1101,7 +1114,7 @@ html, body, #root { height: 100%; margin: 0; }
   cursor: pointer;
   outline: none;
 }
-.inbox-contact-panel-close:focus-visible { outline: 2px solid var(--ds-primary-container); outline-offset: 2px; }
+.inbox-contact-panel-close:focus-visible { outline: none; background: var(--ds-surface-high); }
 
 .inbox-contact-identity {
   display: flex;
@@ -1279,7 +1292,7 @@ html, body, #root { height: 100%; margin: 0; }
   display: grid;
   place-items: center;
 }
-.inbox-contact-media-thumb:focus-visible { outline: 2px solid var(--ds-primary-container); outline-offset: 2px; }
+.inbox-contact-media-thumb:focus-visible { outline: none; background: var(--ds-surface-high); }
 .inbox-contact-media-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .inbox-contact-media-thumb-file {
   color: var(--ds-on-surface-variant);
@@ -1328,7 +1341,6 @@ html, body, #root { height: 100%; margin: 0; }
 }
 .inbox-textarea-wrap:focus-within {
   border-color: var(--ds-primary-container);
-  box-shadow: var(--focus-ring);
   outline: none;
 }
 .inbox-textarea-wrap .inbox-attach {
@@ -1388,7 +1400,7 @@ html, body, #root { height: 100%; margin: 0; }
   cursor: pointer;
   outline: none;
 }
-.inbox-attach:focus-visible { outline: 2px solid var(--ds-primary-container); outline-offset: 2px; border-color: var(--ds-primary-container); }
+.inbox-attach:focus-visible { outline: none; background: var(--ds-surface-high); border-color: var(--ds-primary-container); }
 .inbox-attach:disabled { opacity: 1; color: var(--ink-700); cursor: not-allowed; }
 .inbox-send {
   min-height: 44px;
@@ -1552,7 +1564,7 @@ html, body, #root { height: 100%; margin: 0; }
 /* ===== Utilidades e estado ===== */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); border: 0; }
 .button-quiet { background: none; border: 0; color: inherit; cursor: pointer; padding: 0; font: inherit; outline: none; }
-.button-quiet:focus-visible { outline: 2px solid var(--ds-primary-container); outline-offset: 2px; }
+.button-quiet:focus-visible { outline: none; background: var(--ds-surface-high); }
 
 @media (hover: none) and (pointer: coarse) {
   .inbox-chat:active { background: var(--ds-surface-container); }
@@ -1623,9 +1635,8 @@ html, body, #root { height: 100%; margin: 0; }
     linear-gradient(90deg, #8b5cf6, #3b82f6, #f59e0b, #8b5cf6) border-box;
   background-size: auto, 220% 100%;
   animation: copilot-border-flow 2.4s linear infinite;
-  box-shadow: 0 0 0 3px color-mix(in srgb, #8b5cf6 18%, transparent);
 }
-.inbox-textarea-wrap.is-copilot-busy:focus-within { box-shadow: 0 0 0 3px color-mix(in srgb, #8b5cf6 28%, transparent); }
+.inbox-textarea-wrap.is-copilot-busy:focus-within { outline: none; }
 @keyframes copilot-border-flow {
   to { background-position: 0 0, 220% 0; }
 }

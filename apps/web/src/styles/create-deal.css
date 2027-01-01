@@ -1,7 +1,7 @@
 /* Wizard do novo negócio dentro do <Sheet> lg (contrato único): altura
    cheia entre margens e alça mobile vêm do Sheet; aqui só o miolo. */
 .create-deal-wizard { --orange-700: var(--orange-600); min-height: 100%; }
-.create-deal-wizard :is(button, [href], input, select, textarea):focus-visible { outline: 2px solid var(--orange-700); outline-offset: 2px; }
+.create-deal-wizard :is(button, [href], input, select, textarea):focus-visible { outline: none; }
 .create-deal-stepper { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 0 0 20px; padding: 0; list-style: none; }
 .create-deal-stepper li { position: relative; display: flex; min-width: 0; align-items: center; gap: 7px; padding: 7px 8px; color: var(--ink-500); border-bottom: 2px solid var(--border); font-size: 10px; font-weight: 700; transition: color 180ms, border-color 180ms; }
 .create-deal-stepper li.current { color: var(--orange-700); border-color: var(--orange-500); }

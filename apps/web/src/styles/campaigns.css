@@ -171,7 +171,7 @@ table.data-table {
 
 .data-table tbody tr:last-child { border-bottom: 0; }
 .data-table tbody tr:hover { background: var(--bg-canvas); }
-.data-table tbody tr:focus-visible { outline-offset: -3px; }
+.data-table tbody tr:focus-visible { outline: none; background: var(--bg-hover); }
 
 .data-table tbody td {
   padding: 13px 14px;
@@ -834,7 +834,6 @@ table.data-table {
   outline: 0;
   background-color: var(--bg-surface);
   border-color: var(--orange-500);
-  box-shadow: var(--focus-ring-soft);
 }
 
 .campaign-sheet-root .input:disabled,
@@ -885,7 +884,6 @@ table.data-table {
 .choice-card.is-selected {
   border-color: var(--orange-500);
   background: var(--orange-50);
-  box-shadow: 0 0 0 1px var(--orange-500);
 }
 
 .choice-card input[type="radio"],
@@ -918,6 +916,7 @@ table.data-table {
   background: var(--orange-50);
 }
 
+.dropzone:focus-visible { outline: none; border-color: var(--orange-500); background: var(--orange-50); }
 .dropzone strong { font-size: 13px; color: var(--ink-950); }
 .dropzone p { margin: 0; font-size: 11px; color: var(--ink-500); }
 

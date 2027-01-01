@@ -25,7 +25,7 @@ export const CONNECTIONS_KEY = 'avantcrm.inbox.connectionId';
 // que são proxied por /api/inbox/connections/:id/media.
 export function mediaUrl(connectionId: string | undefined, path?: string): string {
   if (!path) return '';
-  if (/^https?:\/\//.test(path)) return path;
+  if (/^(https?:\/\/|data:|blob:)/.test(path)) return path;
   const cleaned = path.replace(/^\/+/, '');
   if (cleaned.startsWith('api/')) return apiUrl(`/${cleaned}`);
   const key = cleaned.replace(/^v1\/media\//, '');

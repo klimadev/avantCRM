@@ -1,4 +1,6 @@
 import type {
+  AiGovernanceProviderId,
+  AiPlanTier,
   DataScope,
   DealStatus,
   FinanceEntryKind,
@@ -317,6 +319,24 @@ export const platformInvoices = sqliteTable('platform_invoices', {
   index('platform_invoices_tenant_idx').on(table.tenantId),
 ]);
 
+export const platformAiSettings = sqliteTable('platform_ai_settings', {
+  id: text('id').primaryKey(),
+  embeddedEnabled: integer('embedded_enabled', { mode: 'boolean' }).notNull().default(true),
+  fallbackModel: text('fallback_model'),
+  modelsByPlan: text('models_by_plan', { mode: 'json' }).$type<Record<AiPlanTier, string[]>>().notNull(),
+  updatedAt: text('updated_at').notNull(),
+  updatedById: text('updated_by_id'),
+});
+
+export const platformAiProviderKeys = sqliteTable('platform_ai_provider_keys', {
+  provider: text('provider').$type<AiGovernanceProviderId>().primaryKey(),
+  apiKeyEncrypted: text('api_key_encrypted'),
+  apiKeyHint: text('api_key_hint'),
+  baseUrl: text('base_url'),
+  enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
+  updatedAt: text('updated_at').notNull(),
+});
+
 export const auditLogs = sqliteTable('audit_logs', {
   id: text('id').primaryKey(),
   tenantId: text('tenant_id'),
@@ -467,6 +487,7 @@ export const aiAgents = sqliteTable('ai_agents', {
   ownerId: text('owner_id').notNull().references(() => users.id),
   name: text('name').notNull(),
   model: text('model').notNull(),
+  fallbackModel: text('fallback_model'),
   instructions: text('instructions').notNull().default(''),
   kbText: text('kb_text').notNull().default(''),
   kbFileName: text('kb_file_name'),
@@ -642,6 +663,8 @@ export const schema = {
   taskSubtasks,
   invites,
   platformInvoices,
+  platformAiSettings,
+  platformAiProviderKeys,
   auditLogs,
   notifications,
   releaseReads,

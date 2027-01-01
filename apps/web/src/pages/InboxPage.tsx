@@ -10,7 +10,8 @@ import { InboxComposer, type ComposerQuotedReply } from '../components/InboxComp
 import { AiChatControl, aiStateLabel } from '../components/ai/AiChatControl';
 import { AiTestChat } from '../components/ai/AiTestChat';
 import { FollowUpForm } from '../components/ai/FollowUpForm';
-import { fetchEquipeAgents, fetchAiAgents, fetchChatStatesBatch, setChatMode } from '../components/ai/aiApi';
+import { fetchEquipeAgents, fetchAiAgents, fetchChatStatesBatch, fetchPendingFollowUps, setChatMode } from '../components/ai/aiApi';
+import { ChatEventCard } from '../components/ai/ChatEventCard';
 import { MessageBubble } from '../components/MessageBubble';
 import { Sheet } from '../components/Sheet';
 import { formatPhone } from '../lib/format';
@@ -29,7 +30,7 @@ import {
   mediaUrl, dayLabel, mediaLabel,
 } from './inbox/inboxUtils';
 import '../styles/inbox.css';
-import type { AiAgentDto, AiChatStateDto, InboxMessageDto, InboxSyncStateDto, UnifiedConversationDto } from '@avantcrm/contracts';
+import type { AiAgentDto, AiChatStateDto, ChatTimelineEventDto, InboxMessageDto, InboxSyncStateDto, UnifiedConversationDto } from '@avantcrm/contracts';
 
 
 export function InboxPage() {
@@ -48,6 +49,8 @@ export function InboxPage() {
     return () => { cancelled = true; };
   }, [canUseAi, canManageAi, user?.id, user?.role.permissions]);
   const [testMode, setTestMode] = useState(false);
+  // Agente da conversa de teste clicada na lista (null = agente padrão do botão Criar contato de teste).
+  const [testAgentOverride, setTestAgentOverride] = useState<string | null>(null);
   const [followUpComposerOpen, setFollowUpComposerOpen] = useState(false);
   const openFollowUpComposer = useCallback(() => setFollowUpComposerOpen(true), []);
   const [searchParams] = useSearchParams();
@@ -124,6 +127,15 @@ export function InboxPage() {
   const activeConnection = useMemo(() => connections.find((c) => c.id === activeConnectionId) ?? null, [connections, activeConnectionId]);
 
   const [aiStates, setAiStates] = useState<Map<string, AiChatStateDto>>(new Map());
+  // Timeline harness do chat real: eventos do agente (tool/handoff/follow-up/troca de agente)
+  // intercalados às bolhas — derivados das transições observáveis em `chatEvents` abaixo.
+  const [chatEvents, setChatEvents] = useState<ChatTimelineEventDto[]>([]);
+  const chatEventIdsRef = useRef<Set<string>>(new Set());
+  const pushChatEvent = useCallback((event: ChatTimelineEventDto) => {
+    if (chatEventIdsRef.current.has(event.id)) return;
+    chatEventIdsRef.current.add(event.id);
+    setChatEvents((prev) => (prev.some((e) => e.id === event.id) ? prev : [...prev, event].sort((a, b) => a.timestamp - b.timestamp)));
+  }, []);
   // Busca textual client-side sobre a lista já carregada: o `q` do gate não
   // casa o displayName resolvido no CRM. Casa nome exibido, nome WhatsApp,
   // contato CRM e telefone (com/sem acentos, sem depender da página).
@@ -431,7 +443,7 @@ export function InboxPage() {
     if (stickToBottomRef.current) {
       messagesEndRef.current?.scrollIntoView({ behavior: 'auto', block: 'end' });
     }
-  }, [sortedMessages.length, lastMessageId, lastMessageTs]);
+  }, [sortedMessages.length, lastMessageId, lastMessageTs, chatEvents.length]);
 
   const headerVisibleFrom = Math.min(visibleFrom, Math.max(0, sortedMessages.length - THREAD_RENDER_CAP));
   const visibleMessages = sortedMessages.slice(headerVisibleFrom);
@@ -465,9 +477,123 @@ export function InboxPage() {
       .catch(() => undefined);
   }, [selectedChat, handleAiStateChange]);
 
+  // --- Timeline harness (chat real) + reatividade do contato ---
+  // A lista de conversas atualiza por polling, mas selectedChat era o snapshot
+  // do clique: tool da IA que cria/renomeia o contato não aparecia no cabeçalho.
+  // Sincroniza o snapshot com a lista a cada mudança observável (nome/avatar/contato).
+  useEffect(() => {
+    if (!selectedChat) return;
+    const fresh = chats.find((c) => c.connectionId === selectedChat.connectionId && c.chatId === selectedChat.chatId);
+    if (!fresh || fresh === selectedChat) return;
+    if (
+      fresh.displayName !== selectedChat.displayName
+      || fresh.contact?.id !== selectedChat.contact?.id
+      || fresh.contact?.name !== selectedChat.contact?.name
+      || fresh.avatarUrl !== selectedChat.avatarUrl
+      || fresh.whatsappName !== selectedChat.whatsappName
+    ) {
+      setSelectedChat(fresh);
+    }
+  }, [chats, selectedChat, setSelectedChat]);
+
+  const selectedChatKey = selectedChat ? `${selectedChat.connectionId}|${selectedChat.chatId}` : null;
+  const prevAiStateRef = useRef<AiChatStateDto | null>(null);
+  const prevContactIdRef = useRef<string | null>(null);
+  const eventsChatKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (eventsChatKeyRef.current !== selectedChatKey) {
+      eventsChatKeyRef.current = selectedChatKey;
+      chatEventIdsRef.current = new Set();
+      setChatEvents([]);
+      prevAiStateRef.current = null;
+      prevContactIdRef.current = selectedChat?.contact?.id ?? null;
+    }
+    if (!selectedChatKey || !selectedAiState) return;
+    const prev = prevAiStateRef.current;
+    const parsed = Date.parse(selectedAiState.updatedAt);
+    const at = Number.isNaN(parsed) ? Date.now() : parsed;
+    if (selectedAiState.mode === 'handoff' && prev?.mode !== 'handoff') {
+      pushChatEvent({
+        id: `handoff:${selectedChatKey}:${selectedAiState.updatedAt}`,
+        kind: 'HANDOFF',
+        timestamp: at,
+        reason: selectedAiState.handoffReason ?? undefined,
+      });
+    }
+    if (selectedAiState.mode === 'ai' && selectedAiState.agentId && prev?.agentId !== selectedAiState.agentId) {
+      pushChatEvent({
+        id: `agent:${selectedChatKey}:${selectedAiState.agentId}:${selectedAiState.updatedAt}`,
+        kind: 'AGENT_SWITCH',
+        timestamp: at,
+        agentName: selectedAiState.agentName ?? aiAgents.find((a) => a.id === selectedAiState.agentId)?.name,
+      });
+    }
+    prevAiStateRef.current = selectedAiState;
+    // Contato vinculado com a IA ativa = tool create_contact do agente nesta conversa.
+    const contactId = selectedChat?.contact?.id ?? null;
+    if (prevContactIdRef.current !== contactId) {
+      if (!prevContactIdRef.current && contactId && selectedAiState.mode === 'ai') {
+        pushChatEvent({
+          id: `contact:${selectedChatKey}:${contactId}`,
+          kind: 'TOOL_CALL',
+          timestamp: at,
+          tool: 'create_contact',
+          status: 'ok',
+          summary: `Na conversa real: contato vinculado “${selectedChat?.contact?.name ?? contactId}”`,
+        });
+      }
+      prevContactIdRef.current = contactId;
+    }
+  }, [selectedChatKey, selectedAiState, selectedChat?.contact?.id, selectedChat?.contact?.name, aiAgents, pushChatEvent]);
+
+  // Follow-ups pendentes desta conversa (tool schedule_follow_up ou agendamento manual):
+  // eventos com createdAt real, posicionados cronologicamente na timeline.
+  const selectedConnId = selectedChat?.connectionId;
+  const selectedChatIdOnly = selectedChat?.chatId;
+  useEffect(() => {
+    if (!selectedConnId || !selectedChatIdOnly || !canUseAi) return;
+    let cancelled = false;
+    const load = () => {
+      void fetchPendingFollowUps((f) => f.connectionId === selectedConnId && f.chatId === selectedChatIdOnly)
+        .then((list) => {
+          if (cancelled) return;
+          for (const followUp of list) {
+            const created = Date.parse(followUp.createdAt);
+            pushChatEvent({
+              id: `followup:${followUp.id}`,
+              kind: 'FOLLOW_UP',
+              timestamp: Number.isNaN(created) ? Date.now() : created,
+              runAt: followUp.runAt,
+              summary: followUp.message,
+            });
+          }
+        })
+        .catch(() => undefined);
+    };
+    load();
+    const timer = window.setInterval(load, 10_000);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, [selectedConnId, selectedChatIdOnly, canUseAi, pushChatEvent]);
+
+  const timelineItems = useMemo(() => {
+    const firstVisibleTs = visibleMessages[0]?.timestamp ?? null;
+    const events = firstVisibleTs === null ? chatEvents : chatEvents.filter((e) => e.timestamp >= firstVisibleTs);
+    return [
+      ...visibleMessages.map((message) => ({ type: 'msg' as const, timestamp: message.timestamp, message })),
+      ...events.map((event) => ({ type: 'event' as const, timestamp: event.timestamp, event })),
+    ].sort((a, b) => a.timestamp - b.timestamp || (a.type === 'event' ? 1 : 0) - (b.type === 'event' ? 1 : 0));
+  }, [visibleMessages, chatEvents]);
+
   // Abrir uma conversa real encerra o chat de teste (a thread volta ao WhatsApp).
+  // Clicar na conversa de teste reabre o chat de teste no agente dela (sem thread real).
   const handleSelectChat = useCallback((chat: UnifiedConversationDto) => {
+    if (chat.isTest) {
+      setTestAgentOverride(chat.testAgentId ?? null);
+      setTestMode(true);
+      return;
+    }
     setTestMode(false);
+    setTestAgentOverride(null);
     selectChat(chat);
   }, [selectChat]);
 
@@ -636,10 +762,11 @@ export function InboxPage() {
                     type="button"
                     className="button button-secondary button-compact ai-test-entry"
                     aria-pressed={testMode}
-                    onClick={() => setTestMode((v) => !v)}
+                    title="Cria e conversa com um contato de teste: o que a IA cadastrar (contato, negócio, nota, retorno) é real, mas marcado como TESTE — nada vai ao WhatsApp."
+                    onClick={() => { setTestAgentOverride(null); setTestMode((v) => !v); }}
                   >
                     <Icon name="spark" size={14} aria-hidden="true" />
-                    Testar IA
+                    Criar contato de teste
                   </button>
                 )}
               </header>
@@ -666,8 +793,9 @@ export function InboxPage() {
               {testMode ? (
                 <AiTestChat
                   agents={aiAgents}
-                  initialAgentId={selectedAiState?.agentId ?? null}
-                  onClose={() => setTestMode(false)}
+                  initialAgentId={testAgentOverride ?? selectedAiState?.agentId ?? null}
+                  onClose={() => { setTestMode(false); setTestAgentOverride(null); }}
+                  onEffectsApplied={() => void fetchChatsPage()}
                 />
               ) : !selectedChat ? (
                 <div className="state-panel empty-state inbox-thread-empty">
@@ -709,10 +837,10 @@ export function InboxPage() {
                       />
                     </div>
                     <div className="inbox-thread-info">
-                      <h2 className="inbox-thread-name">{selectedChat.displayName}</h2>
+                      <h2 className="inbox-thread-name">{selectedChat.displayName}{(selectedChat.isTest || selectedChat.contact?.isTest) && <span className="inbox-chat-test-badge" title="Contato de teste — criado pelo Criar contato de teste, não é um lead real">TESTE</span>}</h2>
                       <div className="inbox-thread-sub">
                         {selectedChat.contact
-                          ? `Contato do CRM · ${selectedChat.contact.name}`
+                          ? `Contato do CRM · ${selectedChat.contact.name}${selectedChat.contact.isTest ? ' · de teste' : ''}`
                           : selectedChat.resolvedPhone
                             ? formatPhone(selectedChat.resolvedPhone)
                             : 'WhatsApp'}
@@ -785,7 +913,6 @@ export function InboxPage() {
                     aria-label="Mensagens da conversa"
                     aria-live="polite"
                     aria-atomic="false"
-                    tabIndex={0}
                     onScroll={handleMessagesScroll}
                   >
                     <div ref={topSentinelRef} className="inbox-scroll-sentinel" aria-hidden="true" />
@@ -819,7 +946,11 @@ export function InboxPage() {
                         <p>Seja o primeiro a enviar uma mensagem nesta conversa.</p>
                       </div>
                     )}
-                    {visibleMessages.map((message, messageIndex) => {
+                    {timelineItems.map((item, itemIndex) => {
+                      if (item.type === 'event') {
+                        return <ChatEventCard key={`evt-${item.event.id}`} event={item.event} />;
+                      }
+                      const message = item.message;
                       const dayLabelText = dayLabels.get(message.id) ?? null;
                       const showAvatar = !message.fromMe && (!message.sender?.name || message.type === 'system');
                       return (
@@ -850,7 +981,7 @@ export function InboxPage() {
                             onEditSave={handleSaveEditStable}
                             onEditCancel={handleCancelEdit}
                             deleting={deletingId === message.id}
-                            eager={messageIndex >= visibleMessages.length - 5}
+                            eager={itemIndex >= timelineItems.length - 5}
                           />
                         </div>
                       );

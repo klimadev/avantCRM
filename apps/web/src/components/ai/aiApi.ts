@@ -39,7 +39,7 @@ export const runCopilot = (
     signal,
   });
 
-/** Chat de teste da IA: histórico fictício -> falas da IA + ações simuladas. Nunca envia/grava. */
+/** Criar contato de teste: histórico do teste -> falas da IA + efeitos reais no contato de teste (nunca WhatsApp real). */
 export const runSimulation = (input: AiSimulationInput, signal?: AbortSignal) =>
   apiRequest<AiSimulationResultDto>('/api/ai/simulate', { method: 'POST', body: input, signal });
 

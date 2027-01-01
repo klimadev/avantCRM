@@ -8,9 +8,12 @@ const UNAVAILABLE = 'IA indisponível no momento. Verifique a configuração do 
 
 /**
  * Teste da IA de atendimento no inbox: o operador faz papel de cliente numa
- * conversa fictícia e a IA responde no chat, sem enviar nada ao WhatsApp nem
- * gravar no CRM. Quem tem ia.manage pode testar agente do tenant; ia.use só
- * testa os próprios agentes (mesma regra de visibilidade da tela de conversa).
+ * conversa de teste (conexão sintética `ai-test`) e a IA responde no chat,
+ * sem enviar nada ao WhatsApp real. As tools executam de verdade sobre o
+ * contato de teste (origem 'Teste'): ele aparece em Contatos, nos Negócios
+ * e a conversa teste na lista do inbox. Quem tem ia.manage pode testar
+ * agente do tenant; ia.use só testa os próprios agentes (mesma regra de
+ * visibilidade da tela de conversa).
  */
 @Injectable()
 export class AiSimulationService {
@@ -29,7 +32,7 @@ export class AiSimulationService {
     const owner = this.agents.userDtoById(agent.ownerId);
     let outcome: Awaited<ReturnType<AiRunnerService['simulate']>>;
     try {
-      outcome = await this.runner.simulate({ agent, owner, messages: input.messages });
+      outcome = await this.runner.simulate({ agent, owner, messages: input.messages, testContactId: input.testContactId ?? null });
     } catch {
       throw new BadGatewayException({ statusCode: 502, message: UNAVAILABLE });
     }
@@ -40,6 +43,8 @@ export class AiSimulationService {
       replies: outcome.replies,
       actions: outcome.actions,
       handoffReason: outcome.handoffReason,
+      testContact: outcome.testContact,
+      inspector: outcome.inspector,
     };
   }
 }

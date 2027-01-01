@@ -149,7 +149,7 @@ Regras de hierarquia espacial:
 | `--motion-fast` | 150ms | pressionar, hover rápido |
 | `--motion-base` | 200ms | entrada de sheet, toast |
 | `--ease-out-expo` | cubic-bezier(0.16,1,0.3,1) | todas as transições do app |
-| `--focus-outline` | 3px solid rgba(250,84,28,0.35) | foco visível (sem anel em sheets) |
+| `--focus-bg` / `--focus-border` | fundo sutil / borda `--orange-600` | foco clean: sem outline nem halo em nenhum lugar (2027-01-01) |
 | `--z-overlay` | 40 | scrim |
 | `--z-sheet` | 50 | sheet |
 
@@ -160,7 +160,7 @@ Movimento: **um único authored moment por interação** (entrada de sheet 200ms
 Padrão único (componentes `Ui.tsx` + CSS `.empty-state`, `.empty-state--flat`, `.state-panel`, `.skeleton-*`):
 
 - **Vazio:** ícone de estado (38px, fundo `--orange-100`, cor `--orange-600`), título 15px/800 `--ink-950`, descrição 11px `--ink-500` (máx 52ch), ação primária opcional. Nunca card-dentro-de-card (`.empty-state--flat` dentro de card existente).
-- **Erro:** banner `.banner.is-danger` (fundo `--danger-bg`, borda `--danger-border`, texto `--danger-fg`), ícone de aviso, botão "Dispensar" (`.button-quiet`), ou `.form-error`/`.inline-error` com ícone + mensagem + campo com `--danger-fg` + `--danger-ring` no foco. Nunca `confirm()` nativo.
+- **Erro:** banner `.banner.is-danger` (fundo `--danger-bg`, borda `--danger-border`, texto `--danger-fg`), ícone de aviso, botão "Dispensar" (`.button-quiet`), ou `.form-error`/`.inline-error` com ícone + mensagem + campo com borda `--danger-fg` no foco (sem halo). Nunca `confirm()` nativo.
 - **Loading:** `LoadingSkeleton` (shimmer `--bg-subtle` → `--bg-hover`, 1.25s), spinner 12px (`--t-fast` 650–700ms linear), texto "Carregando…" 11px `--ink-500`. Skeleton de métrica 72px, de painel 140px.
 - **Sucesso:** `.form-success` (fundo `--success-bg`, cor `--success-fg`, borda `--success-border`), animação `successIn` 200ms.
 

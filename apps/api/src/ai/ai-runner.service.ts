@@ -1,6 +1,13 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
-import type { UserDto } from '@avantcrm/contracts';
+import type {
+  AiSimulationInput,
+  AiSimulationInspectorDto,
+  AiSimulationStepDto,
+  AiSimulationToolCallDto,
+  InboxMessageDto,
+  UserDto,
+} from '@avantcrm/contracts';
 import type { ChatCompletionCreateParamsNonStreaming, ChatCompletionMessageParam } from 'openai/resources/chat/completions/index.js';
 import OpenAI from 'openai';
 import { newId } from '../common/ids.js';
@@ -8,7 +15,14 @@ import { DATABASE, type AppDatabase } from '../database/database.js';
 import { aiLlmCalls } from '../database/schema.js';
 import { InboxService } from '../inbox/inbox.service.js';
 import type { AiAgentRow } from './ai-agents.service.js';
-import { AiToolsService, toolDefinitions, type ToolContext, type ToolName } from './ai-tools.service.js';
+import { AiGovernanceService } from './ai-governance.service.js';
+import {
+  AiToolsService,
+  toolDefinitions,
+  type AiSimulationRecorder,
+  type ToolContext,
+  type ToolName,
+} from './ai-tools.service.js';
 
 const MAX_STEPS = 8;
 const HISTORY_LIMIT = 40;
@@ -22,6 +36,157 @@ type LlmOutcome = 'ok' | 'empty' | 'length' | 'provider_error' | 'timeout' | 'no
 
 interface LlmUsage { prompt_tokens?: number | null; completion_tokens?: number | null; total_tokens?: number | null }
 interface LlmChoice { finish_reason?: string | null; message?: { content?: string | null; tool_calls?: AiChatResponse['choices'][number]['message']['tool_calls'] } }
+
+interface LoopTelemetry {
+  steps: AiSimulationStepDto[];
+  toolCalls: AiSimulationToolCallDto[];
+}
+
+export type AiProviderKind = 'openai' | 'gemini' | 'groq' | 'anthropic' | 'openrouter' | 'cinf';
+
+/** Provider inferred from the model prefix (`gemini/...`, `openai/...`, etc.). */
+export function providerKindForModel(model: string): AiProviderKind {
+  const prefix = model.trim().split('/')[0]?.toLowerCase() ?? '';
+  if (prefix === 'gemini' || prefix === 'google') return 'gemini';
+  if (prefix === 'groq') return 'groq';
+  if (prefix === 'anthropic' || prefix === 'claude') return 'anthropic';
+  if (prefix === 'openrouter') return 'openrouter';
+  if (prefix === 'cinf') return 'cinf';
+  return 'openai';
+}
+
+/** Descritor textual da mídia quando os bytes não acompanham a mensagem. */
+function mediaDescriptor(media: NonNullable<InboxMessageDto['media']>): string {
+  const kindLabel = media.kind === 'image' ? 'imagem' : media.kind === 'audio' ? 'áudio' : media.kind === 'video' ? 'vídeo' : media.kind === 'sticker' ? 'figurinha' : 'documento';
+  return `[${kindLabel} (${media.mime})]`;
+}
+
+/** Chave do arquivo no gate Baileygate a partir de `media.path` (mesma limpeza do preview web). */
+function gateMediaKey(path: string | undefined): string | null {
+  if (!path || /^(https?:\/\/|data:|blob:)/.test(path)) return null;
+  const cleaned = path.replace(/^\/+/, '');
+  if (cleaned.startsWith('api/')) {
+    const query = cleaned.split('?')[1];
+    const key = query ? new URLSearchParams(query).get('path') : null;
+    return key && !key.includes('..') && key.length <= 512 ? key : null;
+  }
+  const key = cleaned.replace(/^v1\/media\//, '');
+  return key && !key.includes('..') && key.length <= 512 ? key : null;
+}
+
+/** Anexa o contexto dinâmico à última mensagem do cliente (ou como mensagem final). */
+function appendDynamicContext(messages: ChatCompletionMessageParam[], context: string): ChatCompletionMessageParam[] {
+  const suffix = `\n\nContexto do cliente:\n${context}\n\nResponda à última mensagem do cliente usando as ferramentas.`;
+  const last = messages[messages.length - 1];
+  if (last?.role === 'user') {
+    if (typeof last.content === 'string') {
+      return [...messages.slice(0, -1), { role: 'user', content: `${last.content}${suffix}` }];
+    }
+    if (Array.isArray(last.content)) {
+      return [...messages.slice(0, -1), { role: 'user', content: [...last.content, { type: 'text', text: suffix }] } as ChatCompletionMessageParam];
+    }
+  }
+  return [...messages, { role: 'user', content: suffix.trimStart() }];
+}
+
+function nonEmptyToolArgs(raw: unknown): string {
+  if (typeof raw === 'string' && raw.trim()) return raw;
+  if (raw && typeof raw === 'object') {
+    try { return JSON.stringify(raw); } catch { return '{}'; }
+  }
+  return '{}';
+}
+
+/**
+ * Normalização estrita das mensagens antes de cada chamada ao provedor:
+ * assistant com tool_calls nunca leva `content: ''` (usa `null`), arguments
+ * nunca vazios e tool_result sempre é string JSON não vazia. É o que evita
+ * resposta vazia (`outcome=empty`) no step seguinte a uma tool call.
+ */
+export function normalizeChatMessages(
+  messages: ChatCompletionMessageParam[],
+  model: string,
+): ChatCompletionMessageParam[] {
+  const provider = providerKindForModel(model);
+  const out: ChatCompletionMessageParam[] = [];
+  for (const message of messages) {
+    if (message.role === 'assistant') {
+      const raw = message as unknown as {
+        content?: unknown;
+        tool_calls?: Array<{ id?: unknown; type?: unknown; function?: { name?: unknown; arguments?: unknown } }>;
+      };
+      const text = typeof raw.content === 'string' ? raw.content.trim() : '';
+      const toolCalls = (raw.tool_calls ?? []).map((call) => ({
+        id: typeof call.id === 'string' ? call.id : '',
+        type: 'function' as const,
+        function: {
+          name: typeof call.function?.name === 'string' ? call.function.name : '',
+          arguments: nonEmptyToolArgs(call.function?.arguments),
+        },
+      }));
+      if (toolCalls.length > 0) {
+        out.push({
+          role: 'assistant',
+          content: text.length > 0 ? text : null,
+          tool_calls: toolCalls,
+        } as unknown as ChatCompletionMessageParam);
+      } else {
+        out.push({ role: 'assistant', content: text || '(sem conteúdo)' } as ChatCompletionMessageParam);
+      }
+      continue;
+    }
+    if (message.role === 'tool') {
+      const raw = message as unknown as { tool_call_id?: unknown; content?: unknown };
+      const parsed = typeof raw.content === 'string'
+        ? raw.content
+        : raw.content == null ? '' : JSON.stringify(raw.content);
+      out.push({
+        role: 'tool',
+        tool_call_id: typeof raw.tool_call_id === 'string' ? raw.tool_call_id : '',
+        content: parsed.trim().length > 0 ? parsed : '{"ok":true}',
+      } as ChatCompletionMessageParam);
+      continue;
+    }
+    if (message.role === 'system' || message.role === 'user' || message.role === 'developer') {
+      const raw = message as unknown as { content?: unknown };
+      // Multimodal (user): preserva as partes de mídia (image_url/input_audio)
+      // com payload válido — serializar o array destruiria os bytes da imagem.
+      if (Array.isArray(raw.content)) {
+        const parts = raw.content.filter((part): part is Record<string, unknown> => Boolean(part) && typeof part === 'object');
+        const textParts = parts
+          .filter((part) => part.type === 'text' && typeof part.text === 'string' && part.text.trim().length > 0)
+          .map((part) => ({ type: 'text' as const, text: String(part.text) }));
+        const mediaParts = message.role === 'user'
+          ? parts.filter((part) => {
+              if (part.type === 'image_url') {
+                const url = (part.image_url as { url?: unknown } | undefined)?.url;
+                return typeof url === 'string' && url.trim().length > 0;
+              }
+              if (part.type === 'input_audio') {
+                const audio = part.input_audio as { data?: unknown; format?: unknown } | undefined;
+                return typeof audio?.data === 'string' && audio.data.length > 0 && typeof audio?.format === 'string' && audio.format.length > 0;
+              }
+              return false;
+            })
+          : [];
+        const content = [...textParts, ...mediaParts];
+        out.push({
+          role: message.role,
+          content: content.length > 0 ? content : provider === 'anthropic' ? '(sem conteúdo)' : ' ',
+        } as ChatCompletionMessageParam);
+        continue;
+      }
+      const parsed = typeof raw.content === 'string'
+        ? raw.content
+        : raw.content == null ? '' : JSON.stringify(raw.content);
+      const safe = parsed.trim().length > 0 ? parsed : provider === 'anthropic' ? '(sem conteúdo)' : ' ';
+      out.push({ role: message.role, content: safe } as ChatCompletionMessageParam);
+      continue;
+    }
+    out.push(message);
+  }
+  return out;
+}
 
 function envPositiveInt(name: string, fallback: number): number {
   const value = Number(process.env[name] ?? fallback);
@@ -160,8 +325,26 @@ export class AiRunnerService {
     private readonly tools: AiToolsService,
     private readonly inbox: InboxService,
     @Optional() @Inject(DATABASE) private readonly db?: AppDatabase,
+    @Optional() private readonly governance?: AiGovernanceService,
   ) {
     this.client = createOpenAiClient();
+  }
+
+  /** Candidatos de modelo em ordem: efetivo (AI_MODEL/agent.model), fallback do agente, fallback global. */
+  private modelCandidates(agent: AiAgentRow): string[] {
+    const candidates: string[] = [];
+    const add = (value: string | null | undefined) => {
+      const trimmed = value?.trim();
+      if (trimmed && !candidates.includes(trimmed)) candidates.push(trimmed);
+    };
+    add(resolveAiModel(agent.model));
+    add(agent.fallbackModel);
+    try {
+      add(this.governance?.resolveGlobalFallbackModel() ?? null);
+    } catch {
+      // Governança opcional (testes/instâncias sem DB): ignora fallback global.
+    }
+    return candidates;
   }
 
   /** Telemetria por tentativa do provedor: log estruturado (PM2) + linha em ai_llm_calls. Nunca lança. */
@@ -204,79 +387,132 @@ export class AiRunnerService {
     }
   }
 
-  /** Uma etapa ReAct com retry: length/vazia e erro transitório do provedor repetem com teto dobrado (2000→4000→8000) e backoff. */
+  /**
+   * Uma etapa ReAct com retry por modelo:
+   * - `length`: repete no mesmo modelo dobrando o teto (2000→4000→8000) — saída
+   *   truncada por raciocínio longo precisa de mais budget;
+   * - erro transitório do provedor: repete com backoff e o mesmo teto;
+   * - `empty`/`no_choice`: NÃO insiste no mesmo modelo (elimina o loop
+   *   2000→4000→8000 de respostas vazias) e passa para o próximo candidato
+   *   (fallback do agente → fallback global), se houver.
+   */
   private async createWithRetry(
-    ctx: ToolContext, step: number, messages: ChatCompletionMessageParam[], forceSend: boolean, signal: AbortSignal,
+    ctx: ToolContext,
+    step: number,
+    messages: ChatCompletionMessageParam[],
+    forceSend: boolean,
+    signal: AbortSignal,
+    telemetry?: LoopTelemetry,
   ): Promise<LlmChoice | null> {
     const client = this.client;
     if (!client) return null;
     const baseMaxTokens = envPositiveInt('AI_MAX_TOKENS', 2000);
     const maxAttempts = envPositiveInt('AI_LLM_MAX_ATTEMPTS', LLM_MAX_ATTEMPTS);
-    const model = resolveAiModel(ctx.agent.model);
-    if (!model) {
+    const models = this.modelCandidates(ctx.agent);
+    if (models.length === 0) {
       this.logger.warn(`Agente ${ctx.agent.id} sem modelo configurado (AI_MODEL ou agent.model): execução interrompida.`);
       return null;
     }
-    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-      const maxCompletionTokens = baseMaxTokens * 2 ** attempt;
-      const startedAt = Date.now();
-      try {
-        const body: ChatCompletionCreateParamsNonStreaming = {
-          model,
-          messages,
-          tools: [...toolDefinitions],
-          tool_choice: forceSend
-            ? { type: 'function', function: { name: 'send_text_message' } }
-            : 'auto',
-          max_completion_tokens: maxCompletionTokens,
-        };
-        const response = await client.create(body, signal);
-        const latencyMs = Date.now() - startedAt;
-        const rawChoice = response.choices[0] as LlmChoice | undefined;
-        const choice = rawChoice?.message ? rawChoice : undefined;
-        const finishReason = rawChoice?.finish_reason ?? null;
-        const toolCalls = choice?.message?.tool_calls ?? [];
-        const content = choice?.message?.content ?? '';
-        const isLength = finishReason === 'length';
-        const isEmpty = !choice || (content.trim() === '' && toolCalls.length === 0);
-        const outcome: LlmOutcome = !choice ? 'no_choice' : isLength ? 'length' : isEmpty ? 'empty' : toolCalls.length === 0 ? 'no_tools' : 'ok';
-        // length: tool_calls podem vir truncados (arguments JSON cortado) — nunca executar.
-        this.recordLlmCall({
-          ctx, model: response.model ?? model, step, attempt, maxCompletionTokens,
-          outcome, finishReason, usage: response.usage, contentChars: content.length,
-          toolCallCount: toolCalls.length, latencyMs,
-        });
-        if (outcome === 'ok' || outcome === 'no_tools') return choice ?? null;
-        if (attempt + 1 >= maxAttempts) {
+    let lastProviderError: unknown = null;
+    for (const model of models) {
+      const providerMessages = normalizeChatMessages(messages, model);
+      let attempt = 0;
+      let lengthRetries = 0;
+      while (attempt < maxAttempts) {
+        const maxCompletionTokens = baseMaxTokens * 2 ** lengthRetries;
+        const startedAt = Date.now();
+        try {
+          const body: ChatCompletionCreateParamsNonStreaming = {
+            model,
+            messages: providerMessages,
+            tools: [...toolDefinitions],
+            tool_choice: forceSend
+              ? { type: 'function', function: { name: 'send_text_message' } }
+              : 'auto',
+            max_completion_tokens: maxCompletionTokens,
+          };
+          const response = await client.create(body, signal);
+          const latencyMs = Date.now() - startedAt;
+          const rawChoice = response.choices[0] as LlmChoice | undefined;
+          const choice = rawChoice?.message ? rawChoice : undefined;
+          const finishReason = rawChoice?.finish_reason ?? null;
+          const toolCalls = choice?.message?.tool_calls ?? [];
+          const content = choice?.message?.content ?? '';
+          const isLength = finishReason === 'length';
+          const isEmpty = !choice || (content.trim() === '' && toolCalls.length === 0);
+          const outcome: LlmOutcome = !choice ? 'no_choice' : isLength ? 'length' : isEmpty ? 'empty' : toolCalls.length === 0 ? 'no_tools' : 'ok';
+          const usage = response.usage;
+          const resolvedModel = response.model ?? model;
+          // length: tool_calls podem vir truncados (arguments JSON cortado) — nunca executar.
+          this.recordLlmCall({
+            ctx, model: resolvedModel, step, attempt, maxCompletionTokens,
+            outcome, finishReason, usage, contentChars: content.length,
+            toolCallCount: toolCalls.length, latencyMs,
+          });
+          telemetry?.steps.push({
+            step,
+            attempt,
+            model: resolvedModel,
+            outcome,
+            finishReason,
+            promptTokens: usage?.prompt_tokens ?? null,
+            completionTokens: usage?.completion_tokens ?? null,
+            totalTokens: usage?.total_tokens ?? null,
+            latencyMs,
+            toolCallCount: toolCalls.length,
+            error: null,
+          });
+          if (outcome === 'ok' || outcome === 'no_tools') return choice ?? null;
           if (outcome === 'length') {
-            this.logger.error(`AI llm esgotou tentativas com finish_reason=length (run ${ctx.runId} step ${step} agente ${ctx.agent.id}): resposta vazia/truncada após ${maxAttempts} tentativas (maxTokens=${maxCompletionTokens}).`);
-            // Tool-calls truncadas (arguments JSON cortado) nunca executam.
-            return null;
+            if (attempt + 1 >= maxAttempts || lengthRetries + 1 >= maxAttempts) {
+              this.logger.error(`AI llm esgotou tentativas com finish_reason=length (run ${ctx.runId} step ${step} agente ${ctx.agent.id} modelo=${model}): resposta vazia/truncada após ${attempt + 1} tentativas (maxTokens=${maxCompletionTokens}).`);
+              break;
+            }
+            lengthRetries += 1;
+            attempt += 1;
+            if (!signal.aborted) await sleep(Math.min(LLM_RETRY_BASE_DELAY_MS * 2 ** (attempt - 1), LLM_RETRY_MAX_DELAY_MS), signal).catch(() => undefined);
+            if (signal.aborted) return null;
+            continue;
           }
-          return outcome === 'no_choice' ? null : choice ?? null;
+          // empty / no_choice: troca de modelo (fallback) sem repetir o mesmo modelo.
+          break;
+        } catch (error) {
+          const latencyMs = Date.now() - startedAt;
+          if (signal.aborted) throw error;
+          const info = providerErrorInfo(error);
+          const isTimeout = info.code === 'ETIMEDOUT' || /timeout|timed out|abort/i.test(info.message);
+          const retryable = isRetryableProviderError(error);
+          const errorText = `${info.status ?? '-'} ${info.code ?? '-'} ${info.message}`.slice(0, 500);
+          this.recordLlmCall({
+            ctx, model, step, attempt, maxCompletionTokens,
+            outcome: isTimeout ? 'timeout' : 'provider_error', latencyMs,
+            contentChars: 0, toolCallCount: 0, error: errorText,
+          });
+          telemetry?.steps.push({
+            step,
+            attempt,
+            model,
+            outcome: isTimeout ? 'timeout' : 'provider_error',
+            finishReason: null,
+            promptTokens: null,
+            completionTokens: null,
+            totalTokens: null,
+            latencyMs,
+            toolCallCount: 0,
+            error: errorText,
+          });
+          if (!retryable || attempt + 1 >= maxAttempts) {
+            lastProviderError = error;
+            this.logger.error(`AI llm provedor falhou sem retry útil (run ${ctx.runId} step ${step} agente ${ctx.agent.id} modelo=${model} status=${info.status ?? '-'}): ${info.message}`);
+            break;
+          }
+          attempt += 1;
+          await sleep(Math.min(LLM_RETRY_BASE_DELAY_MS * 2 ** (attempt - 1), LLM_RETRY_MAX_DELAY_MS), signal).catch(() => undefined);
+          if (signal.aborted) throw error;
         }
-        if (!signal.aborted) await sleep(Math.min(LLM_RETRY_BASE_DELAY_MS * 2 ** attempt, LLM_RETRY_MAX_DELAY_MS), signal).catch(() => undefined);
-        if (signal.aborted) return null;
-      } catch (error) {
-        const latencyMs = Date.now() - startedAt;
-        if (signal.aborted) throw error;
-        const info = providerErrorInfo(error);
-        const isTimeout = info.code === 'ETIMEDOUT' || /timeout|timed out|abort/i.test(info.message);
-        const retryable = isRetryableProviderError(error);
-        this.recordLlmCall({
-          ctx, model, step, attempt, maxCompletionTokens,
-          outcome: isTimeout ? 'timeout' : 'provider_error', latencyMs,
-          contentChars: 0, toolCallCount: 0,
-          error: `${info.status ?? '-'} ${info.code ?? '-'} ${info.message}`.slice(0, 500),
-        });
-        if (!retryable || attempt + 1 >= maxAttempts) {
-          this.logger.error(`AI llm provedor falhou sem retry útil (run ${ctx.runId} step ${step} agente ${ctx.agent.id} status=${info.status ?? '-'}): ${info.message}`);
-          throw error;
-        }
-        await sleep(Math.min(LLM_RETRY_BASE_DELAY_MS * 2 ** attempt, LLM_RETRY_MAX_DELAY_MS), signal).catch(() => undefined);
-        if (signal.aborted) throw error;
       }
     }
+    if (lastProviderError) throw lastProviderError;
     return null;
   }
 
@@ -328,16 +564,107 @@ export class AiRunnerService {
     return Boolean(controller && !controller.signal.aborted);
   }
 
-  private buildPrompt(agent: AiAgentRow, context: string, historyBlock: string): string {
+  /**
+   * System prompt ESTRITAMENTE estático por agente (persona/regras do FIXED +
+   * instruções do dono + KB): idêntico a cada turno, para o provedor acertar
+   * 100% do prefixo no prompt caching. Histórico e contexto dinâmico do
+   * cliente NUNCA entram aqui — transitam só pelo array de mensagens.
+   */
+  private buildSystemPrompt(agent: AiAgentRow): string {
     const parts = [FIXED_SYSTEM];
     const instructions = agent.instructions.trim();
     if (instructions) parts.push(`Instruções do agente:\n${instructions}`);
     const kb = agent.kbText.trim();
     if (kb) parts.push(`Base de conhecimento:\n${kb}`);
-    parts.push(`Contexto do cliente:\n${context}`);
-    parts.push(`Histórico recente da conversa:\n${historyBlock}`);
-    parts.push('Responda à última mensagem do cliente usando as ferramentas.');
     return parts.join('\n\n---\n\n');
+  }
+
+  /**
+   * Histórico real como mensagens da API (cliente→user; IA/humano→assistant).
+   * Imagens recentes têm os bytes baixados do gate e embedados como
+   * image_url dataURL (mimeType+bytes): sem isso o modelo só vê o rótulo
+   * "[imagem]" e tende a pedir handoff por "falta de contexto".
+   */
+  private async buildHistoryMessages(
+    ctx: ToolContext,
+    messages: InboxMessageDto[],
+    origins: Map<string, string>,
+  ): Promise<ChatCompletionMessageParam[]> {
+    const sorted = [...messages].sort((a, b) => a.timestamp - b.timestamp);
+    const imageTargets = new Set(
+      sorted
+        .filter((m) => !m.fromMe && m.media?.kind === 'image' && gateMediaKey(m.media.path))
+        .slice(-5)
+        .map((m) => m.id),
+    );
+    const out: ChatCompletionMessageParam[] = [];
+    for (const message of sorted) {
+      const text = (message.text ?? '').trim();
+      const media = message.media;
+      let imageUrl: string | null = null;
+      if (media?.kind === 'image' && media.path) {
+        if (/^(data:|https?:\/\/)/.test(media.path)) {
+          imageUrl = media.path;
+        } else if (imageTargets.has(message.id)) {
+          const key = gateMediaKey(media.path);
+          if (key) {
+            try {
+              const { buffer, mime } = await this.inbox.fetchMedia(ctx.actor, ctx.connectionId, key);
+              imageUrl = `data:${mime || media.mime};base64,${buffer.toString('base64')}`;
+            } catch {
+              imageUrl = null; // Falha de mídia: segue só com o descritor textual.
+            }
+          }
+        }
+      }
+      const body = text || (media ? mediaDescriptor(media) : '(sem conteúdo)');
+      const labeled = message.fromMe && origins.get(message.id) === 'human' ? `[atendente] ${body}` : body;
+      const role = message.fromMe ? 'assistant' : 'user';
+      const content = imageUrl
+        ? [
+          { type: 'text', text: labeled },
+          { type: 'image_url', image_url: { url: imageUrl } },
+        ]
+        : labeled;
+      out.push({ role, content } as ChatCompletionMessageParam);
+    }
+    return out;
+  }
+
+  /** Histórico da simulação como mensagens, com anexo multimodal (bytes) quando presente. */
+  private buildSimulationMessages(
+    entries: ReadonlyArray<AiSimulationInput['messages'][number]>,
+  ): ChatCompletionMessageParam[] {
+    return entries.map((message) => {
+      const text = message.text.trim();
+      const attachment = message.attachment;
+      const descriptor = attachment
+        ? `[${attachment.kind === 'image' ? 'imagem' : 'áudio'}${attachment.name ? `: ${attachment.name}` : ''} (${attachment.mime})]`
+        : '';
+      const body = [text, descriptor].filter(Boolean).join(' ') || '(sem conteúdo)';
+      const role = message.role === 'customer' ? 'user' : 'assistant';
+      const labeled = message.role === 'human' ? `[atendente] ${body}` : body;
+      if (!attachment?.data) return { role, content: labeled } as ChatCompletionMessageParam;
+      if (attachment.kind === 'image') {
+        const url = attachment.data.startsWith('data:') ? attachment.data : `data:${attachment.mime};base64,${attachment.data}`;
+        return {
+          role,
+          content: [
+            { type: 'text', text: labeled },
+            { type: 'image_url', image_url: { url } },
+          ],
+        } as ChatCompletionMessageParam;
+      }
+      const base64 = attachment.data.startsWith('data:') ? attachment.data.split(',', 2)[1] ?? '' : attachment.data;
+      const format = attachment.mime.split('/')[1]?.split(';')[0]?.trim() || 'ogg';
+      return {
+        role,
+        content: [
+          { type: 'text', text: labeled },
+          { type: 'input_audio', input_audio: { data: base64, format } },
+        ],
+      } as ChatCompletionMessageParam;
+    });
   }
 
   private async runLoop(ctx: ToolContext, isCurrent: () => boolean, signal: AbortSignal): Promise<void> {
@@ -354,18 +681,15 @@ export class AiRunnerService {
       ctx.triggerText = lastIncoming?.text ?? '';
     }
     const origins = this.inbox.originsFor(ctx.connectionId, history.messages.map((m) => m.id));
-    const lines = [...history.messages]
-      .sort((a, b) => a.timestamp - b.timestamp)
-      .map((message) => {
-        const text = (message.text ?? '').trim() || '[mídia sem texto]';
-        if (!message.fromMe) return `[cliente] ${text}`;
-        const origin = origins.get(message.id);
-        return origin === 'ai' ? `[IA] ${text}` : `[humano] ${text}`;
-      });
-    const prompt = this.buildPrompt(ctx.agent, context, lines.join('\n') || '(sem histórico)');
+    const historyMessages = await this.buildHistoryMessages(ctx, history.messages, origins);
+    if (!isCurrent()) return;
+    const messages = appendDynamicContext(
+      [{ role: 'system', content: this.buildSystemPrompt(ctx.agent) }, ...historyMessages],
+      context,
+    );
     await this.runAgentLoop(
       ctx,
-      prompt,
+      messages,
       (name, rawArgs, seq) => this.tools.execute(ctx, name, rawArgs, seq),
       isCurrent,
       signal,
@@ -375,12 +699,13 @@ export class AiRunnerService {
   /** Loop ReAct compartilhado: atendimento real (tools do CRM/WhatsApp) e simulação (tools capturadas). */
   private async runAgentLoop(
     ctx: ToolContext,
-    prompt: string,
+    initialMessages: ChatCompletionMessageParam[],
     executeTool: (name: ToolName, rawArgs: string | undefined, seq: number) => Promise<unknown>,
     isCurrent: () => boolean,
     signal: AbortSignal,
+    telemetry?: LoopTelemetry,
   ): Promise<{ sent: boolean; handedOff: boolean }> {
-    const messages: ChatCompletionMessageParam[] = [{ role: 'user', content: prompt }];
+    const messages: ChatCompletionMessageParam[] = [...initialMessages];
     let sent = false;
     let handedOff = false;
     let seq = 0;
@@ -388,7 +713,7 @@ export class AiRunnerService {
     for (let step = 0; step < MAX_STEPS; step += 1) {
       if (!isCurrent()) return { sent, handedOff };
       const forceSend = step === MAX_STEPS - 1 && !sent && !handedOff;
-      const choice = await this.createWithRetry(ctx, step, messages, forceSend, signal);
+      const choice = await this.createWithRetry(ctx, step, messages, forceSend, signal, telemetry);
       if (!isCurrent()) return { sent, handedOff };
       if (!choice) return { sent, handedOff };
       const toolCalls = choice.message?.tool_calls ?? [];
@@ -398,20 +723,30 @@ export class AiRunnerService {
         }
         return { sent, handedOff };
       }
+      const assistantText = choice.message?.content?.trim() ?? '';
       messages.push({
         role: 'assistant',
-        content: choice.message?.content ?? '',
+        content: assistantText.length > 0 ? assistantText : null,
         tool_calls: toolCalls.map((call) => ({
           id: call.id,
           type: 'function',
-          function: { name: call.function.name, arguments: call.function.arguments },
+          function: { name: call.function.name, arguments: nonEmptyToolArgs(call.function.arguments) },
         })),
       });
       for (const call of toolCalls) {
         if (!isCurrent()) return { sent, handedOff };
+        const rawArgs = call.function.arguments ?? '';
         const name = asToolName(call.function.name);
         if (!name) {
-          messages.push({ role: 'tool', tool_call_id: call.id, content: 'Ferramenta desconhecida.' });
+          messages.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify({ error: 'Ferramenta desconhecida.' }) });
+          telemetry?.toolCalls.push({
+            step,
+            id: call.id,
+            tool: call.function.name,
+            arguments: rawArgs,
+            result: null,
+            error: 'Ferramenta desconhecida.',
+          });
           continue;
         }
         seq += 1;
@@ -422,12 +757,29 @@ export class AiRunnerService {
           }
           if (name === 'send_text_message') sent = true;
           if (name === 'request_handoff') handedOff = true;
-          messages.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(result) });
+          const serialized = JSON.stringify(result);
+          telemetry?.toolCalls.push({
+            step,
+            id: call.id,
+            tool: name,
+            arguments: rawArgs,
+            result,
+            error: null,
+          });
+          messages.push({ role: 'tool', tool_call_id: call.id, content: serialized && serialized.length > 0 ? serialized : '{"ok":true}' });
         } catch (error) {
           if (!isCurrent()) return { sent, handedOff };
           const message = error instanceof Error ? error.message : 'erro';
           this.logger.warn(`Tool ${name} falhou: ${message}`);
-          messages.push({ role: 'tool', tool_call_id: call.id, content: `Erro: ${message}` });
+          telemetry?.toolCalls.push({
+            step,
+            id: call.id,
+            tool: name,
+            arguments: rawArgs,
+            result: null,
+            error: message,
+          });
+          messages.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify({ error: message || 'erro' }) });
         }
       }
       if (handedOff) return { sent, handedOff };
@@ -436,133 +788,90 @@ export class AiRunnerService {
   }
 
   /**
-   * Simulação de teste no inbox: roda o mesmo prompt/loop do atendimento com um
-   * histórico fictício informado pelo chamador. `send_text_message` é capturado
-   * (devolve as falas da IA); as demais tools são apenas descritas como ações
-   * que aconteceriam — nada é enviado ao WhatsApp nem gravado no CRM/banco.
-   * Retorna null quando não há provedor/modelo configurado.
+   * Teste da IA no inbox: paridade 1:1 com produção — mesmo system prompt
+   * (instruções + KB + contexto dinâmico do tenant), mesmo loop ReAct e as
+   * MESMAS tools executando de verdade sobre o contato de teste (conexão
+   * sintética `ai-test`, telefone reservado): contato/oportunidade/notas/
+   * aprovação/follow-up/handoff são reais no CRM e a conversa de teste
+   * aparece na lista do inbox. Só `send_text_message` não sai ao WhatsApp —
+   * a fala fica na conversa de teste. Sem telemetria em ai_llm_calls.
+   * Devolve também a telemetria real (prompt compilado, steps, tool calls) para
+   * o Modo Inspetor. Retorna null quando não há provedor/modelo configurado.
    */
   async simulate(input: {
     agent: AiAgentRow;
     owner: UserDto;
-    messages: ReadonlyArray<{ role: 'customer' | 'ai' | 'human'; text: string }>;
-  }): Promise<{ replies: string[]; actions: Array<{ tool: ToolName; summary: string }>; handoffReason: string | null } | null> {
+    messages: ReadonlyArray<AiSimulationInput['messages'][number]>;
+    testContactId?: string | null;
+  }): Promise<{
+    replies: string[];
+    actions: Array<{ tool: ToolName; summary: string }>;
+    handoffReason: string | null;
+    testContact: ReturnType<AiToolsService['testContactSummary']>;
+    inspector: AiSimulationInspectorDto;
+  } | null> {
     if (!this.client) return null;
-    if (!resolveAiModel(input.agent.model)) return null;
+    const models = this.modelCandidates(input.agent);
+    if (models.length === 0) return null;
 
-    const replies: string[] = [];
-    const actions: Array<{ tool: ToolName; summary: string }> = [];
-    let handoffReason: string | null = null;
+    const recorder: AiSimulationRecorder = { replies: [], actions: [], handoffReason: null };
     const lastCustomer = [...input.messages].reverse().find((message) => message.role === 'customer');
+    // Conversa de teste real (find-or-create): conexão sintética + estado da
+    // conversa + contato de teste já criado em turno anterior, se houver.
+    const testChat = this.tools.resolveTestChat({
+      tenantId: input.owner.tenantId,
+      owner: input.owner,
+      agentId: input.agent.id,
+      requestedTestContactId: input.testContactId ?? null,
+    });
     const ctx: ToolContext = {
       agent: input.agent,
       actor: input.owner,
-      connectionId: 'simulation',
-      chatId: 'simulation@s.whatsapp.net',
-      contactId: null,
-      stateId: 'simulation',
+      connectionId: testChat.connectionId,
+      chatId: testChat.chatId,
+      contactId: testChat.contactId,
+      stateId: testChat.stateId,
       runId: randomUUID(),
       triggerText: lastCustomer?.text ?? '',
       isCancelled: () => false,
       simulated: true,
+      simulation: recorder,
     };
+    const telemetry: LoopTelemetry = { steps: [], toolCalls: [] };
 
-    const executeSimulated = async (name: ToolName, rawArgs: string | undefined): Promise<unknown> => {
-      let parsed: Record<string, unknown> = {};
-      try {
-        const raw: unknown = JSON.parse(rawArgs ?? '{}');
-        parsed = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
-      } catch {
-        throw new Error('Argumentos da ferramenta ilegíveis');
-      }
-      const str = (key: string): string => (typeof parsed[key] === 'string' ? (parsed[key]).trim() : '');
-      const truncate = (value: string, max: number): string => (value.length > max ? `${value.slice(0, max)}…` : value);
-      switch (name) {
-        case 'send_text_message': {
-          const text = str('text');
-          if (!text || text.length > 4096) throw new Error('Argumentos da ferramenta inválidos');
-          replies.push(text);
-          return { sent: true, simulated: true, messageId: `sim-${replies.length}` };
-        }
-        case 'create_contact': {
-          const contactName = str('name');
-          if (contactName.length < 2) throw new Error('Argumentos da ferramenta inválidos');
-          if (ctx.contactId) return { alreadyLinked: true, simulated: true, contactId: ctx.contactId };
-          const type = parsed.type === 'Cliente' ? 'Cliente' : 'Lead';
-          ctx.contactId = 'sim-contact';
-          actions.push({ tool: name, summary: `Criaria o contato "${truncate(contactName, 80)}" (${type} de teste)` });
-          return { created: true, simulated: true, contactId: ctx.contactId };
-        }
-        case 'create_deal': {
-          if (!ctx.contactId) throw new Error('Vincule ou crie um contato antes de criar o deal');
-          const valueCents = typeof parsed.valueCents === 'number' ? parsed.valueCents : 0;
-          if (!Number.isInteger(valueCents) || valueCents < 0) throw new Error('Argumentos da ferramenta inválidos');
-          const ceiling = input.agent.maxDealValueCents ?? 0;
-          if (valueCents > ceiling) {
-            throw new Error(`valor ${valueCents} acima do teto do agente (${ceiling} centavos): crie o deal sem valor ou peça handoff`);
-          }
-          const title = str('title') || 'Conversa de teste';
-          const value = valueCents > 0
-            ? ` de ${(valueCents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}`
-            : ' sem valor';
-          actions.push({ tool: name, summary: `Criaria a oportunidade "${truncate(title, 80)}"${value}` });
-          return { created: true, simulated: true, dealId: 'sim-deal' };
-        }
-        case 'add_note': {
-          const text = str('text');
-          const scope = parsed.scope === 'deal' ? 'deal' : 'contact';
-          if (!text) throw new Error('Argumentos da ferramenta inválidos');
-          if (!ctx.contactId) throw new Error('Nenhum contato vinculado');
-          if (scope === 'deal' && !str('dealId')) throw new Error('dealId é obrigatório para nota em deal');
-          actions.push({ tool: name, summary: `Registraria nota ${scope === 'deal' ? 'no deal' : 'no contato'}: "${truncate(text, 80)}"` });
-          return { noted: true, simulated: true, scope };
-        }
-        case 'mark_approved': {
-          if (!ctx.contactId) throw new Error('Nenhum contato vinculado');
-          const evidence = (ctx.triggerText ?? '').trim().toLowerCase();
-          const approved = /^(sim|pode|confirmo|confirmado|fechado|fechamos|aceito|quero fechar|vou fechar|pode fechar)/.test(evidence)
-            || /\b(fecha|fechamos|fechado|comprar|compra|quero comprar|vou comprar|aceito os termos|pode prosseguir|pode seguir)\b/.test(evidence);
-          if (!evidence || !approved) {
-            throw new Error('mark_approved exige evidência explícita do cliente fechando/comprando na mensagem atual; sem isso, use send_text_message para confirmar ou peça handoff');
-          }
-          actions.push({ tool: name, summary: 'Marcaria o contato como Cliente aprovado' });
-          return { approved: true, simulated: true, contactId: ctx.contactId };
-        }
-        case 'schedule_follow_up': {
-          const message = str('message');
-          const runAt = new Date(str('runAtISO'));
-          if (!message || Number.isNaN(runAt.getTime()) || runAt.getTime() <= Date.now()) {
-            throw new Error('runAtISO deve ser uma data futura');
-          }
-          const when = runAt.toISOString().slice(0, 16).replace('T', ' ');
-          actions.push({ tool: name, summary: `Agendaria retorno para ${when}: "${truncate(message, 80)}"` });
-          return { scheduled: true, simulated: true, followUpId: 'sim-followup', runAt: runAt.toISOString() };
-        }
-        case 'request_handoff': {
-          const reason = str('reason');
-          if (!reason) throw new Error('Argumentos da ferramenta inválidos');
-          handoffReason = reason.slice(0, 500);
-          actions.push({ tool: name, summary: `Pediu atendimento humano: ${handoffReason}` });
-          return { handoff: true, simulated: true };
-        }
-        default:
-          throw new Error('Ferramenta desconhecida');
-      }
+    // Mesmo contexto dinâmico da produção (contato de teste quando já criado).
+    const context = this.tools.dynamicContext(
+      input.owner.tenantId,
+      ctx.contactId,
+      ctx.connectionId,
+      ctx.chatId,
+      input.owner,
+    );
+    const systemPrompt = this.buildSystemPrompt(input.agent);
+    const messages = appendDynamicContext(
+      [{ role: 'system', content: systemPrompt }, ...this.buildSimulationMessages(input.messages)],
+      context,
+    );
+    await this.runAgentLoop(
+      ctx,
+      messages,
+      (name, rawArgs, seq) => this.tools.execute(ctx, name, rawArgs, seq),
+      () => true,
+      new AbortController().signal,
+      telemetry,
+    );
+    return {
+      replies: recorder.replies,
+      actions: recorder.actions,
+      handoffReason: recorder.handoffReason,
+      testContact: this.tools.testContactSummary(input.owner.tenantId, ctx.contactId, input.owner),
+      inspector: {
+        prompt: systemPrompt,
+        model: telemetry.steps[0]?.model ?? models[0] ?? '',
+        steps: telemetry.steps,
+        toolCalls: telemetry.toolCalls,
+      },
     };
-
-    const lines = input.messages.map((message) => {
-      const label = message.role === 'customer' ? 'cliente' : message.role === 'ai' ? 'IA' : 'humano';
-      return `[${label}] ${message.text.trim()}`;
-    });
-    const context = [
-      'Modo de teste (simulação): conversa fictícia com um cliente de teste, conduzida pelo operador para avaliar este agente.',
-      'As ferramentas não enviam WhatsApp nem gravam no CRM — retornam resultado simulado.',
-      'Comporte-se exatamente como atenderia um cliente real, usando apenas as instruções do agente e a base de conhecimento.',
-      'Contato ainda não cadastrado no CRM.',
-    ].join('\n');
-    const prompt = this.buildPrompt(input.agent, context, lines.join('\n') || '(sem histórico)');
-    await this.runAgentLoop(ctx, prompt, executeSimulated, () => true, new AbortController().signal);
-    return { replies, actions, handoffReason };
   }
 }
 

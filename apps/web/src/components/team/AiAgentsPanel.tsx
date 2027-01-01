@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { AiAgentDto } from '@avantcrm/contracts';
 import { apiRequest, errorMessage } from '../../lib/api';
 import { Icon } from '../Icon';
+import { Toast, type ToastNotice } from '../Toast';
 import { EmptyState } from '../Ui';
 import { AiAgentModal } from './AiAgentModal';
 
@@ -13,26 +14,34 @@ import { AiAgentModal } from './AiAgentModal';
 export function AiAgentsPanel({
   agents,
   canManage,
-  onRefresh,
+  onAgentSaved,
 }: {
   agents: AiAgentDto[];
   canManage: boolean;
-  onRefresh: () => void;
+  onAgentSaved: (agent: AiAgentDto) => void;
 }) {
   const [editing, setEditing] = useState<AiAgentDto | null>(null);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [toast, setToast] = useState<ToastNotice | null>(null);
   const [disablingId, setDisablingId] = useState<string | null>(null);
+
+  const notify = useCallback((message: string, tone: 'success' | 'error' = 'success') => {
+    setToast({ id: Date.now(), message, tone });
+  }, []);
+  const dismissToast = useCallback(() => setToast(null), []);
 
   async function handleDisable(agent: AiAgentDto) {
     if (!window.confirm(`Desabilitar o agente ${agent.name}? Ele para de responder.`)) return;
     setDisablingId(agent.id);
     setError(null);
     try {
-      await apiRequest<AiAgentDto>(`/api/ai/agents/${encodeURIComponent(agent.id)}`, { method: 'DELETE' });
-      onRefresh();
+      const updated = await apiRequest<AiAgentDto>(`/api/ai/agents/${encodeURIComponent(agent.id)}`, { method: 'DELETE' });
+      onAgentSaved(updated);
     } catch (reason) {
-      setError(errorMessage(reason));
+      const message = errorMessage(reason);
+      setError(message);
+      notify(message, 'error');
     } finally {
       setDisablingId(null);
     }
@@ -63,7 +72,7 @@ export function AiAgentsPanel({
               <div className="ai-agent-card-main">
                 <strong><Icon name="spark" size={14} aria-hidden="true" />{agent.name} <span className="badge-ai">IA</span></strong>
                 <p className="ai-agent-card-meta">
-                  {agent.model} · {agent.hasKnowledge ? `KB: ${agent.kbFileName ?? 'arquivo'}` : 'sem KB (recomendado)'} · {agent.enabled ? 'habilitado' : 'desabilitado'}
+                  {agent.model}{agent.fallbackModel ? ` (fallback: ${agent.fallbackModel})` : ''} · {agent.hasKnowledge ? `KB: ${agent.kbFileName ?? 'arquivo'}` : 'sem KB (recomendado)'} · {agent.enabled ? 'habilitado' : 'desabilitado'}
                   {agent.ownerName ? ` · Dono: ${agent.ownerName}` : ''}
                 </p>
               </div>
@@ -87,8 +96,24 @@ export function AiAgentsPanel({
           ))
         )}
       </section>
-      {creating && <AiAgentModal agent={null} triggerId="ai-new-agent-trigger" onClose={() => setCreating(false)} onSaved={() => onRefresh()} />}
-      {editing && <AiAgentModal agent={editing} onClose={() => setEditing(null)} onSaved={() => onRefresh()} />}
+      {creating && (
+        <AiAgentModal
+          agent={null}
+          triggerId="ai-new-agent-trigger"
+          onClose={() => setCreating(false)}
+          onSaved={onAgentSaved}
+          onNotify={notify}
+        />
+      )}
+      {editing && (
+        <AiAgentModal
+          agent={editing}
+          onClose={() => setEditing(null)}
+          onSaved={onAgentSaved}
+          onNotify={notify}
+        />
+      )}
+      <Toast notice={toast} onDismiss={dismissToast} />
     </div>
   );
 }

@@ -33,6 +33,7 @@ import type {
   UserDto,
 } from '@avantcrm/contracts';
 import { createCopilotCompletion, createOpenAiClient, type AiChatClient } from '../ai/ai-runner.service.js';
+import { AI_TEST_CONNECTION_INSTANCE } from '../ai/ai-test-connection.js';
 import {
   fetchPairingCode,
   fetchPairingQr,
@@ -297,6 +298,7 @@ export class CampaignsService {
 
   // Channel Connections
   async listConnections(actor: UserDto): Promise<ChannelConnectionDto[]> {
+    // A conexão sintética do chat de teste não é um canal de campanha/inbox.
     const rows = this.db
       .select()
       .from(channelConnections)
@@ -306,7 +308,8 @@ export class CampaignsService {
         isNull(channelConnections.deletedAt),
       ))
       .orderBy(desc(channelConnections.createdAt))
-      .all();
+      .all()
+      .filter((row) => row.instance !== AI_TEST_CONNECTION_INSTANCE);
 
     /* Uma conexão marcada localmente como `connected` pode ter sido
        deslogada remotamente no gate (logout remoto): confirma com o gate

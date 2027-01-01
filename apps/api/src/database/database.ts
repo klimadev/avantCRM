@@ -240,6 +240,22 @@ CREATE TABLE IF NOT EXISTS platform_invoices (
   paid_at TEXT
 );
 CREATE INDEX IF NOT EXISTS platform_invoices_tenant_idx ON platform_invoices(tenant_id);
+CREATE TABLE IF NOT EXISTS platform_ai_settings (
+  id TEXT PRIMARY KEY,
+  embedded_enabled INTEGER NOT NULL DEFAULT 1,
+  fallback_model TEXT,
+  models_by_plan TEXT NOT NULL DEFAULT '{}',
+  updated_at TEXT NOT NULL,
+  updated_by_id TEXT
+);
+CREATE TABLE IF NOT EXISTS platform_ai_provider_keys (
+  provider TEXT PRIMARY KEY,
+  api_key_encrypted TEXT,
+  api_key_hint TEXT,
+  base_url TEXT,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  updated_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS audit_logs (
   id TEXT PRIMARY KEY,
   tenant_id TEXT,
@@ -379,6 +395,7 @@ CREATE TABLE IF NOT EXISTS ai_agents (
   owner_id TEXT NOT NULL REFERENCES users(id),
   name TEXT NOT NULL,
   model TEXT NOT NULL,
+  fallback_model TEXT,
   instructions TEXT NOT NULL DEFAULT '',
   kb_text TEXT NOT NULL DEFAULT '',
   kb_file_name TEXT,
@@ -506,10 +523,11 @@ CREATE TABLE IF NOT EXISTS finance_entries (
 );
 CREATE INDEX IF NOT EXISTS finance_entries_tenant_kind_idx ON finance_entries(tenant_id, kind);
 CREATE INDEX IF NOT EXISTS finance_entries_tenant_date_idx ON finance_entries(tenant_id, date);
-PRAGMA user_version = 13;
+PRAGMA user_version = 14;
 `;
 
 const columnMigrations = [
+  ['ai_agents', 'fallback_model', "ALTER TABLE ai_agents ADD COLUMN fallback_model TEXT"],
   ['tenants', 'cnpj', "ALTER TABLE tenants ADD COLUMN cnpj TEXT"],
   ['tenants', 'owner_name', "ALTER TABLE tenants ADD COLUMN owner_name TEXT NOT NULL DEFAULT ''"],
   ['tenants', 'plan', "ALTER TABLE tenants ADD COLUMN plan TEXT NOT NULL DEFAULT 'Enterprise'"],

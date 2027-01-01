@@ -192,8 +192,7 @@
 /* Toque mínimo e foco visível no swatch do radio de cor. */
 .conexoes-color-option { min-height: 44px; }
 .conexoes-color-option input:focus-visible ~ .conexoes-color-swatch {
-  outline: 3px solid var(--focus-ring-color);
-  outline-offset: 2px;
+  box-shadow: inset 0 0 0 2px var(--bg-surface), inset 0 0 0 4px var(--orange-600);
 }
 
 /* Texto <12px sobre superfícies claras usa --ink-700 nas telas de Conexões. */

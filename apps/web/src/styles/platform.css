@@ -145,12 +145,52 @@
 .onboarding-footer { display: flex; align-items: center; gap: 6px; color: var(--ink-500); font-size: 9px; }
 .onboarding-footer svg { color: var(--success); }
 
+.ai-gov-updated { margin-top: 4px; color: var(--ink-400) !important; font-size: 9px !important; }
+.ai-gov-mode { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.ai-gov-mode-option { display: flex; align-items: flex-start; gap: 9px; padding: 11px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-surface); cursor: pointer; transition: border-color 150ms var(--ease-snappy), background 150ms var(--ease-snappy); }
+.ai-gov-mode-option:hover { border-color: var(--border-strong); }
+.ai-gov-mode-option.is-selected { border-color: var(--orange-500); background: var(--orange-100); }
+.ai-gov-mode-option input { margin-top: 2px; accent-color: var(--orange-500); }
+.ai-gov-mode-option > span { display: grid; gap: 3px; min-width: 0; }
+.ai-gov-mode-option strong { color: var(--ink-950); font-size: 11px; }
+.ai-gov-mode-option small { color: var(--ink-500); font-size: 10px; line-height: 1.45; }
+.ai-gov-fallback { margin-top: 14px; max-width: 520px; }
+.ai-gov-plans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.ai-gov-plan { display: grid; gap: 10px; align-content: start; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-surface); min-width: 0; }
+.ai-gov-plan-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.ai-gov-plan-header > div:first-child { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ai-gov-plan-header h3 { margin: 0; color: var(--ink-950); font-size: 12px; font-weight: 750; }
+.ai-gov-plan-actions { display: flex; align-items: center; gap: 4px; }
+.ai-gov-plan-actions .button-quiet { font-size: 10px; padding: 2px 4px; }
+.ai-gov-model-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+.ai-gov-model-option { display: flex; align-items: flex-start; gap: 7px; cursor: pointer; }
+.ai-gov-model-option input { margin-top: 2px; accent-color: var(--orange-500); }
+.ai-gov-model-info { display: grid; gap: 1px; min-width: 0; }
+.ai-gov-model-info strong { color: var(--ink-950); font-size: 10.5px; font-weight: 650; }
+.ai-gov-model-info small { color: var(--ink-500); font-size: 9px; line-height: 1.4; }
+.ai-gov-actions { display: flex; justify-content: flex-end; margin-top: 14px; }
+.ai-gov-providers { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 12px; }
+.ai-gov-provider { display: grid; gap: 10px; align-content: start; padding: 13px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-surface); min-width: 0; }
+.ai-gov-provider-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.ai-gov-provider-head > div { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.ai-gov-provider-head strong { color: var(--ink-950); font-size: 12px; font-weight: 750; }
+.ai-gov-key-hint { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-500); font-size: 9.5px; font-weight: 650; white-space: nowrap; }
+.ai-gov-key-hint.has-key { color: var(--success); }
+.ai-gov-provider-toggle { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; }
+.ai-gov-provider-toggle input { margin-top: 2px; accent-color: var(--orange-500); }
+.ai-gov-provider-toggle > span { display: grid; gap: 1px; min-width: 0; }
+.ai-gov-provider-toggle strong { color: var(--ink-950); font-size: 10.5px; }
+.ai-gov-provider-toggle small { color: var(--ink-500); font-size: 9.5px; line-height: 1.4; }
+.ai-gov-provider-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.ai-gov-provider .platform-muted { margin: 0; font-size: 9.5px; }
+
 @media (max-width: 1100px) {
   .platform-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .platform-kpi:nth-child(2) { border-right: 0; }
   .platform-kpi:nth-child(-n + 2) { border-bottom: 1px solid var(--border); }
   .platform-finance-grid { grid-template-columns: 1fr; }
   .platform-composition { justify-content: flex-start; }
+  .ai-gov-plans { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 700px) {
@@ -158,6 +198,9 @@
   .platform-tabs button { flex: 1 1 auto; }
   .platform-card { padding: 15px; border-radius: 13px; }
   .platform-toolbar { align-items: flex-start; }
+  .ai-gov-mode { grid-template-columns: 1fr; }
+  .ai-gov-providers { grid-template-columns: 1fr; }
+  .ai-gov-actions .button { width: 100%; }
   .impersonation-banner { flex-wrap: wrap; }
   .impersonation-banner .button { width: 100%; }
   .platform-copy-field { flex-direction: column; }

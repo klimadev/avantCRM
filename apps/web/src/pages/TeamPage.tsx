@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type {
+  AiAgentDto,
   CreateInviteInput,
   CreateRoleInput,
   CreateTeamInput,
@@ -44,6 +45,18 @@ export function TeamPage() {
   const canManage = user?.role.permissions.includes('equipe.manage') ?? false;
   const canManageRoles = user?.role.permissions.includes('tenant.roles') ?? false;
   const canManageSuperAdmin = user?.isSuperAdmin ?? false;
+
+  function handleAgentSaved(agent: AiAgentDto) {
+    setData((current) => {
+      if (!current) return current;
+      const agents = current.agents ?? [];
+      const exists = agents.some((item) => item.id === agent.id);
+      return {
+        ...current,
+        agents: exists ? agents.map((item) => (item.id === agent.id ? agent : item)) : [...agents, agent],
+      };
+    });
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -192,7 +205,13 @@ export function TeamPage() {
         {activeTab === 'invites' && <InvitesPanel invites={invites} canManage={canManage} onCreate={() => setInviteModalOpen(true)} onRevoke={revokeInvite} />}
       </section>
       <section id="team-panel-ai" className="team-tabpanel" role="tabpanel" aria-labelledby="team-tab-ai" hidden={activeTab !== 'ai'}>
-        {activeTab === 'ai' && <AiAgentsPanel agents={data.agents ?? []} canManage={user?.role.permissions.includes('ia.manage') ?? false} onRefresh={reload} />}
+        {activeTab === 'ai' && (
+          <AiAgentsPanel
+            agents={data.agents ?? []}
+            canManage={user?.role.permissions.includes('ia.manage') ?? false}
+            onAgentSaved={handleAgentSaved}
+          />
+        )}
       </section>
       {teamModalOpen && <CreateTeamModal members={data.members} onClose={closeTeamModal} onSubmit={createTeam} />}
 

@@ -88,6 +88,18 @@ describe('UnifiedConversationList IA', () => {
     expect(linha.getAttribute('aria-label')).toContain('2 não lidas');
   });
 
+  it('mostra badge TESTE e nome acessível para conversa de teste da IA', () => {
+    renderList([chat({ displayName: 'Maria Teste', isTest: true, testAgentId: 'aia-1' })]);
+    expect(screen.getByText('TESTE')).toBeTruthy();
+    const linha = screen.getByRole('button', { name: /Maria Teste/ });
+    expect(linha.getAttribute('aria-label')).toContain('contato de teste da IA');
+  });
+
+  it('mostra badge TESTE quando o contato vinculado é de teste (mesmo sem isTest na conversa)', () => {
+    renderList([chat({ displayName: 'Maria Teste', contact: { id: 'c-test', name: 'Maria Teste', isTest: true } })]);
+    expect(screen.getByText('TESTE')).toBeTruthy();
+  });
+
   it('marca conversa como favorita ao clicar no botão de favorito', () => {
     renderList([chat(), chat({ chatId: '5511888888888@s.whatsapp.net', displayName: 'Outro cliente' })]);
     const btn = screen.getAllByRole('button', { name: 'Favoritar conversa' })[0]!;

@@ -207,7 +207,7 @@ export class AiController {
     return this.copilot.copilot(actor, connectionId, decodeURIComponent(chatId), input);
   }
 
-  /** Teste da IA no inbox: conversa fictícia, sem WhatsApp/CRM — ver AiSimulationService. */
+  /** Teste da IA no inbox: conversa de teste com efeitos reais no contato de teste, sem WhatsApp — ver AiSimulationService. */
   @Post('ai/simulate')
   @RequirePermission('ia.use')
   @UseGuards(OriginGuard)

@@ -10,6 +10,7 @@ import {
 import { InboxService } from '../inbox/inbox.service.js';
 import { AiAgentsService } from './ai-agents.service.js';
 import { BaileygateWebhookService } from './baileygate-webhook.service.js';
+import { isTestConnectionRow } from './ai-test-connection.js';
 
 type ConnectionRow = typeof channelConnections.$inferSelect;
 type FollowUpRow = typeof followUps.$inferSelect;
@@ -94,6 +95,15 @@ export class AiWorker implements OnModuleInit, OnModuleDestroy {
     if (!conn) {
       this.db.update(followUps)
         .set({ status: 'failed', attempts: followUp.attempts + 1, cancelledReason: 'conexão não encontrada' })
+        .where(onlyIfSending)
+        .run();
+      return;
+    }
+    // Follow-up de teste: o retorno é real no CRM (agenda/contato), mas nunca
+    // sai ao WhatsApp — a conexão sintética não tem gate. Marca como entregue.
+    if (isTestConnectionRow(conn)) {
+      this.db.update(followUps)
+        .set({ status: 'sent', sentAt: new Date().toISOString(), attempts: followUp.attempts + 1, cancelledReason: 'contato de teste — retorno não enviado ao WhatsApp' })
         .where(onlyIfSending)
         .run();
       return;

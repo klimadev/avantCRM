@@ -113,6 +113,7 @@ const ChatPreview = memo(
     const unread = isLastFromMe ? 0 : (chat.unreadCount && chat.unreadCount > 0 ? chat.unreadCount : 0);
     const accessibleName = [
       chat.displayName,
+      (chat.isTest || chat.contact?.isTest) ? 'contato de teste da IA' : null,
       truncatePreview(previewText),
       unread > 0 ? (unread === 1 ? '1 não lida' : `${unread} não lidas`) : null,
     ]
@@ -140,7 +141,7 @@ const ChatPreview = memo(
         </div>
         <div className="inbox-chat-body">
 
-          <div className="inbox-chat-name">{chat.displayName}</div>
+          <div className="inbox-chat-name">{chat.displayName}{(chat.isTest || chat.contact?.isTest) && <span className="inbox-chat-test-badge" title="Contato de teste — criado pelo Criar contato de teste, não é um lead real">TESTE</span>}</div>
           <div className="inbox-chat-meta">
             {showChannelPhone && <span className="inbox-chat-phone">{formatPhone(chipPhone)}</span>}
 
@@ -195,7 +196,10 @@ const ChatPreview = memo(
       a.instancePhone !== b.instancePhone ||
       a.avatarUrl !== b.avatarUrl ||
       a.resolvedPhone !== b.resolvedPhone ||
-      a.whatsappName !== b.whatsappName
+      a.whatsappName !== b.whatsappName ||
+      a.isTest !== b.isTest ||
+      a.testAgentId !== b.testAgentId ||
+      a.contact?.isTest !== b.contact?.isTest
     ) return false;
     const la = a.lastMessage;
     const lb = b.lastMessage;

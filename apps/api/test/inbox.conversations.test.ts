@@ -5,8 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { toUserDto } from '../src/auth/user-dto.js';
 import { encryptApiKey } from '../src/common/crypto.js';
 import { createDatabase, type AppDatabase } from '../src/database/database.js';
-import { channelConnections, contacts, roles, users } from '../src/database/schema.js';
+import { aiChatState, channelConnections, contacts, roles, users } from '../src/database/schema.js';
 import { seedDatabase } from '../src/database/seed.js';
+import { CampaignsService } from '../src/crm/campaigns.service.js';
 import { InboxService } from '../src/inbox/inbox.service.js';
 
 function chat(chatId: string, timestamp: number) {
@@ -212,5 +213,53 @@ describe('InboxService unified conversations', () => {
     expect(m2.messages[0]?.chatId).toBe('5511999999999@s.whatsapp.net');
     // Cada conexão consultou apenas sua própria instância.
     expect(fetchMock.mock.calls.some(([input]) => String(input).includes('/v1/instances/one/') && String(input).includes('/v1/instances/two/'))).toBe(false);
+  });
+
+  it('conversa de teste da IA aparece na lista unificada (isTest) e some no filtro por outro canal', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('/sync')) return new Response(JSON.stringify({ sync: { state: 'synced', progress: 100 } }), { status: 200 });
+      if (url.includes('/groups')) return new Response(JSON.stringify({ groups: [] }), { status: 200 });
+      return new Response(JSON.stringify({ chats: [], pagination: { limit: 30, offset: 0, total: 0 } }), { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    db.insert(contacts).values({
+      id: 'test-c1', tenantId: owner.tenantId, ownerId: owner.id, name: 'Maria Teste',
+      roleTitle: 'Cliente de teste', email: '', phone: '550000123456', type: 'Lead', origin: 'Teste',
+    }).run();
+    db.insert(channelConnections).values({
+      id: 'conn-test', tenantId: owner.tenantId, ownerId: owner.id, name: 'Teste de IA', instance: 'ai-test',
+      provider: 'baileygate', baseUrl: '', apiKeyEncrypted: null, phone: null, color: '#7C3AED', status: 'disconnected', createdAt: '2025-01-03',
+    }).run();
+    db.insert(aiChatState).values({
+      id: 'acs-test', tenantId: owner.tenantId, connectionId: 'conn-test', chatId: '550000123456@s.whatsapp.net',
+      contactId: 'test-c1', agentId: null, mode: 'ai', handoffReason: null,
+      lastSeenProviderMsgId: null, lastIncomingAt: null,
+      createdAt: '2025-01-03T00:00:00.000Z', updatedAt: '2025-01-03T00:00:00.000Z',
+    }).run();
+
+    const result = await service.listAllConversations(owner, { limit: 30, offset: 0 });
+    expect(result.pagination.total).toBe(1);
+    expect(result.conversations).toHaveLength(1);
+    expect(result.conversations[0]).toMatchObject({
+      chatId: '550000123456@s.whatsapp.net',
+      connectionId: 'conn-test',
+      displayName: 'Maria Teste',
+      contact: { id: 'test-c1', name: 'Maria Teste', isTest: true },
+      isTest: true,
+      testAgentId: null,
+    });
+    expect(result.conversations[0]?.lastMessage.id).toBe('ai-test:acs-test');
+
+    // Filtro por canal real esconde a conversa de teste (isolamento por conexão).
+    const filtered = await service.listAllConversations(owner, { limit: 30, offset: 0, connectionId: 'conn-1' });
+    expect(filtered.conversations.some((c) => c.isTest)).toBe(false);
+
+    // A conexão sintética não aparece nas listas de canais (inbox nem conexões/campanhas).
+    expect(service.listConnections(owner).map((c) => c.id)).not.toContain('conn-test');
+    expect(service.listConnections(owner).map((c) => c.id)).toEqual(expect.arrayContaining(['conn-1', 'conn-2']));
+    const campaignConns = await new CampaignsService(db).listConnections(owner);
+    expect(campaignConns.map((c) => c.id)).not.toContain('conn-test');
   });
 });

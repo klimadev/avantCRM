@@ -6,6 +6,7 @@ import { CrmModule } from '../crm/crm.module.js';
 import { InboxModule } from '../inbox/inbox.module.js';
 import { TasksModule } from '../tasks/tasks.module.js';
 import { AiAgentsService } from './ai-agents.service.js';
+import { AiGovernanceService } from './ai-governance.service.js';
 import { AiCopilotService } from './ai-copilot.service.js';
 import { AiChatsService } from './ai-chats.service.js';
 import { AiController } from './ai.controller.js';
@@ -19,6 +20,7 @@ import { BaileygateWebhookService } from './baileygate-webhook.service.js';
   imports: [AuthModule, DatabaseModule, CrmModule, InboxModule, TasksModule, CommonModule],
   providers: [
     AiAgentsService,
+    AiGovernanceService,
     AiChatsService,
     AiCopilotService,
     AiRunnerService,
@@ -28,6 +30,6 @@ import { BaileygateWebhookService } from './baileygate-webhook.service.js';
     BaileygateWebhookService,
   ],
   controllers: [AiController],
-  exports: [AiAgentsService, AiRunnerService],
+  exports: [AiAgentsService, AiGovernanceService, AiRunnerService],
 })
 export class AiModule {}

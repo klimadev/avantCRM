@@ -30,6 +30,7 @@ export function toContactDto(
     phone: contact.phone,
     type: contact.type,
     origin: contact.origin?.trim() ? contact.origin : 'Direto',
+    ...(contact.origin === 'Teste' ? { isTest: true } : {}),
     ownerId: contact.ownerId,
     ownerName: ownerName?.trim() ? ownerName.trim() : null,
     documentType: contact.documentType,

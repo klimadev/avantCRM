@@ -54,10 +54,11 @@ export function InboxContactPanel({ chat, connection, recentMedia, onZoomMedia, 
 
       <div className="inbox-contact-identity">
         <InboxAvatar name={chat.displayName} avatarUrl={chat.avatarUrl} size="lg" />
-        <h3 className="inbox-contact-name">{chat.displayName}</h3>
+        <h3 className="inbox-contact-name">{chat.displayName}{(chat.isTest || chat.contact?.isTest) && <span className="inbox-chat-test-badge" title="Contato de teste — criado pelo Criar contato de teste, não é um lead real">TESTE</span>}</h3>
         <p className="inbox-contact-sub">
           {chat.contact ? 'Contato do CRM' : 'WhatsApp'}
           {chat.isGroup ? ' · Grupo' : ''}
+          {(chat.isTest || chat.contact?.isTest) ? ' · de teste' : ''}
         </p>
         {connection && (
           <p className="inbox-contact-channel">
@@ -104,8 +105,8 @@ export function InboxContactPanel({ chat, connection, recentMedia, onZoomMedia, 
             <Icon name="contacts" size={14} />
             <strong>No CRM</strong>
           </div>
-          <p className="inbox-contact-crm-name">{chat.contact.name}</p>
-          <Link to="/contacts" className="button button-secondary button-compact">
+          <p className="inbox-contact-crm-name">{chat.contact.name}{chat.contact.isTest && ' · de teste'}</p>
+          <Link to={`/contacts?contato=${encodeURIComponent(chat.contact.id)}`} className="button button-secondary button-compact">
             Abrir contatos
           </Link>
         </div>

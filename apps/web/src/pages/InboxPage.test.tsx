@@ -318,7 +318,7 @@ describe('InboxPage omnichannel delivery', () => {
 
   it('lists the shadow-owned agent for its human owner (ownerId, not userId)', async () => {
     const shadowAgent: AiAgentDto = {
-      id: 'aia-shadow', userId: 'user-shadow', name: 'Agente Sombra', model: 'gemini/gemini-3.5-flash-lite',
+      id: 'aia-shadow', userId: 'user-shadow', name: 'Agente Sombra', model: 'gemini/gemini-3.5-flash-lite', fallbackModel: null,
       instructions: '', kbFileName: null, hasKnowledge: false, enabled: true, maxDealValueCents: 0,
       ownerId: user.id, createdAt: '2025-01-01', updatedAt: '2025-01-01',
     };
@@ -346,7 +346,7 @@ describe('InboxPage omnichannel delivery', () => {
 
   it('select único: escolher agente chama PATCH ai com ele; Modo humano chama PATCH human', async () => {
     const agentA: AiAgentDto = {
-      id: 'aia-a', userId: user.id, name: 'Agente A', model: 'm', instructions: '', kbFileName: null,
+      id: 'aia-a', userId: user.id, name: 'Agente A', model: 'm', fallbackModel: null, instructions: '', kbFileName: null,
       hasKnowledge: true, enabled: true, maxDealValueCents: 0, ownerId: user.id,
       createdAt: '2025-01-01', updatedAt: '2025-01-01',
     };
@@ -390,11 +390,12 @@ describe('InboxPage omnichannel delivery', () => {
 
   it('chat de teste: entra pelo botão, conversa como cliente e recebe a IA no chat sem enviar ao WhatsApp', async () => {
     const agent: AiAgentDto = {
-      id: 'aia-test', userId: 'user-shadow', name: 'Agente Teste', model: 'm', instructions: '', kbFileName: null,
+      id: 'aia-test', userId: 'user-shadow', name: 'Agente Teste', model: 'm', fallbackModel: null, instructions: '', kbFileName: null,
       hasKnowledge: true, enabled: true, maxDealValueCents: 0, ownerId: user.id,
       createdAt: '2025-01-01', updatedAt: '2025-01-01',
     };
     let sendCalls = 0;
+    window.localStorage.clear();
     apiRequestMock.mockImplementation(async (path: string, options?: { method?: string; body?: unknown }) => {
       if (path === '/api/ai/agents') return [agent];
       if (path === '/api/ai/simulate') {
@@ -404,8 +405,23 @@ describe('InboxPage omnichannel delivery', () => {
         return {
           agentId: 'aia-test', agentName: 'Agente Teste',
           replies: ['Claro! Pode me contar o que você procura?'],
-          actions: [{ tool: 'create_contact', summary: 'Criaria o contato "Cliente de teste" (Lead)' }],
+          actions: [{ tool: 'create_contact', summary: 'Contato "Cliente de teste" criado (Lead de teste)' }],
           handoffReason: null,
+          testContact: { id: 'contact-test-1', name: 'Cliente de teste', type: 'Lead', phone: '550000123456' },
+          inspector: {
+            prompt: 'SYSTEM: teste',
+            model: 'm',
+            steps: [{
+              step: 0, attempt: 0, model: 'm', latencyMs: 12, outcome: 'ok',
+              finishReason: 'stop', promptTokens: 100, completionTokens: 20, totalTokens: 120,
+              toolCallCount: 1, error: null,
+            }],
+            toolCalls: [{
+              step: 0, id: 'call_1', tool: 'create_contact',
+              arguments: { name: 'Cliente de teste' },
+              result: { ok: true }, error: null,
+            }],
+          },
         };
       }
       if (path === '/api/conexoes') return connections;
@@ -417,14 +433,15 @@ describe('InboxPage omnichannel delivery', () => {
       throw new Error(`Unexpected request: ${options?.method ?? 'GET'} ${path}`);
     });
     render(<MemoryRouter><InboxPage /></MemoryRouter>);
-    fireEvent.click(await screen.findByRole('button', { name: /Testar IA/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Criar contato de teste/ }));
     const textarea = await screen.findByLabelText('Mensagem de teste (como cliente)');
-    expect(screen.getByText('Chat de teste')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Agente Teste' })).toBeTruthy();
     fireEvent.change(textarea, { target: { value: 'Quero um orçamento' } });
     fireEvent.click(screen.getByRole('button', { name: 'Enviar mensagem de teste' }));
     expect(await screen.findByText('Quero um orçamento')).toBeTruthy();
     expect(await screen.findByText('Claro! Pode me contar o que você procura?')).toBeTruthy();
-    expect(await screen.findByText(/Na conversa real: Criaria o contato/)).toBeTruthy();
+    expect(await screen.findByText(/Contato "Cliente de teste" criado/)).toBeTruthy();
+    expect(await screen.findByRole('link', { name: 'ver em Contatos' })).toBeTruthy();
     expect(sendCalls).toBe(0);
     // Sair do teste volta à thread real.
     fireEvent.click(screen.getByRole('button', { name: 'Sair do teste' }));

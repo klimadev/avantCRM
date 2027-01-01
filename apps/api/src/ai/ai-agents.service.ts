@@ -32,6 +32,7 @@ export function toAiAgentDto(row: AiAgentRow, ownerName?: string | null): AiAgen
     userId: row.userId,
     name: row.name,
     model: row.model,
+    fallbackModel: row.fallbackModel ?? null,
     instructions: row.instructions,
     kbFileName: row.kbFileName,
     hasKnowledge: row.kbText.trim().length > 0,
@@ -112,6 +113,7 @@ export class AiAgentsService {
         ownerId: actor.id,
         name: input.name,
         model,
+        fallbackModel: input.fallbackModel?.trim() || null,
         instructions: input.instructions ?? '',
         kbText: '',
         kbFileName: null,
@@ -132,6 +134,7 @@ export class AiAgentsService {
     const patch: Partial<AiAgentRow> = { updatedAt: now };
     if (input.name !== undefined) patch.name = input.name;
     if (input.model !== undefined) patch.model = input.model;
+    if (input.fallbackModel !== undefined) patch.fallbackModel = input.fallbackModel?.trim() || null;
     if (input.instructions !== undefined) patch.instructions = input.instructions;
     if (input.enabled !== undefined) patch.enabled = input.enabled;
     if (input.maxDealValueCents !== undefined) patch.maxDealValueCents = input.maxDealValueCents;

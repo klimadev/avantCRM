@@ -114,7 +114,7 @@ export type DealChannel = (typeof dealChannels)[number];
 /** Origem comercial do contato (coluna `contacts.origin`). O protótipo Noite
  *  expõe Origem no detalhe, no expandido e no filtro; `Direto` é o default
  *  histórico dos deals e o fallback quando nada foi informado. */
-export const contactOrigins = ['Direto', 'Indicação', 'Orgânico', 'Outbound', 'Parceiro', 'Evento', 'Site', 'Prospecção', 'Marketplace'] as const;
+export const contactOrigins = ['Direto', 'Indicação', 'Orgânico', 'Outbound', 'Parceiro', 'Evento', 'Site', 'Prospecção', 'Marketplace', 'Teste'] as const;
 export type ContactOrigin = (typeof contactOrigins)[number];
 /** Canal do último toque real (derivado de `contact_touches`, nunca mock). */
 export const touchChannels = ['WhatsApp', 'Ligação', 'E-mail', 'Nota', 'Tarefa'] as const;
@@ -252,6 +252,8 @@ export interface ContactDto {
   type: 'Lead' | 'Cliente';
   /** Origem comercial (`contacts.origin`); 'Direto' quando nunca informada. */
   origin: ContactOrigin | string;
+  /** Contato criado pelo chat de teste da IA (origem 'Teste'): nunca confundir com lead real. */
+  isTest?: boolean;
   ownerId: string;
   ownerName: string | null;
   documentType: DocumentType | null;
@@ -744,6 +746,40 @@ export interface PlatformAuditPageDto {
   total: number;
   page: number;
   pageSize: number;
+}
+
+// Governança de IA no Console SaaS (superadmin).
+// Os planos da governança SÃO os planos reais do produto (`plans` acima:
+// Starter/Enterprise) — nenhuma lista paralela Free/Pro/Enterprise.
+export const aiPlanTiers = plans;
+export type AiPlanTier = Plan;
+
+export const aiGovernanceProviders = [
+  { id: 'gemini', label: 'Google Gemini' },
+  { id: 'openai', label: 'OpenAI' },
+  { id: 'groq', label: 'Groq' },
+  { id: 'anthropic', label: 'Anthropic' },
+  { id: 'openrouter', label: 'OpenRouter' },
+  { id: 'cinf', label: 'Cinf (OmniRoute)' },
+] as const;
+export type AiGovernanceProviderId = (typeof aiGovernanceProviders)[number]['id'];
+
+export interface PlatformAiProviderDto {
+  provider: AiGovernanceProviderId;
+  label: string;
+  enabled: boolean;
+  baseUrl: string | null;
+  hasKey: boolean;
+  keyHint: string | null;
+  updatedAt: string | null;
+}
+
+export interface PlatformAiGovernanceDto {
+  embeddedEnabled: boolean;
+  fallbackModel: string | null;
+  modelsByPlan: Record<AiPlanTier, string[]>;
+  providers: PlatformAiProviderDto[];
+  updatedAt: string | null;
 }
 
 export interface NotificationDto {
@@ -1652,6 +1688,23 @@ export const updatePlatformTenantSchema = z.object({
 });
 export const toggleSuperAdminSchema = z.object({ isSuperAdmin: z.boolean() });
 
+export const aiGovernanceProviderSchema = z.enum(
+  aiGovernanceProviders.map((provider) => provider.id) as [AiGovernanceProviderId, ...AiGovernanceProviderId[]],
+);
+const aiModelIdSchema = z.string().trim().min(1, 'Informe o modelo.').max(120);
+
+export const updatePlatformAiGovernanceSchema = z.object({
+  embeddedEnabled: z.boolean().optional(),
+  fallbackModel: aiModelIdSchema.nullable().optional(),
+  modelsByPlan: z.record(z.enum(plans), z.array(aiModelIdSchema).max(100)).optional(),
+}).refine((data) => Object.keys(data).length > 0, { message: 'Informe ao menos um campo para atualizar' });
+
+export const updatePlatformAiProviderSchema = z.object({
+  apiKey: z.string().trim().min(1, 'Informe a chave.').max(500).nullable().optional(),
+  baseUrl: z.string().trim().url('Informe uma URL válida.').max(500).nullable().optional(),
+  enabled: z.boolean().optional(),
+}).refine((data) => Object.keys(data).length > 0, { message: 'Informe ao menos um campo para atualizar' });
+
 export const impersonateSchema = z.object({ tenantId: z.string().min(1) });
 export const readNotificationsSchema = z.object({ ids: z.array(z.string().min(1)).max(200).default([]) });
 export const commandSearchSchema = z.object({ query: z.string().trim().min(1).max(120) });
@@ -1683,6 +1736,8 @@ export type CreateStageInput = z.infer<typeof createStageSchema>;
 export type UpdateStageInput = z.infer<typeof updateStageSchema>;
 export type UpdatePlatformTenantInput = z.infer<typeof updatePlatformTenantSchema>;
 export type ToggleSuperAdminInput = z.infer<typeof toggleSuperAdminSchema>;
+export type UpdatePlatformAiGovernanceInput = z.infer<typeof updatePlatformAiGovernanceSchema>;
+export type UpdatePlatformAiProviderInput = z.infer<typeof updatePlatformAiProviderSchema>;
 // Inbox (WhatsApp via Baileygate)
 export type InboxMessageType = 'text' | 'media' | 'poll' | 'reaction' | 'contact' | 'system' | 'unknown';
 export type InboxMediaKind = 'image' | 'video' | 'audio' | 'sticker' | 'document';
@@ -1718,6 +1773,8 @@ export interface InboxMessageDto {
 export interface InboxContactMatchDto {
   id: string;
   name: string;
+  /** Contato de teste da IA (origem 'Teste'). */
+  isTest?: boolean;
 }
 
 export interface InboxSyncStateDto {
@@ -1781,6 +1838,10 @@ export interface UnifiedConversationDto {
   avatarUrl?: string;
   whatsappName?: string;
   unreadCount?: number;
+  /** Conversa sintética do chat de teste da IA (conexão `ai-test`): sem WhatsApp real; clicar reabre o teste. */
+  isTest?: boolean;
+  /** Agente do teste dono desta conversa (quando `isTest`). */
+  testAgentId?: string | null;
 }
 
 export interface UnifiedConversationsPageDto {
@@ -1820,11 +1881,43 @@ export type AiChatMode = (typeof aiChatModes)[number];
 export const followUpStatuses = ['pending', 'sending', 'sent', 'cancelled', 'failed'] as const;
 export type FollowUpStatus = (typeof followUpStatuses)[number];
 
+export const aiModelCapabilities = ['text', 'vision', 'audio'] as const;
+export type AiModelCapability = (typeof aiModelCapabilities)[number];
+
+export const aiModelCapabilityLabels: Record<AiModelCapability, string> = {
+  text: 'Texto',
+  vision: 'Visão/Imagem',
+  audio: 'Áudio',
+};
+
+export interface AiModelCatalogEntry {
+  id: string;
+  label: string;
+  provider: AiGovernanceProviderId;
+  capabilities: AiModelCapability[];
+}
+
+/**
+ * Catálogo único de modelos exibido no seletor de agentes e na governança SaaS.
+ * Contém apenas o modelo realmente suportado/configurado no ambiente
+ * (`AI_MODEL=gemini/gemini-3.5-flash-lite`): nada de modelos fictícios de
+ * provedores não configurados. Liberado globalmente para todos os planos.
+ */
+export const aiModelCatalog: readonly AiModelCatalogEntry[] = [
+  { id: 'gemini/gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash Lite', provider: 'gemini', capabilities: ['text', 'vision', 'audio'] },
+];
+
+export function aiModelCapabilitiesFor(modelId: string): AiModelCapability[] {
+  return aiModelCatalog.find((model) => model.id === modelId)?.capabilities ?? ['text'];
+}
+
 export interface AiAgentDto {
   id: string;
   userId: string;
   name: string;
   model: string;
+  /** Modelo alternativo quando o primário falha/esgota tentativas (opcional). */
+  fallbackModel: string | null;
   instructions: string;
   kbFileName: string | null;
   hasKnowledge: boolean;
@@ -1899,6 +1992,7 @@ export const createAiAgentSchema = z.object({
   name: aiAgentNameSchema,
   /** Opcional: sem modelo explícito o servidor usa AI_MODEL (configuração de ambiente). */
   model: aiAgentModelSchema.optional(),
+  fallbackModel: aiAgentModelSchema.nullable().optional(),
   instructions: aiAgentInstructionsSchema.optional(),
   maxDealValueCents: aiAgentMaxDealValueSchema.optional(),
 });
@@ -1906,6 +2000,7 @@ export const createAiAgentSchema = z.object({
 export const updateAiAgentSchema = z.object({
   name: aiAgentNameSchema.optional(),
   model: aiAgentModelSchema.optional(),
+  fallbackModel: aiAgentModelSchema.nullable().optional(),
   instructions: aiAgentInstructionsSchema.optional(),
   maxDealValueCents: aiAgentMaxDealValueSchema.optional(),
   enabled: z.boolean().optional(),
@@ -1919,13 +2014,36 @@ export const setConnectionAiAgentSchema = z.object({
 export const aiSimulationRoles = ['customer', 'ai', 'human'] as const;
 export type AiSimulationRole = (typeof aiSimulationRoles)[number];
 
+export const aiSimulationAttachmentKinds = ['image', 'audio'] as const;
+export type AiSimulationAttachmentKind = (typeof aiSimulationAttachmentKinds)[number];
+
+/**
+ * Anexo da simulação: metadados + `data` (dataURL/base64 com os bytes) para a
+ * requisição multimodal chegar ao modelo — sem os bytes a IA só vê um rótulo
+ * "[imagem]" e tende a pedir handoff por "falta de contexto".
+ */
+export const aiSimulationAttachmentSchema = z.object({
+  kind: z.enum(aiSimulationAttachmentKinds),
+  mime: z.string().trim().min(1).max(120),
+  name: z.string().trim().min(1).max(160).optional(),
+  size: z.number().int().nonnegative().max(25 * 1024 * 1024).optional(),
+  data: z.string().max(12_000_000).optional(),
+});
+export type AiSimulationAttachmentInput = z.infer<typeof aiSimulationAttachmentSchema>;
+
 export const aiSimulationMessageSchema = z.object({
   role: z.enum(aiSimulationRoles),
-  text: z.string().trim().min(1, 'Mensagem vazia').max(4096),
+  text: z.string().trim().max(4096).default(''),
+  attachment: aiSimulationAttachmentSchema.optional(),
+}).refine((data) => data.text.length > 0 || Boolean(data.attachment), {
+  message: 'Mensagem vazia',
+  path: ['text'],
 });
 
 export const aiSimulationSchema = z.object({
   agentId: z.string().min(1, 'Informe o agente de IA.'),
+  /** Contato de teste (origem 'Teste') criado em turno anterior; validado no servidor (tenant + escopo + origem). */
+  testContactId: z.string().min(1).optional(),
   messages: z.array(aiSimulationMessageSchema).min(1, 'Informe ao menos uma mensagem.').max(40),
 }).refine((data) => data.messages[data.messages.length - 1]?.role === 'customer', {
   message: 'A última mensagem deve ser do cliente de teste.',
@@ -1933,20 +2051,97 @@ export const aiSimulationSchema = z.object({
 });
 export type AiSimulationInput = z.infer<typeof aiSimulationSchema>;
 
-/** Ação que a IA tentou executar na simulação (não executada de verdade). */
+/** Ação executada sobre o contato/conversa de teste (efeito real no CRM, sem WhatsApp). */
 export interface AiSimulationActionDto {
   tool: string;
   summary: string;
 }
 
+export const aiLlmOutcomes = ['ok', 'empty', 'length', 'provider_error', 'timeout', 'no_tools', 'no_choice'] as const;
+export type AiLlmOutcome = (typeof aiLlmOutcomes)[number];
+
+export interface AiSimulationStepDto {
+  step: number;
+  attempt: number;
+  model: string;
+  outcome: AiLlmOutcome;
+  finishReason: string | null;
+  promptTokens: number | null;
+  completionTokens: number | null;
+  totalTokens: number | null;
+  latencyMs: number;
+  toolCallCount: number;
+  error: string | null;
+}
+
+export interface AiSimulationToolCallDto {
+  step: number;
+  id: string;
+  tool: string;
+  arguments: string;
+  result: unknown;
+  error: string | null;
+}
+
+export interface AiSimulationInspectorDto {
+  /** System prompt compilado (estático por agente: persona + instruções + KB).
+   *  Histórico e contexto dinâmico NÃO entram aqui — vão no array de mensagens,
+   *  o que mantém o prefixo cacheável (prompt caching) turno a turno. */
+  prompt: string;
+  model: string;
+  steps: AiSimulationStepDto[];
+  toolCalls: AiSimulationToolCallDto[];
+}
+
+export interface AiSimulationTestContactDto {
+  id: string;
+  name: string;
+  type: 'Lead' | 'Cliente';
+  phone: string;
+}
+
 export interface AiSimulationResultDto {
   agentId: string;
   agentName: string;
-  /** Textos que a IA enviaria ao cliente via send_text_message (nunca enviados). */
+  /** Textos que a IA enviaria ao cliente via send_text_message (nunca enviados ao WhatsApp real). */
   replies: string[];
-  /** Tools de efeito (contato/deal/nota/aprovação/follow-up/handoff) simuladas. */
+  /** Tools de efeito (contato/deal/nota/aprovação/follow-up/handoff) executadas de verdade no contato de teste. */
   actions: AiSimulationActionDto[];
   handoffReason: string | null;
+  /** Contato de teste vinculado ao fim do turno (null se a IA ainda não criou nenhum). */
+  testContact: AiSimulationTestContactDto | null;
+  /** Telemetria real da última execução para o Modo Inspetor. */
+  inspector: AiSimulationInspectorDto;
+}
+
+/**
+ * Timeline "harness" do chat: eventos do agente intercalados cronologicamente
+ * com as mensagens normais (texto/áudio/imagem/sticker) no inbox real e no
+ * simulador. No simulador nascem da telemetria real (`AiSimulationToolCallDto`);
+ * no chat real, das transições observáveis (estado da IA, contato, follow-ups).
+ */
+export const chatEventKinds = ['TOOL_CALL', 'HANDOFF', 'FOLLOW_UP', 'AGENT_SWITCH'] as const;
+export type ChatEventKind = (typeof chatEventKinds)[number];
+
+export interface ChatTimelineEventDto {
+  id: string;
+  kind: ChatEventKind;
+  /** Epoch ms — posição cronológica no fluxo da conversa. */
+  timestamp: number;
+  /** TOOL_CALL: nome da ferramenta executada (ex.: create_contact). */
+  tool?: string | undefined;
+  /** TOOL_CALL: desfecho da execução. */
+  status?: 'running' | 'ok' | 'error' | undefined;
+  /** Resumo curto, em linguagem do operador (ex.: `Contato "Maria" criado`). */
+  summary?: string | undefined;
+  /** HANDOFF: motivo do transbordo para atendimento humano. */
+  reason?: string | undefined;
+  /** FOLLOW_UP: quando o retorno dispara (ISO) + texto programado em `summary`. */
+  runAt?: string | undefined;
+  /** AGENT_SWITCH: agente que assumiu a conversa. */
+  agentName?: string | undefined;
+  /** Detalhe expansível (argumentos/resultado resumido da tool), já serializado. */
+  detail?: string | undefined;
 }
 
 export const setAiChatModeSchema = z.object({

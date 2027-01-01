@@ -1,6 +1,6 @@
 import { BadRequestException, Inject, Injectable, Logger } from '@nestjs/common';
 import type { UserDto } from '@avantcrm/contracts';
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { NotificationService } from '../common/notification.service.js';
 import { newId } from '../common/ids.js';
@@ -8,9 +8,17 @@ import { ContactsService } from '../crm/contacts.service.js';
 import { scopeCondition } from '../crm/data-scope.js';
 import { DealsService } from '../crm/deals.service.js';
 import { DATABASE, type AppDatabase } from '../database/database.js';
-import { aiChatState, contacts, deals, followUps, funnels } from '../database/schema.js';
+import { aiChatState, channelConnections, contacts, deals, followUps, funnels } from '../database/schema.js';
 import { InboxService } from '../inbox/inbox.service.js';
 import type { AiAgentRow } from './ai-agents.service.js';
+import { AI_TEST_CONNECTION_INSTANCE, testChatIdForAgent } from './ai-test-connection.js';
+
+/** Falas/ações capturadas no chat de teste (bolhas + cards da timeline). */
+export interface AiSimulationRecorder {
+  replies: string[];
+  actions: Array<{ tool: ToolName; summary: string }>;
+  handoffReason: string | null;
+}
 
 export interface ToolContext {
   agent: AiAgentRow;
@@ -24,8 +32,9 @@ export interface ToolContext {
   /** Última mensagem do cliente vista no histórico (evidência p/ mark_approved). */
   triggerText?: string | undefined;
   isCancelled: () => boolean;
-  /** Simulação de teste: sem envio ao WhatsApp, sem escrita no CRM e sem telemetria em ai_llm_calls. */
+  /** Chat de teste: tools de CRM executam de verdade sobre o contato de teste (conexão sintética `ai-test`); só `send_text_message` não sai ao WhatsApp. Sem telemetria em ai_llm_calls. */
   simulated?: boolean;
+  simulation?: AiSimulationRecorder;
 }
 
 export const toolDefinitions = [
@@ -183,6 +192,22 @@ function phoneFromChatId(chatId: string): string {
   return digitsOf(local);
 }
 
+function truncateText(value: string, max: number): string {
+  return value.length > max ? `${value.slice(0, max)}…` : value;
+}
+
+/** Nome gravado do contato de teste: sufixo visível para ninguém confundi-lo com lead real. */
+function testContactDisplayName(name: string): string {
+  const trimmed = name.trim();
+  return /teste/i.test(trimmed) ? trimmed : `${trimmed} (teste)`.slice(0, 160);
+}
+
+function isApprovalEvidence(raw: string): boolean {
+  const evidence = raw.trim().toLowerCase();
+  return /^(sim|pode|confirmo|confirmado|fechado|fechamos|aceito|quero fechar|vou fechar|pode fechar)/.test(evidence)
+    || /\b(fecha|fechamos|fechado|comprar|compra|quero comprar|vou comprar|aceito os termos|pode prosseguir|pode seguir)\b/.test(evidence);
+}
+
 function parseArgs<T>(schema: z.ZodType<T>, raw: string | undefined): T {
   let parsed: unknown;
   try {
@@ -243,6 +268,11 @@ export class AiToolsService {
   }
 
   private async dispatch(ctx: ToolContext, name: ToolName, rawArgs: unknown, seq: number): Promise<unknown> {
+    if (ctx.simulated) return this.dispatchSimulated(ctx, name, rawArgs, seq);
+    return this.dispatchReal(ctx, name, rawArgs, seq);
+  }
+
+  private async dispatchReal(ctx: ToolContext, name: ToolName, rawArgs: unknown, seq: number): Promise<unknown> {
     switch (name) {
       case 'send_text_message':
         return this.sendTextMessage(ctx, rawArgs as z.infer<typeof sendTextArgs>, seq);
@@ -261,6 +291,180 @@ export class AiToolsService {
       default:
         throw new BadRequestException({ statusCode: 400, message: 'Ferramenta desconhecida' });
     }
+  }
+
+  /**
+   * Chat de teste: `send_text_message` fica na conversa de teste (nunca no
+   * WhatsApp real); as demais tools executam o dispatch REAL sobre a conexão
+   * sintética `ai-test` e seu contato de teste — contato, oportunidade,
+   * nota, aprovação, follow-up e handoff aparecem no CRM como em produção.
+   */
+  private async dispatchSimulated(ctx: ToolContext, name: ToolName, rawArgs: unknown, seq: number): Promise<unknown> {
+    const recorder = ctx.simulation;
+    if (!recorder) throw new BadRequestException({ statusCode: 400, message: 'Simulação sem coletor' });
+    if (name === 'send_text_message') {
+      const args = rawArgs as z.infer<typeof sendTextArgs>;
+      recorder.replies.push(args.text);
+      return { sent: true, messageId: `sim-${seq}` };
+    }
+    const result = await this.dispatchReal(ctx, name, rawArgs, seq);
+    const outcome = (result ?? {}) as Record<string, unknown>;
+    switch (name) {
+      case 'create_contact': {
+        const args = rawArgs as z.infer<typeof createContactArgs>;
+        const displayName = testContactDisplayName(args.name);
+        recorder.actions.push(outcome.created
+          ? { tool: name, summary: `Contato "${truncateText(displayName, 80)}" criado (${args.type ?? 'Lead'} de teste)` }
+          : { tool: name, summary: `Contato de teste "${truncateText(displayName, 80)}" já estava vinculado` });
+        break;
+      }
+      case 'create_deal': {
+        const args = rawArgs as z.infer<typeof createDealArgs>;
+        recorder.actions.push(outcome.created
+          ? { tool: name, summary: `Oportunidade "${truncateText(args.title || 'Conversa WhatsApp', 80)}" criada para o contato de teste` }
+          : { tool: name, summary: 'Oportunidade já existia para o contato de teste' });
+        break;
+      }
+      case 'add_note': {
+        const args = rawArgs as z.infer<typeof addNoteArgs>;
+        recorder.actions.push({
+          tool: name,
+          summary: `Nota registrada ${args.scope === 'deal' ? 'na oportunidade' : 'no contato de teste'}: "${truncateText(args.text, 80)}"`,
+        });
+        break;
+      }
+      case 'mark_approved':
+        recorder.actions.push({ tool: name, summary: 'Contato de teste marcado como Cliente aprovado' });
+        break;
+      case 'schedule_follow_up': {
+        const args = rawArgs as z.infer<typeof scheduleArgs>;
+        const runAt = typeof outcome.runAt === 'string' ? outcome.runAt : args.runAtISO;
+        const when = new Date(runAt).toISOString().slice(0, 16).replace('T', ' ');
+        recorder.actions.push({ tool: name, summary: `Retorno agendado para ${when}: "${truncateText(args.message, 80)}"` });
+        break;
+      }
+      case 'request_handoff': {
+        const args = rawArgs as z.infer<typeof handoffArgs>;
+        recorder.handoffReason = args.reason.slice(0, 500);
+        recorder.actions.push({ tool: name, summary: `Pediu atendimento humano: ${recorder.handoffReason}` });
+        break;
+      }
+      default:
+        break;
+    }
+    return result;
+  }
+
+  /** Conexão sintética do chat de teste (uma por tenant+dono), criada sob demanda. */
+  testConnectionFor(tenantId: string, ownerId: string): string {
+    const existing = this.db.select({ id: channelConnections.id }).from(channelConnections)
+      .where(and(
+        eq(channelConnections.tenantId, tenantId),
+        eq(channelConnections.ownerId, ownerId),
+        eq(channelConnections.instance, AI_TEST_CONNECTION_INSTANCE),
+        isNull(channelConnections.deletedAt),
+      ))
+      .get();
+    if (existing) return existing.id;
+    const id = newId('conn');
+    this.db.insert(channelConnections).values({
+      id,
+      tenantId,
+      ownerId,
+      name: 'Teste de IA',
+      instance: AI_TEST_CONNECTION_INSTANCE,
+      provider: 'baileygate',
+      baseUrl: '',
+      aiAgentId: null,
+      apiKeyEncrypted: null,
+      phone: null,
+      color: '#7C3AED',
+      status: 'disconnected',
+      createdAt: new Date().toISOString(),
+    }).run();
+    return id;
+  }
+
+  /**
+   * Estado da conversa de teste do agente (find-or-create): resolve o contato
+   * de teste pedido pela sessão ou o já criado para o telefone reservado do
+   * agente — é o que dá continuidade entre turnos e faz a conversa aparecer
+   * na lista do inbox.
+   */
+  resolveTestChat(input: {
+    tenantId: string;
+    owner: UserDto;
+    agentId: string;
+    requestedTestContactId?: string | null;
+  }): { connectionId: string; chatId: string; stateId: string; contactId: string | null } {
+    const connectionId = this.testConnectionFor(input.tenantId, input.owner.id);
+    const chatId = testChatIdForAgent(input.agentId);
+    const phone = phoneFromChatId(chatId);
+    let contactId: string | null = null;
+    if (input.requestedTestContactId) {
+      const requested = this.db.select({ id: contacts.id }).from(contacts)
+        .where(and(
+          eq(contacts.id, input.requestedTestContactId),
+          eq(contacts.tenantId, input.tenantId),
+          eq(contacts.origin, 'Teste'),
+          scopeCondition(input.owner, contacts.ownerId),
+        ))
+        .get();
+      contactId = requested?.id ?? null;
+    }
+    if (!contactId) contactId = this.findTestContactByPhone(input.tenantId, phone, input.owner)?.id ?? null;
+    const now = new Date().toISOString();
+    const state = this.db.select().from(aiChatState)
+      .where(and(eq(aiChatState.connectionId, connectionId), eq(aiChatState.chatId, chatId)))
+      .get();
+    if (!state) {
+      const stateId = newId('acs');
+      this.db.insert(aiChatState).values({
+        id: stateId,
+        tenantId: input.tenantId,
+        connectionId,
+        chatId,
+        contactId,
+        agentId: input.agentId,
+        mode: 'ai',
+        handoffReason: null,
+        lastSeenProviderMsgId: null,
+        lastIncomingAt: null,
+        createdAt: now,
+        updatedAt: now,
+      }).run();
+      return { connectionId, chatId, stateId, contactId };
+    }
+    const resolvedContactId = contactId ?? state.contactId;
+    this.db.update(aiChatState)
+      .set({ contactId: resolvedContactId, agentId: input.agentId, updatedAt: now })
+      .where(eq(aiChatState.id, state.id))
+      .run();
+    return { connectionId, chatId, stateId: state.id, contactId: resolvedContactId };
+  }
+
+  /** Resumo do contato de teste vinculado (para o resultado/UI do teste). */
+  testContactSummary(tenantId: string, contactId: string | null, actor?: UserDto): { id: string; name: string; type: 'Lead' | 'Cliente'; phone: string } | null {
+    if (!contactId) return null;
+    const conditions = [eq(contacts.id, contactId), eq(contacts.tenantId, tenantId), eq(contacts.origin, 'Teste')];
+    if (actor) conditions.push(scopeCondition(actor, contacts.ownerId));
+    const row = this.db.select({ id: contacts.id, name: contacts.name, type: contacts.type, phone: contacts.phone })
+      .from(contacts).where(and(...conditions)).get();
+    return row ?? null;
+  }
+
+  /** Como `findContactByPhone`, mas só contatos de teste (o teste nunca pode vincular um contato real). */
+  findTestContactByPhone(tenantId: string, phone: string, actor?: UserDto): { id: string } | null {
+    const digits = digitsOf(phone);
+    if (digits.length < 8) return null;
+    const tail = digits.slice(-9);
+    const conditions = [eq(contacts.tenantId, tenantId), eq(contacts.origin, 'Teste')];
+    if (actor) conditions.push(scopeCondition(actor, contacts.ownerId));
+    const rows = this.db.select({ id: contacts.id, phone: contacts.phone }).from(contacts)
+      .where(and(...conditions))
+      .all();
+    const match = rows.find((row) => digitsOf(row.phone).endsWith(tail));
+    return match ? { id: match.id } : null;
   }
 
   /** Resolve `replyToText` para a mensagem (mais recente) cujo texto começa/contém o trecho. */
@@ -309,7 +513,10 @@ export class AiToolsService {
   private async createContact(ctx: ToolContext, args: z.infer<typeof createContactArgs>): Promise<unknown> {
     if (ctx.contactId) return { alreadyLinked: true, contactId: ctx.contactId };
     const phone = phoneFromChatId(ctx.chatId);
-    const existing = this.findContactByPhone(ctx.actor.tenantId, phone, ctx.actor);
+    // No teste, só um contato de teste pode ser vinculado/criado — nunca um real.
+    const existing = ctx.simulated
+      ? this.findTestContactByPhone(ctx.actor.tenantId, phone, ctx.actor)
+      : this.findContactByPhone(ctx.actor.tenantId, phone, ctx.actor);
     if (existing) {
       this.linkContact(ctx, existing.id);
       ctx.contactId = existing.id;
@@ -322,16 +529,16 @@ export class AiToolsService {
       });
     }
     const contact = await this.contactsService.create(ctx.actor, {
-      name: args.name,
-      roleTitle: 'Cliente WhatsApp',
+      name: ctx.simulated ? testContactDisplayName(args.name) : args.name,
+      roleTitle: ctx.simulated ? 'Cliente de teste' : 'Cliente WhatsApp',
       email: '',
       phone,
       type: args.type ?? 'Lead',
-      origin: 'Orgânico',
+      origin: ctx.simulated ? 'Teste' : 'Orgânico',
     });
     this.linkContact(ctx, contact.id);
     ctx.contactId = contact.id;
-    this.contactsService.recordTouch(ctx.actor, contact.id, 'WhatsApp', 'Contato criado pela IA a partir de conversa');
+    this.contactsService.recordTouch(ctx.actor, contact.id, 'WhatsApp', ctx.simulated ? 'Contato de teste criado pela IA no chat de teste' : 'Contato criado pela IA a partir de conversa');
     return { created: true, contactId: contact.id };
   }
 
@@ -394,9 +601,7 @@ export class AiToolsService {
     if (!ctx.contactId) throw new BadRequestException({ statusCode: 400, message: 'Nenhum contato vinculado' });
     // B2c: só com evidência explícita do cliente na última mensagem desta conversa.
     const evidence = (ctx.triggerText ?? '').trim().toLowerCase();
-    const approved = /^(sim|pode|confirmo|confirmado|fechado|fechamos|aceito|quero fechar|vou fechar|pode fechar)/.test(evidence)
-      || /\b(fecha|fechamos|fechado|comprar|compra|quero comprar|vou comprar|aceito os termos|pode prosseguir|pode seguir)\b/.test(evidence);
-    if (!evidence || !approved) {
+    if (!evidence || !isApprovalEvidence(evidence)) {
       throw new BadRequestException({
         statusCode: 400,
         message: 'mark_approved exige evidência explícita do cliente fechando/comprando na mensagem atual; sem isso, use send_text_message para confirmar ou request_handoff',
@@ -438,7 +643,8 @@ export class AiToolsService {
       .set({ mode: 'handoff', handoffReason: args.reason.slice(0, 500), updatedAt: new Date().toISOString() })
       .where(eq(aiChatState.id, ctx.stateId))
       .run();
-    this.notifications.notify({
+    // No chat de teste o estado handoff é real na conversa de teste, mas ninguém é notificado.
+    if (!ctx.simulated) this.notifications.notify({
       tenantId: ctx.actor.tenantId,
       userId: ctx.actor.id,
       type: 'ai_handoff',

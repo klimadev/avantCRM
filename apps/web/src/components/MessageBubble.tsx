@@ -48,27 +48,48 @@ function BubbleMedia({ message, connectionId, senderName, when, onZoom, eager }:
   const src = useCachedMediaUrl(remoteSrc);
   const kind = message.media!.kind;
   const [state, setState] = useState<MediaRenderState>({ loaded: false, error: false });
+  const [attempt, setAttempt] = useState(0);
 
   const handleLoad = () => setState({ loaded: true, error: false });
   const handleError = () => setState({ loaded: false, error: true });
-  const handleRetry = () => setState({ loaded: false, error: false });
+  const handleRetry = () => { setState({ loaded: false, error: false }); setAttempt((value) => value + 1); };
 
   if (kind === 'image') {
+    // O <img> monta SEMPRE (oculto só pelo overlay enquanto carrega): montar só
+    // após `loaded` e esconder o botão com display:none travava o placeholder
+    // para sempre — onLoad nunca disparava. Zoom vira botão sobreposto, como no vídeo.
     return (
       <div className="inbox-media">
-        <button type="button" className={`inbox-media-zoom${state.error || !state.loaded ? ' inbox-media-zoom--pending' : ''}`} aria-label={`Ampliar imagem de ${senderName}, ${when}`} onClick={(event) => state.loaded && !state.error ? onZoom({ src, kind: 'image', caption: `${senderName}, ${when}` }, event.currentTarget) : handleRetry()}>
-          {state.error ? (
-            <span className="inbox-media-error" role="alert" aria-live="polite">
-              <strong>Não foi possível carregar a imagem</strong>
-              <span>Verifique se o arquivo ainda está disponível no servidor.</span>
-              <button type="button" className="inbox-media-error-retry" onClick={handleRetry}>Tentar novamente</button>
-            </span>
-          ) : state.loaded ? (
-            <img src={src} alt={message.text ?? `Imagem enviada por ${senderName}`} loading={eager ? 'eager' : 'lazy'} decoding="async" width={640} height={480} onLoad={handleLoad} onError={handleError} />
-          ) : (
-            <div className="inbox-media-loading" aria-label="Carregando imagem…" />
-          )}
-        </button>
+        <img
+          key={attempt}
+          src={src}
+          alt={message.text ?? `Imagem enviada por ${senderName}`}
+          loading={eager ? 'eager' : 'lazy'}
+          decoding="async"
+          width={640}
+          height={480}
+          style={!state.loaded ? { visibility: 'hidden' } : undefined}
+          onLoad={handleLoad}
+          onError={handleError}
+        />
+        {state.error ? (
+          <span className="inbox-media-error" role="alert" aria-live="polite">
+            <strong>Não foi possível carregar a imagem</strong>
+            <span>Verifique se o arquivo ainda está disponível no servidor.</span>
+            <button type="button" className="inbox-media-error-retry" onClick={handleRetry}>Tentar novamente</button>
+          </span>
+        ) : !state.loaded ? (
+          <div className="inbox-media-loading" aria-label="Carregando imagem…" />
+        ) : (
+          <button
+            type="button"
+            className="inbox-media-zoom"
+            aria-label={`Ampliar imagem de ${senderName}, ${when}`}
+            onClick={(event) => onZoom({ src, kind: 'image', caption: `${senderName}, ${when}` }, event.currentTarget)}
+          >
+            <Icon name="external" size={14} aria-hidden="true" />
+          </button>
+        )}
         {message.text && <p className="inbox-media-caption">{message.text}</p>}
       </div>
     );

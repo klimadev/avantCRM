@@ -89,7 +89,7 @@
 .funnel-key-preview code { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 10px; }
 .funnel-catalog-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
 .funnel-catalog-actions .button:only-child { margin-left: auto; }
-.funnel-config :is(button, [href], input, select, textarea, summary):focus-visible { outline: 2px solid var(--orange-700); outline-offset: 2px; }
+.funnel-config :is(button, [href], input, select, textarea, summary):focus-visible { outline: none; }
 .funnel-config button:disabled, .funnel-config input:disabled { cursor: not-allowed; }
 .form-success { display: flex; align-items: flex-start; gap: 8px; padding: 12px; color: var(--success); background: var(--success-100); border: 1px solid var(--success-300); border-radius: 10px; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
 

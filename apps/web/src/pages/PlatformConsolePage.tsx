@@ -4,6 +4,7 @@ import { useAuth } from '../auth/auth-context';
 import { Icon } from '../components/Icon';
 import type { IconName } from '../components/Icon';
 import { apiRequest, errorMessage } from '../lib/api';
+import { AiGovernanceTab } from '../components/platform/AiGovernanceTab';
 import { AuditTab } from '../components/platform/AuditTab';
 import { FinanceTab } from '../components/platform/FinanceTab';
 import { InvitesTab } from '../components/platform/InvitesTab';
@@ -14,6 +15,7 @@ const tabs = [
   { id: 'finance', label: 'Financeiro SaaS', icon: 'analytics' },
   { id: 'tenants', label: 'Empresas Clientes', icon: 'building' },
   { id: 'invites', label: 'Convites & Planos', icon: 'mail' },
+  { id: 'ai', label: 'Governança de IA', icon: 'spark' },
   { id: 'audit', label: 'Auditoria', icon: 'shield' },
 ] as const satisfies ReadonlyArray<{ id: string; label: string; icon: IconName }>;
 
@@ -119,6 +121,7 @@ export function PlatformConsolePage() {
         {activeTab === 'finance' && <FinanceTab />}
         {activeTab === 'tenants' && <TenantsTab onImpersonate={startImpersonation} impersonationTarget={impersonationTarget} activeTenantId={user.impersonatedTenantId} onOpenInvites={() => setActiveTab('invites')} />}
         {activeTab === 'invites' && <InvitesTab />}
+        {activeTab === 'ai' && <AiGovernanceTab />}
         {activeTab === 'audit' && <AuditTab />}
       </section>
     </div>

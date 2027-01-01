@@ -217,7 +217,8 @@ Profundidade por luz derivada, em 3 níveis (curta/varredura + longa/ambiente): 
 
 ### Named Rules
 **The Flat-By-Default Rule.** Elemento estático não recebe sombra decorativa; sombra é resposta a estado.
-**The No Ring Rule.** Foco não ganha anel/outline/halo decorativo. O estado de foco de campo é só a borda (`--night-accent-strong`); em botões e linhas, o hover/clique já comunica. (Decisão do usuário, 2026-12-15.)
+**The No Ring Rule (Noite de Operação).** Nas superfícies night (shell, Contatos), foco não ganha anel/outline/halo decorativo: o estado de foco de campo é só a borda (`--night-accent-strong`); em botões e linhas, o hover/clique já comunica. (Decisão do usuário, 2026-12-15.)
+**The Focus Rule (foco clean, atualizada 2027-01-01 — substitui o anel em tudo).** Nunca `outline` nem halo `box-shadow` ao redor do elemento focado, em nenhuma superfície (light, inbox ou night): o anel clipa em containers com `overflow` e vira moldura cortada atravessando a tela. Foco visível = fundo sutil (`--focus-bg`/`--bg-subtle`/`--ds-surface-high` via `:focus-visible` global); campos = só a borda (`--focus-border`/`--orange-600`, `--danger-fg` quando inválido); regiões roláveis focáveis (`.datatable-scroll`) = inset 1px discreto ou nenhum foco (`tabIndex` removido de regiões puramente roláveis, ex.: `.inbox-messages`). Tokens `--focus-outline`/`--focus-ring*`/`--danger-ring` foram removidos — reintroduzi-los é bug.
 
 ## 5. Components
 
@@ -242,7 +243,7 @@ Profundidade por luz derivada, em 3 níveis (curta/varredura + longa/ambiente): 
 
 ### Inputs / Fields
 - **Style:** fundo `#1C1C1F`, hairline, raio 9px, texto título, placeholder em `--ink-400` (AA).
-- **Focus:** borda `--night-accent-strong`, **sem** box-shadow/halo.
+- **Focus:** clean em tudo — campos só com borda (`--focus-border` no light/inbox, `--night-accent-strong` no night), controles com fundo sutil; nunca outline/halo (ver The Focus Rule).
 - **Error:** mensagem textual em `--danger` além da cor; nunca só o vermelho.
 
 ### Navigation
@@ -250,7 +251,8 @@ Rail escura (`#121214`) com itens de 13px; ativo = trilho laranja de 3px à esqu
 
 ### Signature Components
 - **Thread de conversa:** bolhas alinhadas pelo lado (entrada `#1A1A1D`/texto quase-branco; saída tom quente dessaturado/texto `#2A1503`), meta hora+tick por mensagem (enviando/enviado/recebido/lido), mídia cacheada no dispositivo (IndexedDB) com viewer, ações de editar/apagar por bolha.
-- **Composer:** pill escura de borda hairline, clipe + campo 14px + enviar circular; colar (Ctrl+V) anexa na hora; Enter envia, Shift+Enter quebra linha.
+- **Composer:** pill escura de borda hairline, clipe + campo 14px + enviar circular; colar (Ctrl+V) anexa na hora; Enter envia, Shift+Enter quebra linha. O chat de teste da IA usa o mesmo composer (anexos dentro da pílula, auto-resize até 130px, Enter IME-safe com `isComposing`/keyCode 229, hint ligado via `aria-describedby`).
+- **Avatar de header:** 40px (md), `display: grid; place-items: center; line-height: 1` — nunca herdar `inline-flex` de outra classe (ícone de presença), que rouba o centramento e desloca a inicial para o canto do círculo.
 - **Contact detail (gaveta):** cabeçalho fixo (avatar, nome, empresa), ações em círculos, edição inline no mesmo painel (salva via PATCH), responsável trocável inline na grade.
 - **Hatched Analytics / Arc Gauge:** SVG puro autoral, barra/arco laranja sobre trilho neutro, valores textuais no DOM (nunca só no SVG). Acento sempre via `var(--night-accent)`/`var(--orange-600)` — nunca hex solto; paleta categórica do gráfico: acento, laranja forte, `#b4b5ba`, `#53bdeb`, `#3ecf8e`.
 - **Stage Guard:** avanço bloqueado nomeia os requisitos ausentes; shake de 280ms reforça (reduced-motion troca por feedback instantâneo).
@@ -272,6 +274,6 @@ Rail escura (`#121214`) com itens de 13px; ativo = trilho laranja de 3px à esqu
 - **Don't** usar Lucide, Heroicons, icon fonts ou imagens no lugar dos SVGs autorais.
 - **Don't** introduzir telas de IA, automações complexas ou omnichannel fora do escopo — o chat é WhatsApp via Baileygate, sem inventar canais.
 - **Don't** fazer cor ou animação carregarem sozinhos o significado de um estado.
-- **Don't** desenhar anel de foco, halo ou outline decorativo em elementos interativos — foco de campo é só a borda.
+- **Don't** desenhar anel de foco decorativo nas superfícies night; no light DS/inbox, não remover o indicador de foco sem substituto ≥3:1 nem usar outline com offset positivo em região full-bleed focável (é clipado e vira linha cortada — usar inset).
 - **Don't** usar pills cheias com fundo claro para troca de canal/filtro — é texto sublinhado, sempre.
 - **Don't** usar texto abaixo do piso AA (`--ink-300` só para glifo decorativo, nunca letra).

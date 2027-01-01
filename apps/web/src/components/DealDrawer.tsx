@@ -161,7 +161,7 @@ export function DealDrawer({ deal, funnel, busy, guard, mutationError, canArchiv
       </section>
       <section className="drawer-section" aria-labelledby="deal-contact-title">
         <div className="section-heading"><h3 id="deal-contact-title">Contato e empresa</h3><span className={`type-badge ${deal.contact.type === 'Cliente' ? 'client' : 'lead'}`}><i />{deal.contact.type}</span></div>
-        <div className="drawer-contact"><span className="contact-initials">{deal.contact.name.split(/\s+/).slice(0, 2).map((part) => part.charAt(0)).join('')}</span><div><strong>{deal.contact.name}</strong><span>{deal.contact.roleTitle}</span></div></div>
+        <div className="drawer-contact"><span className="contact-initials">{deal.contact.name.split(/\s+/).slice(0, 2).map((part) => part.charAt(0)).join('')}</span><div><strong>{deal.contact.name}{deal.contact.isTest && <span className="contact-test-badge" title="Contato de teste — criado pelo Criar contato de teste, não é um lead real">TESTE</span>}</strong><span>{deal.contact.roleTitle}{deal.contact.isTest ? ' · de teste' : ''}</span></div></div>
         {deal.contact.company ? (
           <div className="drawer-company"><Icon name="building" size={16} /><div><strong>{deal.contact.company.razao}</strong><span>{deal.contact.company.segment} · {formatCompanyDocument(deal.contact.company)}</span></div></div>
         ) : (

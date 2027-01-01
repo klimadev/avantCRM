@@ -5,7 +5,7 @@ export type IconName =
   | 'box' | 'building' | 'calendar' | 'chart' | 'chat' | 'check' | 'check-check' | 'chevron-down' | 'clients' | 'close'
   | 'clock' | 'contacts' | 'copy' | 'dashboard' | 'deal' | 'download'
   | 'edit' | 'export' | 'external' | 'eye' | 'eye-off' | 'file' | 'filter' | 'finance' | 'flag'
-  | 'funnel' | 'gear' | 'grid' | 'home' | 'kanban' | 'layers' | 'list'
+  | 'funnel' | 'gear' | 'grid' | 'home' | 'image' | 'kanban' | 'layers' | 'list' | 'mic'
   | 'lock' | 'logout' | 'mail' | 'menu' | 'more' | 'pause' | 'phone' | 'play' | 'plus' | 'chevron-left' | 'chevron-right' | 'paperclip' | 'star' | 'videocam'
   | 'receipt' | 'refresh' | 'reply' | 'rows' | 'search' | 'send' | 'shield' | 'sliders' | 'spark' | 'target' | 'task' | 'chevrons-left' | 'chevrons-right' | 'whatsapp'
   | 'team' | 'timer' | 'trash' | 'trophy' | 'user' | 'users' | 'warning'
@@ -62,6 +62,10 @@ function iconPath(name: IconName) {
       return <><path d="M9 14 4 9l5-5" /><path d="M4 9h9a7 7 0 0 1 7 7v3" /></>;
     case 'paperclip':
       return <path d="m20.5 11.5-9.9 9.9a5.3 5.3 0 0 1-7.5-7.5l10.6-10.6a3.5 3.5 0 0 1 5 5l-10.6 10.6a1.8 1.8 0 0 1-2.5-2.5l9.1-9.1" />;
+    case 'image':
+      return <><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="8.5" cy="9.5" r="1.5" /><path d="m21 15-5-5L5 20" /></>;
+    case 'mic':
+      return <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8" /></>;
     case 'building':
       return <><path d="M4 21V5l8-3v19M12 8h8v13M2 21h20" /><path d="M7 7h2M7 11h2M7 15h2M15 12h2M15 16h2" /></>;
     case 'calendar':

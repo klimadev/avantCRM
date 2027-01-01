@@ -7,7 +7,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { scopeCondition } from '../crm/data-scope.js';
 import type {
   ChannelConnectionDto,
@@ -21,7 +21,8 @@ import type {
   UserDto,
 } from '@avantcrm/contracts';
 import { DATABASE, type AppDatabase } from '../database/database.js';
-import { channelConnections, contacts, messageOrigins } from '../database/schema.js';
+import { aiAgents, aiChatState, channelConnections, contactTouches, contacts, messageOrigins } from '../database/schema.js';
+import { AI_TEST_CONNECTION_INSTANCE } from '../ai/ai-test-connection.js';
 import { newId } from '../common/ids.js';
 import { decryptApiKey } from '../common/crypto.js';
 
@@ -129,6 +130,8 @@ export class InboxService {
       ))
       .orderBy(channelConnections.createdAt)
       .all()
+      // A conexão sintética do chat de teste não é um canal: fora do seletor/listas.
+      .filter((row) => row.instance !== AI_TEST_CONNECTION_INSTANCE)
       .map(toConnectionDto);
   }
 
@@ -344,6 +347,74 @@ export class InboxService {
         this.logger.warn(`Conexão ${conn.id} ignorada na agregação: ${error instanceof Error ? error.message : String(error)}`);
         continue;
       }
+    }
+
+    // Conversas de teste da IA: a conexão sintética `ai-test` não tem gate —
+    // a linha da lista nasce do estado real da conversa de teste (contato
+    // vinculado + última atividade dele). Clicar nela reabre o chat de teste.
+    try {
+      const testStates = this.db
+        .select({ state: aiChatState, conn: channelConnections, agentName: aiAgents.name })
+        .from(aiChatState)
+        .innerJoin(channelConnections, and(
+          eq(aiChatState.connectionId, channelConnections.id),
+          eq(channelConnections.tenantId, actor.tenantId),
+          scopeCondition(actor, channelConnections.ownerId),
+          eq(channelConnections.instance, AI_TEST_CONNECTION_INSTANCE),
+          isNull(channelConnections.deletedAt),
+        ))
+        .leftJoin(aiAgents, eq(aiChatState.agentId, aiAgents.id))
+        .where(and(eq(aiChatState.tenantId, actor.tenantId)))
+        .all()
+        .filter((row) => !query.connectionId || row.state.connectionId === query.connectionId);
+      for (const { state, conn, agentName } of testStates) {
+        if (!state.chatId.endsWith('@s.whatsapp.net')) continue;
+        const contactRow = state.contactId
+          ? this.db.select({ id: contacts.id, name: contacts.name }).from(contacts)
+            .where(and(eq(contacts.id, state.contactId), eq(contacts.tenantId, actor.tenantId)))
+            .get() ?? null
+          : null;
+        const contact = contactRow ? { ...contactRow, isTest: true as const } : null;
+        const touch = contact
+          ? this.db.select({ summary: contactTouches.summary }).from(contactTouches)
+            .where(and(eq(contactTouches.tenantId, actor.tenantId), eq(contactTouches.contactId, contact.id)))
+            .orderBy(desc(contactTouches.at), desc(contactTouches.id))
+            .limit(1)
+            .get()
+          : undefined;
+        const timestamp = Date.parse(state.updatedAt) || Date.now();
+        // Uma conversa real (gate) com o mesmo chatId — impossível com o telefone
+        // reservado DDD 00 — teria prioridade; id sintético evita colisão de chave.
+        if (allConversations.some((c) => c.connectionId === conn.id && c.chatId === state.chatId)) continue;
+        allConversations.push({
+          chatId: state.chatId,
+          connectionId: conn.id,
+          instanceColor: conn.color,
+          instancePhone: conn.phone,
+          instanceName: conn.name,
+          icon: 'whatsapp',
+          lastMessage: {
+            id: `ai-test:${state.id}`,
+            instance: AI_TEST_CONNECTION_INSTANCE,
+            chatId: state.chatId,
+            sender: { id: contact?.id ?? 'ai-test', name: contact?.name ?? 'Cliente de teste' },
+            fromMe: false,
+            type: 'text',
+            text: touch?.summary?.trim() ? touch.summary : 'Conversa de teste com a IA',
+            timestamp,
+            status: 'read',
+          },
+          totalMessages: 1,
+          contact,
+          displayName: contact?.name ?? agentName ?? 'Cliente de teste',
+          isGroup: false,
+          ...((state.chatId.split('@')[0] ?? '') ? { resolvedPhone: state.chatId.split('@')[0] as string } : {}),
+          isTest: true,
+          testAgentId: state.agentId ?? null,
+        });
+      }
+    } catch (error) {
+      this.logger.warn(`Conversas de teste indisponíveis na lista: ${error instanceof Error ? error.message : String(error)}`);
     }
 
     // Sort by last message timestamp descending
@@ -564,7 +635,7 @@ export class InboxService {
     const wants = chatIds.some((id) => id.endsWith('@s.whatsapp.net') || id.endsWith('@lid'));
     if (!wants) return () => null;
     const rows = this.db
-      .select({ id: contacts.id, name: contacts.name, phone: contacts.phone })
+      .select({ id: contacts.id, name: contacts.name, phone: contacts.phone, origin: contacts.origin })
       .from(contacts)
       .where(eq(contacts.tenantId, tenantId))
       .all();
@@ -573,10 +644,13 @@ export class InboxService {
     const byFullPhone = new Map<string, InboxContactMatchDto>();
     const byTail = new Map<string, InboxContactMatchDto>();
     for (const row of rows) {
+      const match: InboxContactMatchDto = row.origin === 'Teste'
+        ? { id: row.id, name: row.name, isTest: true }
+        : { id: row.id, name: row.name };
       const digits = digitsOf(row.phone);
-      if (digits.length >= 8 && !byFullPhone.has(digits)) byFullPhone.set(digits, { id: row.id, name: row.name });
+      if (digits.length >= 8 && !byFullPhone.has(digits)) byFullPhone.set(digits, match);
       const tail = lastDigits(row.phone);
-      if (tail.length >= 8 && !byTail.has(tail)) byTail.set(tail, { id: row.id, name: row.name });
+      if (tail.length >= 8 && !byTail.has(tail)) byTail.set(tail, match);
     }
     return (chatId) => {
       const jidDigits = digitsOf(chatId.split('@')[0] ?? '');

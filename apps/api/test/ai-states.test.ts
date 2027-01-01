@@ -231,7 +231,7 @@ describe('AiChatsService.getState', () => {
       async create() { await create; return { choices: [{ message: { content: 'ok', tool_calls: [] } }] }; },
     };
     (runner as unknown as { client: unknown }).client = hanging;
-    const run = runner.run({ agent: { id: 'agent-1', tenantId: TENANT, userId: 'u', ownerId: owner.id, name: 'IA', model: 'm', instructions: '', kbText: '', kbFileName: null, enabled: true, maxDealValueCents: 0, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }, connectionId: CONN, chatId: CHAT_A, contactId: null, stateId: 'acs-1' }, owner);
+    const run = runner.run({ agent: { id: 'agent-1', tenantId: TENANT, userId: 'u', ownerId: owner.id, name: 'IA', model: 'm', fallbackModel: null, instructions: '', kbText: '', kbFileName: null, enabled: true, maxDealValueCents: 0, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }, connectionId: CONN, chatId: CHAT_A, contactId: null, stateId: 'acs-1' }, owner);
 
     expect(runner.isProcessing(CONN, CHAT_A)).toBe(true);
     expect(chats.getState(owner, CONN, CHAT_A).processing).toBe(true);
@@ -270,7 +270,7 @@ describe('AiChatsService.getStates (lote)', () => {
     const create = new Promise((resolve) => { resolveCreate = resolve; });
     const hanging = { async create() { await create; return { choices: [{ message: { content: 'x', tool_calls: [] } }] }; } };
     (runner as unknown as { client: unknown }).client = hanging;
-    void runner.run({ agent: { id: 'a', tenantId: TENANT, userId: 'u', ownerId: owner.id, name: 'IA', model: 'm', instructions: '', kbText: '', kbFileName: null, enabled: true, maxDealValueCents: 0, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }, connectionId: CONN, chatId: CHAT_A, contactId: null, stateId: 'acs-1' }, owner);
+    void runner.run({ agent: { id: 'a', tenantId: TENANT, userId: 'u', ownerId: owner.id, name: 'IA', model: 'm', fallbackModel: null, instructions: '', kbText: '', kbFileName: null, enabled: true, maxDealValueCents: 0, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }, connectionId: CONN, chatId: CHAT_A, contactId: null, stateId: 'acs-1' }, owner);
 
     const results = chats.getStates(owner, CONN, [CHAT_A, CHAT_B]);
     const a = results[0]!;

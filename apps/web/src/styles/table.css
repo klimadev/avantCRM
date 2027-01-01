@@ -124,6 +124,8 @@
 }
 .datatable-td--actions { text-align: right; white-space: nowrap; }
 
+.datatable-scroll:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--border-strong); }
+
 /* Selection column */
 .datatable-col-select { width: 44px; }
 .datatable-th--select,
@@ -163,7 +165,7 @@
 }
 .datatable-select-all input:focus-visible + .datatable-checkbox-indicator,
 .datatable-row-select input:focus-visible + .datatable-checkbox-indicator {
-  box-shadow: 0 0 0 2px rgba(255, 106, 43, 0.35);
+  border-color: var(--orange-500);
 }
 
 /* Actions column */

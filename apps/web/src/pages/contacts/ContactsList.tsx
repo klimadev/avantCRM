@@ -285,7 +285,7 @@ export function ContactsList({ contacts, deals, funnels, currentUserId, canCreat
                     <span className="c-name">
                       <span className={`c-avatar${isExpanded ? ' is-sel' : ''}`} aria-hidden="true">{initials(contact.name)}</span>
                       <span className="c-ntexts">
-                        <span className="c-person">{contact.name}</span>
+                        <span className="c-person">{contact.name}{contact.isTest && <span className="contact-test-badge" title="Contato de teste — criado pelo Criar contato de teste no inbox, não é um lead real">TESTE</span>}</span>
                         <span className="c-company">{companyLine}</span>
                       </span>
                     </span>
@@ -329,11 +329,17 @@ export function ContactsList({ contacts, deals, funnels, currentUserId, canCreat
                       ) : 'Sem responsável'}
                     </span>
                     <span className="c-icon-cell wa-col">
-                      <a className="icon-btn wa" href={waHref(contact.phone)} target="_blank" rel="noreferrer"
-                        aria-label={`WhatsApp de ${contact.name}`} title="WhatsApp"
-                        onClick={() => { void onRecordTouch(contact, 'WhatsApp'); }}>
-                        <Icon name="whatsapp" size={18} />
-                      </a>
+                      {contact.isTest ? (
+                        <span className="icon-btn" role="note" aria-label={`${contact.name} é contato de teste — sem WhatsApp real`} title="Contato de teste: número reservado, sem WhatsApp real" aria-disabled="true">
+                          <Icon name="whatsapp" size={18} />
+                        </span>
+                      ) : (
+                        <a className="icon-btn wa" href={waHref(contact.phone)} target="_blank" rel="noreferrer"
+                          aria-label={`WhatsApp de ${contact.name}`} title="WhatsApp"
+                          onClick={() => { void onRecordTouch(contact, 'WhatsApp'); }}>
+                          <Icon name="whatsapp" size={18} />
+                        </a>
+                      )}
                     </span>
                     <span className="row-menu-cell">
                       <button type="button" className="icon-btn" aria-label={`Mais ações de ${contact.name}`} aria-haspopup="menu" aria-expanded={menuFor === contact.id}
@@ -368,7 +374,7 @@ export function ContactsList({ contacts, deals, funnels, currentUserId, canCreat
                         <div>
                           <div className="xlabel">Resumo</div>
                           <div className="xrow"><span className="k">Empresa</span><span className="v">{contact.company?.razao ?? 'Sem empresa'}</span></div>
-                          <div className="xrow"><span className="k">Origem</span><span className="v">{contact.origin || 'Direto'}</span></div>
+                          <div className="xrow"><span className="k">Origem</span><span className="v">{contact.origin || 'Direto'}{contact.isTest ? ' — contato de teste (Criar contato de teste), não é lead real' : ''}</span></div>
                           <div className="xrow"><span className="k">Valor em aberto</span><span className="v num">{(dealsByContact.get(contact.id) ?? []).filter((d) => d.status === 'OPEN').length ? moneyCents((dealsByContact.get(contact.id) ?? []).filter((d) => d.status === 'OPEN').reduce((s, d) => s + d.valueCents, 0)) : '—'}</span></div>
                         </div>
                         <div>
@@ -381,10 +387,16 @@ export function ContactsList({ contacts, deals, funnels, currentUserId, canCreat
                             {follow ? <>Seguir <span className={follow.overdue ? 'x-overdue' : undefined}>{follow.main.toLowerCase()}</span> ({follow.sub})</> : 'Sem follow-up agendado.'}
                           </p>
                           <div className="xactions">
-                            <a className="btn btn-primary btn-sm" href={waHref(contact.phone)} target="_blank" rel="noreferrer"
-                              onClick={() => { void onRecordTouch(contact, 'WhatsApp'); }}>
-                              <Icon name="whatsapp" size={15} />WhatsApp
-                            </a>
+                            {contact.isTest ? (
+                              <span className="btn btn-secondary btn-sm" role="note" title="Contato de teste: número reservado, sem WhatsApp real">
+                                <Icon name="whatsapp" size={15} />Sem WhatsApp (teste)
+                              </span>
+                            ) : (
+                              <a className="btn btn-primary btn-sm" href={waHref(contact.phone)} target="_blank" rel="noreferrer"
+                                onClick={() => { void onRecordTouch(contact, 'WhatsApp'); }}>
+                                <Icon name="whatsapp" size={15} />WhatsApp
+                              </a>
+                            )}
                             <a className="btn btn-secondary btn-sm" href={`tel:${digits(contact.phone)}`}
                               onClick={() => { void onRecordTouch(contact, 'Ligação'); }}>
                               <Icon name="phone" size={15} />Ligar

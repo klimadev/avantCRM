@@ -1,8 +1,15 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
-import type { AiAgentDto, AiKnowledgeUploadResultDto } from '@avantcrm/contracts';
+import {
+  aiModelCapabilitiesFor,
+  aiModelCapabilityLabels,
+  aiModelCatalog,
+  type AiAgentDto,
+  type AiKnowledgeUploadResultDto,
+} from '@avantcrm/contracts';
 import { apiRequest, errorMessage } from '../../lib/api';
 import { Icon } from '../Icon';
 import { Sheet } from '../Sheet';
+import { AiModelOptions } from '../ai/AiModelOptions';
 
 /**
  * Criar/editar agente de IA (Sheet md, padrão TeamModals).
@@ -13,11 +20,13 @@ export function AiAgentModal({
   agent,
   onClose,
   onSaved,
+  onNotify,
   triggerId,
 }: {
   agent: AiAgentDto | null;
   onClose: () => void;
   onSaved: (agent: AiAgentDto) => void;
+  onNotify?: (message: string, tone?: 'success' | 'error') => void;
   /** Id do botão que abriu o modal — foco retorna a ele ao fechar (Sheet). */
   triggerId?: string;
 }) {
@@ -27,6 +36,8 @@ export function AiAgentModal({
   const [name, setName] = useState(agent?.name ?? '');
   const [enabled, setEnabled] = useState(agent?.enabled ?? true);
   const [instructions, setInstructions] = useState(agent?.instructions ?? '');
+  const [model, setModel] = useState(agent?.model ?? aiModelCatalog[0]?.id ?? '');
+  const [fallbackModel, setFallbackModel] = useState(agent?.fallbackModel ?? '');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [kbBusy, setKbBusy] = useState(false);
@@ -38,20 +49,40 @@ export function AiAgentModal({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!model.trim()) {
+      setError('Selecione um modelo para o agente.');
+      return;
+    }
+    if (fallbackModel && fallbackModel === model) {
+      setError('O modelo de fallback deve ser diferente do modelo principal.');
+      return;
+    }
     setSubmitting(true);
     setError(null);
     try {
-      const body = { name: name.trim(), instructions: instructions.trim(), enabled };
+      const body = {
+        name: name.trim(),
+        instructions: instructions.trim(),
+        enabled,
+        model,
+        fallbackModel: fallbackModel || null,
+      };
       const saved = agentId
         ? await apiRequest<AiAgentDto>(`/api/ai/agents/${encodeURIComponent(agentId)}`, { method: 'PATCH', body })
-        : await apiRequest<AiAgentDto>('/api/ai/agents', { method: 'POST', body: { name: body.name, instructions: body.instructions } });
+        : await apiRequest<AiAgentDto>('/api/ai/agents', {
+          method: 'POST',
+          body: { name: body.name, instructions: body.instructions, model: body.model, fallbackModel: body.fallbackModel },
+        });
       setAgentId(saved.id);
       setKbFileName(saved.kbFileName);
       setHasKnowledge(saved.hasKnowledge);
       onSaved(saved);
-      if (!agent) onClose();
+      onNotify?.('Agente atualizado com sucesso', 'success');
+      onClose();
     } catch (reason) {
-      setError(errorMessage(reason));
+      const message = errorMessage(reason);
+      setError(message);
+      onNotify?.(message, 'error');
     } finally {
       setSubmitting(false);
     }
@@ -97,6 +128,8 @@ export function AiAgentModal({
   }
 
   const busy = submitting || kbBusy;
+  const capabilities = aiModelCapabilitiesFor(model);
+  const fallbackCapabilities = fallbackModel ? aiModelCapabilitiesFor(fallbackModel) : [];
 
   const tabDefs = [
     { id: 'geral' as const, label: 'Geral' },
@@ -124,7 +157,7 @@ export function AiAgentModal({
       dismissDisabled={busy}
       footer={<>
         <button type="button" className="button button-secondary" onClick={onClose} disabled={busy}>Cancelar</button>
-        <button type="submit" form={formId} className="button button-primary" disabled={busy || name.trim().length < 1}>
+        <button type="submit" form={formId} className="button button-primary" disabled={busy || name.trim().length < 1 || !model.trim()}>
           {submitting ? <><span className="button-spinner" aria-hidden="true" />Salvando…</> : <><Icon name="check" size={15} aria-hidden="true" />Salvar agente</>}
         </button>
       </>}
@@ -157,9 +190,51 @@ export function AiAgentModal({
                 <input id={`${formId}-name`} className="text-input" value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} disabled={busy} autoComplete="off" placeholder="Ex.: Atendimento" />
               </div>
               <div className="field">
-                <span className="field-label">Modelo</span>
-                <p className="plain-note">{agent?.model ?? 'Definido pelo servidor (AI_MODEL).'}</p>
-                <span className="field-hint">Configurado no ambiente do servidor; não editável aqui.</span>
+                <label className="field-label" htmlFor={`${formId}-model`}>Modelo</label>
+                <select
+                  id={`${formId}-model`}
+                  className="text-input ai-model-select"
+                  value={model}
+                  onChange={(e) => setModel(e.target.value)}
+                  disabled={busy}
+                >
+                  <AiModelOptions current={model} />
+                </select>
+                <div className="ai-model-capabilities" aria-live="polite">
+                  {capabilities.map((capability) => (
+                    <span key={capability} className={`ai-cap-badge ai-cap-${capability}`}>
+                      {aiModelCapabilityLabels[capability]}
+                    </span>
+                  ))}
+                </div>
+                <span className="field-hint">
+                  Capacidades do modelo selecionado. O provedor precisa estar habilitado na governança de IA.
+                </span>
+              </div>
+              <div className="field">
+                <label className="field-label" htmlFor={`${formId}-fallback`}>Modelo de fallback (opcional)</label>
+                <select
+                  id={`${formId}-fallback`}
+                  className="text-input ai-model-select"
+                  value={fallbackModel}
+                  onChange={(e) => setFallbackModel(e.target.value)}
+                  disabled={busy}
+                >
+                  <option value="">Nenhum — usar fallback global da plataforma</option>
+                  <AiModelOptions current={fallbackModel} />
+                </select>
+                {fallbackCapabilities.length > 0 && (
+                  <div className="ai-model-capabilities" aria-live="polite">
+                    {fallbackCapabilities.map((capability) => (
+                      <span key={capability} className={`ai-cap-badge ai-cap-${capability}`}>
+                        {aiModelCapabilityLabels[capability]}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <span className="field-hint">
+                  Usado quando o modelo principal fica sem resposta ou esgota tentativas. Se vazio, vale o fallback global.
+                </span>
               </div>
               {/* Só na edição: na criação o POST ignora `enabled` — linha morta.
                   Linha inteira clicável (padrão .team-scope-option). */}

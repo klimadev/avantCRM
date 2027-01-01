@@ -105,14 +105,18 @@ export function ContactDetail({ contact, profile, profileError, companies, owner
         <div className="sp-head">
           <span className="sp-avatar" aria-hidden="true">{initials(contact.name)}</span>
           <div className="sp-headtexts">
-            <h3 className="sp-name">{editing ? 'Editar contato' : contact.name}</h3>
+            <h3 className="sp-name">{editing ? 'Editar contato' : contact.name}{contact.isTest && !editing && <span className="contact-test-badge" title="Contato de teste — criado pelo Criar contato de teste no inbox, não é um lead real">TESTE</span>}</h3>
             <p className="sp-role">{editing ? contact.name : (contact.roleTitle || contact.type)}</p>
             {doc && <p className="sp-doc tabular-nums">{doc.type} {doc.formatted}</p>}
           </div>
         </div>
         {!editing && (
           <div className="sp-actions">
-            <a className="act-circle wa" href={waHref(contact.phone)} target="_blank" rel="noreferrer" title="WhatsApp" aria-label="WhatsApp" onClick={() => touch('WhatsApp')}><Icon name="whatsapp" size={18} /></a>
+            {contact.isTest ? (
+              <span className="act-circle" role="note" aria-label="Contato de teste — sem WhatsApp real" title="Contato de teste: número reservado, sem WhatsApp real"><Icon name="whatsapp" size={18} /></span>
+            ) : (
+              <a className="act-circle wa" href={waHref(contact.phone)} target="_blank" rel="noreferrer" title="WhatsApp" aria-label="WhatsApp" onClick={() => touch('WhatsApp')}><Icon name="whatsapp" size={18} /></a>
+            )}
             <a className="act-circle" href={`tel:${digits(contact.phone)}`} title="Ligar" aria-label="Ligar" onClick={() => touch('Ligação')}><Icon name="phone" size={18} /></a>
             {contact.email ? (
               <a className="act-circle" href={`mailto:${contact.email}`} title="E-mail" aria-label="E-mail" onClick={() => touch('E-mail')}><Icon name="mail" size={18} /></a>
@@ -130,6 +134,11 @@ export function ContactDetail({ contact, profile, profileError, companies, owner
       <div className="sp-scroll">
         <div className="sp-body">
           {profileError && <div className="inline-error" role="alert">{profileError}</div>}
+          {contact.isTest && !editing && (
+            <p className="inline-error" role="note" style={{ background: 'var(--orange-50)', borderColor: 'var(--border)', color: 'inherit' }}>
+              Contato de <strong>teste</strong> — criado pelo “Criar contato de teste” no inbox. Serve para validar a IA/workflow; não é um lead real.
+            </p>
+          )}
           {editing ? (
             <EditForm
               contact={contact}
@@ -146,7 +155,7 @@ export function ContactDetail({ contact, profile, profileError, companies, owner
                 <div className="kv"><span className="k">E-mail</span><span className="v">{contact.email || '—'}</span></div>
                 <div className="kv"><span className="k">Tipo</span><span className="v"><span className="type-dot" aria-hidden="true" />{contact.type}</span></div>
                 <div className="kv"><span className="k">Responsável</span><span className="v">{contact.ownerName?.trim() ? contact.ownerName : 'Sem responsável'}</span></div>
-                <div className="kv"><span className="k">Origem</span><span className="v">{contact.origin || 'Direto'}</span></div>
+                <div className="kv"><span className="k">Origem</span><span className="v">{contact.origin || 'Direto'}{contact.isTest ? ' — de teste' : ''}</span></div>
               </section>
 
               <section className="sp-section" aria-label="Empresa">

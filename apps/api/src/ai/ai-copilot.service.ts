@@ -96,27 +96,33 @@ export class AiCopilotService {
       this.inbox.listMessages(actor, connectionId, chatId, { limit: HISTORY_LIMIT }),
     ]);
     const origins = this.inbox.originsFor(connectionId, history.messages.map((m) => m.id));
-    const lines = [...history.messages]
-      .sort((a, b) => a.timestamp - b.timestamp)
-      .map((message) => {
-        const text = (message.text ?? '').trim() || '[mídia sem texto]';
-        if (!message.fromMe) return `[cliente] ${text}`;
-        return origins.get(message.id) === 'ai' ? `[IA] ${text}` : `[humano] ${text}`;
-      });
-
-    const parts = [COPILOT_SYSTEM];
+    // Mesmo isolamento do runner: system estático (persona + instruções + KB);
+    // histórico como mensagens e contexto/instrução da ação na mensagem final.
+    const systemParts = [COPILOT_SYSTEM];
     if (agent) {
       const instructions = agent.instructions.trim();
-      if (instructions) parts.push(`Instruções do agente:\n${instructions}`);
+      if (instructions) systemParts.push(`Instruções do agente:\n${instructions}`);
       const kb = agent.kbText.trim();
-      if (kb) parts.push(`Base de conhecimento:\n${kb}`);
+      if (kb) systemParts.push(`Base de conhecimento:\n${kb}`);
     }
-    parts.push(`Contexto do cliente:\n${context}`);
-    parts.push(`Histórico recente da conversa:\n${lines.join('\n') || '(sem histórico)'}`);
-    parts.push(ACTION_INSTRUCTION[input.action]);
-    if (input.action === 'rewrite') parts.push(`Texto do atendente:\n${input.draft}`);
+    const historyMessages: ChatCompletionMessageParam[] = [...history.messages]
+      .sort((a, b) => a.timestamp - b.timestamp)
+      .map((message) => {
+        const text = (message.text ?? '').trim() || (message.media ? `[${message.media.kind} (${message.media.mime})]` : '(sem conteúdo)');
+        if (!message.fromMe) return { role: 'user', content: text } as ChatCompletionMessageParam;
+        return {
+          role: 'assistant',
+          content: origins.get(message.id) === 'ai' ? text : `[atendente] ${text}`,
+        } as ChatCompletionMessageParam;
+      });
+    const finalParts = [`Contexto do cliente:\n${context}`, ACTION_INSTRUCTION[input.action]];
+    if (input.action === 'rewrite') finalParts.push(`Texto do atendente:\n${input.draft}`);
 
-    const messages: ChatCompletionMessageParam[] = [{ role: 'user', content: parts.join('\n\n---\n\n') }];
+    const messages: ChatCompletionMessageParam[] = [
+      { role: 'system', content: systemParts.join('\n\n---\n\n') },
+      ...historyMessages,
+      { role: 'user', content: finalParts.join('\n\n---\n\n') },
+    ];
     let content: string | null;
     try {
       content = await createCopilotCompletion(this.client, messages, agent?.model);

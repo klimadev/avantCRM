@@ -182,7 +182,8 @@ export function LeadWorkspacePage() {
           <span className="ws-avatar-initials">{initials(contact.name)}</span>
         </div>
         <div className="ws-identity">
-          <h1 className="ws-name">{contact.name}</h1>
+          <h1 className="ws-name">{contact.name}{contact.isTest && <span className="contact-test-badge" title="Contato de teste — criado pelo Criar contato de teste no inbox, não é um lead real">TESTE</span>}</h1>
+          {contact.isTest && <p className="ws-role">Contato de teste (Criar contato de teste) — serve para validar a IA/workflow; não é um lead real.</p>}
           {contact.roleTitle && <p className="ws-role">{contact.roleTitle}</p>}
           <div className="ws-meta">
             {docOf(contact) && <span className="ws-meta-item">{docOf(contact)!.type} {docOf(contact)!.formatted}</span>}
@@ -193,7 +194,11 @@ export function LeadWorkspacePage() {
         <div className="ws-actions">
           {contact.phone ? (
             <>
-              <a className="btn btn-primary" aria-label="Enviar WhatsApp" href={waHref(contact.phone)} target="_blank" rel="noreferrer" onClick={() => recordTouch('WhatsApp')}><Icon name="whatsapp" size={14} /> WhatsApp</a>
+              {contact.isTest ? (
+                <span className="btn btn-ghost" role="note" title="Contato de teste: número reservado, sem WhatsApp real"><Icon name="whatsapp" size={14} /> Sem WhatsApp (teste)</span>
+              ) : (
+                <a className="btn btn-primary" aria-label="Enviar WhatsApp" href={waHref(contact.phone)} target="_blank" rel="noreferrer" onClick={() => recordTouch('WhatsApp')}><Icon name="whatsapp" size={14} /> WhatsApp</a>
+              )}
               <a className="btn btn-ghost" aria-label="Ligar" href={`tel:${phoneDigits(contact.phone)}`} onClick={() => recordTouch('Ligação')}><Icon name="phone" size={14} /> Ligação</a>
             </>
           ) : (

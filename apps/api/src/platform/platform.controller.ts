@@ -6,27 +6,36 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
 import {
+  aiGovernanceProviderSchema,
   createInviteSchema,
   impersonateSchema,
   toggleSuperAdminSchema,
+  updatePlatformAiGovernanceSchema,
+  updatePlatformAiProviderSchema,
   updatePlatformTenantSchema,
+  type AiGovernanceProviderId,
   type CreateInviteInput,
   type InviteDto,
+  type PlatformAiGovernanceDto,
   type PlatformAuditPageDto,
   type PlatformFinanceDto,
   type PlatformImpersonationDto,
   type PlatformInvoiceDto,
   type PlatformTenantDto,
   type ToggleSuperAdminInput,
+  type UpdatePlatformAiGovernanceInput,
+  type UpdatePlatformAiProviderInput,
   type UpdatePlatformTenantInput,
   type UserDto,
 } from '@avantcrm/contracts';
 import type { Request } from 'express';
+import { AiGovernanceService } from '../ai/ai-governance.service.js';
 import { AuthGuard } from '../auth/auth.guard.js';
 import { CurrentUser } from '../auth/current-user.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
@@ -35,7 +44,10 @@ import { PlatformService } from './platform.service.js';
 @Controller('platform')
 @UseGuards(AuthGuard)
 export class PlatformController {
-  constructor(private readonly platform: PlatformService) {}
+  constructor(
+    private readonly platform: PlatformService,
+    private readonly aiGovernance: AiGovernanceService,
+  ) {}
 
   @Get('tenants')
   listTenants(@CurrentUser() actor: UserDto): PlatformTenantDto[] {
@@ -103,6 +115,36 @@ export class PlatformController {
     @Body(new ZodValidationPipe(toggleSuperAdminSchema)) input: ToggleSuperAdminInput,
   ): UserDto {
     return this.platform.toggleSuperAdmin(actor, id, input.isSuperAdmin);
+  }
+
+  @Get('ai-governance')
+  getAiGovernance(@CurrentUser() actor: UserDto): PlatformAiGovernanceDto {
+    return this.aiGovernance.getGovernance(actor);
+  }
+
+  @Put('ai-governance')
+  updateAiGovernance(
+    @CurrentUser() actor: UserDto,
+    @Body(new ZodValidationPipe(updatePlatformAiGovernanceSchema)) input: UpdatePlatformAiGovernanceInput,
+  ): PlatformAiGovernanceDto {
+    return this.aiGovernance.updateGovernance(actor, input);
+  }
+
+  @Put('ai-governance/providers/:provider')
+  updateAiProvider(
+    @CurrentUser() actor: UserDto,
+    @Param('provider', new ZodValidationPipe(aiGovernanceProviderSchema)) provider: AiGovernanceProviderId,
+    @Body(new ZodValidationPipe(updatePlatformAiProviderSchema)) input: UpdatePlatformAiProviderInput,
+  ): PlatformAiGovernanceDto {
+    return this.aiGovernance.updateProvider(actor, provider, input);
+  }
+
+  @Delete('ai-governance/providers/:provider')
+  removeAiProvider(
+    @CurrentUser() actor: UserDto,
+    @Param('provider', new ZodValidationPipe(aiGovernanceProviderSchema)) provider: AiGovernanceProviderId,
+  ): PlatformAiGovernanceDto {
+    return this.aiGovernance.removeProvider(actor, provider);
   }
 
 

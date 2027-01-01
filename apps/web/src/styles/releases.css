@@ -20,8 +20,8 @@
 .release-milestone-marker { position: relative; z-index: 1; display: grid; width: 29px; height: 29px; place-items: center; color: var(--ink-500); background: var(--bg-subtle); border: 3px solid var(--bg-canvas); border-radius: 50%; box-shadow: 0 0 0 1px var(--border-strong); }
 .release-milestone.is-current .release-milestone-marker { color: var(--orange-600); background: var(--orange-100); box-shadow: 0 0 0 1px var(--orange-200); }
 .release-entry { min-width: 0; overflow: hidden; background: var(--bg-surface); border: 1px solid var(--border); border-radius: 10px; transition: border-color 160ms var(--ease-snappy), box-shadow 160ms var(--ease-snappy); }
-.release-milestone.is-highlighted .release-entry { border-color: var(--orange-500); box-shadow: 0 0 0 3px var(--orange-100); }
-.release-milestone:focus-visible .release-entry { outline: 3px solid rgba(255, 106, 43, 0.35); outline-offset: 2px; }
+.release-milestone.is-highlighted .release-entry { border-color: var(--orange-500); background: var(--orange-50); }
+.release-milestone:focus-visible .release-entry { outline: none; border-color: var(--orange-500); background: var(--orange-50); }
 .release-entry-header { display: grid; gap: 7px; padding: 13px 15px; border-bottom: 1px solid var(--border); }
 .release-entry-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .release-entry-heading > div { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }

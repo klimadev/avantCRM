@@ -38,6 +38,12 @@
 .ai-agent-card-main strong { display: inline-flex; align-items: center; gap: 6px; }
 .ai-agent-card-meta { margin: 2px 0 0; font-size: 12px; color: var(--ink-500); }
 .ai-agent-card-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.ai-model-select { width: 100%; }
+.ai-model-capabilities { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.ai-cap-badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700; letter-spacing: .01em; background: var(--bg-subtle); color: var(--ink-700); border: 1px solid var(--night-line); }
+.ai-cap-badge.ai-cap-text { color: var(--ink-950); }
+.ai-cap-badge.ai-cap-vision { background: color-mix(in srgb, var(--night-accent) 16%, transparent); color: var(--night-accent-strong); border-color: color-mix(in srgb, var(--night-accent) 40%, transparent); }
+.ai-cap-badge.ai-cap-audio { background: color-mix(in srgb, var(--success) 14%, transparent); color: var(--success); border-color: color-mix(in srgb, var(--success) 35%, transparent); }
 .ai-agent-kb { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px dashed var(--night-line-2); border-radius: 10px; }
 /* Upload KB: botão-alvo ≥44px sobre o input .sr-only (label htmlFor dispara o input). */
 .ai-kb-upload-disabled { pointer-events: none; opacity: .55; }
@@ -62,14 +68,107 @@
 .copilot-next { margin: 0; flex-basis: 100%; font-size: 12.5px; color: var(--ink-700); }
 
 /* Chat de teste da IA: conversa fictícia no lugar da thread real do inbox. */
-.ai-test-chat { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.ai-test-chat { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .ai-test-entry { align-self: flex-start; }
-.ai-test-header { flex-wrap: wrap; }
+.ai-test-header { flex-wrap: wrap; gap: 10px; }
+.ai-test-header .inbox-thread-info h2 { margin: 0; font-size: 15px; font-weight: 750; color: var(--ds-on-surface, var(--ink-950)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Avatar do header = md da thread real (40px). Seletor composto + line-height:1:
+   sem isto, .inbox-ai-presence-icon (inline-flex, outra classe) roubava o
+   place-items:center e a inicial subia para o canto do círculo. */
+.ai-test-header .ai-test-avatar { flex: 0 0 auto; align-self: center; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; line-height: 1; background: color-mix(in srgb, var(--night-accent) 18%, transparent); color: var(--night-accent-strong); border: 1px solid color-mix(in srgb, var(--night-accent) 38%, transparent); font-size: 14px; font-weight: 800; }
+.ai-test-presence { margin: 0; }
 .ai-test-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-left: auto; }
-.ai-test-agent-select { height: 34px; padding: 0 8px; font-size: 12.5px; width: min(220px, 42vw); }
-.ai-test-hint-line { margin: 0; padding: 8px 16px 0; }
-.ai-test-messages { flex: 1; }
+.ai-test-controls .button.is-active { background: var(--bg-subtle); border-color: var(--night-line-2); color: var(--ink-950); }
+/* Header denso: select e botões na MESMA altura (38px) — antes 34px × 44px
+   (.button-compact global) e a fileira parecia torta. */
+.ai-test-controls .button-compact { min-height: 38px; }
+.ai-test-agent-select { height: 38px; min-height: 38px; padding: 0 8px; font-size: 12.5px; width: min(220px, 42vw); }
+.ai-test-hint-line { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 4px 6px; margin: 0; padding: 8px 16px; background: var(--ds-surface-low, var(--bg-subtle)); border-bottom: 1px solid var(--ds-outline-variant, var(--night-line)); font-size: 11.5px; line-height: 1.45; color: var(--ink-600); overflow-wrap: anywhere; min-width: 0; }
+.ai-test-hint-line > * { min-width: 0; }
+.ai-test-hint-line svg { flex: 0 0 auto; color: var(--orange-600, #DC410E); }
+.ai-test-body { position: relative; flex: 1; min-height: 0; display: flex; }
+.ai-test-messages { flex: 1; min-width: 0; }
+/* Empty state ocupa a área de mensagens e centra o conteúdo (antes: card solto no topo). */
+.ai-test-empty { flex: 1; margin: 14px; }
 .ai-test-note { align-self: center; max-width: min(640px, 92%); margin: 6px 0; padding: 6px 12px; border: 1px solid var(--night-line); border-radius: 10px; background: var(--bg-subtle); color: var(--ink-500); font-size: 12px; line-height: 1.45; text-align: center; overflow-wrap: anywhere; }
-.ai-test-typing { display: flex; align-items: center; gap: 8px; margin: 6px 0 6px 14px; color: var(--ink-500); font-size: 12.5px; }
 .ai-test-error { margin: 8px 16px 0; }
 .ai-test-hint { margin: 6px 2px 0; font-size: 11.5px; color: var(--ink-500); }
+
+/* Timeline harness: eventos do agente intercalados às bolhas (simulador + inbox real).
+   Centrados e discretos como o divisor de dia: hairline fina, pill de fundo sutil,
+   sem sombra decorativa; o accent laranja só no ícone de troca de agente. */
+.chat-event { align-self: center; width: min(560px, 94%); margin: 6px 0; color: var(--ink-500); font-size: 12px; line-height: 1.45; }
+/* 1º item da timeline (pill AGENT_SWITCH no topo): margem extra para a borda
+   não encostar/cortar no padding do scroll container. */
+.inbox-messages > .chat-event:first-of-type { margin-top: 10px; }
+.chat-event p { margin: 0; }
+.chat-event-pill { display: inline-flex; align-items: flex-start; gap: 6px; max-width: 100%; padding: 5px 11px; border: 1px solid var(--night-line); border-radius: 999px; background: var(--bg-subtle); text-align: left; overflow-wrap: anywhere; }
+.chat-event-pill svg { flex: 0 0 auto; margin-top: 2px; }
+.chat-event--handoff { display: flex; align-items: center; gap: 10px; width: min(640px, 96%); }
+.chat-event--handoff .chat-event-pill { flex: 0 1 auto; }
+.chat-event--handoff strong, .chat-event--followup strong { color: var(--ink-700); font-weight: 650; }
+.chat-event-line { flex: 1; min-width: 16px; height: 1px; background: var(--night-line); }
+.chat-event--agent, .chat-event--followup { display: flex; justify-content: center; }
+.chat-event--agent .chat-event-pill svg { color: var(--night-accent-strong); }
+.chat-event-detail-text { color: var(--ink-500); }
+.chat-event--tool { border: 1px solid var(--night-line); border-radius: 10px; background: var(--bg-subtle); padding: 7px 11px; }
+.chat-event--tool summary, .chat-event-tool-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; cursor: pointer; list-style: none; }
+.chat-event--tool summary::-webkit-details-marker { display: none; }
+.chat-event--tool summary > .lucide, .chat-event--tool summary > svg:last-child { margin-left: auto; color: var(--ink-500); }
+.chat-event-tool { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; font-weight: 650; color: var(--ink-950); }
+.chat-event-status { display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 700; background: var(--bg-surface); color: var(--ink-700); border: 1px solid var(--night-line); white-space: nowrap; }
+.chat-event-status.is-ok { color: var(--success); border-color: color-mix(in srgb, var(--success) 40%, transparent); }
+.chat-event-status.is-error { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 40%, transparent); }
+.chat-event-summary { flex: 1 1 180px; min-width: 0; color: var(--ink-500); overflow-wrap: anywhere; }
+.chat-event-time { color: var(--ink-500); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chat-event-detail { margin: 8px 0 2px; padding: 8px 10px; max-height: 200px; overflow: auto; border: 1px solid var(--night-line); border-radius: 8px; background: var(--bg-surface); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink-700); }
+
+/* Anexos do simulador (imagem/áudio) no composer. */
+/* Anexos DENTRO da pílula do composer (mesmo regime do InboxComposer real):
+   colados no fundo quando o textarea cresce, a 40px do campo — nada flutuando fora. */
+.ai-attach-actions { display: flex; align-items: center; gap: 2px; flex: 0 0 auto; align-self: flex-end; padding: 0 0 3px 2px; }
+.ai-attach-button { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border: 0; border-radius: 999px; background: transparent; color: var(--ds-on-surface-variant, var(--ink-500)); cursor: pointer; }
+.ai-attach-button:hover:not(:disabled) { background: var(--ds-surface-low, var(--bg-subtle)); color: var(--ds-on-surface, var(--ink-950)); }
+/* Foco inset: dentro da pílula, offset positivo vazaria/cliparia na borda do wrap. */
+.ai-attach-button:focus-visible { outline: none; background: var(--ds-surface-low, var(--bg-subtle)); }
+.ai-attach-button:disabled { opacity: .45; cursor: not-allowed; }
+.ai-attach-preview { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--ds-outline-variant, var(--night-line)); border-radius: 10px; background: var(--ds-surface-low, var(--bg-subtle)); }
+.ai-attach-preview img { width: 44px; height: 44px; object-fit: cover; border-radius: 8px; }
+.ai-attach-audio-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 8px; background: color-mix(in srgb, var(--night-accent) 16%, transparent); color: var(--night-accent-strong); }
+.ai-attach-meta { display: grid; gap: 2px; flex: 1; min-width: 0; font-size: 11.5px; color: var(--ink-500); }
+.ai-attach-meta strong { font-size: 12px; color: var(--ink-950); }
+.ai-attach-meta span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-attach-remove { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: var(--ink-500); cursor: pointer; }
+.ai-attach-remove:hover { background: var(--bg-subtle); color: var(--ink-950); }
+.ai-attach-remove:focus-visible { outline: none; background: var(--ds-surface-low, var(--bg-subtle)); }
+
+/* Modo Inspetor: painel colapsável sobre a conversa (telemetria real da última execução). */
+.ai-inspector { position: absolute; top: 0; right: 0; bottom: 0; z-index: 20; width: min(420px, 94%); display: flex; flex-direction: column; background: var(--bg-surface, var(--ds-surface)); border-left: 1px solid var(--night-line, var(--ds-outline-variant)); box-shadow: -12px 0 28px rgba(0, 0, 0, .12); }
+.ai-inspector-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--night-line, var(--ds-outline-variant)); }
+.ai-inspector-head strong { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink-950); }
+.ai-inspector-body { flex: 1; min-height: 0; overflow: auto; padding: 12px; display: grid; gap: 14px; align-content: start; }
+.ai-inspector-empty { margin: 0; padding: 14px 12px; font-size: 12px; color: var(--ink-500); line-height: 1.5; }
+.ai-inspector-body section { display: grid; gap: 8px; }
+.ai-inspector-body h3 { margin: 0; font-size: 10.5px; font-weight: 750; color: var(--ink-700); text-transform: uppercase; letter-spacing: .03em; }
+.ai-inspector-summary, .ai-inspector-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px; margin: 0; }
+.ai-inspector-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ai-inspector-summary div, .ai-inspector-grid div { min-width: 0; display: grid; gap: 1px; }
+.ai-inspector-summary dt, .ai-inspector-grid dt { font-size: 10px; color: var(--ink-500); }
+.ai-inspector-summary dd, .ai-inspector-grid dd { margin: 0; font-size: 11.5px; color: var(--ink-950); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.ai-inspector-code { margin: 0; padding: 8px 10px; max-height: 220px; overflow: auto; border-radius: 8px; background: var(--bg-subtle, var(--ds-surface-low)); border: 1px solid var(--night-line, var(--ds-outline-variant)); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink-700); }
+.ai-inspector-steps, .ai-inspector-tools { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ai-inspector-steps > li, .ai-inspector-tools > li { display: grid; gap: 6px; padding: 9px 10px; border: 1px solid var(--night-line, var(--ds-outline-variant)); border-radius: 10px; background: var(--bg-surface, var(--ds-surface)); }
+.ai-inspector-step-head, .ai-inspector-tool-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 11.5px; color: var(--ink-500); }
+.ai-inspector-step-head strong, .ai-inspector-tool-head strong { color: var(--ink-950); font-size: 12px; }
+.ai-inspector-outcome { display: inline-flex; padding: 1px 7px; border-radius: 999px; font-size: 10px; font-weight: 750; background: var(--bg-subtle); color: var(--ink-700); }
+.ai-inspector-outcome.outcome-ok { background: color-mix(in srgb, var(--success) 14%, transparent); color: var(--success); }
+.ai-inspector-outcome.outcome-empty, .ai-inspector-outcome.outcome-no_choice, .ai-inspector-outcome.outcome-length, .ai-inspector-outcome.outcome-provider_error, .ai-inspector-outcome.outcome-timeout { background: var(--danger-bg); color: var(--danger); }
+.ai-inspector-kv { display: grid; gap: 3px; }
+.ai-inspector-kv > span { font-size: 10px; font-weight: 650; color: var(--ink-500); }
+.ai-inspector-error { margin: 0; font-size: 11.5px; color: var(--danger); overflow-wrap: anywhere; }
+
+@media (max-width: 700px) {
+  .ai-test-controls { width: 100%; margin-left: 0; }
+  .ai-test-agent-select { flex: 1 1 160px; width: auto; }
+  .ai-inspector { width: 100%; }
+}
