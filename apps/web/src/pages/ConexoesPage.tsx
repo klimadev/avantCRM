@@ -303,7 +303,7 @@ export function ConexoesPage() {
         <button
           type="button"
           id="nova-conexao-button"
-          className="button button-primary"
+          className="button button-primary button-pill"
           onClick={() => setNovaConexaoOpen(true)}
           data-testid="nova-conexao-button"
         >

@@ -373,13 +373,18 @@
 /* Responsive: cards empilhados em mobile */
 @media (max-width: 700px) {
   .datatable-scroll { border: 0; background: transparent; }
-  .datatable { min-width: 100%; display: block; }
+  .datatable { min-width: 100%; width: 100%; display: block; }
+  .datatable tbody { display: block; width: 100%; }
   .datatable thead { display: none; }
   .datatable-body-row {
     display: block;
+    /* Sem width explícito a linha encolhe ao conteúdo (~48px de folga). */
+    width: 100%;
+    box-sizing: border-box;
     padding: 14px;
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: var(--radius-card-lg);
+    box-shadow: var(--shadow-warm-card);
     margin-bottom: 10px;
     background: var(--bg-surface);
     position: relative;
@@ -404,14 +409,19 @@
     color: var(--ink-500);
     text-transform: uppercase;
   }
+  /* Filho direto encolhe em vez de estourar o card (selects longos). */
+  .datatable-td > * { min-width: 0; max-width: 100%; }
+  .datatable-td select { width: 100%; }
+  .datatable-td .ai-connection-pin select { min-width: 0; }
   .datatable-td--actions {
+    /* width:72px do desktop encolhe a célula e os botões vazam à esquerda. */
+    width: auto;
     justify-content: flex-end;
     gap: 6px;
     padding-top: 8px;
     border-top: 1px solid var(--border);
     margin-top: 4px;
-    padding-left: 36%;
   }
-  .datatable-td--actions .datatable-actions { justify-content: flex-end; width: 100%; }
+  .datatable-td--actions .datatable-actions { flex: 1; min-width: 0; justify-content: flex-end; width: auto; }
   .datatable-col-select, .datatable-td--select { display: none; }
 }

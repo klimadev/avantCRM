@@ -5,6 +5,7 @@ import type { CommandSearchDto, SearchResultDto } from '@avantcrm/contracts';
 import { apiRequest, errorMessage } from '../../lib/api';
 import { Icon } from '../Icon';
 import type { IconName } from '../Icon';
+import { IconTile, type TileTone } from '../Ui';
 
 const kindIcons: Record<SearchResultDto['kind'], IconName> = {
   DEAL: 'deal',
@@ -12,6 +13,13 @@ const kindIcons: Record<SearchResultDto['kind'], IconName> = {
   TASK: 'task',
   MEMBER: 'user',
   FUNNEL: 'funnel',
+};
+const kindTones: Record<SearchResultDto['kind'], TileTone> = {
+  DEAL: 'orange',
+  CONTACT: 'amber',
+  TASK: 'sand',
+  MEMBER: 'blue',
+  FUNNEL: 'coral',
 };
 const kindLabels: Record<SearchResultDto['kind'], string> = {
   DEAL: 'Negócio',
@@ -149,7 +157,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
             onMouseEnter={() => setActiveIndex(index)}
             onClick={() => openResult(result)}
           >
-            <span className="shell-command-result-icon"><Icon name={kindIcons[result.kind]} size={16} /></span>
+            <IconTile icon={kindIcons[result.kind]} tone={kindTones[result.kind]} size={30} />
             <span><strong>{result.title}</strong><small>{kindLabels[result.kind]} · {result.subtitle}</small></span>
             <Icon name="arrow-right" size={14} />
           </button>)}

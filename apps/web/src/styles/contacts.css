@@ -285,6 +285,22 @@ input.rowcheck:focus-visible  { outline: none; background: var(--bg-hover); }
   .contacts-mode-row { grid-template-columns: 1fr; }
   .catalog .thead, .catalog-row { grid-template-columns: 1.6fr 1fr 36px; }
   .catalog .thead > :nth-child(2), .catalog .thead > :nth-child(3), .catalog-row > :nth-child(2), .catalog-row > :nth-child(3) { display: none; }
+  /* Lista vira cards (Fase 3): nome+empresa, WhatsApp e menu na linha 1;
+     etapa (select em campo cheio) na linha 2; follow/último toque embaixo.
+     Desktop mantém a grade densa — nada disto vaza para ≥768px. */
+  .thead { display: none; }
+  .list-wrap { padding-bottom: 12px; }
+  .row-wrap { margin: 10px 12px 0; border: 1px solid var(--border); border-radius: var(--radius-card-lg); background: var(--bg-surface); box-shadow: var(--shadow-warm-card); }
+  .row { display: flex; flex-wrap: wrap; align-items: center; height: auto; padding: 12px; gap: 8px 10px; }
+  .row > :nth-child(1) { order: 1; }
+  .row .c-name { order: 2; flex: 1 1 auto; }
+  .row .c-icon-cell.wa-col { display: grid; order: 3; }
+  .row .row-menu-cell { order: 4; margin-left: auto; }
+  .row .c-stage { order: 5; flex: 1 1 100%; }
+  .row .c-follow { order: 6; }
+  .row > .c-cell { order: 7; }
+  .row .stage-sel { width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-subtle); }
+  .row .c-icon-cell .icon-btn, .row .row-menu-cell .icon-btn { min-width: 44px; min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .contacts-toast, .expand-inner, .filter-panel { animation: none !important; }

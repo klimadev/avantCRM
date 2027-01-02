@@ -179,7 +179,7 @@ export function Rail({ user, collapsed, onToggle, onOpenMenu, onOpenCommand, onL
     const sub = item.sub?.(counts);
     return (
       <>
-        <span className="nav-item-ic"><Icon name={item.icon} size={17} /></span>
+        <span className="nav-item-ic"><Icon name={item.icon} size={16} variant={isActive(item) ? 'filled' : 'line'} /></span>
         <span className="nav-texts">
           <span className="nav-label">{item.label}</span>
           {sub && <span className="nav-sub">{sub}</span>}
@@ -271,7 +271,7 @@ export function Rail({ user, collapsed, onToggle, onOpenMenu, onOpenCommand, onL
                     <NavLink to={item.to!} className={`fly-item${active ? ' is-active' : ''}${flyHl === item.id ? ' hl' : ''}`}
                       onMouseEnter={() => setFlyHl(item.id)} onClick={() => { onOpenMenu(); setFlyOpen(false); }}>
                       <span className="fly-bar" aria-hidden="true" />
-                      <span className="fly-ic"><Icon name={item.icon} size={17} /></span>
+                      <span className="fly-ic"><Icon name={item.icon} size={16} variant={active ? 'filled' : 'line'} /></span>
                       <span className="fly-texts"><span className="fly-label">{item.label}</span>{sub && <span className="fly-sub">{sub}</span>}</span>
                       {count && <span className="nav-count">{count}</span>}
                     </NavLink>

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Icon } from './Icon';
+import { Icon, type IconName, type IconVariant } from './Icon';
 
 export function LoadingSkeleton({ variant = 'page' }: { variant?: 'page' | 'board' | 'table' }) {
   return (
@@ -22,7 +22,7 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
     <div className="state-panel error-state" role="alert">
       <span className="state-icon"><Icon name="warning" size={22} /></span>
       <div><h2>Não foi possível carregar estes dados</h2><p>{message}</p></div>
-      {onRetry && <button className="button button-secondary" type="button" onClick={onRetry}><Icon name="refresh" size={15} /> Tentar novamente</button>}
+      {onRetry && <button className="button button-secondary button-pill" type="button" onClick={onRetry}><Icon name="refresh" size={15} /> Tentar novamente</button>}
     </div>
   );
 }
@@ -73,6 +73,58 @@ export function Tooltip({ children, label }: { children: React.ReactElement; lab
       {children}
       {open && <div role="tooltip" className="tooltip" style={{ position: 'absolute', top: place.top, left: place.left }}>{label}</div>}
     </span>
+  );
+}
+
+/** Tons dos tiles por domínio (pares --tile-* verificados ≥4.42:1). Verde é
+ *  exclusivo de WhatsApp/canal; azul, de informação. Cor nunca sozinha:
+ *  tile acompanha ícone (preenchido por padrão) e, quando a grade pede,
+ *  rótulo textual logo abaixo. */
+export type TileTone = 'orange' | 'amber' | 'coral' | 'sand' | 'green' | 'blue';
+
+export function IconTile({ icon, tone = 'orange', size = 44, variant = 'filled', label }: {
+  icon: IconName;
+  tone?: TileTone;
+  size?: number;
+  variant?: IconVariant;
+  /** Quando presente, vira célula de grade: tile + rótulo abaixo. */
+  label?: string;
+}) {
+  const tile = (
+    <span className={`icon-tile icon-tile-${tone}`} style={{ width: size, height: size }} aria-hidden="true">
+      <Icon name={icon} size={Math.round(size * 0.52)} variant={variant} />
+    </span>
+  );
+  if (!label) return tile;
+  return <span className="icon-tile-wrap">{tile}<span className="icon-tile-label">{label}</span></span>;
+}
+
+/** Campo de busca pill mobile-first (referência: "Search contact"). O
+ *  rótulo acessível é obrigatório via `label`; placeholder é só dica.
+ *  Foco = borda do campo (regra clean), limpar aparece com texto digitado. */
+export function SearchPill({ value, onChange, placeholder = 'Buscar…', label, className }: {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  label: string;
+  className?: string;
+}) {
+  return (
+    <label className={`search-pill${className ? ` ${className}` : ''}`}>
+      <Icon name="search" size={18} />
+      <input
+        type="search"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={placeholder}
+        aria-label={label}
+      />
+      {value && (
+        <button type="button" className="search-pill-clear" onClick={() => onChange('')} aria-label="Limpar busca">
+          <Icon name="close" size={15} />
+        </button>
+      )}
+    </label>
   );
 }
 

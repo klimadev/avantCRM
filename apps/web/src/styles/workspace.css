@@ -1,9 +1,8 @@
 /* ==============================
-   Lead Workspace page
-   Direção: Noite de Operação (.impeccable/design.json schema v2)
-   - Um acento só (laranja) — ação/seleção/estado, nunca decoração
+   Lead Workspace page — Operação Limpa (Fase 3)
+   - Hero laranja em degradê (--hero-gradient) com barra de etapa sobreposta
    - Abas de texto sublinhadas (não pills)
-   - Sem glass/gradiente/neon/blur
+   - Sem glass/neon/blur; degradê só no hero nomeado
    - Cores via tokens do projeto (styles.css), nunca hex mágico
    ============================== */
 
@@ -18,10 +17,11 @@
   display: flex;
   align-items: center;
   gap: 20px;
-  padding: 24px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
+  padding: 24px 24px 40px;
+  background: var(--hero-gradient);
+  border-radius: var(--radius-hero);
+  box-shadow: var(--shadow-warm-card);
+  color: var(--hero-ink);
 }
 .ws-avatar {
   width: 72px;
@@ -29,8 +29,8 @@
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: var(--orange-500);
-  color: #1A0E00;
+  background: var(--bg-surface);
+  color: var(--primary-bg);
   font-weight: 700;
   font-size: 22px;
   flex-shrink: 0;
@@ -41,12 +41,38 @@
   margin: 0 0 4px 0;
   font-size: 20px;
   font-weight: 700;
-  color: var(--ink-950);
+  color: #FFFFFF;
 }
-.ws-role { margin: 0; font-size: 14px; color: var(--ink-500); }
+.ws-role { margin: 0; font-size: 14px; color: var(--hero-ink-soft); }
 .ws-meta { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
-.ws-meta-item { font-size: 13px; color: var(--ink-500); }
+.ws-meta-item { font-size: 13px; color: var(--hero-ink-soft); }
 .ws-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+/* Ações sobre o hero: ghost vira contorno branco legível no degradê. */
+.ws-actions .btn-ghost { border: 1px solid rgba(255, 255, 255, 0.55); color: #FFFFFF; }
+.ws-actions .btn-ghost:hover:not(:disabled) { background: rgba(255, 255, 255, 0.14); color: #FFFFFF; }
+
+/* Barra de etapa sobreposta ao hero (Fase 3): negócio atual + mover. */
+.ws-stage-bar {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin: -36px 16px 0;
+  padding: 14px 16px;
+  background: var(--bg-surface);
+  border-radius: var(--radius-card-lg);
+  box-shadow: var(--shadow-warm-float);
+}
+.ws-stage-copy { display: grid; flex: 1; min-width: 160px; gap: 1px; }
+.ws-stage-copy strong { color: var(--ink-950); font-size: 14px; font-weight: 700; }
+.ws-stage-copy span { color: var(--ink-500); font-size: 12.5px; }
+.ws-stage-btn { margin-left: auto; text-decoration: none; }
+.ws-stage-closed { color: var(--ink-500); font-size: 12.5px; font-weight: 600; }
+.ws-move-guard { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--danger-border); border-radius: var(--radius-card); background: var(--danger-bg); color: var(--danger-fg); }
+.ws-move-guard p { margin: 4px 0 0; font-size: 12.5px; line-height: 1.5; }
+.ws-move-error { margin: 12px 0 0; color: var(--danger-fg); font-size: 12.5px; font-weight: 600; }
 
 /* -- sections navigation (tabs sublinhadas, não pills) -- */
 .ws-sections-nav {
@@ -227,3 +253,14 @@
 .ws-timeline-empty { padding: 12px; border-bottom: none; }
 .ws-signals-empty { padding: 12px; border-bottom: none; }
 .ws-enrichment-empty { padding: 12px; border-bottom: none; }
+
+/* Mobile-first (Fase 3): hero empilha, ações em 2 colunas de 44px,
+   barra de etapa vira card de largura cheia com botão inteiro. */
+@media (max-width: 767px) {
+  .ws-profile-header { flex-direction: column; align-items: flex-start; padding: 20px 20px 40px; }
+  .ws-avatar { width: 64px; height: 64px; font-size: 20px; }
+  .ws-actions { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+  .ws-actions .btn { min-height: 44px; justify-content: center; }
+  .ws-stage-bar { margin: -36px 8px 0; }
+  .ws-stage-btn { width: 100%; margin-left: 0; justify-content: center; }
+}

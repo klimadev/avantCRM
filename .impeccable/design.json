@@ -1,33 +1,48 @@
 {
  "schemaVersion": 2,
- "generatedAt": "2026-12-15T12:33:49.985661+00:00",
+ "generatedAt": "2027-01-01T00:00:00.000-03:00",
  "title": "Design System: avantCRM",
  "extensions": {
   "colorMeta": {
    "primary": {
     "role": "primary",
-    "displayName": "Laranja Operação",
-    "canonical": "#FF6A2B"
+    "displayName": "Laranja Primária",
+    "canonical": "#C2410C"
+   },
+   "accent-metric": {
+    "role": "primary",
+    "displayName": "Laranja Métrica",
+    "canonical": "#FA541C"
+   },
+   "hero-from": {
+    "role": "primary",
+    "displayName": "Hero (início)",
+    "canonical": "#C2410C"
+   },
+   "hero-to": {
+    "role": "primary",
+    "displayName": "Hero (fim)",
+    "canonical": "#9C2A04"
    },
    "canvas": {
     "role": "neutral",
-    "displayName": "Canvas Noite",
-    "canonical": "#0E0E10"
+    "displayName": "Canvas Branco-Stone",
+    "canonical": "#FAFAF9"
    },
    "surface": {
     "role": "neutral",
     "displayName": "Superfície",
-    "canonical": "#161618"
+    "canonical": "#FFFFFF"
    },
    "ink-muted": {
     "role": "neutral",
     "displayName": "Muted AA",
-    "canonical": "#9C9DA1"
+    "canonical": "#716D67"
    },
    "ink-faint": {
     "role": "neutral",
-    "displayName": "Faint AA (piso)",
-    "canonical": "#8A8B90"
+    "displayName": "Faint (ícone/dot, nunca texto)",
+    "canonical": "#8A857F"
    }
   },
   "typographyMeta": {
@@ -37,7 +52,7 @@
    },
    "body": {
     "displayName": "Body",
-    "purpose": "Texto corrido 13px; composer 14px."
+    "purpose": "Texto corrido 13px no desktop denso; ~15px no mobile redesenhado (Fases 3+); composer 14px."
    },
    "data": {
     "displayName": "Data",
@@ -47,22 +62,22 @@
   "shadows": [
    {
     "name": "rest",
-    "value": "0 1px 1px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.04)",
-    "purpose": "Único relevo de repouso."
+    "value": "0 1px 2px rgba(60,38,20,0.04)",
+    "purpose": "Único relevo de repouso dos legados."
    },
    {
-    "name": "raised",
-    "value": "0 1px 2px rgba(0,0,0,0.45), 0 8px 20px -6px rgba(0,0,0,0.55), 0 24px 48px -24px rgba(0,0,0,0.6)",
-    "purpose": "Cards elevados/hover."
+    "name": "warm-card",
+    "value": "0 1px 2px rgba(90,45,5,0.05), 0 12px 32px -12px rgba(154,62,10,0.12)",
+    "purpose": "Cards da nova linguagem; borda OU sombra, nunca os dois fortes."
    },
    {
-    "name": "floating",
-    "value": "0 2px 4px rgba(0,0,0,0.5), 0 12px 28px -8px rgba(0,0,0,0.6), 0 32px 64px -24px rgba(0,0,0,0.65)",
-    "purpose": "Rail flutuante, menus, popovers."
+    "name": "warm-float",
+    "value": "0 4px 12px rgba(154,62,10,0.08), 0 24px 48px -16px rgba(154,62,10,0.18)",
+    "purpose": "Menus, popovers, sheets flutuantes. A bottom-nav dockada usa sombra quente para cima própria (0 -14px 28px -14px rgba(154,62,10,.22) em shell.css)."
    },
    {
     "name": "sheet",
-    "value": "-2px 0 8px rgba(0,0,0,0.4), -16px 0 40px -16px rgba(0,0,0,0.55)",
+    "value": "-8px 0 32px -4px rgba(70,40,10,0.14), -1px 0 0 #E7E5E4",
     "purpose": "Gavetas à direita (projeta para a esquerda)."
    }
   ],
@@ -75,8 +90,12 @@
   ],
   "breakpoints": [
    {
+    "name": "mobile",
+    "value": "<768px: bottom-nav dockada com recorte côncavo central + FAB de Chat encaixado na linha do topo (Fases 2 + ajuste 2027-01-01); telas desenhadas mobile-first"
+   },
+   {
     "name": "desktop",
-    "value": "1365x768 referência; rail colapsa <~1400px"
+    "value": "1365x768 referência; rail colapsa <~1400px; kanban/3 painéis/tabela densa preservados"
    }
   ]
  },
@@ -85,17 +104,17 @@
    "name": "Primary Button",
    "kind": "button",
    "refersTo": "button-primary",
-   "description": "Ação primária única por contexto; texto escuro sobre laranja.",
+   "description": "Ação primária única por contexto; branco sobre #C2410C (5.18:1). Nunca branco pequeno sobre #FA541C (3.31:1).",
    "html": "<button class=\"ds-btn\">Salvar contato</button>",
-   "css": ".ds-btn{background:#FF6A2B;color:#1A0E00;border:0;border-radius:9px;padding:9px 14px;font:600 12px 'Plus Jakarta Sans',system-ui,sans-serif;cursor:pointer}.ds-btn:hover{background:#FF8A3D}"
+   "css": ".ds-btn{background:#C2410C;color:#FFFFFF;border:0;border-radius:12px;padding:9px 14px;font:600 12px 'Plus Jakarta Sans',system-ui,sans-serif;cursor:pointer}.ds-btn:hover{background:#B03309}"
   },
   {
    "name": "Text Input",
    "kind": "input",
    "refersTo": "input",
-   "description": "Campo escuro; foco = só borda laranja, sem halo.",
+   "description": "Campo claro quente; foco = só borda laranja, sem halo.",
    "html": "<input class=\"ds-in\" placeholder=\"Buscar por nome, telefone ou CPF\" aria-label=\"Buscar\">",
-   "css": ".ds-in{background:#1C1C1F;color:#EDEDEF;border:1px solid rgba(255,255,255,.08);border-radius:9px;padding:8px 12px;font:400 13px 'Plus Jakarta Sans',system-ui,sans-serif;width:100%}.ds-in:focus{border-color:#FF8A3D;outline:none}"
+   "css": ".ds-in{background:#FFFFFF;color:#1C1917;border:1px solid #E7E5E4;border-radius:12px;padding:8px 12px;font:400 13px 'Plus Jakarta Sans',system-ui,sans-serif;width:100%}.ds-in:focus{border-color:#DC410E;outline:none}"
   },
   {
    "name": "Filter Tab",
@@ -103,44 +122,71 @@
    "refersTo": "button-secondary",
    "description": "Filtro/canal: texto sublinhado, sem pill cheia. Ativo = sublinhado na cor do contexto.",
    "html": "<button class=\"ds-tab is-active\">Não lidas</button>",
-   "css": ".ds-tab{background:transparent;border:0;border-bottom:2px solid #FF6A2B;color:#EDEDEF;padding:8px 10px 10px;font:600 12.5px 'Plus Jakarta Sans',system-ui,sans-serif;cursor:pointer}"
+   "css": ".ds-tab{background:transparent;border:0;border-bottom:2px solid #C2410C;color:#1C1917;padding:8px 10px 10px;font:600 12.5px 'Plus Jakarta Sans',system-ui,sans-serif;cursor:pointer}"
+  },
+  {
+   "name": "Icon Tile",
+   "kind": "custom",
+   "refersTo": "button-secondary",
+   "description": "Alvo Fase 1 (contrato): tile tintado por domínio + ícone autoral + rótulo. Verde só WhatsApp/canal.",
+   "html": "<span class=\"ds-tile\">Negócios</span>",
+   "css": ".ds-tile{display:inline-flex;align-items:center;gap:8px;background:#FFE9D9;color:#C2410C;border-radius:14px;padding:8px 12px;font:600 12px 'Plus Jakarta Sans',system-ui,sans-serif}"
+  },
+  {
+   "name": "Mobile Bottom Nav",
+   "kind": "custom",
+   "refersTo": "button-secondary",
+   "description": "Barra dockada <768px (referência fintech): Início · Negócios · [Chat FAB no recorte] · Contatos · Mais. Recorte radial de 38px no centro do topo; FAB 60px centrado na linha do topo; sheet 'Mais' com tiles dos demais módulos.",
+   "html": "<nav class=\"mobile-bottomnav\"><a class=\"mobile-nav-item\">Início</a><span class=\"mobile-nav-fab-wrap\"><a class=\"mobile-nav-fab\">Chat</a></span><button class=\"mobile-nav-item\">Mais</button></nav>",
+   "css": ".mobile-bottomnav{position:fixed;left:0;right:0;bottom:0;height:calc(66px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(5,1fr);background:transparent}.mobile-bottomnav::before{content:'';position:absolute;inset:0;background:#FFFFFF;border-top:1px solid #E7E5E4;border-radius:24px 24px 0 0;mask-image:radial-gradient(circle 38px at 50% 0,transparent 37px,#000 38px)}.mobile-nav-fab{position:absolute;top:0;left:50%;transform:translate(-50%,-50%);width:60px;height:60px;border:4px solid #FFFFFF;border-radius:50%;background:linear-gradient(135deg,#C2410C,#9C2A04);color:#FFFFFF}"
   }
  ],
  "narrative": {
-  "northStar": "Noite de Operação",
-  "overview": "Dark neutro denso para triagem comercial em desktop: canvas #0E0E10, degraus de cinza, hairlines translúcidas e um único acento laranja. Sem neon/glass/gradiente/blur. Ícones e gráficos são SVGs autorais; motion só de estado.",
+  "northStar": "Operação Limpa",
+  "overview": "Light mobile-first para operação comercial B2B: canvas branco-stone #FAFAF9, cards brancos amplos, neutros stone dessaturados, hero e FAB laranja como regiões de marca, primária verificada #C2410C com branco 5.18:1. Desktop ganha colunas e painéis sobre a mesma tarefa mobile. Ícones e gráficos são SVGs autorais; motion só de estado.",
   "keyCharacteristics": [
-   "Um acento só (≤10% da tela)",
-   "Texto AA ≥4.5:1, piso --ink-400",
-   "Flat por padrão, sombra só de estado",
-   "Foco de campo = borda, sem anel",
-   "Abas de texto sublinhadas para filtro/canal"
+   "Neutros stone dessaturados sobre branco; nada de bege/creme saturado nem slate azulado",
+   "Par primária verificado: branco só sobre #C2410C/hero; #FA541C sem texto pequeno branco",
+   "Texto AA ≥4.5:1, piso --ink-500 #716D67 (ink-400 só ícone/dot); cor nunca sozinha (ícone+rótulo)",
+   "Elevação declarada uma vez: borda OU sombra quente difusa",
+    "Bottom-nav mobile dockada: recorte côncavo central (--bottomnav-notch 38px) com FAB do Chat (--bottomnav-fab 60px) centrado na linha do topo; sheet 'Mais' reúne os demais módulos",
+   "Foco clean: fundo sutil/borda, nunca anel; abas de filtro sublinhadas"
   ],
   "rules": [
    {
-    "name": "The One Accent Rule",
-    "body": "O laranja é primária, seleção e estado — nunca decoração. Texto sobre ele é #1A0E00.",
+    "name": "The Warm Neutral Rule",
+    "body": "Todo neutro é tintado de calor — texto, borda, sombra, scrim, scrollbar. Cinza frio reprova na revisão visual.",
+    "section": "colors"
+   },
+   {
+    "name": "The Primary Pair Rule",
+    "body": "Branco sobre #C2410C = 5.18:1; sobre #FA541C = 3.31:1 (reprovado p/ texto pequeno). Hero: branco ≥5.13:1 nos dois stops.",
     "section": "colors"
    },
    {
     "name": "The AA Floor Rule",
-    "body": "Nenhum texto abaixo de #8A8B90. --ink-300 é decorativo, nunca letra.",
+    "body": "Nenhum texto abaixo de --ink-500 #716D67 (5.14:1 branco, 4.71:1 subtle). --ink-400 é ícone/dot; --ink-300 é decorativo, nunca letra.",
     "section": "colors"
    },
    {
-    "name": "The No Ring Rule",
-    "body": "Foco não ganha anel/halo. Campo = só borda; botão/linha = hover/clique.",
+    "name": "The Focus Rule",
+    "body": "Foco não ganha anel/halo. Campo = só borda; controle = fundo sutil via :focus-visible.",
     "section": "elevation"
+   },
+   {
+    "name": "The Docked Notch Rule",
+    "body": "Recorte central e FAB são par nomeado (--bottomnav-notch 38px / --bottomnav-fab 60px): centro do FAB exatamente na linha do topo da barra dockada, canal de ~8px entre anel e arco. Nunca FAB solto sobre barra reta.",
+    "section": "navigation"
    }
   ],
   "dos": [
-   "Do usar #FF6A2B só para primária/seleção/estado.",
-   "Do manter texto AA em todas as superfícies."
+   "Do usar o par primária/hero verificado para texto branco sobre laranja.",
+   "Do manter texto AA em todas as superfícies e ícone+rótulo junto de toda cor de domínio."
   ],
   "donts": [
-   "Don't usar glassmorphism, neon ou gradiente decorativo.",
+   "Don't usar cinza frio/slate nem texto pequeno branco sobre #FA541C.",
    "Don't desenhar anel de foco decorativo.",
-   "Don't usar pills cheias para canal/filtro."
+   "Don't usar pills cheias para canal/filtro (pill é botão; bottom-nav é dockada com recorte central)."
   ]
  }
 }

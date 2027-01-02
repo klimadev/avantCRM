@@ -7,6 +7,7 @@ import { CommandPalette } from './shell/CommandPalette';
 import { NotificationsBell } from './shell/NotificationsBell';
 import { PageHeaderContext, type PageHeaderOverride } from './shell/page-header-context';
 import { Rail } from './shell/Rail';
+import { MobileNav } from './shell/MobileNav';
 import { ReleaseAnnouncement } from './shell/ReleaseAnnouncement';
 import { TaskDock } from './shell/TaskDock';
 import { useReleases } from '../releases/releases-context';
@@ -166,6 +167,9 @@ export function AppLayout() {
               </div>
             </div>
             <div className="topbar-right">
+              <button type="button" className="topbar-search-btn" data-testid="mobile-search-button" aria-label="Buscar" onClick={() => setCommandOpen(true)}>
+                <Icon name="search" size={18} />
+              </button>
               {canTasks && <TaskDock />}
               <NotificationsBell />
               <span className="shell-popover-anchor" data-testid="account-menu-anchor">
@@ -214,6 +218,7 @@ export function AppLayout() {
           </PageHeaderContext.Provider>
         </div>
       </div>
+      <MobileNav user={user} unreadReleases={releaseFeed?.unreadCount ?? 0} />
       {commandOpen && <CommandPalette onClose={closeCommand} />}
       <ReleaseAnnouncement />
     </div>

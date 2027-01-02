@@ -445,8 +445,9 @@ export function CampaignsPage() {
       onClick={openWizard}
       disabled={!canManage}
       aria-disabled={!canManage || undefined}
+      aria-label="Nova campanha"
     >
-      <Icon name="plus" size={15} aria-hidden="true" /> Nova campanha
+      <Icon name="plus" size={15} aria-hidden="true" /> <span className="page-action-label">Nova campanha</span>
     </button>
   ), [openWizard, canManage]);
 

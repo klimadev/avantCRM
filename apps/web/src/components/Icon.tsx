@@ -11,16 +11,39 @@ export type IconName =
   | 'team' | 'timer' | 'trash' | 'trophy' | 'user' | 'users' | 'warning'
   | 'x-circle';
 
+export type IconVariant = 'line' | 'filled' | 'duotone';
+
 interface IconProps extends Omit<SVGProps<SVGSVGElement>, 'name'> {
   name: IconName;
   size?: number;
   label?: string;
+  /** line = traço atual (default, telas densas). filled/duotone = formas
+   *  sólidas autorais para tiles e navegação; ícones sem forma sólida caem
+   *  para o traço (nunca um preenchimento de contorno aberto). */
+  variant?: IconVariant;
 }
 
-export function Icon({ name, size = 18, label, ...props }: IconProps) {
+export function Icon({ name, size = 18, label, variant = 'line', ...props }: IconProps) {
   const accessibility = label
     ? { role: 'img', 'aria-label': label }
     : { 'aria-hidden': true as const };
+  const filled = variant !== 'line' ? iconFilledPath(name, variant === 'duotone') : null;
+
+  if (filled) {
+    return (
+      <svg
+        viewBox="0 0 24 24"
+        width={size}
+        height={size}
+        fill="currentColor"
+        stroke="none"
+        {...accessibility}
+        {...props}
+      >
+        {filled}
+      </svg>
+    );
+  }
 
   return (
     <svg
@@ -38,6 +61,68 @@ export function Icon({ name, size = 18, label, ...props }: IconProps) {
       {iconPath(name)}
     </svg>
   );
+}
+
+/** Formas sólidas (Fase 1) para os ícones que vivem em tiles/navegação.
+ *  `duo` = base a 40% e detalhe sólido: dois tons da mesma tinta, sem
+ *  depender da cor do fundo. Subconjunto curado — o resto volta ao traço. */
+function iconFilledPath(name: IconName, duo: boolean) {
+  const base = duo ? 0.4 : 1;
+  switch (name) {
+    case 'home':
+      return <><path opacity={base} d="M12 3 3 10.5V21h6v-6h6v6h6V10.5Z" /><path d="M9.5 14h5v7h-5z" /></>;
+    case 'briefcase':
+    case 'deal':
+      return <><rect opacity={base} x="3" y="7" width="18" height="13" rx="2" /><path d="M8 7V4h8v3h-2V6h-4v1Z" /><rect x="3" y="12" width="18" height="2" /></>;
+    case 'users':
+    case 'contacts':
+      return <><circle opacity={base} cx="9" cy="8" r="3.5" /><path opacity={base} d="M2.5 20v-1a5.5 5.5 0 0 1 11 0v1Z" /><circle cx="17" cy="9" r="3" /><path d="M15.5 14.6a5 5 0 0 1 6 4.4v1h-3v-1a4 4 0 0 0-3-4.4Z" /></>;
+    case 'user':
+    case 'team':
+      return <><circle opacity={base} cx="12" cy="8" r="4" /><path opacity={base} d="M4 21a8 8 0 0 1 16 0Z" /></>;
+    case 'chat':
+      return <path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.5 0-3-.4-4.2-1.1L3 20l1.2-4.6A8.5 8.5 0 1 1 21 11.5Z" />;
+    case 'whatsapp':
+      return <><path opacity={base} d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3Z" /><path d="M9 10.5c.5 2 2.5 4 4.5 4.5l1-1.5-2.5-1-1 .5c-.8-.6-1.4-1.2-2-2l.5-1-1-2.5Z" /></>;
+    case 'send':
+      return <path d="M21.9 2.1 11.5 12.5l-1.7-5.2Zm0 0L14 21.9l-3.9-9.4-8.2-3.3Z" />;
+    case 'search':
+      return <><path opacity={base} fillRule="evenodd" d="M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13Zm0 3a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7Z" /><path d="m14.6 14.6 5.3 5.3-2 2-5.3-5.3Z" /></>;
+    case 'bell':
+      return <><path opacity={base} d="M18 16v-5a6 6 0 1 0-12 0v5l-2 3h16Z" /><path d="M9.5 20a2.5 2.5 0 0 0 5 0Z" /></>;
+    case 'plus':
+      return <path d="M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6Z" />;
+    case 'check':
+      return <path d="M9.6 16.4 4.7 11.5l-1.6 1.6 6.5 6.5L21 8.2l-1.6-1.6Z" />;
+    case 'calendar':
+      return <><rect opacity={base} x="3" y="5" width="18" height="16" rx="3" /><path d="M3 8a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v2H3Z" /><rect x="7" y="3" width="2.5" height="5" rx="1.2" /><rect x="14.5" y="3" width="2.5" height="5" rx="1.2" /></>;
+    case 'analytics':
+    case 'finance':
+    case 'chart':
+      return <><rect opacity={base} x="5" y="12" width="3.5" height="7" rx="1" /><rect opacity={base} x="10.2" y="6" width="3.5" height="13" rx="1" /><rect opacity={base} x="15.5" y="9" width="3.5" height="10" rx="1" /><path d="M3 20h18v1.6H3Z" /></>;
+    case 'dashboard':
+    case 'grid':
+      return <><rect opacity={base} x="3" y="3" width="8" height="8" rx="2" /><rect opacity={base} x="13" y="3" width="8" height="5" rx="2" /><rect opacity={base} x="13" y="10" width="8" height="11" rx="2" /><rect opacity={base} x="3" y="13" width="8" height="8" rx="2" /></>;
+    case 'funnel':
+    case 'filter':
+      return <path d="M4 5h16l-6.2 7.1V19l-3.6 1.8v-8.7Z" />;
+    case 'target':
+      return <><path opacity={base} fillRule="evenodd" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 4a5 5 0 1 1 0 10 5 5 0 0 1 0-10Z" /><circle cx="12" cy="12" r="2" /></>;
+    case 'spark':
+      return <path d="m12 3 1.7 5.6L19.5 10l-5.8 1.4L12 17l-1.7-5.6L4.5 10l5.8-1.4Z" />;
+    case 'trophy':
+      return <><path opacity={base} d="M8 3h8v6a4 4 0 0 1-8 0Z" /><path d="M8 5H4.5a.5.5 0 0 0-.5.6C4.2 8.4 5.6 10 8 10.2Zm8 0h3.5a.5.5 0 0 1 .5.6c-.2 2.8-1.6 4.4-4 4.6Z" /><rect x="11" y="12.5" width="2" height="4" /><rect x="7" y="18" width="10" height="2.4" rx="1.2" /></>;
+    case 'star':
+      return <path d="M12 3.4l2.6 5.4 5.9.8-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8L3.5 9.6l5.9-.8Z" />;
+    case 'phone':
+      return <path d="M7.2 3H4.5A1.5 1.5 0 0 0 3 4.6C3.5 12.5 11.5 20.5 19.4 21a1.5 1.5 0 0 0 1.6-1.5v-2.7l-4-1.4-1.2 2a14.4 14.4 0 0 1-9.2-9.2l2-1.2Z" />;
+    case 'mail':
+      return <><rect opacity={base} x="3" y="5" width="18" height="14" rx="2.5" /><path d="M12 13.2 4 7.6V7h16v.6Z" /></>;
+    case 'task':
+      return <><rect opacity={base} x="7" y="6" width="13" height="2.2" rx="1.1" /><rect opacity={base} x="7" y="11" width="13" height="2.2" rx="1.1" /><rect opacity={base} x="7" y="16" width="9" height="2.2" rx="1.1" /><path d="M4.6 7.4 3.4 6.2 2.2 7.4l2.4 2.4L9 5.4l-1.2-1.2Z" /><circle cx="4" cy="12" r="1.3" /><circle cx="4" cy="17" r="1.3" /></>;
+    default:
+      return null;
+  }
 }
 
 function iconPath(name: IconName) {

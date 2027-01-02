@@ -2,26 +2,28 @@
    Tokens derivados de vars globais: canvas/surface/border/ink/orange/semântica/WA.
    CSS puro, classes BEM existentes mantidas; sem novas dependências. */
 
-/* ===== Tokens do inbox (mapeados ao design system light) ===== */
+/* ===== Tokens do inbox (Fase 4: apontam para a raiz quente) =====
+   Operação Limpa: --ds-* são aliases dos tokens globais; a paleta fria
+   local (#111315/#4B5563) foi removida — o inbox não redefine mais a raiz. */
 :root {
-  --ds-bg: #FDFCFB;
-  --ds-surface: #FFFFFF;
-  --ds-surface-lowest: #FAF9F7;
-  --ds-surface-low: #F2EFEA;
-  --ds-surface-container: #F2EFEA;
-  --ds-surface-high: #ECE7E0;
-  --ds-surface-highest: #ECE7E0;
-  --ds-outline: #D7CEC2;
-  --ds-outline-variant: #EAE3DA;
-  --ds-on-surface: #111315;
-  --ds-on-surface-variant: #4B5563;
-  --ds-primary: #B83309;
-  --ds-primary-container: #FA541C;
-  --ds-on-primary-container: #111315;
-  --ds-secondary: #0F8A4F;
-  --ds-secondary-container: #E6F7EE;
-  --ds-tertiary: #1E40AF;
-  --ds-error: #B3261E;
+  --ds-bg: var(--bg-canvas);
+  --ds-surface: var(--bg-surface);
+  --ds-surface-lowest: var(--bg-input);
+  --ds-surface-low: var(--bg-subtle);
+  --ds-surface-container: var(--bg-subtle);
+  --ds-surface-high: var(--bg-hover);
+  --ds-surface-highest: var(--bg-hover);
+  --ds-outline: var(--border-strong);
+  --ds-outline-variant: var(--border);
+  --ds-on-surface: var(--ink-950);
+  --ds-on-surface-variant: var(--ink-600);
+  --ds-primary: var(--orange-700);
+  --ds-primary-container: var(--orange-500);
+  --ds-on-primary-container: var(--ink-950);
+  --ds-secondary: var(--success-dot);
+  --ds-secondary-container: var(--success-bg);
+  --ds-tertiary: var(--info-fg);
+  --ds-error: var(--danger-fg);
 
   --ds-radius-8: 8px;
   --ds-radius-12: 12px;
@@ -58,19 +60,19 @@
   --ink-700: var(--ds-on-surface-variant);
   --ink-600: var(--ds-on-surface-variant);
   --orange-500: var(--ds-primary-container);
-  --orange-600: #DC410E;
-  --orange-700: #B83309;
-  --orange-100: #FFEEE4;
-  --orange-50: #FFF7F1;
+  --orange-600: var(--orange-600);
+  --orange-700: var(--orange-700);
+  --orange-100: var(--orange-100);
+  --orange-50: var(--orange-50);
   --night-accent: var(--ds-primary-container);
   --night-ink-on-accent: var(--ds-on-primary-container);
-  --bubble-incoming-bg: #EFEAE2;
+  --bubble-incoming-bg: var(--bg-subtle);
   --bubble-incoming-text: var(--ds-on-surface);
-  --bubble-out-bg: #E1F5D6;
+  --bubble-out-bg: var(--wa-out);
   --bubble-out-text: var(--ds-on-surface);
-  --bubble-out-meta: var(--ds-on-surface-variant);
-  --bubble-meta: var(--ds-on-surface-variant);
-  --bubble-read: #1E40AF;
+  --bubble-out-meta: var(--bubble-out-meta);
+  --bubble-meta: var(--ink-500);
+  --bubble-read: var(--info-dot);
   /* foco clean: sem tokens de anel (ver styles.css / DESIGN.md) */
   --shadow-rest: none;
 }
@@ -1581,7 +1583,7 @@ html, body, #root { height: 100%; margin: 0; }
   .inbox-textarea-wrap.is-copilot-busy, .copilot-menu, .copilot-result-card { animation: none !important; }
   .inbox-textarea-wrap.is-copilot-busy { background:
     linear-gradient(var(--ds-surface-lowest), var(--ds-surface-lowest)) padding-box,
-    linear-gradient(90deg, #8b5cf6, #3b82f6, #f59e0b) border-box; }
+    linear-gradient(90deg, var(--orange-500), var(--orange-300), var(--hero-to)) border-box; }
 
 }
 
@@ -1632,7 +1634,7 @@ html, body, #root { height: 100%; margin: 0; }
   border: 1px solid transparent;
   background:
     linear-gradient(var(--ds-surface-lowest), var(--ds-surface-lowest)) padding-box,
-    linear-gradient(90deg, #8b5cf6, #3b82f6, #f59e0b, #8b5cf6) border-box;
+    linear-gradient(90deg, var(--orange-500), var(--orange-300), var(--hero-to), var(--orange-500)) border-box;
   background-size: auto, 220% 100%;
   animation: copilot-border-flow 2.4s linear infinite;
 }
@@ -1717,9 +1719,11 @@ html, body, #root { height: 100%; margin: 0; }
 .bubble-ai-mark { display: inline-flex; align-items: center; color: var(--ds-primary-container); margin-right: 5px; vertical-align: middle; }
 
 
-/* Mobile: coluna 1 (lista) e conversa empilhadas; painel via sheet. */
+/* Mobile: lista → conversa em pilha (sidebar-hidden vem do InboxPage);
+   painel via sheet. */
 @media (max-width: 1023px) {
   .inbox-sidebar { width: 100%; border-right: 0; border-bottom: 1px solid var(--ds-outline-variant); }
+  .inbox-page.sidebar-hidden .inbox-sidebar { display: none; }
   .inbox-panel { display: none; } /* painel só no desktop; mobile usa sheet */
   .inbox-contact-toggle { display: inline-flex; }
   .inbox-vincular-crm, .inbox-synced-badge { display: none; }

@@ -6,6 +6,9 @@
 
 .campaigns-page {
   display: grid;
+  /* Coluna explícita: sem ela, a coluna implícita `auto` estica para o
+     max-content do toolbar (~480px) e estoura a viewport no mobile. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   min-width: 0;
 }
@@ -1245,7 +1248,7 @@ table.data-table {
     width: 100dvw;
     height: 92dvh;
     border-left: 0;
-    border-radius: 16px 16px 0 0;
+    border-radius: var(--radius-sheet-bottom) var(--radius-sheet-bottom) 0 0;
     animation: campaignSheetUp var(--t-base) var(--ease-out);
   }
   .campaign-sheet-panel.is-sm { height: auto; max-height: 80dvh; }

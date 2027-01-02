@@ -1,6 +1,7 @@
 import { useParams } from 'react-router-dom';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type {
+  ChecklistItemDto,
   ContactDto,
   ContactCampaignEventDto,
   ContactCampaignRecipientDto,
@@ -9,11 +10,13 @@ import type {
   ContactWorkspaceDto,
   CompanyDto,
   ContactProfileDto,
+  FunnelDto,
 } from '@avantcrm/contracts';
 import { Icon } from '../components/Icon';
 import { usePageHeader } from '../components/shell/page-header-context';
-import { apiRequest, errorMessage } from '../lib/api';
-import { LoadingSkeleton, ErrorState } from '../components/Ui';
+import { ApiError, apiRequest, errorMessage } from '../lib/api';
+import { IconTile, LoadingSkeleton, ErrorState } from '../components/Ui';
+import { Sheet } from '../components/Sheet';
 import { formatDocument } from '@avantcrm/contracts';
 import '../styles/workspace.css';
 
@@ -106,6 +109,12 @@ export function LeadWorkspacePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [activeSection, setActiveSection] = useState<Section>('perfilamento');
+  const [moveOpen, setMoveOpen] = useState(false);
+  const [moveFunnel, setMoveFunnel] = useState<FunnelDto | null>(null);
+  const [moveLoading, setMoveLoading] = useState(false);
+  const [moveBusy, setMoveBusy] = useState<string | null>(null);
+  const [moveGuard, setMoveGuard] = useState<{ targetStageName: string; missing: ChecklistItemDto[] } | null>(null);
+  const [moveError, setMoveError] = useState<string | null>(null);
 
   const load = useCallback(() => {
     if (!contactId) return;
@@ -136,6 +145,52 @@ export function LeadWorkspacePage() {
     if (!text) return;
     recordTouch('Nota', text.slice(0, 160));
   }, [recordTouch]);
+
+  /* Etapa do lead (Fase 3): negócio aberto do perfil vira barra sobre o hero;
+     o mover reutiliza o MESMO contrato do funil (PATCH .../stage + 422
+     STAGE_GUARD com missing) — nenhuma segunda regra de guard nasce aqui. */
+  const deals = workspace?.profile.deals ?? [];
+  const primaryDeal = deals.find((deal) => deal.status === 'OPEN') ?? deals[0] ?? null;
+
+  const openStageMover = useCallback(async () => {
+    if (!primaryDeal) return;
+    setMoveOpen(true);
+    setMoveGuard(null);
+    setMoveError(null);
+    if (moveFunnel?.id === primaryDeal.funnelId) return;
+    setMoveLoading(true);
+    try {
+      const funnels = await apiRequest<FunnelDto[]>('/api/funnels');
+      setMoveFunnel(funnels.find((funnel) => funnel.id === primaryDeal.funnelId) ?? null);
+    } catch {
+      setMoveError('Não foi possível carregar as etapas do funil.');
+    } finally {
+      setMoveLoading(false);
+    }
+  }, [primaryDeal, moveFunnel]);
+
+  const moveToStage = useCallback(async (targetStageId: string) => {
+    if (!primaryDeal || primaryDeal.stageId === targetStageId || primaryDeal.status !== 'OPEN' || moveBusy) return;
+    setMoveBusy(targetStageId);
+    setMoveGuard(null);
+    setMoveError(null);
+    try {
+      const updated = await apiRequest<typeof primaryDeal>(`/api/deals/${encodeURIComponent(primaryDeal.id)}/stage`, { method: 'PATCH', body: { targetStageId } });
+      setWorkspace((prev) => (prev ? { ...prev, profile: { ...prev.profile, deals: prev.profile.deals.map((deal) => (deal.id === updated.id ? updated : deal)) } } : prev));
+      setMoveOpen(false);
+    } catch (reason) {
+      if (reason instanceof ApiError && reason.status === 422 && reason.details?.code === 'STAGE_GUARD') {
+        setMoveGuard({
+          targetStageName: moveFunnel?.stages.find((stage) => stage.id === targetStageId)?.name ?? 'etapa selecionada',
+          missing: reason.details.missing ?? [],
+        });
+      } else {
+        setMoveError(errorMessage(reason));
+      }
+    } finally {
+      setMoveBusy(null);
+    }
+  }, [primaryDeal, moveBusy, moveFunnel]);
 
   const contact = workspace?.contact;
   const profile = workspace?.profile ?? null;
@@ -170,6 +225,8 @@ export function LeadWorkspacePage() {
 
     return items.sort((a, b) => (b.when > a.when ? 1 : b.when < a.when ? -1 : 0));
   }, [recipients, events, contact]);
+
+  const orderedMoveStages = moveFunnel ? [...moveFunnel.stages].sort((a, b) => a.position - b.position) : [];
 
   if (loading) return <LoadingSkeleton variant="page" />;
   if (error) return <ErrorState message={error} onRetry={load} />;
@@ -213,6 +270,23 @@ export function LeadWorkspacePage() {
         </div>
       </header>
 
+      {primaryDeal && (
+        <div className="ws-stage-bar">
+          <IconTile icon="briefcase" tone="orange" size={44} />
+          <div className="ws-stage-copy">
+            <strong>{primaryDeal.title}</strong>
+            <span>Etapa atual: <b>{primaryDeal.stageName}</b>{deals.length > 1 ? ` · +${deals.length - 1} negócio(s) neste lead` : ''}</span>
+          </div>
+          {primaryDeal.status === 'OPEN' ? (
+            <button type="button" className="button button-primary button-pill ws-stage-btn" onClick={() => { void openStageMover(); }}>
+              Mover de etapa<Icon name="arrow-right" size={15} />
+            </button>
+          ) : (
+            <span className="ws-stage-closed">Negócio {primaryDeal.status === 'WON' ? 'ganho' : primaryDeal.status === 'LOST' ? 'perdido' : 'arquivado'}</span>
+          )}
+        </div>
+      )}
+
       {/* Navegação entre seções */}
       <nav className="ws-sections-nav">
         {SECTIONS.map((s) => (
@@ -237,6 +311,54 @@ export function LeadWorkspacePage() {
         {activeSection === 'notas' && <NotasSection notes={notes} onAddNote={addNote} />}
         {activeSection === 'detalhes' && <DetalhesSection contact={contact} company={company} profile={profile} associatedContacts={associatedContacts} />}
       </main>
+
+      <Sheet
+        open={moveOpen}
+        onClose={() => setMoveOpen(false)}
+        title="Mover de etapa"
+        subtitle={primaryDeal ? `${primaryDeal.title} · etapa atual: ${primaryDeal.stageName}` : undefined}
+        width="sm"
+        dismissDisabled={!!moveBusy}
+      >
+        {moveLoading ? (
+          <p role="status">Carregando etapas…</p>
+        ) : moveFunnel && primaryDeal ? (
+          <div className="stage-move-list">
+            {orderedMoveStages.map((stage, index) => {
+              const current = stage.id === primaryDeal.stageId;
+              const requirements = stage.reqs.map((key) => {
+                const item = primaryDeal.checklist.find((checklistItem) => checklistItem.key === key);
+                return { key, label: item?.label ?? key, met: Boolean(item?.done) };
+              });
+              return (
+                <div className={`stage-move-item${current ? ' current' : ''}`} key={stage.id}>
+                  <span className="stage-move-index" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
+                  <div className="stage-move-copy">
+                    <div className="stage-move-heading"><strong>{stage.name}</strong>{current && <span className="stage-current-badge">Atual</span>}</div>
+                    {requirements.length > 0 ? (
+                      <ul className="stage-requirements" aria-label={`Requisitos para ${stage.name}`}>
+                        {requirements.map((requirement) => <li className={requirement.met ? 'is-met' : ''} key={requirement.key}><Icon name={requirement.met ? 'check' : 'clock'} size={12} /><span>{requirement.label}</span></li>)}
+                      </ul>
+                    ) : <p className="stage-no-requirements">Entrada livre, sem requisitos.</p>}
+                  </div>
+                  <button type="button" className="button button-secondary button-compact" data-testid={`lead-move-to-${stage.id}`} disabled={current || !!moveBusy} onClick={() => { void moveToStage(stage.id); }}>
+                    {moveBusy === stage.id ? <span className="button-spinner dark" /> : current ? <Icon name="check" size={14} /> : <Icon name="arrow-right" size={14} />}{current ? 'Etapa atual' : 'Mover'}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="ws-empty">Etapas indisponíveis para este negócio.</p>
+        )}
+        {moveGuard && (
+          <div className="ws-move-guard guard-shake" role="alert">
+            <strong>Avanço bloqueado pelo Stage Guard</strong>
+            <p>Para entrar em <b>{moveGuard.targetStageName}</b>, faltam: {moveGuard.missing.length ? moveGuard.missing.map((item) => item.label).join(', ') : 'requisitos da etapa'}. O negócio permaneceu em {primaryDeal?.stageName}.</p>
+          </div>
+        )}
+        {moveError && <p className="ws-move-error" role="alert">{moveError}</p>}
+      </Sheet>
     </div>
   );
 }

@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import type { DashboardDto, OnboardingProgressDto } from '@avantcrm/contracts';
+import { Link, useNavigate } from 'react-router-dom';
+import type { ContactDto, DashboardDto, OnboardingProgressDto } from '@avantcrm/contracts';
 import { ChannelsDonut, MonthlyChart, PerformanceHeatmap, ScoreGauge } from '../components/Charts';
 import { Icon } from '../components/Icon';
 import type { IconName } from '../components/Icon';
 import { DashboardOnboarding } from '../components/onboarding/DashboardOnboarding';
-import { EmptyState, ErrorState, LoadingSkeleton } from '../components/Ui';
+import { EmptyState, ErrorState, IconTile, LoadingSkeleton, type TileTone } from '../components/Ui';
 import { apiRequest, errorMessage } from '../lib/api';
 import { formatCurrency, formatNumber, formatPercent } from '../lib/format';
 import { useAuth } from '../auth/auth-context';
@@ -19,10 +19,14 @@ export function DashboardPage() {
   const [attempt, setAttempt] = useState(0);
   const [onboardingProgress, setOnboardingProgress] = useState<OnboardingProgressDto | null>(null);
   const [onboardingResolved, setOnboardingResolved] = useState(false);
+  const [staleCount, setStaleCount] = useState<number | undefined>(undefined);
+  const [inboxUnread, setInboxUnread] = useState<number | undefined>(undefined);
   const requestsRef = useRef<{
     attempt: number;
     dashboard: Promise<DashboardDto>;
     onboarding: Promise<OnboardingProgressDto | null>;
+    stale: Promise<ContactDto[] | null>;
+    inbox: Promise<{ unread: number } | null>;
   } | null>(null);
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -37,6 +41,9 @@ export function DashboardPage() {
         // Falha aqui só apaga o card (catch → null), nunca a página.
         onboarding: apiRequest<OnboardingProgressDto>('/api/onboarding/progress')
           .catch(() => null),
+        // Contadores dos atalhos/próxima ação: dado real, falha = sem contador.
+        stale: apiRequest<ContactDto[]>('/api/contacts').catch(() => null),
+        inbox: apiRequest<{ unread: number }>('/api/inbox/unread').catch(() => null),
       };
     }
     const requests = requestsRef.current;
@@ -58,6 +65,17 @@ export function DashboardPage() {
       if (!active) return;
       setOnboardingProgress(progress);
       setOnboardingResolved(true);
+    });
+
+    void requests.stale.then((contacts) => {
+      if (!active || !contacts) return;
+      const now = Date.now();
+      setStaleCount(contacts.filter((c) => c.lastTouch && now - Date.parse(c.lastTouch.at) >= 7 * 86_400_000).length);
+    });
+
+    void requests.inbox.then((inbox) => {
+      if (!active || !inbox) return;
+      setInboxUnread(inbox.unread);
     });
 
     return () => { active = false; };
@@ -83,15 +101,73 @@ export function DashboardPage() {
     />
   );
 
+  const permissions = user?.role.permissions ?? [];
+  const canTasks = permissions.includes('tarefas.self') || permissions.includes('tarefas.manage');
+  const scopeLabel = user
+    ? (user.role.dataScope === 'ALL' ? 'todos os dados do tenant' : user.role.dataScope === 'TEAM' ? 'dados da sua equipe' : 'seu pipeline pessoal')
+    : 'seu escopo de acesso';
+  const formatBadge = (count: number | undefined) => (!count ? undefined : count > 99 ? '99+' : String(count));
+  const quickActions: { label: string; icon: IconName; tone: TileTone; to: string; badge?: string | undefined }[] = [
+    { label: 'Novo negócio', icon: 'plus', tone: 'orange', to: '/funnel?create=true' },
+    { label: 'Novo contato', icon: 'users', tone: 'amber', to: '/contacts?create=contact' },
+    { label: 'Chat', icon: 'chat', tone: 'green', to: '/inbox', badge: formatBadge(inboxUnread) },
+    { label: 'Campanha', icon: 'send', tone: 'coral', to: '/campanhas' },
+  ];
+  const shortcuts: { label: string; sub: string; icon: IconName; tone: TileTone; to: string }[] = [
+    { label: 'Negócios', sub: `${formatCurrency(data.metrics.activeSalesCents)} em andamento`, icon: 'briefcase', tone: 'orange', to: '/funnel' },
+    { label: 'Contatos', sub: staleCount ? `${staleCount} sem retorno há 7d+` : 'Ver contatos', icon: 'users', tone: 'amber', to: '/contacts' },
+    { label: 'Campanhas', sub: 'Disparos no WhatsApp', icon: 'send', tone: 'coral', to: '/campanhas' },
+    { label: 'Conexões', sub: 'Canais conectados', icon: 'whatsapp', tone: 'green', to: '/conexoes' },
+    ...(canTasks ? [{ label: 'Agenda', sub: 'Sua agenda e follow-ups', icon: 'calendar' as IconName, tone: 'sand' as TileTone, to: '/agenda' }] : []),
+    ...(permissions.includes('financeiro.view') ? [{ label: 'Financeiro', sub: 'Recebíveis e comissões', icon: 'analytics' as IconName, tone: 'sand' as TileTone, to: '/finance' }] : []),
+  ];
+  /* Próxima ação só de dado real: lead esquecido > chat não lido. Sem sinal,
+     sem card — nada de urgência inventada. */
+  const nextAction = staleCount && staleCount > 0
+    ? {
+        title: `${staleCount} ${staleCount === 1 ? 'lead sem retorno' : 'leads sem retorno'} há mais de 7 dias`,
+        text: 'Retome o contato antes que esfrie de vez.',
+        cta: 'Ver contatos',
+        to: '/contacts',
+        icon: 'users' as IconName,
+        tone: 'amber' as TileTone,
+      }
+    : inboxUnread && inboxUnread > 0
+      ? {
+          title: `${inboxUnread} ${inboxUnread === 1 ? 'conversa não lida' : 'conversas não lidas'}`,
+          text: 'Responda enquanto a conversa está quente.',
+          cta: 'Abrir chat',
+          to: '/inbox',
+          icon: 'chat' as IconName,
+          tone: 'green' as TileTone,
+        }
+      : null;
+
   return (
     <div className="dashboard-page">
-      <div className="page-toolbar">
-        <div className="period-label">
-          <span className="period-label-icon"><Icon name="calendar" size={15} /></span>
-          <span className="period-label-copy"><strong>Resumo consolidado do seu escopo</strong><small>{formatNumber(data.totalDeals)} {data.totalDeals === 1 ? 'negócio registrado' : 'negócios registrados'} · {user ? (user.role.dataScope === 'ALL' ? 'todos os dados do tenant' : user.role.dataScope === 'TEAM' ? 'dados da sua equipe' : 'seu pipeline pessoal') : 'seu escopo de acesso'}</small></span>
+      <section className="dash-hero">
+        <div className="dash-hero-main">
+          <span className="avatar dash-hero-avatar" style={{ backgroundColor: user?.color }} aria-hidden="true">{user?.initials}</span>
+          <div className="dash-hero-copy">
+            <h2 className="dash-hero-title">Olá, {user?.name.split(' ')[0]}</h2>
+            <p className="dash-hero-sub">{formatNumber(data.totalDeals)} {data.totalDeals === 1 ? 'negócio registrado' : 'negócios registrados'} · {scopeLabel}</p>
+          </div>
         </div>
-        <button className="button button-secondary button-compact" type="button" onClick={reload} disabled={loading}><Icon name="refresh" size={14} />{loading ? 'Atualizando…' : 'Atualizar'}</button>
-      </div>
+        <div className="dash-hero-kpi">
+          <span className="dash-hero-kpi-label">Receita no período</span>
+          <strong className="dash-hero-kpi-value">{formatCurrency(data.metrics.revenueCents)}</strong>
+          <button type="button" className="dash-hero-refresh" onClick={reload} disabled={loading}><Icon name="refresh" size={14} />{loading ? 'Atualizando…' : 'Atualizar'}</button>
+        </div>
+      </section>
+      <nav className="dash-quick" aria-label="Ações rápidas">
+        {quickActions.map((action) => (
+          <Link key={action.label} to={action.to} className="dash-quick-item" data-testid={`dash-quick-${action.label.toLowerCase().replace(/\s+/g, '-')}`}>
+            <IconTile icon={action.icon} tone={action.tone} size={42} />
+            <span>{action.label}</span>
+            {action.badge && <span className="dash-quick-badge" aria-label={`${action.badge} não lidas`}>{action.badge}</span>}
+          </Link>
+        ))}
+      </nav>
       {data.totalDeals === 0 ? (
         <>
           {onboarding}
@@ -109,6 +185,28 @@ export function DashboardPage() {
         </>
       ) : (
         <>
+          <section className="dash-shortcuts-section" aria-labelledby="dash-shortcuts-title">
+            <h2 id="dash-shortcuts-title" className="dash-section-title">Atalhos</h2>
+            <div className="dash-shortcuts">
+              {shortcuts.map((item) => (
+                <Link key={item.label} to={item.to} className="dash-shortcut">
+                  <IconTile icon={item.icon} tone={item.tone} size={44} />
+                  <span className="dash-shortcut-copy"><strong>{item.label}</strong><small>{item.sub}</small></span>
+                  <Icon name="chevron-right" size={16} />
+                </Link>
+              ))}
+            </div>
+          </section>
+          {nextAction && (
+            <section className="dash-next" aria-label="Próxima ação">
+              <IconTile icon={nextAction.icon} tone={nextAction.tone} size={48} />
+              <div className="dash-next-copy">
+                <strong>{nextAction.title}</strong>
+                <p>{nextAction.text}</p>
+              </div>
+              <Link className="button button-primary button-pill dash-next-cta" to={nextAction.to}>{nextAction.cta}<Icon name="arrow-right" size={15} /></Link>
+            </section>
+          )}
           <MetricsGrid
             activeSalesCents={data.metrics.activeSalesCents}
             revenueCents={data.metrics.revenueCents}
